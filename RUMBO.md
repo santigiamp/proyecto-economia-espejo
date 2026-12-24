@@ -20,6 +20,13 @@ Hoy falta: cada agente elige dentro de una lista de decisiones. En orden, lo que
 - *Un robo.* Alguien toma un auto ajeno: qué hacen el dueño, quien lo vio, la familia y el Estado.
 - *Una sociedad con vínculos muy sueltos.* La cultura deja de dar por buena la fidelidad y muchos adultos cambian seguido de pareja. Las piezas son atraerse, vincularse, prometer, romper, enterarse, embarazos y contagios. Se mira qué pasa con las parejas, la crianza, los gastos, la salud y la confianza entre vecinos, contra la copia sin el cambio. Solo entre personajes adultos y sin escenas explícitas: se cuenta el vínculo y lo que deja. El resultado no se escribe de antemano.
 
+**En qué dirección se prueba.** Toda prueba arranca de uno de estos lados y se sigue hasta los otros:
+- *Del conjunto a la persona:* una ley, un cambio cultural, una crisis, y qué hace cada uno con eso.
+- *De la persona al conjunto:* alguien cambia, y hasta dónde llega.
+- *Entre personas:* lo que se cuentan, se prestan, se copian o se pelean, y qué se arma de ahí.
+
+No se pueden ver todas las emergencias posibles. Sí se puede repetir la misma prueba muchas veces con distinta suerte y separar lo que aparece casi siempre de lo que fue casualidad.
+
 Lo más pesado es el punto 3, resolver cualquier combinación sin que se rompan las cuentas. Lo más caro son las consultas a la IA: por eso se le pregunta solo a quien le pasó algo.
 
 ## Qué queda fijo
