@@ -130,7 +130,7 @@ def glb(ruta, piezas, extra=None):
         if a.dtype == np.float32 and a.ndim == 2: c['min'] = a.min(0).tolist(); c['max'] = a.max(0).tolist()
         j['accessors'].append(c); return len(j['accessors']) - 1
     for nom, p in piezas.items():
-        at = {k: agrega(np.ascontiguousarray(v), k in ('NORMAL', '_PESO', '_DATO', 'COLOR_0'), 34962) for k, v in p.items() if k != 'tri'}; t = p['tri'].reshape(-1); i = agrega(t.astype(np.uint16 if len(p['POSITION']) < 65535 else np.uint32), False, 34963)
+        at = {k: agrega(np.ascontiguousarray(v), k in ('NORMAL', '_PESO', '_DATO', '_LW', 'COLOR_0'), 34962) for k, v in p.items() if k != 'tri'}; t = p['tri'].reshape(-1); i = agrega(t.astype(np.uint16 if len(p['POSITION']) < 65535 else np.uint32), False, 34963)
         j['meshes'].append({'name': nom, 'primitives': [{'attributes': at, 'indices': i}]}); j['nodes'].append({'name': nom, 'mesh': len(j['meshes']) - 1}); j['scenes'][0]['nodes'].append(len(j['nodes']) - 1)
     while len(bin_) % 4: bin_.append(0)
     j['buffers'][0]['byteLength'] = len(bin_); s = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode(); s += b' ' * (-len(s) % 4)

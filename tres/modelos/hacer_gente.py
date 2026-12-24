@@ -80,6 +80,8 @@ def pesos(l):  # l: [(hueso, peso)] → los cuatro que más pesan
 def p_cabeza(X): w = suave(1.485, 1.565, X[:, 1] + (X[:, 2] - .01) * .35 + np.clip(X[:, 2] - .04, 0, None) * 2); return [('cabeza', w), ('cuello', 1 - w)]
 def p_fija(h): return lambda X: [(h, np.ones(len(X), F))]
 
+def pareja(p, n):  # las piezas del cuerpo no siguen a la cara: van con las ligas en cero
+    k = len(p['POSITION']); q = dict(p); q.setdefault('TEXCOORD_0', np.zeros((k, 2), F)); q.setdefault('_LIGA', np.zeros((k, 4), np.uint16)); q.setdefault('_LW', np.zeros((k, 4), np.uint8)); return q
 PIEZAS = {}  # tipo de prenda: el sombreado le agrega costuras, botones, cierres o franjas
 def ao_de(f, X, N):
     o = 0
@@ -105,10 +107,7 @@ def hace(nom, f, caja_, h, tris, peso, zona, escena=None, extra=None, detalle=No
 PIEL, CARA_, OJO, PELO, TELA, TELA2, CUERO, SUELA, DURO, METAL = range(10)
 
 # ───── cabezas ─────
-for t, n in (('M', 'cabM'), ('F', 'cabF'), ('N', 'cabN')):
-    f = lambda P, t=t: cabeza(P, t); X, N, T = ojos(t)
-    cara = lambda X: np.clip(suave(-.01, .05, X[:, 2] - C0[2]) * suave(-.12, -.07, X[:, 1] - C0[1]) * (1 - suave(.035, .06, X[:, 1] - C0[1])), .12, 1)
-    hace(n, f, ((-.105, 1.405, -.12), (.105, 1.765, .135)), .0023, (3000, 640, 120), p_cabeza, CARA_, extra=(X, N, T, OJO), detalle=cara, eps=.0012, saca=lambda c, n: c[:, 1] < 1.415)
+# la cabeza, los peinados, las cejas y la barba salen de cabezas.py; acá queda la forma simple que hace sombra y sirve de medida
 
 # ───── cuerpo y ropa. Todo se arma para el hombre y para la mujer con sus propias medidas ─────
 def lados(P): a = P.copy(); a[:, 0] = np.abs(P[:, 0]); return a
@@ -305,36 +304,8 @@ def mechas(q, f, amp, ro=1.): an = np.arctan2(q[:, 0], q[:, 2] + .012); return a
 def casquete(q, T, li=LINEA, borde=.026): m = q[:, 1] - curva(AN(q), *li); return cuero(q) + .004 - (T + .004) * suave(-.003, borde, m), m
 def saca_pelo(li=LINEA): return lambda c, n: (c - C0)[:, 1] < curva(AN(c - C0), *li) - .0035
 arr = lambda q: suave(.045, .115, q[:, 1])
-def corto(P): q = P - C0; T = .0065 + arr(q) * .014 + arr(q) * suave(0, .09, q[:, 2]) * .007; return casquete(q, T + mechas(q, 26, .0022) + ruido(q, (70, 30, 45)) * .006 * arr(q))[0]
-def raya(P): q = P - C0; x = q[:, 0] - .030; T = .008 + arr(q) * (.017 + .010 * np.exp(-((x + .035) / .04) ** 2)) - .012 * np.exp(-(x / .0045) ** 2) * suave(.07, .10, q[:, 1]) * (q[:, 2] > -.03); return casquete(q, T + .0020 * np.sin(q[:, 2] * 260 + q[:, 0] * 90 + ruido(q, 25) * 5) * arr(q) + mechas(q, 30, .0015))[0]
-def celdas(q, f):  # rulos: bultos repartidos
-    p = q * f; i = np.floor(p).astype(int); m = np.full(len(q), 9., F)
-    for a in (-1, 0, 1):
-        for b in (-1, 0, 1):
-            for c in (-1, 0, 1): j = i + (a, b, c); h = _pm(j); m = np.minimum(m, largo(p - (j + .5 + h * .35)))
-    return m
-def _pm(j): j = j & 255; h = P_[P_[P_[j[:, 0]] + j[:, 1]] + j[:, 2]]; return G_[h]
-import formas; P_, G_ = formas._p, formas._g
-def rulos(P): q = P - C0; return casquete(q, .019 + arr(q) * .012 + .013 * (1 - np.clip(celdas(q, 48), 0, 1.1)) - .003, borde=.018)[0]
-LARGA = ([0, .35, .62, .92, 1.10, 1.25, 1.52, 1.78, 2.1, 2.5, 3.2], [.076, .075, .064, .028, -.030, -.070, -.070, -.070, -.070, -.070, -.070])
-def melena_(q, largo_): x = np.abs(q[:, 0]); return x
-def largo_(P):
-    q = P - C0; m0, _ = casquete(q, .014 + arr(q) * .008 - .008 * np.exp(-(q[:, 0] / .004) ** 2) * suave(.08, .11, q[:, 1]) * (q[:, 2] > -.02) + mechas(q, 34, .0018), LARGA, .02); e = [(0, .03, -.030), (0, -.06, -.052), (0, -.15, -.098), (0, -.275, -.128)]; t = [(0, .050, .068, .083, .083), (.09, .045, .052, .084, .084), (.16, .034, .040, .086, .086), (.25, .024, .028, .070, .070), (.31, .010, .012, .040, .040)]; c, _ = tubo(q, e, t, 2.2); c = c - .0035 * np.sin(q[:, 0] * 330 + ruido(q, (18, 6, 18)) * 6) - .004 * ruido(q, (60, 12, 40)); return une(m0, c, .02)
-def bob(P):
-    q = P - C0; m0, _ = casquete(q, .016 + arr(q) * .008 + mechas(q, 34, .0018), LARGA, .02); a = AN(q); an = np.sqrt((q[:, 0] / .086) ** 2 + ((q[:, 2] + .020) / .098) ** 2); c = np.maximum(np.maximum((an - 1) * .09 - .006 - .006 * suave(-.02, -.10, q[:, 1]), -(an - 1) * .09 - .016), np.maximum(q[:, 1] - .03, -.112 - .012 * np.cos(a) - q[:, 1])); c = corta(c, (1.20 - a) * .08, .012) - .0028 * np.sin(np.arctan2(q[:, 0], q[:, 2]) * 34 + ruido(q, (18, 7, 18)) * 5); return une(m0, c, .016)
-def tirante(q): return casquete(q, .0075 + arr(q) * .004 + .0014 * np.sin(AN(q) * 40 + ruido(q, 14) * 5))[0]
-def cola(P): q = P - C0; c, t = tubo(q, [(0, .040, -.100), (0, .046, -.135), (0, -.02, -.160), (0, -.11, -.158), (0, -.20, -.150)], [(0, .014, .014, .014, .014), (.036, .013, .013, .013, .013), (.07, .021, .021, .024, .024), (.15, .023, .022, .029, .029), (.24, .015, .015, .021, .021), (.29, .004, .004, .006, .006)], 2.); return une(tirante(q), c - .0026 * np.sin(np.arctan2(q[:, 0], q[:, 2] + .15) * 9 + ruido(q, (20, 6, 20)) * 6) * suave(.04, .08, t), .008)
-def rodete(P): q = P - C0; b = elipse(q, (0, .066, -.112), (.036, .034, .028)); w = np.arctan2(q[:, 1] - .066, q[:, 0]); return une(tirante(q), b - .0026 * np.sin(w * 3 + largo(q[:, :2] - V(0, .066)) * 420), .006)
-CALVA = ([0, .92, 1.10, 1.32, 1.52, 1.78, 2.1, 2.5, 3.2], [.2, .2, .02, -.012, .024, .008, -.030, -.052, -.060])
-def pelado(P): q = P - C0; m = np.minimum(q[:, 1] - curva(AN(q), *CALVA), .058 + .01 * np.cos(AN(q)) - q[:, 1]); return cuero(q) + .004 - (.0095 + mechas(q, 30, .001)) * suave(-.003, .02, m)
-def barba(P):
-    q = P - C0; a = AN(q); y = q[:, 1]; m = curva(a, [0, .25, .45, .75, 1.05, 1.22, 1.35], [-.040, -.041, -.047, -.056, -.032, .000, .000]) - y; m = np.minimum(m, y + .112); m = np.minimum(m, (1.30 - a) * .08); m = np.minimum(m, (np.sqrt((q[:, 0] / .025) ** 2 + ((y + .0575) / .0075) ** 2) - 1) * .012); return cabeza(P, 'M', False) + .003 - (.0085 + mechas(q, 30, .0012)) * suave(-.002, .012, m), m
 CJ = ((-.13, 1.50, -.16), (.13, 1.80, .13)); ES = lambda P: np.minimum(cabeza(P, 'M', False) + .001, 1); PC = p_fija('cabeza')
 def p_largo(X): y = X[:, 1] - C0[1]; w = suave(-.02, -.12, y); return [('cabeza', 1 - w), ('pelo', w)]
-for nom, f, li, pz, cj, tr in (('corto', corto, LINEA, PC, CJ, (1500, 340, 90)), ('raya', raya, LINEA, PC, CJ, (1500, 340)), ('rulos', rulos, LINEA, PC, CJ, (2000, 420)), ('largo', largo_, LARGA, p_largo, ((-.13, 1.32, -.18), (.13, 1.80, .13)), (2000, 460, 130)), ('melena', bob, LARGA, PC, ((-.14, 1.48, -.16), (.14, 1.80, .13)), (1900, 420)), ('cola', cola, LINEA, p_largo, ((-.13, 1.40, -.21), (.13, 1.80, .13)), (1800, 420)), ('rodete', rodete, LINEA, PC, CJ, (1700, 380))):
-    hace('pelo_' + nom, f, cj, .0034, tr, pz, PELO, ES, saca=(lambda c, n, li=li: ((c - C0)[:, 1] < curva(AN(c - C0), *li) - .0035) & (np.abs(cuero(c.astype(F) - C0)) < .006)), eps=.002)
-hace('pelo_pelado', pelado, CJ, .0034, (2400, 600), PC, PELO, ES, saca=lambda c, n: np.minimum((c - C0)[:, 1] - curva(AN(c - C0), *CALVA), .058 + .01 * np.cos(AN(c - C0)) - (c - C0)[:, 1]) < -.0035, eps=.002)
-hace('barba', lambda P: barba(P)[0], ((-.09, 1.50, -.03), (.09, 1.63, .13)), .0028, (2000, 500), p_cabeza, PELO, ES, saca=lambda c, n: barba(c.astype(F))[1] < -.0022, eps=.0018)
 def casco(P):
     q = P - C0; d = une(elipse(q, (0, .044, -.016), (.106, .124, .128)), elipse(q, (0, .046, -.016), (.030, .130, .130)), .006); d = corta(d, .036 + .10 * np.clip(-q[:, 2] - .02, -.05, 0) - q[:, 1], .003); v = np.maximum(np.maximum((np.sqrt((q[:, 0] / .112) ** 2 + ((q[:, 2] + .006) / np.where(q[:, 2] > 0, .168, .134)) ** 2) - 1) * .11, np.abs(q[:, 1] - .036 + np.clip(q[:, 2] - .06, 0, 1) * .22) - .0028), -1); d = une(d, v, .010); return resta(d, elipse(q, (0, .030, -.016), (.094, .116, .116)), .003)
 hace('casco', casco, ((-.14, 1.63, -.18), (.14, 1.83, .20)), .0034, (1100, 260), PC, DURO, ES)
@@ -356,9 +327,12 @@ hace('baston', lambda P: np.minimum(cono(P, (0, -.86, 0), (0, 0, 0), .0095, .011
 hace('escoba', lambda P: np.minimum(cono(P, (0, -.80, 0), (0, .50, 0), .012, .012), np.maximum(caja(P, (0, -.86, 0), (.15 , .10, .022), .012) - .003 * np.sin(P[:, 0] * 500), np.abs(P[:, 0]) - .06 - np.clip(-.76 - P[:, 1], 0, 1) * .45)), ((-.18, -.98, -.04), (.18, .52, .04)), .0055, (420, 120), p_fija('cosa'), lambda X, N: np.where(X[:, 1] < -.765, TELA, CUERO), None)
 hace('pala', lambda P: np.minimum(np.minimum(cono(P, (0, -.72, 0), (0, .36, 0), .015, .015), np.minimum(cono(P, (-.05, .40, 0), (.05, .40, 0), .013, .013), cono(lados(P), (.05, .40, 0), (.0, .33, 0), .010, .010))), np.maximum(np.maximum(np.abs(P[:, 2] + .012 - P[:, 0] ** 2 * 1.4) - .0055, np.abs(P[:, 0]) - .105 + np.clip(-.88 - P[:, 1], 0, 1) ** 2 * 4), np.abs(P[:, 1] + .84) - .145)), ((-.12, -1.0, -.05), (.12, .43, .05)), .0050, (560, 140), p_fija('cosa'), lambda X, N: np.where(X[:, 1] < -.70, METAL, CUERO), None)
 
+# ───── cabezas y peinados ─────
+if not PIDE or 'cab' in PIDE: import cabezas; cabezas.arma(PIEZAS, p_cabeza, p_largo, pesos, n8, TIPO)
+
 # ───── de lejos: la persona entera en una sola pieza ─────
 if not PIDE:
-    for nom, l in (('lejosM', ['cabM', 'pelo_corto', 'brazosM', 'remeraM', 'pantalonM', 'zapatoM']), ('lejosF', ['cabF', 'pelo_largo', 'brazosF', 'remeraF', 'pantalonF', 'zapatoF']), ('lejosP', ['cabF', 'pelo_largo', 'brazosF', 'remeraF', 'polleraF', 'piernasF', 'zapatoF'])): PIEZAS[nom] = junta([PIEZAS[p + '_2'] for p in l]); print(nom, len(PIEZAS[nom]['tri']))
+    for nom, l in (('lejosM', ['cab', 'pelo_short02', 'brazosM', 'remeraM', 'pantalonM', 'zapatoM']), ('lejosF', ['cab', 'pelo_long01', 'brazosF', 'remeraF', 'pantalonF', 'zapatoF']), ('lejosP', ['cab', 'pelo_long01', 'brazosF', 'remeraF', 'polleraF', 'piernasF', 'zapatoF'])): PIEZAS[nom] = junta([pareja(PIEZAS.get(p + '_2') or PIEZAS[p + '_1'], p) for p in l]); print(nom, len(PIEZAS[nom]['tri']))
     for n in [n for n in PIEZAS if n.endswith('_2')]: del PIEZAS[n]
 
 EX = {'huesos': HUESOS, 'M': [list(map(float, p)) for p in rest('M')], 'F': [list(map(float, p)) for p in rest('F')], 'centro': C0.tolist()}
