@@ -69,6 +69,7 @@ Página estática, sin compilación. La única dependencia es Three.js, que se b
 - 1 casilla del mapa = 6 metros. x va al este, z al sur, y hacia arriba.
 - Las medidas de cada calle están en un solo lugar, `CORTE` en `pueblo.js`, en metros desde el eje. `desde(calle, metros)` las pasa a la cuadrícula. Si cambia el ancho, los edificios, las veredas y los árboles se acomodan solos.
 - Cada auto y cada persona sigue una curva en metros (`traza`). El choque se mira con el lugar, el giro y el tamaño con que se dibuja (`caja`, `tapa`); el 3D no suaviza nada por su cuenta en los vehículos.
+- En cada esquina pasa un auto por vez, primero el que más esperó. Si dos o más se frenan entre sí, uno retrocede y deja pasar (`destraba`); si el que frena es alguien a pie, camina hasta el lugar libre más cercano (`va`, en `avanza`). Cualquier cambio del tránsito se mide con varias semillas de un día: ni choques ni viajes cortados.
 - El paso de la gente y lo que dura una hora van juntos (`HORA` en `app.js`, `PASO` y `segHora` en `pueblo.js`). Si se toca uno, se tocan los tres y se prueba que los fieles lleguen a misa a las 11.
 - El 3D es la única vista. Si no se puede abrir, la pantalla de carga dice por qué (`tresD` en `app.js`).
 
