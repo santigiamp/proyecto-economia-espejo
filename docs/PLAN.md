@@ -11,7 +11,7 @@ Ese es el centro. El juego es lo que se hace, la simulación es lo que lo vuelve
 El pueblo que ya está, con sus 160 personas y sus gráficos, y tres leyes bien probadas: sacar el IVA, perdonar las deudas y un impuesto a la riqueza.
 
 ### 1. Que decida la gente, con IA real
-- **Hecho.** Una ley con agentes reales, tres veces, y un año completo sin IVA, otras tres.
+- **Hecho.** Una ley con agentes reales, tres veces, y un año completo sin IVA, otras cuatro.
 - **Hecho, en grupos.** Un año gasta entre 27 y 30 consultas y entre 185 y 225 mil tokens. Falta medirlo de a una persona.
 - **A medias.** Los negocios deciden según cómo vienen. Las personas todavía suenan parecidas: 120 de 434 frases repetidas en el último año.
 

@@ -50,24 +50,28 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 ## Agentes de IA: que decida la gente
 
-> **Consume muchos tokens.** El juego está pensado para jugarse conectado a una IA, y cada decisión del pueblo son consultas. Conviene una API con buen margen o un plan generoso. Preguntarle a todo el pueblo una vez, de a una persona, son unas 180 consultas; en grupos, unas seis. Pasar al juego lo que contestaron suma otras seis. Un experimento de un año con agentes reales, en grupos, gastó entre 185 y 225 mil tokens antes de separar esos dos pasos; ahora son cerca de 50 consultas y va a gastar algo más.
+> **Consume muchos tokens.** El juego está pensado para jugarse conectado a una IA, y cada decisión del pueblo son consultas. Conviene una API con buen margen o un plan generoso. Preguntarle a todo el pueblo una vez, de a una persona, son unas 180 consultas; en grupos, unas seis. Pasar al juego lo que contestaron suma otras seis. Un experimento de un año con agentes reales, en grupos, gastó entre 185 y 225 mil tokens antes de separar esos dos pasos; la primera corrida así usó 282 mil, en 54 consultas. Desde que a cada uno se le vuelve a preguntar el día que él mismo dijo, puede llegar a 500 mil.
 
 En un experimento de un año se puede pedir que decida cada persona. No hay fechas fijas: cada una decide cuando le pasa algo, como en la vida. Puede ser que la plata le rinda distinto que en el pueblo sin el cambio, que pierda o consiga un trabajo, que nazca un hijo o que su empresa venda menos. El tiempo se frena, se le pregunta solo a esa gente y sigue. Cada una ve cuánto entra en su casa, cuánto entraría sin el cambio y cuánto le sobra o le falta, y elige: gastar, guardar, comprar dólares, pagar la deuda, ayudar a alguien, buscar otro trabajo o seguir igual. No recibe los números del pueblo.
 
 También deciden las empresas y los bancos. El Estado hace solo lo que le pone quien juega, y nadie puede deshacer el cambio que se está probando. El resultado muestra tres pueblos: sin el cambio, con el cambio y las reglas solas, y con el cambio y las decisiones de la gente.
 
-Quien dirige un negocio decide también cuánto de un cambio del IVA pasa a sus precios, el mismo día en que cambia. Sabe lo que sabría su dueño: si alguien más vende lo mismo, cuánta plata le deja y cuánto le cuesta bajar un precio.
+Si cambia el IVA, los precios no se mueven solos: cada dueño decide si toca los suyos y cuánto. Sabe lo que sabría su dueño: si alguien más vende lo mismo, cuánta plata le deja y cuánto le cuesta bajar un precio. Del otro lado, cada casa ve cómo quedaron los precios donde compra y hace lo que quiere: seguir igual, comprar más o menos ahí, reclamarle al dueño. Si alguien dice «lo veo en enero», en enero se le vuelve a preguntar.
 
-**Sacar el IVA, un año, con agentes reales.** Tres corridas del mismo pueblo. Entre una y otra se corrigieron las preguntas, así que no son tres repeticiones iguales. Después de la tercera se sacó todo lo que sugería qué hacer, y desde entonces cada uno contesta lo que quiere. Falta repetir la prueba así:
+Lo que cuentan también se ve. Quien toca la guitarra, teje, baila, cocina, riega sus plantas o duerme la siesta lo hace en su casa, y si compra una planta, la paga y le queda.
 
-| | Con IVA | Sin IVA, reglas solas | 1.ª corrida | 2.ª corrida | 3.ª corrida |
-|---|---|---|---|---|---|
-| Índice de precios al final | 116 | 103 | 101 | 97 | 103 |
-| Lo que se lleva la gente del súper, por mes | $94 M | $119 M | $118 M | $118 M | $109 M |
-| Recaudación, por mes | $95 M | $67 M | $66 M | $65 M | $61 M |
-| Producto sin inflación, por mes | $301 M | $339 M | $348 M | $343 M | $320 M |
+**Sacar el IVA, un año, con agentes reales.** Tres corridas del mismo pueblo. Entre una y otra se corrigieron las preguntas, así que no son tres repeticiones iguales. Después de la tercera se sacó todo lo que sugería qué hacer, y en la cuarta cada uno contestó lo que quiso:
+
+| | Con IVA | Sin IVA, reglas solas | 1.ª corrida | 2.ª corrida | 3.ª corrida | 4.ª corrida |
+|---|---|---|---|---|---|---|
+| Índice de precios al final | 116 | 103 | 101 | 97 | 103 | 103 |
+| Lo que se lleva la gente del súper, por mes | $94 M | $119 M | $118 M | $118 M | $109 M | $112 M |
+| Recaudación, por mes | $95 M | $67 M | $66 M | $65 M | $61 M | $64 M |
+| Producto sin inflación, por mes | $301 M | $339 M | $348 M | $343 M | $320 M | $320 M |
 
 Los valores por mes son el promedio de los últimos tres. En la tercera, 62 personas cambiaron algo con su plata y el súper vendió menos que con las reglas solas: se sumaron muchos recortes chicos, cambios de trabajo y alguien que se fue del pueblo.
+
+En la cuarta, el día del cambio 12 de 14 negocios dijeron que no tocaban los precios, y una regla del juego se los bajó igual. Por eso las cuatro bajas de precios no muestran lo que habrían hecho los dueños. Esa regla ya no actúa cuando deciden ellos, y falta repetir el año así.
 
 ## Cada persona es única
 
@@ -117,6 +121,8 @@ Después abrí <http://localhost:8765>. Abrir `index.html` con doble clic no alc
 | $150 mil por mes por chico, un año, 1 semilla | Precios +3%, reservas −20%, producto casi igual |
 | Salario mínimo de $2,1 millones, más que el sueldo del medio, un año, 10 semillas | Sueldo real +23 a +26% el primer mes; al año, precios +194 a +241% y desempleo +4 a +9 puntos |
 
+Si se saca el IVA y ningún dueño baja sus precios, en dos de tres semillas las reservas de dólares se agotan cerca del final del año, el Banco Central devalúa y los precios terminan más altos que con IVA. Con las reglas de siempre, que pasan la baja a los precios, no se llegó a devaluar.
+
 También lo comparamos con una crisis real, con depósitos retenidos, bonos y devaluación. **Se parece solo en parte:** el producto, el sueldo real y las importaciones caen, pero menos que en la realidad, y la inversión sube cuando en la realidad cayó fuerte.
 
 ## Lo que todavía no hace bien
@@ -127,9 +133,9 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 - El desempleo casi no reacciona a ningún cambio.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
-- La forma actual de preguntar, con respuestas libres, se ensayó con una IA simulada y todavía no con agentes reales.
+- El año sin IVA en el que ningún precio baja solo se ensayó con una IA simulada y todavía no con agentes reales.
 - Las decisiones de la IA se probaron en dos cambios, sacar el IVA y un impuesto a la riqueza, y con una sola semilla.
-- Los agentes todavía suenan parecidos: en el último año, 120 de 434 frases estaban repetidas. También tienden al medio: ante la baja del IVA, muchos negocios contestaron «paso la mitad».
+- Los agentes todavía suenan parecidos: en la última corrida casi no hubo frases repetidas entre personas (8 de 334), pero muchas se repetían a sí mismas de una vez a la otra. También tienden al medio: ante la baja del IVA, muchos negocios contestaron «paso la mitad».
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
 - No hay sindicatos ni convenios colectivos: cada sueldo se arregla entre dos.
 
@@ -144,9 +150,15 @@ HTML, CSS y JavaScript, sin compilación. Para el 3D usa la biblioteca Three.js,
 | [`agentes/`](agentes) | Los agentes de IA: qué se les pregunta, cómo se pasa al juego lo que contestan, y la ficha de cada persona |
 | [`pantalla/`](pantalla) | Lo que se ve y se toca: menús, fichas, gráficos, libros contables, experimentos, informes y varios mundos |
 | [`tres/`](tres) | El pueblo en 3D: suelo, edificios, árboles, luz, gente, vehículos y los interiores |
+| [`pruebas/`](pruebas) | El mapa del código y las pruebas. El juego no los usa |
 | [`docs/`](docs) | Los documentos del proyecto y las capturas |
 
 El juego arranca en `index.html`, que carga todo en orden.
+
+Para probarlo hace falta Node 22, sin instalar nada más:
+
+- `node pruebas/todas.js` corre todo en cerca de un minuto: un año de economía con dos semillas, un día de calle, un día dentro de cada casa y el juego abierto en Chrome, con una IA simulada que no gasta nada.
+- `node pruebas/mapa.js pasoIVA` dice dónde está algo, quién lo usa y qué usa.
 
 Para leer más:
 
