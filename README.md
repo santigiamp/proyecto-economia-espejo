@@ -46,7 +46,7 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 ## Agentes de IA: que decida la gente
 
-En un experimento de un año se puede pedir que decida cada persona. A los dos meses y a los seis, el tiempo se frena. Cada una ve cuánto entra en su casa, cuánto entraría sin el cambio y cuánto le sobra o le falta, y elige: gastar, guardar, comprar dólares, pagar la deuda, ayudar a alguien, buscar otro trabajo o seguir igual. No recibe los números del pueblo.
+En un experimento de un año se puede pedir que decida cada persona. No hay fechas fijas: cada una decide cuando le pasa algo, como en la vida. Puede ser que la plata le rinda distinto que en el pueblo sin el cambio, que pierda o consiga un trabajo, que nazca un hijo o que su empresa venda menos. El tiempo se frena, se le pregunta solo a esa gente y sigue. Cada una ve cuánto entra en su casa, cuánto entraría sin el cambio y cuánto le sobra o le falta, y elige: gastar, guardar, comprar dólares, pagar la deuda, ayudar a alguien, buscar otro trabajo o seguir igual. No recibe los números del pueblo.
 
 También deciden las empresas y los bancos. El Estado hace solo lo que le pone quien juega, y nadie puede deshacer el cambio que se está probando. El resultado muestra tres pueblos: sin el cambio, con el cambio y las reglas solas, y con el cambio y las decisiones de la gente.
 
@@ -61,7 +61,7 @@ Al sancionarla, cada persona responde desde su lugar, según su carácter, su ca
 - La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
 - Cada casa puede fijar su propio criterio de gasto, y cada empresa, cuándo toma o despide gente. El motor los cumple hasta que les pase algo que los haga pensar de nuevo.
 - Quien juega también puede intervenir: pedirle a una casa que ahorre o saque un crédito, a una empresa que amplíe. La orden se cumple solo si las leyes, la plata y el banco lo permiten.
-- Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley y unas doce por experimento.
+- Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley y, en un experimento de un año, entre unas seis si el cambio toca a pocos y unas veinticinco si toca a casi todos.
 - Las diez copias que muestran «Qué puede pasar» y los varios mundos reaccionan solo con las reglas: no llevan decisiones de la IA.
 - **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Falta probarlos con esa conexión real; hasta ahora se probó con respuestas de agentes a través de un puente local.
 - Sin conexión, el resto del juego anda igual.
@@ -96,6 +96,7 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 - El desempleo casi no reacciona a ningún cambio.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
+- El modo en que cada uno decide cuando le pasa algo se probó con respuestas simuladas, todavía no con agentes reales. La prueba del IVA de más arriba es de cuando se preguntaba en dos fechas fijas.
 - Las decisiones de la IA se probaron en un solo cambio y con una semilla: no se sabe cuánto varían si se repite.
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
 - No hay sindicatos ni convenios colectivos: cada sueldo se arregla entre dos.

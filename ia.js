@@ -115,7 +115,7 @@ ${criIA()}
 ${enExp() ? 'PAGAR DEUDAS ("paga", optativo): de 0 a 100, qué parte de la deuda de su casa cancelaría hoy con ahorros.\n\n' : ''}PEDIR UN AUMENTO ("pide", optativo): % que le pide a quien la dirige en el trabajo, de 1 a 30. Solo quien tiene jefe. Puede decirle que no.\n\n${planesIA()}
 
 CASAS Y PERSONAS:
-${H.map(h => `${retrato(h, 1)}. Siente que los precios suben ${nf(A.a[h].piE * 100, 1)}% por mes.${enExp() ? plataTxt(h) : ''} Hoy ${Object.entries(M.MIRA).map(([k, x]) => `${k} ${nf(x[1](A, A.a[h]), 1)}`).join(', ')}; ${M.propias(A, h).filter(l => l.u !== 'on' && l.id !== 'mpc').map(l => `${l.id} ${valorIA(l, M.ru(A, l.id, h))}`).join(', ')}.\n${A.p.filter(p => p.h === h && M.opina(p)).map(quienEs).join('\n')}`).join('\n\n')}
+${H.map(h => `${retrato(h, 1)}. Siente que los precios suben ${nf(A.a[h].piE * 100, 1)}% por mes.${enExp() ? plataTxt(h) + porque(h) : ''} Hoy ${Object.entries(M.MIRA).map(([k, x]) => `${k} ${nf(x[1](A, A.a[h]), 1)}`).join(', ')}; ${M.propias(A, h).filter(l => l.u !== 'on' && l.id !== 'mpc').map(l => `${l.id} ${valorIA(l, M.ru(A, l.id, h))}`).join(', ')}.\n${A.p.filter(p => p.h === h && M.opina(p)).map(quienEs).join('\n')}`).join('\n\n')}
 
 Respondé solo con un arreglo JSON, con un objeto por persona y en el mismo orden: {"id":número,${l ? '"cumple":0 a 100 (qué parte de las veces va a cumplir),' : ''}"reg":[{"id":"palanca","x":valor}],"gasto":{"de100":n,"ahorros":n,"fiestas":n,"si":[]},${enExp() ? '"paga":0 a 100,' : ''}"pide":%,"plan":{"k":"proyecto","e":"lugar","x":"con sus palabras, hasta 8 palabras"},"dice":"en primera persona, con sus palabras, hasta 15 palabras"}. Lo que no cambia, no lo pongas.`;
 }
@@ -135,7 +135,7 @@ Además, "precio": % que sube o baja sus precios (quien los fija), y "empleo": p
 Quien está a cargo es jefe de su gente y puede decidir sobre alguien en particular con "gente", hasta 3: sueldo ("x": % de -15 a 30), despide, o encarga (lo deja a cargo del lugar). No hay sindicato: cada sueldo se arregla entre los dos.
 
 LUGARES:
-${ids.map(id => { const p = aCargo(id); return retrato(id) + lugarTxt(id) + (p ? `. A cargo: ${p.n} ${p.ap}, ${p.age} años; ${M.caracter(A, p).join('; ')}` : '') + genteTxt(id) + (M.tomaGente(id) ? `. Hoy trabaja al ${nf((A.a[id].util || 0) * 100)}% de lo que puede. Su criterio para la gente: ${leePlanta(A.a[id].cri || M.RIGE)}` : '') + nuevoIA(id); }).join('\n')}
+${ids.map(id => { const p = aCargo(id); return retrato(id) + lugarTxt(id) + porque(id) + (p ? `. A cargo: ${p.n} ${p.ap}, ${p.age} años; ${M.caracter(A, p).join('; ')}` : '') + genteTxt(id) + (M.tomaGente(id) ? `. Hoy trabaja al ${nf((A.a[id].util || 0) * 100)}% de lo que puede. Su criterio para la gente: ${leePlanta(A.a[id].cri || M.RIGE)}` : '') + nuevoIA(id); }).join('\n')}
 
 Respondé solo con un arreglo JSON, con un objeto por lugar y en el mismo orden: {"id":"...",${l ? '"cumple":0 a 100,' : ''}"reg":[{"id":"palanca","x":valor}],"planta":{"toma":{},"despide":{},"aguanta":n,"repone":n},"precio":%,"empleo":n,"gente":[{"id":número,"k":"sueldo|despide|encarga","x":%}],"dice":"en primera persona, por qué, en hasta 18 palabras"}. Lo que no cambia, no lo pongas.`;
 }
@@ -176,10 +176,25 @@ const sancionar = () => { const L = IA.ley; if (!L || !L.reg.length) return; con
 }); };
 const conNovedad = () => new Set([...A.p.filter(p => M.opina(p) && (n => !n || n.length)(M.novedad(A, p))).map(p => p.h), ...LUGARES().filter(f => (n => !n || n.length)(M.novedad(A, f)))]); // casas y lugares donde pasó algo desde que lo pensaron
 const revisen = () => conCalma('Cada uno está mirando cómo viene…', async () => { const S = conNovedad(); if (!S.size) { aviso('A nadie le pasó nada que lo haga cambiar de idea.'); return; } const D = await piensan(null, 'Cada uno está mirando cómo viene', S); let n = 0; const r = cambio('Cada uno revisó lo que hace', 'plaza', 'piensan' + A.day, () => { n = aplica(D, null)[1]; return n > 0; }); aviso(r === false ? 'Lo pensaron, y nadie cambió nada.' : `${n} ${n > 1 ? 'cambiaron' : 'cambió'} algo.`); guardar(true); });
-async function decidenExp() { // en medio de un experimento: el pueblo espera quieto mientras cada uno decide qué hace con lo que le cambió
-  const r = BR.antes; if (!X.solo || X.solo0 !== r.d) { X.solo = copia(A); X.solo0 = r.d; } let D = null; IA.exp = 1; IA.est = 'Cada persona decide qué hace con su plata'; IA.err = ''; IA.ctl = new AbortController(); render();
-  try { D = await piensan(null, 'Cada persona decide qué hace con su plata'); } catch (e) { IA.err = FALLA[e && e.code] || 'No se pudo consultar a Claude. El tiempo siguió sin sus decisiones.'; if (!e || !e.code) console.error(e); }
-  if (D) { const pr = (r.t || []).map(x => String(x[0]).replace(/^x/, '')); for (const d of [...D.P, ...D.F]) { if (Array.isArray(d.reg)) d.reg = d.reg.filter(q => q && !pr.includes(q.id)); if (pr.includes('mpc') || pr.includes('expe')) delete d.gasto; if (pr.includes('s_aum') || pr.includes('s_des')) delete d.planta; } /* lo que se está probando no lo deshace nadie */ const z = aplica(D, null); (r.ia = r.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2] }); graba(A); } IA.exp = 0; IA.est = ''; IA.ctl = null; return !!D;
+// ───────── en un experimento, cada uno decide cuando le pasa algo ─────────
+function atentos() { // sigue a cada persona y a cada lugar, y junta a los que tienen algo que pensar para preguntarles de una vez
+  const F = {}, E = new Map(), LG = () => [...M.FIRMS, ...M.BANKS, 'igl'].filter(alive), V = X.antes, d0 = A.day, foto = (k, x) => { F[k] = M.vistazo(A, V, x); }; let ult = -99;
+  for (const p of A.p) { foto('p' + p.id, p); F['p' + p.id].d0 = 1; } for (const f of LG()) { foto('l' + f, f); F['l' + f].d0 = 1; }
+  const anota = (k, n) => { if (!n.length) return; const e = E.get(k) || E.set(k, { t: A.day, l: [] }).get(k); for (const x of n) if (!e.l.some(y => y[1] === x[1])) e.l.push(x); };
+  return {
+    mira() { // una vez por semana, desde el primer mes; devuelve a quiénes preguntarles ahora, o nada
+      const t = A.day - d0; if (t < 28) return null; for (const p of A.p) if (M.opina(p)) { const k = 'p' + p.id; if (!F[k]) foto(k, p); else anota(p.h, M.lePaso(A, V, p, F[k])); } for (const f of LG()) if (F['l' + f]) anota(f, M.lePaso(A, V, f, F['l' + f])); else foto('l' + f, f);
+      for (const k of E.keys()) if (!A.a[k] || A.a[k].k === 'hogar' && !A.p.some(p => p.h === k && M.opina(p))) E.delete(k); if (!E.size) return null;
+      const n = A.p.filter(p => E.has(p.h) && M.opina(p)).length + LG().filter(f => E.has(f)).length, viejo = A.day - Math.min(...[...E.values()].map(e => e.t)); return t - ult >= 28 && (n >= 24 || viejo >= 35) ? new Map([...E].map(([k, e]) => [k, e.l])) : null;
+    },
+    listo(S) { for (const p of A.p) if (S.has(p.h)) foto('p' + p.id, p); for (const f of LG()) if (S.has(f)) foto('l' + f, f); for (const k of S.keys()) E.delete(k); ult = A.day - d0; }
+  };
+}
+const porque = k => { const l = IA.por && IA.por.get && IA.por.get(k); return l && l.length ? ` LO QUE PASÓ: ${l.map(x => x[1]).join('; ')}.` : ''; };
+async function decidenExp(S) { // el pueblo espera quieto mientras deciden los de S: a quién le pasó algo y qué
+  const r = BR.antes; if (!X.solo || X.solo0 !== r.d) { X.solo = copia(A); X.solo0 = r.d; } let D = null; IA.exp = 1; IA.por = S; IA.est = 'Lo piensan aquellos a quienes les pasó algo'; IA.err = ''; IA.ctl = new AbortController(); render();
+  try { D = await piensan(null, 'Lo piensan aquellos a quienes les pasó algo', S); } catch (e) { IA.err = FALLA[e && e.code] || 'No se pudo consultar a Claude. El tiempo siguió sin sus decisiones.'; if (!e || !e.code) console.error(e); }
+  if (D) { const pr = (r.t || []).map(x => String(x[0]).replace(/^x/, '')); for (const d of [...D.P, ...D.F]) { if (Array.isArray(d.reg)) d.reg = d.reg.filter(q => q && !pr.includes(q.id)); if (pr.includes('mpc') || pr.includes('expe')) delete d.gasto; if (pr.includes('s_aum') || pr.includes('s_des')) delete d.planta; } /* lo que se está probando no lo deshace nadie */ const z = aplica(D, null); (r.ia = r.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2], q: [...S].map(([k, v]) => [k, [...new Set(v.map(x => x[0]))]]) }); graba(A); } IA.exp = 0; IA.por = null; IA.est = ''; IA.ctl = null; return !!D;
 }
 const anular = id => { const l = (A.nor || []).find(l => l.id === id); if (l) { aviso(cambio('Derogada: ' + l.tit, 'cong', 'dno' + id, () => M.deroga(A, id))); render(); } };
 // ───────── una orden a uno solo ─────────
