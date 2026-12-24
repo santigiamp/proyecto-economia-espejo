@@ -16,6 +16,10 @@ Hoy falta: cada agente elige dentro de una lista de decisiones. En orden, lo que
 4. Que un agente pueda encadenar varias, y otros contestarle.
 5. Alguien que haga cumplir las leyes: denuncia, policía, juez.
 
+**Casos de prueba.** Sirven para saber si la base alcanza: si para uno de estos hay que escribir una rutina especial, falta una pieza general.
+- *Un robo.* Alguien toma un auto ajeno: qué hacen el dueño, quien lo vio, la familia y el Estado.
+- *Una sociedad con vínculos muy sueltos.* La cultura deja de dar por buena la fidelidad y muchos adultos cambian seguido de pareja. Las piezas son atraerse, vincularse, prometer, romper, enterarse, embarazos y contagios. Se mira qué pasa con las parejas, la crianza, los gastos, la salud y la confianza entre vecinos, contra la copia sin el cambio. Solo entre personajes adultos y sin escenas explícitas: se cuenta el vínculo y lo que deja. El resultado no se escribe de antemano.
+
 Lo más pesado es el punto 3, resolver cualquier combinación sin que se rompan las cuentas. Lo más caro son las consultas a la IA: por eso se le pregunta solo a quien le pasó algo.
 
 ## Qué queda fijo
