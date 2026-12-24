@@ -9,7 +9,7 @@ Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tre
 - El juego se llama «Economía Espejo» y el subtítulo va literal. El botón dice «Play» y «Pausar».
 
 ## Rumbo
-Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con lo que tiene y lo que sabe. Queda fijo lo material, lo que no se elige y las reglas de juego. La lista y el orden están en `RUMBO.md`: no sumar conductas fijas nuevas si puede decidirlas alguien.
+Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con lo que tiene y lo que sabe. Queda fijo lo material, lo que no se elige y las reglas de juego. La lista y el orden están en `RUMBO.md`: no sumar conductas fijas nuevas si puede decidirlas alguien. El juego se piensa para jugarse siempre con IA; las reglas sin conexión son el respaldo.
 
 ## Reglas del juego
 - **Neutral.** Sin bienestar, caritas ni juicios. No se mide pobreza ni se pone una línea. El Censo cuenta y registra, no clasifica.

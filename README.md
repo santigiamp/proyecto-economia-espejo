@@ -50,6 +50,8 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 ## Agentes de IA: que decida la gente
 
+> **Consume muchos tokens.** El juego está pensado para jugarse conectado a una IA, y cada decisión del pueblo son consultas. Conviene una API con buen margen o un plan generoso. Preguntarle a todo el pueblo una vez, de a una persona, son unas 180 consultas; en grupos, unas seis. Todavía no se midió cuánto gasta una partida completa con agentes reales.
+
 En un experimento de un año se puede pedir que decida cada persona. No hay fechas fijas: cada una decide cuando le pasa algo, como en la vida. Puede ser que la plata le rinda distinto que en el pueblo sin el cambio, que pierda o consiga un trabajo, que nazca un hijo o que su empresa venda menos. El tiempo se frena, se le pregunta solo a esa gente y sigue. Cada una ve cuánto entra en su casa, cuánto entraría sin el cambio y cuánto le sobra o le falta, y elige: gastar, guardar, comprar dólares, pagar la deuda, ayudar a alguien, buscar otro trabajo o seguir igual. No recibe los números del pueblo.
 
 También deciden las empresas y los bancos. El Estado hace solo lo que le pone quien juega, y nadie puede deshacer el cambio que se está probando. El resultado muestra tres pueblos: sin el cambio, con el cambio y las reglas solas, y con el cambio y las decisiones de la gente.

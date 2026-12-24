@@ -2,6 +2,11 @@
 
 Que lo que pasa en el pueblo salga de lo que decide cada uno desde su lugar: con la plata y las cosas que tiene, lo que sabe, lo que recuerda y a quién escucha. No de una fórmula que ya trae el resultado.
 
+## Se juega con IA
+El juego se piensa para jugarse siempre conectado a una IA. El mundo es acotado (un pueblo, con sus cosas, su plata y sus reglas), pero lo que se puede hacer adentro queda abierto: no se programa cada acción posible. Lo nuevo se diseña para que lo decida un agente, no para que lo resuelva una regla escrita.
+
+Hoy el juego también anda sin conexión, con las reglas de siempre. Eso queda como respaldo y para comparar, no como la forma de jugarlo.
+
 ## Conducta emergente: la dirección
 Que nadie tenga que programar de antemano lo que la gente hace. Si alguien cae en el delito, que no exista una rutina «robar un auto», sino que esa persona decida tomar algo que no es suyo y el pueblo cargue con lo que sigue.
 
