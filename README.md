@@ -86,6 +86,8 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
 - Las decisiones de la IA se probaron en un solo cambio y con una semilla: no se sabe cuánto varían si se repite.
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
+- La tabla de arriba se midió antes de que cada sueldo se arreglara entre jefe y empleado. En cuatro pueblos seguidos dos años, los precios y el sueldo medio quedaron a menos de 2% de los de antes, pero los experimentos no se volvieron a medir.
+- No hay sindicatos ni convenios colectivos: cada sueldo se arregla entre dos.
 
 ## Cómo está hecho
 

@@ -32,6 +32,7 @@ function actos(id) {
   if (t === 'persona') {
     const p = persona(id), h = p && p.h, H = p && A.a[h]; if (!p) return L; const ad = p.age >= 18, cura = p.job === 'igl' || p.fijo;
     if (p.job && !cura) add('Trabajo', 'despide', 'Que lo despidan', 'Pierde el empleo y sale a buscar otro.', 0, () => life('despide', id), { m: 1, no: 'No se lo puede despedir.' });
+    if (p.w && M.jefeDe(A, p)) { const j = M.jefeDe(A, p); add('Trabajo', 'aumento', 'Pedir un aumento', `Se lo pide a ${who(j)}, que puede decirle que no.`, [fNum('n', 'Cuánto pide, en %', 10, 1, 30)], v => { const r = M.pideAumento(A, p, v.n); z.no = r ? `${r.j.n} le dijo que no: ${r.q}.` : 'No tiene a quién pedírselo.'; return !!(r && r.x); }, { m: 1 }); const z = L.at(-1); }
     if (ad && !cura) add('Trabajo', 'trabajo', p.job ? 'Pasar a otro trabajo' : 'Darle un trabajo', 'Cobra lo que se paga en ese lugar.', [fSel('e', 'Dónde', oEmp(p.job))], v => M.assign(A, p, v.e), { m: 1, no: 'Ese lugar no lo puede tomar.' });
     if (ad && (p.t === 'activo' || p.t === 'inactivo') && !cura) add('Trabajo', 'jubila', 'Que se jubile', 'Deja su puesto y el empleador busca reemplazo.', 0, () => life('jubila', id), { m: 1 });
     if (p.job && !cura) add('Trabajo', 'accidente', 'Accidente de trabajo', 'Cobra una indemnización y no trabaja por un tiempo.', 0, () => life('accidente', id));
@@ -80,6 +81,7 @@ function actos(id) {
     }
     if (!a.shut && !pub) { add('Personal', 'contrata', 'Salir a contratar', 'Pide gente y ofrece un sueldo. Si no aparece nadie, sube la oferta.', [fNum('n', 'Puestos', 1, 1, 8)], v => { M.setRule(A, 'pla', Math.min(8, M.ru(A, 'pla', id) + v.n), id); return true; }, { m: 1 }); }
     if (!a.shut && n && t !== 'bc') { const g = M.jobs(A, id).filter(p => p.pos !== 'Intendente'); if (g.length) add('Personal', 'echa', 'Despedir a alguien', 'Sale a buscar otro trabajo.', [fSel('p', 'A quién', oGente(g))], v => life('despide', v.p), { m: 1 }); }
+    if (!a.shut && n) { const g = M.jobs(A, id).filter(p => p.w && M.leManda(A, id, p)), j = M.jefe(A, id), c = g.filter(p => p !== j); if (g.length) add('Personal', 'sueldo', 'Cambiarle el sueldo a alguien', 'Es entre esa persona y quien dirige: al resto no le cambia.', [fSel('p', 'A quién', g.map(p => ['p' + p.id, `${who(p)}, ${$$(p.w)}`])), fNum('n', 'Cuánto, en %', 10, -15, 30)], v => !!M.reSueldo(A, persona(v.p), v.n), { m: 1, no: 'Ya cobra el mínimo.' }); if (!pub && c.length) add('Personal', 'encarga', 'Poner a alguien a cargo', 'Pasa a dirigir: arregla los sueldos y decide sobre el resto.', [fSel('p', 'A quién', oGente(c))], v => M.encarga(A, id, persona(v.p)), { m: 1, no: 'Ya está a cargo.' }); }
     if ((t === 'empresa' || t === 'banco') && !a.shut) duenio(add, id);
     if (t === 'empresa') {
       add('Capital', 'ied', 'Inversión de afuera', 'Entran dólares y una parte de la empresa pasa a ser de afuera.', [fSel('k', 'Cómo entra', [['amplia', 'Pone plata para ampliarla'], ['compra', 'Les compra acciones a los dueños']]), fNum('x', 'Dólares', 20000, 1000, 1e8, 1000)], v => M.invest(A, id, v.k, v.x / M.USDK), { no: 'El monto es muy chico o la empresa ya es toda de afuera.' });

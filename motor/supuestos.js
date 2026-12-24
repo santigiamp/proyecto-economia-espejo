@@ -59,7 +59,7 @@ const LEVERS = [
   ['ext', 'hidro', 'Ritmo de extracción', 20, 200, 5, '%', 100, 'Cuánto se extrae; lo que no usa el pueblo se exporta.'],
   ['alq', 'inmo', 'Alquiler inicial', 30, 400, 5, '$', 150, 'Por casa y por mes, a precios iniciales.'],
   ['aju', 'inmo', 'Meses entre ajustes', 1, 12, 1, '', 6, 'Cada cuánto el alquiler se pone al día con la inflación.'],
-  ['par', 'hh', 'Paritaria: inflación que recuperan los sueldos', 0, 130, 5, '%', 85, 'Por encima de 100 los sueldos le ganan a la inflación pasada.', 'emp'],
+  ['par', 'hh', 'Sueldos: parte de la inflación que recuperan', 0, 130, 5, '%', 85, 'Es el punto de partida. Desde ahí, cada persona arregla lo suyo con quien la dirige. Por encima de 100, los sueldos le ganan a la inflación pasada.', 'emp'],
   ['mpc', 'hh', 'Propensión a consumir', 50, 110, 1, '%', 80, 'De cada $100 que entran, cuántos planea gastar.', 'hh'],
   ['expe', 'hh', 'Cómo ven el futuro', -100, 100, 5, '', 0, 'Negativo: tienen miedo, ahorran y evitan endeudarse. Positivo: confían, gastan y piden prestado.', 'hh'],
   ['fon', 'igl', 'Fondo común de la comunidad', 0, 100, 5, '% de la diferencia', 10, 'Los que ganan más que el promedio de la comunidad aportan esta parte de lo que los separa del promedio. Se reparte entre los que ganan menos. Con 100, todos quedan en el promedio.'],

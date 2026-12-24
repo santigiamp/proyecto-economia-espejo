@@ -70,3 +70,40 @@ function hire(W, e) { // la parroquia recibe al que manda el obispado
   if (e === 'igl') { const v = 'h19', own = !W.a[v].np; if (own) settle(W, v, 'Casa parroquial', 'Casa parroquial', null); if (own) W.a[v].alq = null; const p = person(W, v, ['José', 'Andrés', 'Pedro', 'Luis'][Math.floor(dice(W, 'cura') * 3.99)], '', 44, 'activo', 'Párroco'); p.job = 'igl'; p.b = 0; p.w = 0; p.edu = 60; news(W, 'igl', `Llegó ${p.n}, el nuevo párroco.`, 'bien'); return true; }
   return false;
 }
+
+// ───────── quién dirige y qué se arregla entre dos ─────────
+// No hay sindicato: cada persona arregla su sueldo con quien la dirige. La regla «par» es el punto de partida, y el arreglo la corre para arriba o para abajo.
+const MANDO = /Gerent|Encargad[oa]( del?|$)|^Direct|Administrador|President|Intendent/, parte = (W, p) => !!(W.own[p.job] && W.own[p.job][p.h] > .1);
+function jefe(W, e) { // quien dirige el día a día: a quien hayan puesto a cargo, quien preside si trabaja ahí, o el puesto de dirección
+  const a = W.a[e]; if (!a || a.shut) return null; const J = jobs(W, e); if (e === 'gob') return J.find(p => p.pos === 'Intendente') || null; if (e === 'igl') return J[0] || null;
+  const c = W.own[e] && a.dir && a.dir.length ? chair(W, e) : null; return J.find(p => p.id === a.enc) || (c && c.job === e ? c : null) || J.filter(p => MANDO.test(p.pos)).sort((x, y) => y.w - x.w)[0] || c || (J.length === 1 ? J[0] : null);
+}
+function jefeDe(W, p) { // a quién responde: nadie, si es de los dueños o si entre todos son dueños
+  const e = p.job; if (!e || e === 'igl' || W.pro.wk[e]) return null; if (e === 'gob') { const d = W.p.find(q => q.job === e && q !== p && place(q) === place(p) && /direct/i.test(q.pos)); if (d && !/direct/i.test(p.pos)) return d; } else if (parte(W, p)) return null;
+  const j = jefe(W, e); if (j && j !== p) return j; const c = W.own[e] && W.a[e].dir && W.a[e].dir.length ? chair(W, e) : null; return c && c !== p ? c : null;
+}
+const aCargoDe = (W, p) => W.p.filter(q => q !== p && q.job && jefeDe(W, q) === p);
+const recuerda = (W, p, x) => { p.dj = [{ d: W.day, x, l: '', f: 1 }, ...(p.dj || [])].slice(0, 5); };
+function trato(W, p) { // cada seis meses, o al entrar, se sientan los dos; hasta la próxima vale lo que arreglaron
+  const t = p.tr; if (t && t.e === p.job && (W.hist.length + p.id) % 6) return t.x; const j = jefeDe(W, p); if (!j) { delete p.tr; return 0; }
+  const a = W.a[p.job], c = caracter(W, p), d = caracter(W, j), z = W.tra && W.tra[craftOf(p.job, p)], q = [], si = (b, x, k) => { if (b) q.push([x, k]); };
+  si(c.includes('dice todo lo que piensa'), 7, 'pide'); si(c.includes('habla poco'), -7, 'calla'); si(d.includes('cuida cada peso'), -7, 'cuida'); si(d.includes('gasta sin pensarlo mucho'), 5, 'suelta'); si(d.includes('se ocupa de los demás'), 6, 'atiende'); si(d.includes('mira primero por su casa'), -6, 'mira');
+  si(a.k === 'empresa' && a.pol === 'caja', -7, 'caja'); si(a.k === 'empresa' && a.pol !== 'caja' && a.prof > 0, 5, 'gana'); si(z && z.p > .15, 6, 'falta'); si(z && z.p < -.15, -5, 'sobra');
+  const x = clamp(Math.round(sum(q.map(k => k[0])) + 8 * dice(W, 'trato' + p.id) - 4), -25, 25), s = q.filter(k => Math.sign(k[0]) === Math.sign(x)).sort((m, n) => Math.abs(n[0]) - Math.abs(m[0])).slice(0, 2).map(k => k[1]); p.tr = { d: W.day, e: p.job, j: j.id, x, q: s }; return x;
+}
+function reSueldo(W, p, x) { // un cambio de sueldo hablado entre dos; nunca por debajo del mínimo
+  const w = p.w; if (!w || p.job === 'igl') return 0; p.w = Math.max(w * (1 + clamp(x, -15, 30) / 100), W.r.min * W.gIdx); const y = (p.w / w - 1) * 100; if (Math.abs(y) < .1) { p.w = w; return 0; } const n = Math.max(1, Math.round(Math.abs(y)));
+  recuerda(W, p, `En el trabajo le ${y > 0 ? 'subieron' : 'bajaron'} el sueldo ${n}%`); news(W, p.job, `${W.a[p.job].n}: a ${p.n} ${p.ap} le ${y > 0 ? 'subieron' : 'bajaron'} el sueldo ${n}%.`, y > 0 ? 'bien' : 'mal'); return y;
+}
+function pideAumento(W, p, x) { // lo decide quien lo dirige, con lo que tiene la empresa y lo que cuesta reemplazarlo
+  const j = jefeDe(W, p); if (!j || !p.w) return null; const a = W.a[p.job], no = q => { recuerda(W, p, `Pidió un aumento y le dijeron que no: ${q}`); return { x: 0, j, q }; }; if (p.pd !== undefined && W.day - p.pd < 120) return { x: 0, j, q: 'ya lo había pedido hace poco' }; p.pd = W.day;
+  if (a.k === 'empresa' && (a.pol === 'caja' || a.prof <= 0)) return no('no está sobrando plata'); const z = W.tra && W.tra[craftOf(p.job, p)], d = caracter(W, j), s = .5 + (z ? z.p * .4 : 0) + (d.includes('cuida cada peso') ? -.2 : 0) + (d.includes('se ocupa de los demás') ? .15 : 0) + (d.includes('mira primero por su casa') ? -.1 : 0);
+  if (dice(W, 'aumento' + p.id) > s) return no(z && z.p < -.1 ? 'sobra gente que hace lo mismo' : 'por ahora queda así'); return { x: reSueldo(W, p, Math.min(clamp(x || 10, 1, 30), 4 + 12 * clamp(s, 0, 1))), j, q: '' };
+}
+function encarga(W, e, p) { const a = W.a[e]; if (!p || p.job !== e || e === 'gob' || e === 'igl' || jefe(W, e) === p) return false; a.enc = p.id; recuerda(W, p, `Quedó a cargo de ${a.n}`); news(W, e, `${p.n} ${p.ap} queda a cargo de ${a.n}.`, 'regla'); return true; }
+const leManda = (W, e, p) => !!p && p.job === e && e !== 'igl' && p.pos !== 'Intendente' && !(e !== 'gob' && parte(W, p) && !W.pro.wk[e]); // sobre quién puede decidir quien dirige
+function sobreGente(W, e, L) { // lo que quien dirige decide sobre personas de su lugar
+  const H = [], j = jefe(W, e), S = new Set(); for (const q of lis(L).slice(0, 4)) { const p = q && W.p.find(p => p.id === num(q.id)); if (!leManda(W, e, p) || p === j || S.has(p)) continue; S.add(p); const n = `${p.n} ${p.ap}`, w = p.w;
+    if (q.k === 'sueldo' && num(q.x) && reSueldo(W, p, num(q.x))) H.push([n, w, p.w, 'gsu']); else if (q.k === 'despide' && !p.fijo && !sinDespido(W, e) && jobs(W, e).length > 1) { fire(W, e, p); recuerda(W, p, `Se quedó sin su trabajo en ${W.a[e].n}`); H.push([n, 1, 0, 'gde']); } else if (q.k === 'encarga' && encarga(W, e, p)) H.push([n, 0, 1, 'gen']); }
+  return H;
+}

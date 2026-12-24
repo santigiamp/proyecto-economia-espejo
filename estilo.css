@@ -65,7 +65,7 @@ tr.tot td{font-weight:800;border-top:1.5px solid var(--ink)}tr.sub td{color:var(
 #nav{position:absolute;left:0;top:0;bottom:0;width:min(272px,86%);z-index:5;background:var(--bg);box-shadow:3px 0 18px rgb(10 30 28/.24);padding:14px 12px 20px;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column}#nav[hidden]{display:none}#nav h2{font:700 13px/1.3 'Nunito Sans',sans-serif;color:var(--mut);margin:12px 11px 2px}#nav button{min-height:32px;padding:3px 11px;flex:none}#nav [aria-pressed=true]{background:var(--soft);font-weight:800}#q{flex:none;min-height:40px}
 #masb{display:flex;align-items:center;gap:9px}#masb i{width:16px;height:10px;border:solid currentColor;border-width:2px 0;box-shadow:inset 0 2px 0 -1px transparent}.z{width:42px;padding:0!important;font-size:20px}
 #tray{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:var(--bg);border-radius:12px;padding:5px 6px 5px 14px;box-shadow:var(--card);max-width:100%}#tray button{min-height:34px;font-size:14px;padding:0 11px}#trt{margin-right:6px;font-size:15px}#trt small{color:var(--mut);font-size:14px}#tray #trx{width:34px}
-.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs button{flex:none;font-size:14px;padding:0 7px}.ancha .tabs{flex-wrap:wrap}
+.tabs{gap:0 2px}.tabs button{flex:none;font-size:14px;padding:0 7px;min-height:32px}
 .dv .ma.cor{border-radius:0;clip-path:polygon(0 0,100% 0,calc(100% - 6px) 50%,100% 100%,0 100%)}.dv .me.cor{border-radius:0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,6px 50%)}#ficha .seg+label,#ficha select+label{display:block;margin-top:8px}.dv~p,.g2+p{margin-top:8px}
 .kv li>span:first-child{flex:none;max-width:62%}
 

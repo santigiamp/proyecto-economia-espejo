@@ -15,6 +15,8 @@ Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tre
 - **Tiempo.** Un solo ritmo, lento, con día y noche. Para apurar, solo un mes o un año. La gente camina despacio.
 - **Gráficos hacia adelante.** Empiezan cuando se empieza a jugar o el día del cambio, con hoy en el medio. La secuencia completa se ve al terminar un experimento.
 - **Relaciones.** La ficha dice qué es cada uno para el otro (familia, amistad, trabajo). No explica a quién le pide ayuda: eso solo pasa.
+- **Jefes y empleados.** Quien dirige sale de `Motor.jefe` y a quién responde cada persona, de `Motor.jefeDe`. No hay sindicato: el sueldo se arregla entre dos (`trato`, cada seis meses, sobre la base de la regla `par`), y quien dirige puede cambiar un sueldo, despedir o poner a alguien a cargo (`sobreGente`). Quien es de la familia dueña no tiene jefe.
+- **Ficha.** «Hablarle» es para pedir con palabras y dice quién contesta. «Cómo decide» separa lo que decide el lugar de lo que le pone el Estado.
 - **Física.** Nadie atraviesa paredes ni muebles; los autos no se enciman.
 - **Sociedad hipotética.** El pueblo no está en ningún país. No nombrar países, provincias ni ciudades reales en textos, comentarios, README ni commits. Solo quedan los enlaces a las fuentes.
 - **Terreno llano.** Precios en pesos, con fuente o marcados como estimados.

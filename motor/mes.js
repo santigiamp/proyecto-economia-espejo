@@ -45,7 +45,7 @@ function cierraMes(W) {
   const w0 = W.wi || 1, emp = act.filter(p => p.job && p.w), w1 = sum(emp.map(p => p.w));
   for (const p of emp) { // cada uno negocia con la inflación que ve en su casa; el empleador cede más si no consigue gente
     const a = W.a[p.h], e = W.a[p.job], home = W.p.some(q => q.h === p.h && q.t === 'activo' && !q.job), pi1 = a.mem1 ? seen(a) / sum(GOODS.map((g, i) => need(a, i) * a.mem1[i])) - 1 : 0; // misma canasta, precios de hoy contra los del mes pasado
-    p.w = Math.max(p.w * (1 + pi1 * ru(W, 'par', p.job) / 100 * (pi1 > 0 ? 1 : .2) + pull(W, e, p) - (home ? .002 : 0)), R.min * W.gIdx);
+    p.w = Math.max(p.w * (1 + pi1 * Math.max(0, ru(W, 'par', p.job) + trato(W, p)) / 100 * (pi1 > 0 ? 1 : .2) + pull(W, e, p) - (home ? .002 : 0)), R.min * W.gIdx);
   }
   for (const h of HL) W.a[h].mem1 = W.a[h].mem.slice();
   W.wi = w0 * (w1 ? sum(emp.map(p => p.w)) / w1 : 1);
