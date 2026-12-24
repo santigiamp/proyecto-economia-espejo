@@ -17,7 +17,7 @@ const TIPOS = { // geometría, largo, ancho y alto, ejes, radio y trocha de las 
   camioneta: { g: 'camioneta', m: [5.24, 1.88, 1.76], e: [1.62, -1.55], r: .378, t: .815 }, furgon: { g: 'furgon', m: [5.45, 1.98, 2.30], e: [1.80, -1.65], r: .352, t: .860 },
   patrullero: { g: 'sedan', m: [4.46, 1.78, 1.46], e: [1.36, -1.30], r: .318, t: .775, b: [1.455, -.10], c: '#e2e4e4' }, ambulancia: { g: 'furgon', m: [5.45, 1.98, 2.30], e: [1.80, -1.65], r: .352, t: .860, b: [2.29, .55], c: '#eceae4' },
   colectivo: { g: 'colectivo', m: [11, 2.5, 3.2], e: [3.15, -2.55], r: .48, t: 1.06, w: 'ruedac', dob: 1 }, camion: { g: 'cabina', m: [8.2, 2.45, 3.4], e: [3.02, -2.2], r: .48, t: 1.0, w: 'ruedac', dob: 1 }, tractor: { g: 'tractor', m: [3.9, 2.4, 2.7], e: [1.35, -.72], r: .52, t: .86, w: 'ruedat' },
-  barco: { g: 'barco', m: [41, 8, 14] }, avion: { g: 'avion', m: [25.6, 25.2, 7.1] }, vaca: { m: [2.6, .7, 1.6] }
+  barco: { g: 'barco', m: [41, 8, 14] }, avion: { g: 'avion', m: [15.9, 15.6, 4.4], esc: .62 }, vaca: { m: [2.6, .7, 1.6] }
 };
 const elige = (t, s) => t === 'auto' || !TIPOS[t] ? ['sedan', 'compacto', 'suv', 'compacto', 'sedan'][Math.floor(azar(s + 31) * 5)] : t;
 
@@ -148,7 +148,7 @@ export function vehiculos(T, { max = 100, sombra = 90, ruta = new URL('./modelos
   const listo = new GLTFLoader().loadAsync(ruta).then(g => {
     const ge = {}; g.scene.traverse(o => { if (o.isMesh) ge[o.name] = o.geometry; }); const lee = (n, k) => { for (let i = k; i >= 0; i--) if (ge[n + '_' + i]) return ge[n + '_' + i]; }, clon = q => { const c = new T.BufferGeometry(); for (const a in q.attributes) c.setAttribute(a, q.attributes[a]); c.setIndex(q.index); return c; };
     P = {}; const liso = [0, 1].map(k => material(T, U, null, 0, k));
-    for (const t in TIPOS) { if (t === 'vaca') continue; const d = TIPOS[t], grande = t === 'barco' || t === 'avion', h = grande ? null : hoja(T, t), mats = [0, 1].map(k => material(T, U, h, LIB[t] || 0, k)); P[t] = [0, 1, 2].map(k => hace(clon(lee(d.g, k)), mats[k ? 1 : 0], grande ? 12 : max)); }
+    for (const t in TIPOS) { if (t === 'vaca') continue; const d = TIPOS[t], grande = t === 'barco' || t === 'avion', h = grande ? null : hoja(T, t), mats = [0, 1].map(k => material(T, U, h, LIB[t] || 0, k)); P[t] = [0, 1, 2].map(k => hace(d.esc ? clon(lee(d.g, k)).scale(d.esc, d.esc, d.esc) : clon(lee(d.g, k)), mats[k ? 1 : 0], grande ? 12 : max)); }
     for (const n of ['rueda', 'ruedac', 'ruedat', 'chasis', 'caja', 'tolva', 'cisterna', 'barral']) P[n] = [0, 1, 2].map(k => hace(clon(lee(n, k)), liso[k ? 1 : 0], n === 'ruedac' ? max * 6 : n.startsWith('rueda') ? max * 4 : max));
     H = g.scene.userData.vaca || g.parser.json.scenes[0].extras.vaca; const ex = { pinta: PINTA_V, clave: 'vaca' }, mm = [armaMaterial(T, tH, ex, 1), armaMaterial(T, tH, ex, 0)], ms = armaSombra(T, tH, ex); P.vaca = [0, 1, 2].map(k => { const m = pieza(T, ge['vaca_' + k], mm[k ? 1 : 0], ms, mV); grupo.add(m); return m; }); return api;
   });

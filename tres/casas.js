@@ -6,7 +6,7 @@ import { edificio } from './edificios.js';
 
 const NO = ['plaza', 'ext'], ZON = 62;
 export async function casas(ren, esc, D0, S) {
-  let D = D0; const mats = materiales(ren); for (const k in mats) if (mats[k] && mats[k].isMaterial && mats[k].alphaTest > 0) mats[k].alphaToCoverage = true; const mSom = new T.MeshBasicMaterial(), gr = new T.Group(), Z = new Map(), E = {}; esc.add(gr); const m4 = new T.Matrix4(), v3 = new T.Vector3(), n3 = new T.Vector3();
+  let D = D0; const mats = await materiales(ren); for (const k in mats) if (mats[k] && mats[k].isMaterial && mats[k].alphaTest > 0) mats[k].alphaToCoverage = true; const mSom = new T.MeshBasicMaterial(), gr = new T.Group(), Z = new Map(), E = {}; esc.add(gr); const m4 = new T.Matrix4(), v3 = new T.Vector3(), n3 = new T.Vector3();
   const matriz = (id, b) => { const r = D.RIG[id], [x, , z] = S.enR(id, b.x + b.w / 2, b.y + b.d / 2); return new T.Matrix4().set(r.c, 0, -r.s, x, 0, 1, 0, 0, r.s, 0, r.c, z, 0, 0, 0, 1); };
   const firma = (id, W) => { const a = W.a[id]; if (NO.includes(D.PLACES[id].t)) return null; if (D.away(id)) return null; const o = a && a.obr; return [a && a.lot === 1 && !o ? 'libre' : '', o ? Math.min(4, Math.floor(avance(o) * 5)) : '', a && a.dc > 20 ? 'sol' : ''].join(); }, avance = o => cl(1 - (o.left || 0) / 14, 0, 1);
   const corta = id => { const b = D.PLACES[id]; if (b.t !== 'casa' || b.k === 'villa') return b; const f = b.y + b.d, h = Math.min(...D.RY.filter(q => q > f).map(q => q - .52 - f), 9); return h < .22 ? { ...b, d: b.d - (.22 - h) } : b; }; // que el umbral y los canteros no pisen la calle
