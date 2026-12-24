@@ -23,7 +23,7 @@ Son tres cosas a la vez:
 - Campo, puerto, represa, planta de agua, aeropuerto, un country y una villa.
 - Precios en pesos, tomados de valores reales de diciembre de 2026 para que se puedan leer con naturalidad. Adentro del juego figura cuáles tienen fuente y cuáles son estimados.
 
-En computadora, el pueblo se ve en 3D: la cámara se maneja con W, A, S, D y el mouse, la rueda acerca y aleja, y al elegir a una persona la sigue desde atrás. Desde el menú se puede volver al mapa plano, que también queda si la computadora no puede con el 3D.
+En computadora, el pueblo se ve en 3D: la cámara se maneja con W, A, S, D y el mouse, la rueda acerca y aleja, y al elegir a una persona la sigue desde atrás. Las casas y los edificios también se recorren por dentro: se ve quién está, qué hace y qué queda en la despensa o en las góndolas, con la luz del día o las lámparas. Desde el menú se puede volver al mapa plano, que también queda si la computadora no puede con el 3D.
 
 Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su plata, baja la góndola y sube su despensa. Hay día y noche, y se puede entrar a las casas y a los edificios.
 
@@ -43,6 +43,8 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 4. **Compará varios mundos**, si querés: hasta cuatro, que salen del mismo día, cada uno con sus cambios, y otro sin tocar como referencia. Por ejemplo, distintos grados de Estado, de más grande a casi ninguno. Cada mundo se repite con cuatro suertes para separar el efecto de la casualidad.
 5. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
 6. **Guardá el informe**, si querés, como una página que se abre en cualquier navegador y se puede imprimir.
+
+![Una casa por dentro, de noche](capturas/casa.jpg)
 
 ![Informe de un experimento](capturas/informe.jpg)
 
@@ -110,7 +112,7 @@ HTML, CSS y JavaScript, sin compilación. Para el 3D usa la biblioteca Three.js,
 | Parte | Qué hace |
 |---|---|
 | `motor/` | La economía: personas, empresas, bancos, Estado, leyes y el paso del tiempo |
-| `tres/` | El pueblo en 3D: suelo, edificios, árboles, luz, gente y vehículos |
+| `tres/` | El pueblo en 3D: suelo, edificios, árboles, luz, gente, vehículos y los interiores |
 | `pueblo.js`, `interior.js`, `edificios.js`, `figuras.js` | El mapa, las casas y los edificios por dentro, y la gente |
 | `paneles.js`, `tableros.js`, `oficina.js`, `experimento.js`, `mundos.js` | Fichas, gráficos, libros contables, informes y varios mundos |
 | `ia.js` | Los agentes de IA |

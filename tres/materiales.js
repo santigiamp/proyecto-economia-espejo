@@ -173,6 +173,7 @@ pMu=instanceMatrix*pMu;nMu=mat3(instanceMatrix)*nMu;
 #endif
 vMundo=(modelMatrix*pMu).xyz;vNMundo=normalize(mat3(modelMatrix)*nMu);`;
 const tras = (s, nombre, mas) => s.replace(`#include <${nombre}>`, `#include <${nombre}>\n${mas}`);
+export { lamina, fbm, dado, sua };
 const gasta = (m, U, { macro = .16, base = .5, chorro = .25, musgo = 0, oxido = 0 } = {}) => {
   const f = v => v.toFixed(3);
   m.onBeforeCompile = s => {
