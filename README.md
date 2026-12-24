@@ -112,6 +112,7 @@ HTML, CSS y JavaScript, sin dependencias ni compilación. Es un modelo de agente
 | `paneles.js`, `tableros.js`, `oficina.js`, `experimento.js`, `mundos.js` | Fichas, gráficos, libros contables, informes y varios mundos |
 | `ia.js` | Los agentes de IA |
 | `CLAUDE.md` | Reglas del proyecto y cómo se edita |
+| `CIUDAD.md` | Cómo pasar de este pueblo a una ciudad de 50.000: inventario, necesidades sin cubrir, etapas y moldes para sumar agentes, conductas y reglas |
 | `RUMBO.md` | Hacia dónde va: qué queda fijo y qué conductas pasan a decidir los agentes |
 
 Programado con [Claude Code](https://claude.com/claude-code).
