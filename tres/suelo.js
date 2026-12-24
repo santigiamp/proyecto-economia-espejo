@@ -1,5 +1,5 @@
 /* Economía Espejo en 3D · El suelo: terreno con el cauce del río, calles, veredas, plaza, campos, puerto y represa.
-   Sale de los mismos datos que el mapa plano (`Pueblo.datos3()`): si allá se mueve una calle, acá también. */
+   Sale de los datos de `pueblo.js` (`Pueblo.datos3()`): si allá se mueve una calle, acá también. */
 import * as T from 'three';
 import { M6, Malla, manchas, azar, cl, lin, lienzo, relieve, suave, textura } from './util.js';
 
@@ -60,7 +60,7 @@ export function suelo(D, tex) {
   }
   function pinta(W) { // cambia con el mes, la sequía, los terrenos y el barrio nuevo
     const g = cerca.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cerca.width, cerca.height); g.setTransform(PX, 0, 0, PX, -ZONA[0] * PX, -ZONA[1] * PX); g.lineJoin = g.lineCap = 'round'; const r = azar(17);
-    const raya = (q, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }, pol = (q, c) => { g.fillStyle = c; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); }, RE = (id, x, y) => { const [a, b] = D.enc3(id, x, y); return D.plano((a - b) * 32, (a + b) * 16); }, rec = (id, x, y, w, d, c) => pol([RE(id, x, y), RE(id, x + w, y), RE(id, x + w, y + d), RE(id, x, y + d)], c);
+    const raya = (q, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }, pol = (q, c) => { g.fillStyle = c; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); }, RE = (id, x, y) => { return D.plano(...D.enc3(id, x, y)); }, rec = (id, x, y, w, d, c) => pol([RE(id, x, y), RE(id, x + w, y), RE(id, x + w, y + d), RE(id, x, y + d)], c);
     const S = '#b39b78', oc = '#8f775a'; mat.suelo.userData.u.vir.value = virgen ? 1 : 0; if (virgen) { const i = PLACES.igl; rec('igl', i.x - .26, i.y - .24, i.w + .52, i.d + .48, 'rgba(158,140,106,.75)'); raya(D.CAMI, .3, S); raya(D.CAMI, .1, 'rgba(120,98,70,.5)'); tCerca.needsUpdate = true; return; } // senderos
     for (const id in PLACES) { const b = PLACES[id]; if (D.campo(id) || D.away(id)) continue; const cs = b.t === 'casa', a = W.a[id];
       if (cs) { const obra = a && a.obr; if (obra || (a && a.lot === 1)) rec(id, b.x - .22, b.y - .2, b.w + .44, b.d + .5, obra ? '#a08562' : 'rgba(150,128,92,.55)'); else if (b.k === 'villa') rec(id, b.x - .3, b.y - .28, b.w + .6, b.d + .6, 'rgba(158,132,98,.85)'); else if (b.k === 'bajo') rec(id, b.x - .2, b.y + b.d - .05, b.w + .4, .3, 'rgba(150,130,95,.5)'); }

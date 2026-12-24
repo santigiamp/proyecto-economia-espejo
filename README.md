@@ -23,7 +23,7 @@ Son tres cosas a la vez:
 - Campo, puerto, represa, planta de agua, aeropuerto, un country y una villa.
 - Precios en pesos, tomados de valores reales de diciembre de 2026 para que se puedan leer con naturalidad. Adentro del juego figura cuáles tienen fuente y cuáles son estimados.
 
-En computadora, el pueblo se ve en 3D: la cámara se maneja con W, A, S, D y el mouse, la rueda acerca y aleja, y al elegir a una persona la sigue desde atrás. Las casas y los edificios también se recorren por dentro: se ve quién está, qué hace y qué queda en la despensa o en las góndolas, con la luz del día o las lámparas. Desde el menú se puede volver al mapa plano, que también queda si la computadora no puede con el 3D.
+El pueblo se ve en 3D: la cámara se maneja con W, A, S, D y el mouse, la rueda acerca y aleja, y al elegir a una persona la sigue desde atrás. Las casas y los edificios también se recorren por dentro: se ve quién está, qué hace y qué queda en la despensa o en las góndolas, con la luz del día o las lámparas. Hace falta un navegador con WebGL 2 y conexión a internet.
 
 Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su plata, baja la góndola y sube su despensa. Hay día y noche, y se puede entrar a las casas y a los edificios.
 

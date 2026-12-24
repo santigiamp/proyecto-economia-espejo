@@ -2,7 +2,7 @@
 
 Subtítulo: «El juego de la micro y la macro». En inglés, The Mirror Economy Game.
 
-Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tres cosas a la vez: un juego, una emulación lo más fiel posible con gente libre de decidir, y una propuesta a futuro para probar decisiones antes de tomarlas. Hoy no predice.
+Juego gráfico en 3D que modela la economía de un pueblo. Es tres cosas a la vez: un juego, una emulación lo más fiel posible con gente libre de decidir, y una propuesta a futuro para probar decisiones antes de tomarlas. Hoy no predice.
 
 ## Cómo hablar y escribir
 - Con el usuario, siempre en español rioplatense, también en los avances. En el juego, español claro, sin jerga.
@@ -45,14 +45,14 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
 
 ## Cómo está hecho
-Página estática, sin compilación. La única dependencia es Three.js, que se baja de internet para el 3D. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`.
+Página estática, sin compilación. La única dependencia es Three.js, que se baja de internet. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`.
 
 | Archivo | Qué hace |
 |---|---|
 | `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `criterio.js` (criterio propio de gasto y de tomar gente), `ficha.js` (genera cada persona, su ficha, su ánimo pasajero y la cultura), `ordenes.js` (lo que pide quien juega), `fiestas.js` (calendario), `barrio.js` (terrenos, calle y casas para los hijos), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
-| `pueblo.js` | El mapa: edificios, calles, gente, autos. Expone `Pueblo` |
-| `figuras.js` | Cómo se dibuja una persona |
-| `interior.js` | Casas por dentro, caminos y dibujo. Expone `Interior` |
+| `pueblo.js` | El mapa sin dibujo: dónde está cada lugar, las calles, quién va adónde y por dónde. Expone `Pueblo` |
+| `figuras.js` | Qué aspecto tiene cada persona (`aspecto`) |
+| `interior.js` | Casas y edificios por dentro: la planta, por dónde camina cada uno y qué hace. Expone `Interior` |
 | `edificios.js` | Planta y muebles de cada edificio. Expone `Edificios` |
 | `textos.js`, `acciones.js` | Textos, experimentos y qué puede hacer cada uno |
 | `tableros.js`, `envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
@@ -64,10 +64,10 @@ Página estática, sin compilación. La única dependencia es Three.js, que se b
 | `app.js` | Reloj, menú, fichas y guardado |
 | `tres/` | El pueblo en 3D (ver abajo) |
 
-**El 3D.** `tres/` son módulos con `import` y usan Three.js desde internet (la dirección está en `index.html`). No deciden nada: en cada cuadro leen `Pueblo.datos3()` y `Pueblo.vivos3()` y dibujan. `mundo.js` abre todo y maneja la cámara; `suelo`, `verde`, `cielo`, `luces`, `adornos` y `efectos` hacen el lugar y la luz; `materiales` y `edificios` arman los edificios y `casas` los ubica; `andantes` pasa quién va adónde a `gente` y `vehiculos`; `lazos` dibuja arcos y montos. `telas.js` y `telar` preparan las texturas aparte, para que la página abra directo en 3D detrás de la pantalla de carga (`#carga`). `adentro` es el interior de casas y edificios: lee `Interior.vivos3()` (la planta, quién está, qué hace, qué luces hay), con los modelos de `muebles` y los materiales y la luz por ambiente de `pisos`. `Interior` sigue decidiendo quién va adónde; con `Interior.tres` en verdadero no dibuja en el plano. Un mueble sin modelo propio se arma solo con las cajas del plano (`respaldo`). Los modelos de gente y vehículos se rehacen con Blender desde `tres/modelos/`. Al cargar la ropa, `despega` (en `gente.js`) separa las mangas de la cadera, que en el modelo quedaron soldadas. `rostros.js` le da a cada persona su cara: mezcla unos 180 rasgos de `modelos/caras.bin` según su semilla, edad, sexo, tono y padres, y los deja en una textura que lee `gente.js`. Cabezas, peinados y pieles salen de MakeHuman (licencia CC0) con `modelos/cabezas.py`, que necesita esos archivos bajados aparte (variables `MH` y `MHP`). El aspecto del personaje del autor está en `FIJO`, en `figuras.js`; ninguna foto va al repo.
+**El 3D.** `tres/` son módulos con `import` y usan Three.js desde internet (la dirección está en `index.html`). No deciden nada: en cada cuadro leen `Pueblo.datos3()` y `Pueblo.vivos3()` y dibujan. `mundo.js` abre todo y maneja la cámara; `suelo`, `verde`, `cielo`, `luces`, `adornos` y `efectos` hacen el lugar y la luz; `materiales` y `edificios` arman los edificios y `casas` los ubica; `andantes` pasa quién va adónde a `gente` y `vehiculos`; `lazos` dibuja arcos y montos. `telas.js` y `telar` preparan las texturas aparte, para que la página abra directo en 3D detrás de la pantalla de carga (`#carga`). `adentro` es el interior de casas y edificios: lee `Interior.vivos3()` (la planta, quién está, qué hace, qué luces hay), con los modelos de `muebles` y los materiales y la luz por ambiente de `pisos`. `Interior` decide quién va adónde. Un mueble sin modelo propio se arma con cajas (`muebles` en `edificios.js`, `respaldo` en `tres/muebles.js`). Los modelos de gente y vehículos se rehacen con Blender desde `tres/modelos/`. Al cargar la ropa, `despega` (en `gente.js`) separa las mangas de la cadera, que en el modelo quedaron soldadas. `rostros.js` le da a cada persona su cara: mezcla unos 180 rasgos de `modelos/caras.bin` según su semilla, edad, sexo, tono y padres, y los deja en una textura que lee `gente.js`. Cabezas, peinados y pieles salen de MakeHuman (licencia CC0) con `modelos/cabezas.py`, que necesita esos archivos bajados aparte (variables `MH` y `MHP`). El aspecto del personaje del autor está en `FIJO`, en `figuras.js`; ninguna foto va al repo.
 - 1 casilla del mapa = 6 metros. x va al este, z al sur, y hacia arriba.
-- En 3D la gente camina más lento y la hora dura más (`HORA` en `app.js`, `PASO` y `segHora` en `pueblo.js`). Si se toca uno, se tocan los tres y se prueba que los fieles lleguen a misa a las 11.
-- Si la computadora no puede con el 3D, queda el mapa plano. Lo nuevo que se agregue al mapa va en los dos.
+- El paso de la gente y lo que dura una hora van juntos (`HORA` en `app.js`, `PASO` y `segHora` en `pueblo.js`). Si se toca uno, se tocan los tres y se prueba que los fieles lleguen a misa a las 11.
+- El 3D es la única vista. Si no se puede abrir, la pantalla de carga dice por qué (`tresD` en `app.js`).
 
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.

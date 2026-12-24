@@ -24,7 +24,6 @@
 </header>
 <main id="mapa">
   <div id="carga" role="status"><b>Economía Espejo</b><span id="cargat">Armando el pueblo</span><i><u></u></i></div>
-  <canvas id="cv" tabindex="0" role="application" aria-label="Mapa del pueblo. Movelo con las flechas, acercá con más y menos, y con cero ves todo. Para elegir algo con el teclado usá el buscador."></canvas>
   <canvas id="c3" tabindex="0" role="application" hidden aria-label="El pueblo en tres dimensiones. W, A, S y D para moverte, arrastrá para girar, la rueda acerca. Con cero ves todo. Para elegir algo con el teclado usá el buscador."></canvas><canvas id="s3" hidden aria-hidden="true"></canvas>
   <div id="red" hidden><svg id="grafo" role="img" aria-label="Grafo de relaciones entre las personas del pueblo. La misma información está en la lista del panel."></svg></div>
   <nav id="nav" aria-label="Menú" hidden>
@@ -32,7 +31,7 @@
     <h2>Mirar</h2><button data-p="gente">Personas y casas</button><button data-p="red">Grafo de vínculos</button><button data-p="dos">Dos mundos</button><button data-p="evol">Evolución</button><button data-p="balanza">Balanza comercial</button><button data-p="front">Plata que entra y sale</button><button data-p="fies">Fiestas y feriados</button><button data-p="censo">Censo</button><button data-p="noti">Noticias</button>
     <h2>Probar</h2><button data-p="exps">Hacer un experimento</button><button data-p="leyes">Leyes</button><button data-p="cultura">Cultura</button><button data-p="prop">Propiedad</button><button data-p="reglas">Todas las reglas</button><button data-do="nuevo">Empezar de nuevo</button>
     <h2>Economía</h2><button data-p="bolsa">Bolsa de Comercio</button><button data-p="conta">Contabilidad de las empresas</button><button data-p="gond">Góndola</button><button data-p="aju">Precio o cantidad</button><button data-p="oficios">Oficios y sueldos</button><button data-p="cap">Capitales, deuda y tierras</button><button data-p="cie">Ciencia y técnica</button><button data-p="comunidad">Comunidad y solidaridad</button>
-    <h2>Mapa</h2><button data-ir="plaza">Todo el pueblo</button><button id="zt">Ver el mapa entero</button><button id="v3d" hidden>Cambiar a mapa plano</button><button id="full" hidden>Pantalla completa</button><button data-p="sup">Supuestos y fuentes</button>
+    <h2>Mapa</h2><button data-ir="plaza">Todo el pueblo</button><button id="zt">Ver el mapa entero</button><button id="full" hidden>Pantalla completa</button><button data-p="sup">Supuestos y fuentes</button>
   </nav>
   <div id="alerta" hidden></div>
   <div id="abajo">
@@ -42,7 +41,6 @@
   </div>
   <div id="avance" role="status" hidden></div>
   <div id="aviso" role="status" aria-live="polite" hidden></div>
-  <canvas id="casa" hidden role="img" aria-label="La casa por dentro"></canvas>
   <div id="puerta" hidden><b></b><span></span><button data-sale>Volver al mapa</button></div>
   <div id="tip" hidden></div><div id="menu" role="menu" hidden></div>
   <aside id="ficha" tabindex="-1" aria-label="Tablero" hidden></aside>
