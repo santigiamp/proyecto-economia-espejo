@@ -54,9 +54,13 @@ function life(W, type, who, x) {
   else if (type === 'vicio' || type === 'futuro') { const id = type === 'vicio' ? 'vic' : 'expe'; if (!who) setRule(W, id, x); else setRule(W, id, x, /^p\d/.test(who) ? hh[0] : who); news(W, hh[0], type === 'vicio' ? `${name}: ${x}% del ingreso se va en vicios.` : `${name}: ${x < 0 ? 'crece el miedo al futuro' : x > 0 ? 'crece la confianza en el futuro' : 'expectativas normales'}.`, x > 0 && type === 'futuro' ? 'bien' : 'mal'); }
   return true;
 }
-const NAMES = ['Emma', 'Mateo', 'Isabella', 'Benicio', 'Catalina', 'Felipe', 'Alma', 'Bautista', 'Lola', 'Ciro', 'Juana', 'Simón', 'Clara', 'Valentino', 'Malena', 'Lorenzo'];
-function person(W, h, n, ap, age, t, pos) { const p = { id: W.nid++, h, n, ap, age, t, job: null, w: 0, b: 1, k: 1, edu: t === 'menor' ? Math.max(0, age - 5) * 4 : 35, pos, since: W.day, mm: 0 }; W.p.push(p); size(W, h); return p; }
-function birth(W, h, par) { const c = par && par.job ? par : null; if (c) c.leave = 90; const n = NAMES[Math.floor(dice(W, 'nombre' + h) * NAMES.length * .999)]; W.born++; return person(W, h, n, par ? par.ap : '', 0, 'menor', 'Bebé'); }
+const usados = W => new Set([...W.p, ...W.dead].map(p => p.n + ' ' + p.ap)); // para que nadie se llame igual que otro
+function person(W, h, n, ap, age, t, pos, x = {}) { // x: { mu, ge, edu, pa: [de quiénes es hijo], f: su ficha si ya viene hecha }
+  const p = { id: W.nid++, h, n, ap, age, t, job: null, w: 0, b: 1, k: 1, edu: x.edu !== undefined ? x.edu : t === 'menor' ? Math.max(0, age - 5) * 4 : 35, pos, since: W.day, mm: 0 }; if (x.mu !== undefined) p.mu = x.mu; if (x.ge) p.ge = x.ge; W.p.push(p); Ficha.nueva(W, p, x.pa, x.f); size(W, h); return p;
+}
+function birth(W, h, par) { // sale a sus padres en la cara y en parte del carácter; el resto es suyo
+  const c = par && par.job ? par : null; if (c) c.leave = 90; const s = (W.seed || 1) ^ (W.az || 0), k = 'nace' + W.nid, mu = Ficha.az(s, k) < .5, ap = par ? par.ap : '', ya = usados(W), n = Ficha.nombre(s, k, 0, mu, n => ya.has(n + ' ' + ap) || W.p.some(q => q.h === h && q.n === n)); W.born++; return person(W, h, n, ap, 0, 'menor', 'Bebé', { mu: mu ? 1 : 0, pa: par ? [par.id, ...(par.par !== undefined ? [par.par] : [])] : [] });
+}
 function retire(W, p) { const e = p.job; if (e) p.ex = p.pos; p.t = 'jubilado'; quit(W, p, 'Jubilado/a'); news(W, p.h, `${p.n} ${p.ap} se jubiló${e ? ' y deja su puesto en ' + W.a[e].n : ''}.`, 'bien'); }
 function birthdays(W) {
   for (const p of W.p.slice()) {
@@ -75,7 +79,7 @@ const mortal = (W, p) => { // probabilidad mensual de morir: crece con la edad y
 };
 function die(W, p, why) {
   if (p.fijo) return;
-  const h = p.h, a = W.a[h]; W.dead.unshift({ n: p.n, ap: p.ap, age: p.age, d: W.day, why }); W.dead.length = Math.min(W.dead.length, 80); W.p = W.p.filter(q => q !== p);
+  Ficha.pierde(W, p); const h = p.h, a = W.a[h]; W.dead.unshift({ n: p.n, ap: p.ap, age: p.age, d: W.day, why }); W.dead.length = Math.min(W.dead.length, 80); W.p = W.p.filter(q => q !== p);
   if (p.job) quit(W, p, ''); const w = W.p.find(q => q.id === p.par); if (w) { delete w.par; if (w.job) w.leave = Math.max(w.leave || 0, 10); }
   news(W, h, `Murió ${p.n} ${p.ap}, a los ${p.age} años${why ? ', ' + why : ''}.`, 'mal'); size(W, h);
   const x = pay(W, h, 'igl', Math.min(260 * W.gIdx, a.dep * .25), 'Sepelio', p.n); W.cons += x;
@@ -104,9 +108,9 @@ function arrive(W, v, ready) {
     for (const h of [from, g]) if (h) { size(W, h); pay(W, h, v, Math.min(W.a[h].dep * .15, 700 * W.gIdx), 'Ayuda para mudarse'); }
     size(W, v); W.a[v].y = sum(W.p.filter(x => x.h === v).map(x => x.w * .9)); news(W, v, `${p.n}${q ? ' y ' + q.n + ' se fueron' : ' se fue'} a vivir ${q ? 'juntos' : 'por su cuenta'}.`, 'bien');
   } else if (ready.force || dice(W, 'llegan') < W.r.lle / 12 / .4 * (W.p.filter(p => p.t === 'activo' && !p.job).length > 5 ? .3 : 1)) {
-    const S = ['Aguirre', 'Bustos', 'Correa', 'Duarte', 'Franco', 'Leiva', 'Maidana', 'Ortiz', 'Peralta', 'Roldán', 'Suárez', 'Villalba'], ap = S[Math.floor(dice(W, 'apellido') * S.length * .999)], N1 = ['Analía', 'Darío', 'Paola', 'Hugo', 'Belén', 'Iván'], a0 = 24 + Math.floor(dice(W, 'edad') * 12), i = Math.floor(dice(W, 'quien') * 2.99) * 2;
-    settle(W, v, 'Familia ' + ap, ap, null); const p = person(W, v, N1[i], ap, a0, 'activo', 'Busca trabajo'), q = person(W, v, N1[i + 1], ap, a0 + 2, 'activo', 'Busca trabajo'); p.par = q.id; q.par = p.id; if (dice(W, 'conhijo') > .4) person(W, v, NAMES[Math.floor(dice(W, 'n2') * 15.9)], ap, 1 + Math.floor(dice(W, 'n3') * 9), 'menor', 'Estudiante');
-    W.a[v].y = 300 * W.gIdx; pay(W, 'ext', v, 500 * W.gIdx, 'Ahorros que traen'); news(W, v, `Llegó la familia ${ap} en busca de trabajo.`, 'bien');
+    const F = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'llega' + W.nid, { ya: usados(W), max: 16, busca: 1, nv: dice(W, 'nivel') < .7 ? 1 : dice(W, 'nivel2') < .5 ? 0 : 2, tipo: dice(W, 'tipo') < .56 ? 'hijos' : dice(W, 'tipo2') < .6 ? 'pareja' : dice(W, 'tipo3') < .5 ? 'solo' : 'uno' }), ap = F.ap, l = [];
+    settle(W, v, F.l.length > 1 ? 'Familia ' + ap : `Casa de ${F.l[0].n} ${ap}`, ap, null); for (const q of F.l) l.push(person(W, v, q.n, ap, q.edad, q.edad < 18 ? 'menor' : 'activo', q.edad < 4 ? 'Bebé' : q.edad < 18 ? 'Estudiante' : 'Busca trabajo', { mu: q.mu, ge: q.ge, edu: q.edu, pa: q.pa.map(i => l[i].id), f: q.f })); if (F.l[1] && F.l[1].rol === 'b') { l[0].par = l[1].id; l[1].par = l[0].id; }
+    W.a[v].y = 300 * W.gIdx; pay(W, 'ext', v, 500 * W.gIdx, 'Ahorros que traen'); news(W, v, F.l.length > 1 ? `Llegó la familia ${ap} en busca de trabajo.` : `Llegó ${l[0].n} ${ap} en busca de trabajo.`, 'bien');
   }
 }
 function leave(W, p) { // se va del pueblo: solo, o toda la casa si no queda otro adulto

@@ -32,7 +32,7 @@ function step(W) {
   if (due(18) && R.sac && (C.m === 5 || C.m === 11)) for (const p of W.p.slice()) if (p.job) { const x = p.w / 2, d1 = p.n; if (p.job === 'gob') { gpay(W, p.h, x, 'Aguinaldo', d1); W.gw += x; } else if (priv(W.a[p.job])) pay(W, p.job, p.h, fund(W, p.job, x), 'Aguinaldo', d1); else pay(W, p.job, p.h, x, 'Aguinaldo', d1); }
   if (due(19)) for (const h of HL) { hoard(W, h); const a = W.a[h], c = a.cash || 0, k = R.tru || R.cor || W.a[a.bank].seco ? 0 : Math.max(ru(W, 'col', h) / 100, .5 * W.fear, a.ran && W.day - a.ran < 75 ? .7 : 0), w = k * Math.max(0, a.dep + c - .8 * (a.fijo || 400)), x = (w - c) * (w > c ? .5 : 1); if (Math.abs(x) > 5) stash(W, h, x); }
   if (due(20)) { const x = pay(W, 'ext', 'bar', 420 * R.tur / 100 * (C.m < 2 || C.m === 6 ? 2 : .7) * visitas(W) * W.tc / TC0 * Math.pow(W.tc / TC0 / W.px.bar, .8), 'Turistas'); W.exp += x; W.a.bar.iva += x * R.iva / (100 + R.iva); }
-  if (due(3)) for (const h of HL) { const a = W.a[h], v = ru(W, 'vic', h); if (v) { abroad(W, h, Math.min(a.y * v / 100, a.dep * .8), 'Apuestas y vicios'); } }
+  if (due(3)) for (const h of HL) { const a = W.a[h], v = ru(W, 'vic', h); if (v) { abroad(W, h, Math.min(a.y * v / 100, a.dep * .8), 'Apuestas y vicios'); } for (const [x, f, k] of Ficha.tapa(W, h)) { const y = Math.min(x, a.dep * .5); if (f === 'ext') abroad(W, h, y, k); else sell(W, h, f, y, k); } }
   if (due(14)) for (const h of HL) { const c = care(W, h); if (c) sell(W, h, 'farm', fund(W, h, c), 'Remedios y cuidados'); }
   if (C.wd === 3) clinicWeek(W); if (C.wd === 4) session(W);
   if (due(10)) { bonds(W); seAcercan(W); for (const h of HL) W.a[h].nt = ties(W, h).length; helping(W, HL.filter(h => W.a[h].np)); }
@@ -40,7 +40,7 @@ function step(W) {
   for (const b of BANKS) { const z = W.a[b]; z.dr = z.dr ? z.dr + (z.deps - z.dr) * .002 : z.deps; }
   crowds(W); corral(W); W.fear *= FIJO.mie; if (C.wd === 6) { if (R.clu) club(W, HL); else if (W.club.n) { W.club = { n: 0, vol: 0, l: [] }; for (const h of HL) W.a[h].club = 0; } }
   if (due(25) && W.qb > 1) { const g = W.cons + W.gw; W.qv += (clamp(1.02 - .55 * W.qb / Math.max(1, g), .35, 1) - W.qv) * .5; if (!R.bon) for (const id in W.a) { const a = W.a[id]; if (a.qb > .01) { const x = a.qb < 5 ? a.qb : a.qb * .15; gpay(W, id, x, 'Rescate de bonos'); a.qb -= x; a.cum -= x; W.qb -= x; W.a.gob.cum += x; } } }
-  if (due(5)) for (const h of HL) { const a = W.a[h], x = pay(W, h, 'igl', Math.min(dona(W, h) * ru(W, 'sol', h) / 100 * a.y * (W.a.igl.dep > 4 * austero(W) ? .15 : 1) * (a.cov < .9 ? .3 : 1), Math.max(0, a.dep - .1 * (a.fijo || 400)) * .3), 'Donativo a la iglesia'); W.cons += x; }
+  if (due(5)) for (const h of HL) { const a = W.a[h], x = pay(W, h, 'igl', Math.min(dona(W, h) * Ficha.mano(W, h) * ru(W, 'sol', h) / 100 * a.y * (W.a.igl.dep > 4 * austero(W) ? .15 : 1) * (a.cov < .9 ? .3 : 1), Math.max(0, a.dep - .1 * (a.fijo || 400)) * .3), 'Donativo a la iglesia'); W.cons += x; }
   if (due(6)) commonFund(W, HL.filter(h => W.a[h].np));
   if (C.wd === 5) sustento(W);
   if (C.wd === 6) parish(W, HL);

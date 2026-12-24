@@ -32,8 +32,8 @@ function crafts(W) { // foto del mes por oficio: n trabajan, u buscan, v vacante
   for (const e of [...FIRMS, ...BANKS, 'bc', 'gob']) if (W.a[e].op && !W.a[e].shut) g(craftOf(e)).v += W.a[e].op; for (const k in o) { const z = o[k]; z.w = z.n ? z.w / z.n : 0; z.p = clamp((z.v - Math.max(0, z.u - .5)) / Math.max(2, z.n), -1, 1); } return W.tra = o;
 }
 function workers(W, t, n) { // llega gente de un oficio y para en casas del pueblo hasta conseguir trabajo
-  const es = [...FIRMS, ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut && (e === 'gob' ? PUB.some(x => x[1] === t) : HIRE[e][1] === t)); if (!es.length) return false; const NM = ['Rubén', 'Elsa', 'Matías', 'Carina', 'Osvaldo', 'Noelia', 'Jonatan', 'Mirta', 'Cristian', 'Vanesa'], AP = ['Luque', 'Paz', 'Ríos', 'Sosa', 'Vega', 'Ponce', 'Molina', 'Ferreyra'];
-  for (let i = 0; i < n; i++) { const h = live(W).filter(h => h !== 'h19' && h !== FIJA).sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0]; if (!h) return false; const p = person(W, h, NM[(i + W.nid) % 10], AP[(i * 3 + W.nid) % 8], 21 + Math.floor(dice(W, 'ed' + i) * 24), 'activo', 'Busca trabajo'); p.of = t; p.hu = 1; p.rw = HIRE[es[0]][0] * .97 * own(W, es[0]); }
+  const es = [...FIRMS, ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut && (e === 'gob' ? PUB.some(x => x[1] === t) : HIRE[e][1] === t)); if (!es.length) return false;
+  for (let i = 0; i < n; i++) { const h = live(W).filter(h => h !== 'h19' && h !== FIJA).sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0]; if (!h) return false; const e0 = 21 + Math.floor(dice(W, 'ed' + i) * 24), q = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0], p = person(W, h, q.n, q.ap, e0, 'activo', 'Busca trabajo', { mu: q.mu, ge: q.ge }); p.of = t; p.hu = 1; p.rw = HIRE[es[0]][0] * .97 * own(W, es[0]); }
   news(W, es[0], `Llegaron ${n} personas que buscan trabajo de ${t.toLowerCase()}. Paran en casas del pueblo.`, 'regla'); crafts(W); return true;
 }
 function wanted(W, t, n) { // los lugares que emplean ese oficio salen a buscar gente a la vez
@@ -52,7 +52,7 @@ function market(W) {
   for (const e of E.sort((a, b) => W.a[b].of - W.a[a].of || 0)) {
     const a = W.a[e]; if (!a.op) continue; if (!a.opd++) continue; // el primer mes solo se corre la voz
     for (let k = a.op; k > 0; k--) {
-      const l = W.p.filter(p => p.t === 'activo' && !p.sick && !p.leave && p.job !== e && p.job !== 'igl' && p.pos !== 'Intendente' && !(p.fijo && p.job) && (busca(p, e) || dice(W, 'ent' + e + p.id) < Math.max(R.s_ent, contact(W, e, p) ? R.s_con : 0) / 100 * (p.job ? .33 : 1) * (p.of === craftOf(e) ? 1 : 1 - R.s_ofi / 100))).map(p => [p, Math.max(HIRE[e][0] * (.78 + .5 * p.edu / 100) * a.of, R.min * W.gIdx)]).filter(([p, w]) => p.job ? (busca(p, e) ? w > p.w * .85 : w > p.w * (1 + R.s_mov / 100) && W.day - p.since > 180) && !(W.own[p.job] && W.own[p.job][p.h] > .1 && !W.pro.wk[p.job]) : w >= p.rw);
+      const l = W.p.filter(p => p.t === 'activo' && !p.sick && !p.leave && p.job !== e && p.job !== 'igl' && p.pos !== 'Intendente' && !(p.fijo && p.job) && (busca(p, e) || dice(W, 'ent' + e + p.id) < Math.max(R.s_ent, contact(W, e, p) ? R.s_con : 0) / 100 * (p.job ? .33 : Ficha.ganas(p)) * (p.of === craftOf(e) ? 1 : 1 - R.s_ofi / 100))).map(p => [p, Math.max(HIRE[e][0] * (.78 + .5 * p.edu / 100) * a.of, R.min * W.gIdx)]).filter(([p, w]) => p.job ? (busca(p, e) ? w > p.w * .85 : w > p.w * (1 + R.s_mov / 100) && W.day - p.since > 180) && !(W.own[p.job] && W.own[p.job][p.h] > .1 && !W.pro.wk[p.job]) : w >= p.rw);
       a.apl = l.length; if (!l.length) { a.of *= 1 + (priv(a) && a.prof < 0 && a.dep < a.costM * .5 ? 0 : R.s_sal / 100); a.of = Math.min(a.of, own(W, e) * 1.6); break; }
       const [p, w] = l.map(x => [...x, score(W, x[0], e) + (x[0].of === craftOf(e) ? 20 : 0)]).sort((x, y) => y[2] - x[2])[0]; take(W, e, p, w); a.op--; if (l.length > 3) a.of *= 1 - R.s_sal / 200;
     }
@@ -67,7 +67,7 @@ function take(W, e, p, w) {
 // para elegir a quién tomar pesan lo que sabe, tener computadora con internet y, si el trabajo queda lejos, el auto
 const score = (W, p, e) => { const a = W.a[p.h]; return p.edu * .6 + (a.dur.compu && a.net ? W.r.s_com : 0) + (a.dur.auto ? (['hidro', 'estan', 'coop', 'acei', 'fab', 'cant', 'corr'].includes(e) ? 1 : .3) * W.r.s_aut : 0) + 22 * dice(W, 'cv' + e + p.id); };
 function hire(W, e) { // la parroquia recibe al que manda el obispado
-  if (e === 'igl') { const v = 'h19', own = !W.a[v].np; if (own) settle(W, v, 'Casa parroquial', 'Casa parroquial', null); if (own) W.a[v].alq = null; const p = person(W, v, ['José', 'Andrés', 'Pedro', 'Luis'][Math.floor(dice(W, 'cura') * 3.99)], '', 44, 'activo', 'Párroco'); p.job = 'igl'; p.b = 0; p.w = 0; p.edu = 60; news(W, 'igl', `Llegó ${p.n}, el nuevo párroco.`, 'bien'); return true; }
+  if (e === 'igl') { const v = 'h19', own = !W.a[v].np; if (own) settle(W, v, 'Casa parroquial', 'Casa parroquial', null); if (own) W.a[v].alq = null; const p = person(W, v, ['José', 'Andrés', 'Pedro', 'Luis'][Math.floor(dice(W, 'cura') * 3.99)], '', 44, 'activo', 'Párroco', { mu: 0 }); p.job = 'igl'; p.b = 0; p.w = 0; p.edu = 60; news(W, 'igl', `Llegó ${p.n}, el nuevo párroco.`, 'bien'); return true; }
   return false;
 }
 

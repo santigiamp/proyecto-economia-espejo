@@ -21,7 +21,7 @@ function create(seed, log, border) {
     W.a[id].wPrev = sum(W.p.filter(p => p.h === id && p.job).map(p => p.w));
   }
   for (const [i, h] of HH.entries()) { const a = W.a[h]; size(W, h); if (a.np) despensa(W, h, i % 7 || 7); a.cat = a.cat0 = 0; a.fc = a.fcs = 0; a.gus = Object.fromEntries(TASTE.map(k => [k, +(1 + .4 * noise(W, k + h)).toFixed(2)])); } W.com = 'algunos';
-  Object.assign(W.p.find(p => p.h === FIJA), { fijo: 1, diet: 'veg' }); size(W, FIJA); W.a[FIJA].n = W.a[FIJA].s = 'Santino Giampietro'; friends0(W); nucleo(W);
+  Object.assign(W.p.find(p => p.h === FIJA), { fijo: 1, diet: 'veg' }); size(W, FIJA); W.a[FIJA].n = W.a[FIJA].s = 'Santino Giampietro'; friends0(W); Ficha.pon(W); nucleo(W);
   for (const h of HH.filter(h => W.a[h].np && !W.a[h].lot && W.p.some(p => p.h === h && (p.job === 'coop' || p.job === 'estan'))).slice(0, 5)) W.a[h].vaca = 1;
   const F = { super: ['bs', 13000], dist: ['bn', 8600], hidro: ['bn', 4200], coop: ['bs', 5200], inmo: ['bn', 900], tecno: ['bs', 2400], tele: ['bn', 1300], luz: ['bn', 2600], agua: ['bn', 1500], gas: ['bs', 1500], clin: ['bs', 2200], farm: ['bs', 1200], ropa: ['bs', 1500], obr2: ['bs', 1700], corr: ['bn', 1900], cant: ['bs', 1500], bar: ['bs', 1500], obra: ['bn', 2300], tall: ['bn', 1100], pelu: ['bn', 700], estu: ['bs', 1300], limp: ['bn', 800], trans: ['bn', 800], acei: ['bn', 5600], estan: ['bs', 2800], fab: ['bn', 2300], igl: ['bs', 700], aseg: ['bn', 9000] };
   for (const f in F) Object.assign(W.a[f], { bank: F[f][0], dep: F[f][1], loan: 0, hipo: 0, costM: F[f][1] * .8, prof: F[f][1] * .1, rev: F[f][1], iva: f === 'super' ? 2000 : f === 'hidro' ? 220 : 0, bad: 0, util: .85, strain: 0, piE: 0, oi: 1, vac: 0, maq: 1, pol: 'normal', acta: [], late: 0 });
@@ -44,5 +44,5 @@ function create(seed, log, border) {
 // ───────── índices ─────────
 const jobs = (W, e) => W.p.filter(p => p.job === e);
 const able = (W, e) => jobs(W, e).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
-const gente = (W, e) => { let v = 0, f = 0; for (const p of jobs(W, e)) if (p.sick || p.leave || p.vac) f += p.k; else v += p.k; return v + (e === 'hidro' || e === 'luz' || e === 'agua' ? 1 : FIJO.cub) * Math.min(f, v * .5); }; // a quien falta un tiempo lo cubren en parte los compañeros; un pozo, la represa y la planta de agua siguen andando
+const gente = (W, e) => { let v = 0, f = 0; for (const p of jobs(W, e)) { const k = p.k * Ficha.brio(W, p); if (p.sick || p.leave || p.vac) f += k; else v += k; } return v + (e === 'hidro' || e === 'luz' || e === 'agua' ? 1 : FIJO.cub) * Math.min(f, v * .5); }; // a quien falta un tiempo lo cubren en parte los compañeros; un pozo, la represa y la planta de agua siguen andando
 const lab = (W, e) => gente(W, e) * habiles(W, e) * W.a[e].maq * W.infra * inputs(W, e) * zeal(W, e) * tec(W, e) * grid(W, e) * (W.r.tru ? .7 + .3 * mt(W) : 1); // trabajo efectivo: gente, lo que sabe, máquinas, calles e insumos

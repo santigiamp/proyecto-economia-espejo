@@ -2,6 +2,22 @@
 
 Que lo que pasa en el pueblo salga de lo que decide cada uno desde su lugar: con la plata y las cosas que tiene, lo que sabe, lo que recuerda y a quién escucha. No de una fórmula que ya trae el resultado.
 
+## Conducta emergente: la dirección
+Que nadie tenga que programar de antemano lo que la gente hace. Si alguien cae en el delito, que no exista una rutina «robar un auto», sino que esa persona decida tomar algo que no es suyo y el pueblo cargue con lo que sigue.
+
+- **Acciones básicas en vez de conductas.** Ir, tomar, dar, usar, decir, prometer, romper, trabajar, juntarse. Robar es tomar algo ajeno; estafar es prometer y no cumplir; hacer huelga es no ir, varios y de acuerdo. El agente las combina como quiera.
+- **El motor resuelve, no juzga.** Para cada acción mira lo material: dónde está cada uno, si la cosa está ahí, de quién es, si se puede. Y anota el hecho: quién fue, a quién le tocó y quién lo vio.
+- **Las consecuencias las ponen los otros.** Quien se entera (el dueño, un testigo, la familia, el Estado) decide desde su propia ficha: denunciar, callar, perdonar, vengarse, cerrar con llave.
+
+Hoy falta: cada agente elige dentro de una lista de decisiones. En orden, lo que hay que hacer es:
+1. Que cada cosa que importa tenga dueño y lugar (autos, plata en casa, mercadería, llaves). Una parte ya está.
+2. Un registro de hechos con testigos, y que lo que cada uno sabe salga solo de ahí y de lo que le cuentan.
+3. Las acciones básicas, con lo que hace falta para cada una y lo que deja.
+4. Que un agente pueda encadenar varias, y otros contestarle.
+5. Alguien que haga cumplir las leyes: denuncia, policía, juez.
+
+Lo más pesado es el punto 3, resolver cualquier combinación sin que se rompan las cuentas. Lo más caro son las consultas a la IA: por eso se le pregunta solo a quien le pasó algo.
+
 ## Qué queda fijo
 - **Lo material.** La plata no aparece ni desaparece, no se vende lo que no hay, cada lugar produce hasta donde le dan la gente y las máquinas, nadie está en dos lados a la vez.
 - **Lo que no se elige.** El clima, las enfermedades, los accidentes, la edad.
@@ -38,3 +54,6 @@ Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente.
 - **Una sociedad más generosa o más individualista.** Que ser generoso, servicial o humilde sea un rasgo de cada persona, que se vive desde el lugar de cada una (con sus empleados, con el vecino, con el tiempo propio cuando no hay plata). Se podría mover ese rasgo en todo el pueblo y compararlo con la copia sin el cambio, en el conjunto y persona por persona. El juego muestra qué pasó; no decide de antemano que dar sale bien.
 - **La noche: boliche, bar, cine y recitales.** Negocios de verdad, con dueño, empleados y temporada alta y baja, que quiebran si nadie va. Cada persona decide si sale, cuánto gasta y cuánto toma, según su edad, sus ganas, sus tentaciones, sus creencias y con quién se junta. Salir cada tanto no pesa igual que salir todos los fines de semana: se nota en la plata, el descanso, el trabajo y la familia. El juego muestra qué pasó, sin juzgarlo.
 - **La idea de progreso y el trabajo que agota.** Empresarios con distintos valores: algunos pagan tarde, tienen gente en negro o la hacen trabajar de más. Y una cultura que mide la vida por lo que se produce y se tiene. Eso repercute en la salud, el descanso, el ánimo y la familia de cada trabajador, así que puede haber un pueblo próspero en plata con gente agotada. Se muestra con hechos (horas, enfermedades, renuncias, tiempo en casa) y con lo que cada uno dice de su propia vida, sin puntaje de bienestar.
+- **El punto de partida cultural.** Arrancar con el territorio vacío y una iglesia, dicho abiertamente como la raíz cultural desde la que empieza el juego. Una sociedad sin esos valores no se inventa de cero: se saca o se afloja de a uno (el perdón, el domingo, la ayuda a quien no es de la familia) y se mira qué cambia contra la copia.
+- **Cambios culturales que llegan de afuera.** Una institución, una costumbre o una religión nueva que viene del exterior: quién la trae, quién se suma, quién la rechaza y qué cambia contra la copia donde no llegó.
+- **Armar la sociedad antes de empezar.** Un formulario al comenzar cada partida: cuánta gente, desde qué punto de partida (territorio vacío o pueblo andando), qué instituciones, qué valores compartidos y qué tan parejo arranca cada uno. La base ya existe: el generador de personas (`Ficha.puebla`), la cultura compartida (palancas `cu_`) y las leyes. Falta que el mapa y las empresas se armen a la medida de esa gente.

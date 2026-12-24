@@ -56,12 +56,23 @@ También deciden las empresas y los bancos. El Estado hace solo lo que le pone q
 
 Al sacar el IVA, en una prueba, lo que se llevaba la gente del súper subía 26% con las reglas solas y 13% con la gente decidiendo: muchos prefirieron bajar deudas, guardar o comprar dólares.
 
+## Cada persona es única
+Cada persona tiene su ficha: de dónde viene, carácter, gustos, lo que piensa, lo que quisiera, si hace planes y en qué se contradice. Sale coherente con su familia y su situación, con errores incluidos: un hijo se parece a sus padres, pero no siempre. Sobre eso va el ánimo de cada momento. Si alguien predispuesto pierde el trabajo, puede tomar de más o gastar por impulso, y después salir o no.
+
+Todo se puede cambiar, en tres lugares distintos:
+- **Una persona:** en su ficha, solapa «Cómo es», con opciones o con tus palabras.
+- **La cultura:** en el panel «Cultura», lo que el pueblo comparte (perdonar, guardar, la familia primero, el domingo). Nadie lo controla ni lo multa.
+- **Las leyes:** en el panel «Leyes».
+
+El generador puede crear 50.000 personas distintas en unos dos segundos, pero el mapa y la economía siguen siendo los de un pueblo de unas 160.
+
 ## Leyes escritas con tus palabras
 
 En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la traduce a reglas que el motor puede hacer cumplir y avisa qué parte queda afuera.
 
 Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **Es libre de no cumplir.** También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
 
+- Se elige cómo se les pregunta: **en grupos** de unas treinta personas, o **de a una**, en una consulta aparte que no ve lo que piensa nadie más. De a una manda unas seis veces más texto.
 - La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
 - Cada casa puede fijar su propio criterio de gasto, y cada empresa, cuándo toma o despide gente. El motor los cumple hasta que les pase algo que los haga pensar de nuevo.
 - Quien juega también puede intervenir: pedirle a una casa que ahorre o saque un crédito, a una empresa que amplíe. La orden se cumple solo si las leyes, la plata y el banco lo permiten.

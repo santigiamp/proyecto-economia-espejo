@@ -25,6 +25,7 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - **Física.** Nadie atraviesa paredes ni muebles; los autos no se enciman.
 - **Sociedad hipotética.** El pueblo no está en ningún país. No nombrar países, provincias ni ciudades reales en textos, comentarios, README ni commits. Solo quedan los enlaces a las fuentes.
 - **Terreno llano.** Precios en pesos, con fuente o marcados como estimados.
+- **La iglesia arranca siempre con doce fieles**, en cualquier población nueva (`Ficha.doce`, `doceJustos`). Después el número cambia solo.
 - El sacerdote no cobra sueldo: vive de donaciones, con lo mínimo. El personaje del autor tiene rasgos fijos que no se pueden cambiar (están en el código). Los guiños no se explican en ningún cartel.
 - Siempre nacional: no hay selector de municipio o provincia.
 - **Fiesta y feriado son cosas distintas.** La fiesta es una costumbre que cada casa decide; el feriado, una norma del Gobierno. Misa: domingos y fiestas a las 11, prioridad máxima para los fieles.
@@ -33,11 +34,13 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - La computadora manda. El celular se mantiene si no limita.
 
 ## Agentes de IA
+- **Tres capas que no se mezclan.** La ficha de cada persona (`p.fi`, se edita en «Cómo es»), la cultura compartida (palancas `cu_*`, donde 50 es como hoy, y el texto libre `W.culx`, en el panel «Cultura») y las leyes. Una ley no puede tocar la cultura, y la cultura no obliga ni multa.
+- **Cada uno en su papel.** `Ficha.papel` le da a la IA de dónde viene la persona, sus gustos, lo que piensa, lo que quisiera, sus contradicciones y cómo está hoy. Nadie es del todo racional. Lo que otro piensa o siente se sabe solo si lo contó en el juego. Con «De a una» (`ui.cada === 1`) cada persona va en una consulta aparte con un modelo liviano, de a ocho por vez; con «En grupos», unas treinta comparten el texto. Si se llega al límite de la cuenta, no se insiste.
 - La IA propone y el motor dispone: Claude devuelve reglas y decisiones, `revisa`, `decide` y `decidenP` dejan pasar solo lo que existe, y el texto que explica una ley lo arma `leeRegla`, no la IA.
-- Cada persona contesta por sí misma, con su carácter (fijo), su casa, lo que recuerda y lo que escuchó de su gente. No recibe números del pueblo entero. Es libre de no cumplir y de decir que no.
+- Cada persona contesta por sí misma, con su ficha (no cambia sola, la puede cambiar quien juega), su casa, lo que recuerda y lo que escuchó de su gente. No recibe números del pueblo entero. Es libre de no cumplir y de decir que no.
 - Lo que hace una casa sale de lo que quieren quienes viven ahí. Un proyecto de vida se cumple solo si el motor puede: hay vacante, alcanza la plata.
 - En un experimento con «Cada persona, con IA» (`correrIA`, `decidenExp`), cada uno decide cuando le pasa algo (`atentos`, `Motor.lePaso`), no en fechas fijas: se mira una vez por semana contra la copia sin el cambio, se juntan los que tienen algo que pensar y se les pregunta solo a ellos. Cada casa ve cómo le cambió la plata contra la copia sin el cambio. El Gobierno y el Banco Central no deciden, y nadie puede mover la palanca que se está probando. `X.solo` es la copia con el cambio y sin decisiones: separa una cosa de la otra. Se guarda con la partida, así el informe vuelve igual al recargar.
-- Se pregunta solo ante un clic, nunca en bucle, en grupos de unas treinta personas con familias enteras. Todo lo que escribe la IA entra como texto escapado (`esc`).
+- Se pregunta solo ante un clic, nunca en bucle. Todo lo que escribe la IA entra como texto escapado (`esc`).
 - Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
 
 ## Cómo está hecho
@@ -45,7 +48,7 @@ Página estática, sin compilación. La única dependencia es Three.js, que se b
 
 | Archivo | Qué hace |
 |---|---|
-| `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `criterio.js` (criterio propio de gasto y de tomar gente), `ordenes.js` (lo que pide quien juega), `fiestas.js` (calendario), `barrio.js` (terrenos, calle y casas para los hijos), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
+| `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `criterio.js` (criterio propio de gasto y de tomar gente), `ficha.js` (genera cada persona, su ficha, su ánimo pasajero y la cultura), `ordenes.js` (lo que pide quien juega), `fiestas.js` (calendario), `barrio.js` (terrenos, calle y casas para los hijos), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
 | `pueblo.js` | El mapa: edificios, calles, gente, autos. Expone `Pueblo` |
 | `figuras.js` | Cómo se dibuja una persona |
 | `interior.js` | Casas por dentro, caminos y dibujo. Expone `Interior` |
@@ -55,6 +58,7 @@ Página estática, sin compilación. La única dependencia es Three.js, que se b
 | `paneles.js`, `oficina.js`, `experimento.js` | Paneles, libros contables, experimento e informe |
 | `mundos.js` | Varios mundos del mismo día, con cuatro suertes cada uno. No toca `A` ni `B` |
 | `ia.js` | Los agentes de IA: qué se le pregunta a Claude, qué se hace con la respuesta y cómo se muestra |
+| `quienes.js` | La solapa «Cómo es», su edición y el panel «Cultura» |
 | `futuros.js` | Worker que corre las diez copias y los varios mundos |
 | `app.js` | Reloj, menú, fichas y guardado |
 | `tres/` | El pueblo en 3D (ver abajo) |
@@ -66,7 +70,7 @@ Página estática, sin compilación. La única dependencia es Three.js, que se b
 
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
-- La partida nueva empieza un año después de hoy: `Motor.arranque` da la época (`W.ep`) y el día. Al cargar una partida, primero `ponFecha(W.ep)` y `completa(W)`, que agrega lo que esa partida no tenía, y recién después `audit`.
+- La partida nueva empieza un año después de hoy: `Motor.arranque` da la época (`W.ep`) y el día. Al cargar una partida, primero `ponFecha(W.ep)` y `completa(W, A)` (con `A` para que las copias tengan las mismas fichas), que agrega lo que esa partida no tenía, y recién después `audit`.
 - El azar sale de `dice` y `noise`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
 - La plata no aparece ni desaparece: `Motor.audit(W)` tiene que dar casi cero después de cualquier cambio.
 

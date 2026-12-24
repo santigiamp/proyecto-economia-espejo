@@ -107,8 +107,8 @@ const NODES = {
   luz: ['empresa', 'Represa y electricidad'], agua: ['empresa', 'Planta potabilizadora'], gas: ['empresa', 'Gas importado'],
   aseg: ['empresa', 'Aseguradora'], estan: ['empresa', 'Estancia'], fab: ['empresa', 'Metalúrgica'], igl: ['iglesia', 'Iglesia'], ext: ['ext', 'Resto del mundo']
 };
-const LARGOS = new Set(['Pilar', 'Mía', 'Inés', 'Belén', 'Raquel', 'Isabel', 'Luz', 'Beatriz', 'Soledad', 'Mercedes', 'Carmen', 'Abril', 'Nahir', 'Ester', 'Miriam', 'Sol', 'Lourdes', 'Milagros', 'Maribel', 'Noemí', 'Ruth', 'Irene', 'Matilde']), CORTOS = new Set(['Bautista', 'Luca', 'Joshua', 'Elías']); // para saber quién es mujer por el nombre
-const mujer = p => LARGOS.has(p.n) || (/a$/.test(p.n) && !CORTOS.has(p.n));
+const LARGOS = new Set(['Zoe', 'Nancy', 'Rocío', 'Guadalupe', 'Jazmín', 'Ailén', 'Leonor', 'Gladys', 'Pilar', 'Mía', 'Inés', 'Belén', 'Raquel', 'Isabel', 'Luz', 'Beatriz', 'Soledad', 'Mercedes', 'Carmen', 'Abril', 'Nahir', 'Ester', 'Miriam', 'Sol', 'Lourdes', 'Milagros', 'Maribel', 'Noemí', 'Ruth', 'Irene', 'Matilde']), CORTOS = new Set(['Bautista', 'Luca', 'Joshua', 'Elías']); // para saber quién es mujer por el nombre
+const mujer = p => p.mu !== undefined ? !!p.mu : LARGOS.has(p.n) || (/a$/.test(p.n) && !CORTOS.has(p.n));
 const FIRMS = Object.keys(NODES).filter(k => NODES[k][0] === 'empresa'), BANKS = ['bn', 'bs'], HH = FAMILIES.map(f => f[0]), FIJA = 'h41'; // FIJA: un hogar que está siempre, con su oficio y su conducta
 // de quién es cada empresa al empezar; después cambia con las herencias (W.own)
 const OWN = {

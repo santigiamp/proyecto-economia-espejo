@@ -47,6 +47,6 @@ function hijos(W) { // los padres le hacen una casa chica al hijo que ya trabaja
 function casaHijo(W, h, p, l) {
   const a = W.a[h], x = plote(W, W.a[l]) + CHICA * cost(W), miss = x + 2 * (a.fijo || 400) - a.dep; if (miss > 0 && (miss > .8 * x || !mortgage(W, h, miss))) return false; return startHome(W, l, h, 0, p.id);
 }
-function completa(W) { // una partida guardada antes de que existiera el barrio: se le agregan los terrenos que faltan
-  if (!W.bar) W.bar = BAR0(); if (HH.every(h => W.a[h])) return; const Z = create(W.seed, false, W.border); for (const h of HH) if (!W.a[h]) for (const k in W) { const o = W[k]; if (o && typeof o === 'object' && !Array.isArray(o) && Z[k] && Z[k][h] !== undefined && o[h] === undefined) o[h] = structuredClone(Z[k][h]); }
+function completa(W, ref) { // una partida guardada antes de que existiera el barrio: se le agregan los terrenos que faltan
+  if (!W.bar) W.bar = BAR0(); Ficha.pon(W, ref); if (HH.every(h => W.a[h])) return; const Z = create(W.seed, false, W.border); for (const h of HH) if (!W.a[h]) for (const k in W) { const o = W[k]; if (o && typeof o === 'object' && !Array.isArray(o) && Z[k] && Z[k][h] !== undefined && o[h] === undefined) o[h] = structuredClone(Z[k][h]); }
 }

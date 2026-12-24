@@ -20,7 +20,7 @@ function limpiaGasto(W, h, d) { // deja pasar solo lo que el motor sabe cumplir
   const f = nro(d.fiestas, 0, 250); if (f !== undefined) c.f = f; c.b = [ru(W, 'mpc', h), ru(W, 'expe', h)]; c.d = W.day; return c;
 }
 const rigeHoy = (W, a, c) => c.si.find(s => { const v = MIRA[s.m][1](W, a); return s.o === '<' ? v < s.x : v > s.x; }) || c; // vale la primera condición que se cumple
-const deSiempre = (W, a) => clamp(ru(W, 'mpc', a.id) / 100 + .15 * ru(W, 'expe', a.id) / 100 - clamp(W.r.s_aho * (rDep(W, a.bank) - a.piE), -.06, .18), .4, 1.15);
+const deSiempre = (W, a) => clamp(ru(W, 'mpc', a.id) / 100 + .15 * ru(W, 'expe', a.id) / 100 - clamp(W.r.s_aho * (rDep(W, a.bank) - a.piE), -.06, .18) + Ficha.gasto(W, a.id), .4, 1.15);
 function gastaP(W, a, p) { // qué parte de lo que entra y de lo guardado gastaría esa persona. Si quien juega mueve la regla después, el criterio se corre lo mismo
   const c = p.cri; if (!c) return [deSiempre(W, a), RIGE.usa / 100]; const s = rigeHoy(W, a, c); return [clamp((s.g + ru(W, 'mpc', a.id) - c.b[0]) / 100 + .15 * (ru(W, 'expe', a.id) - c.b[1]) / 100, .3, 1.3), s.u / 100];
 }
