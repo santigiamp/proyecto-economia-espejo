@@ -41,7 +41,7 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
 
 ## Cómo está hecho
-Página estática, sin compilación ni dependencias. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`.
+Página estática, sin compilación. La única dependencia es Three.js, que se baja de internet para el 3D. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`.
 
 | Archivo | Qué hace |
 |---|---|
@@ -57,6 +57,12 @@ Página estática, sin compilación ni dependencias. Son scripts clásicos que *
 | `ia.js` | Los agentes de IA: qué se le pregunta a Claude, qué se hace con la respuesta y cómo se muestra |
 | `futuros.js` | Worker que corre las diez copias y los varios mundos |
 | `app.js` | Reloj, menú, fichas y guardado |
+| `tres/` | El pueblo en 3D (ver abajo) |
+
+**El 3D.** `tres/` son módulos con `import` y usan Three.js desde internet (la dirección está en `index.html`). No deciden nada: en cada cuadro leen `Pueblo.datos3()` y `Pueblo.vivos3()` y dibujan. `mundo.js` abre todo y maneja la cámara; `suelo`, `verde`, `cielo`, `luces`, `adornos` y `efectos` hacen el lugar y la luz; `materiales` y `edificios` arman los edificios y `casas` los ubica; `andantes` pasa quién va adónde a `gente` y `vehiculos`; `lazos` dibuja arcos y montos. Los modelos de gente y vehículos se rehacen con Blender desde `tres/modelos/`.
+- 1 casilla del mapa = 6 metros. x va al este, z al sur, y hacia arriba.
+- En 3D la gente camina más lento y la hora dura más (`HORA` en `app.js`, `PASO` y `segHora` en `pueblo.js`). Si se toca uno, se tocan los tres y se prueba que los fieles lleguen a misa a las 11.
+- Si la computadora no puede con el 3D, queda el mapa plano. Lo nuevo que se agregue al mapa va en los dos.
 
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
