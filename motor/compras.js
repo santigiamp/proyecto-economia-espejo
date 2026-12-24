@@ -65,7 +65,7 @@ function shop(W, id) {
   const out = W.p.filter(p => p.h === id && p.away).length; if (out && out === W.a[id].np) return; // no hay nadie en casa
   const a = W.a[id], S = W.a.super, B = budget(W, a), wk = 7 / 30 * (1 + .06 * noise(W, id));
   if (a.cash && a.dep < B.food * wk * 1.2) stash(W, id, a.dep - B.food * wk * 1.2);
-  let m = B.food * wk * (.5 + .5 * mt(W, id)) * (1 - .8 * out / a.np) * mesa(W, a) * (a.aco > 30 ? 1.7 : 1); if (!a.al) despensa(W, id, 0); const min = B.bas * wk;
+  let m = B.food * wk * (.5 + .5 * mt(W, id)) * (1 - .8 * out / a.np) * mesa(W, a) * (a.aco > 30 ? 1.7 : 1) * va(W, id, 'super'); if (!a.al) despensa(W, id, 0); const min = B.bas * wk;
   if (a.dep < Math.min(m, min)) { const q = min - a.dep; if (charge(W, id, q) < q * .95) borrow(W, id, Math.max(0, min - a.dep)); }
   let cl = 0; if (a.club) { cl = Math.min(m * .7, a.club * .7); m -= cl; a.club *= .5; }
   m = Math.min(m, Math.min(a.dep * 1.9, a.dep + (a.qb || 0) * W.qv) * .9); if (m < 1) { a.cov = a.cov * .7; return; }

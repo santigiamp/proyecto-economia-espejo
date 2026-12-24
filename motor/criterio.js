@@ -56,18 +56,21 @@ const mira = (W, x) => { if (typeof x === 'string') W.a[x].mir = fotoF(W, x); el
 function novedad(W, x) { // qué cambió; vacío si nada, null si nunca lo pensó
   const n = [], s = typeof x === 'string' ? W.a[x].mir : x.mir; if (!s) return null; if (typeof x === 'string') { const h = fotoF(W, x), r = s.y ? h.y / s.y / (h.p / s.p) - 1 : 0; if (h.j !== s.j) n.push('cambió quien dirige'); if (Math.abs(r) > .15) n.push(`vende ${Math.round(Math.abs(r) * 100)}% ${r > 0 ? 'más' : 'menos'}, descontando los precios`); if (h.c < s.c * .6) n.push('le queda mucha menos plata en caja'); }
   else { const h = fotoP(W, x), c = h.k / s.k - 1, r = h.y / s.y / (h.k / s.k) - 1; if (h.j !== s.j) n.push(!h.j ? 'dejó de tener trabajo' : s.j ? 'cambió de trabajo' : 'consiguió trabajo'); if (h.n !== s.n) n.push(h.n > s.n ? 'hay más gente en la casa' : 'hay menos gente en la casa'); if (Math.abs(c) > .1) n.push(`su compra de siempre ${c > 0 ? 'subió' : 'bajó'} ${Math.round(Math.abs(c) * 100)}%`); if (Math.abs(r) > .1) n.push(`lo que entra en su casa le alcanza para ${Math.round(Math.abs(r) * 100)}% ${r > 0 ? 'más' : 'menos'}`); }
-  if (W.day - s.d >= 365) n.push('pasó un año'); return n;
+  const v = (typeof x === 'string' ? W.a[x] : x).vol; if (v && W.day >= v.d) n.push(`había dicho que para esta fecha volvía a mirarlo: «${v.x}»`); if (W.day - s.d >= 365) n.push('pasó un año'); return n;
 }
 // ───────── en un experimento: a quién le pasó algo que lo haga pensar ─────────
 // V es la copia sin el cambio: lo que también pasa ahí, como el aguinaldo o las vacaciones, no es novedad
 const brecha = (W, V, h) => { const a = W.a[h], b = V.a[h]; return b && a.k === 'hogar' ? (a.y - b.y * W.cpi / V.cpi) / Math.max(1, b.y) : 0; }; // cuánto más o menos le rinde lo que entra
 const brechaF = (W, V, f) => { const a = W.a[f], b = V.a[f]; return b && b.rev > 0 ? (a.rev || 0) / W.cpi / (b.rev / V.cpi) - 1 : 0; };
 const vistazo = (W, V, x) => typeof x === 'string' ? { d: W.day, g: brechaF(W, V, x), j: (j => j ? j.id : -1)(jefe(W, x)), v: tocaIVA(W, x) ? W.r.iva : -1 } : { d: W.day, g: brecha(W, V, x.h), j: x.job || '', n: W.a[x.h].np, h: x.h };
+const quejas = (W, f, d) => (W.a[f].qj || []).filter(q => q.d >= d); // lo que le reclamaron desde ese día
+const comoEstan = (W, V, f, a) => { const c = W => f === 'super' ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1))) : f === 'hidro' ? W.pf : W.px[f]; return c(W) / c(V) - 1; }; // cuánto más caro o más barato vende un lugar, comparado con cómo vendería sin el cambio
 const PIENSA = { casa: .05, lugar: .12, calma: 90 }; // desde qué diferencia se da cuenta, y cuántos días pasan hasta que vuelve a hacer cuentas
 function lePaso(W, V, x, s) { // qué le pasó desde la última vez que lo pensó: [motivo, contado]
-  const f = typeof x === 'string', h = vistazo(W, V, x), r = []; if (!s) return r;
-  if (f) { if (h.v !== s.v && h.v >= 0) r.push(['iva', 'cambió el IVA de lo que vende']); if (h.j !== s.j) r.push(['jefe', 'cambió quien está a cargo']); }
+  const f = typeof x === 'string', h = vistazo(W, V, x), r = [], v = (f ? W.a[x] : x).vol; if (v && W.day >= v.d) r.push(['cita', `${f ? '' : x.n + ' '}había dicho que para esta fecha volvía a mirarlo: «${v.x}»`]); if (!s) return r;
+  if (f) { if (h.v !== s.v && h.v >= 0) r.push(['iva', 'cambió el IVA de lo que vende']); if (h.j !== s.j) r.push(['jefe', 'cambió quien está a cargo']); if (quejas(W, x, s.d).length > 2) r.push(['queja', 'clientes le reclamaron']); }
   else { if (h.j !== s.j) r.push(['trabajo', !h.j ? `${x.n} dejó de tener trabajo` : s.j ? `${x.n} cambió de trabajo` : `${x.n} consiguió trabajo`]); if (h.h !== s.h) r.push(['casa', `${x.n} se mudó`]); else if (h.n !== s.n) r.push(['casa', h.n > s.n ? 'hay más gente en la casa' : 'hay menos gente en la casa']); }
+  if (!f && s.d0 && W.day - s.d >= 28 && W.r.iva !== V.r.iva) r.push(['precios', 'ya hizo un mes de compras desde que cambió el IVA']);
   const c = h.g - s.g; if (W.day - s.d >= PIENSA.calma || s.d0) if (Math.abs(c) > (f ? PIENSA.lugar : PIENSA.casa)) r.push(['plata', f ? 'cambió lo que vende, comparado con lo que vendería sin el cambio' : 'cambió lo que le rinde la plata, comparado con cómo sería sin el cambio']);
   return r;
 }

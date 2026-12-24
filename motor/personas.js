@@ -165,7 +165,6 @@ function learn(W) { // lo que sabe cada uno: la computadora con internet es la d
 }
 // ───────── viajes y ahorro en dólares ─────────
 const VIA = { avion: ['Avión', 130, 26], bus: ['Ómnibus', 35, 13], auto: ['Auto', 12, 13] }; // pasaje y gasto por persona y por día, a precios iniciales
-const away = p => p.away > 0;
 const tripCost = (W, n, days, via) => n * (VIA[via][1] + VIA[via][2] * days) * W.tc / TC0;
 function plan(W, h, ids, from, to, via) { // reserva un viaje; se paga al salir y durante la estadía
   if (!(to > from) || from <= W.day || !VIA[via] || (via === 'auto' && !runs(W.a[h]))) return false; ids = ids && ids.length ? ids : W.p.filter(p => p.h === h).map(p => p.id); if (!ids.length) return false;

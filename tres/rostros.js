@@ -5,7 +5,7 @@
    R.uniforms     lo que lee el sombreado de la gente: tR (desplazamientos), tPiel y tPelo.
    Entran CUPO caras a la vez: las que hace más que no se ven dejan su lugar. */
 import { azar } from './gente.js';
-const cl = (x, a, b) => Math.max(a, Math.min(b, x)), AN = 1600, CUPO = 110, PELOS = 11, PIELES = 8, lum = c => c[0] * .3 + c[1] * .55 + c[2] * .15;
+const cl = (x, a, b) => Math.max(a, Math.min(b, x)), AN = 1600, CUPO = 110, PELOS = 11, PIELES = 8;
 // rasgo, cuánto varía entre la gente y si cambia el nombre de cada lado. «a|b»: a para menos, b para más
 const VARIA = [['base-down|base-up', .5, 'nose'], ['curve-concave|curve-convex', .55, 'nose'], ['flaring-decr|flaring-incr', .5, 'nose'], ['greek-decr|greek-incr', .45, 'nose'], ['hump-decr|hump-incr', .6, 'nose'], ['nostrils-width-decr|nostrils-width-incr', .45, 'nose'], ['point-down|point-up', .55, 'nose'], ['point-width-decr|point-width-incr', .6, 'nose'], ['scale-depth-decr|scale-depth-incr', .4, 'nose'], ['scale-horiz-decr|scale-horiz-incr', .45, 'nose'], ['scale-vert-decr|scale-vert-incr', .45, 'nose'], ['septumangle-decr|septumangle-incr', .4, 'nose'], ['volume-decr|volume-incr', .45, 'nose'], ['width1-decr|width1-incr', .45, 'nose'], ['width2-decr|width2-incr', .45, 'nose'], ['width3-decr|width3-incr', .5, 'nose'],
   ['angles-down|angles-up', .25, 'mouth'], ['cupidsbow-decr|cupidsbow-incr', .5, 'mouth'], ['lowerlip-height-decr|lowerlip-height-incr', .5, 'mouth'], ['lowerlip-volume-decr|lowerlip-volume-incr', .5, 'mouth'], ['upperlip-height-decr|upperlip-height-incr', .5, 'mouth'], ['upperlip-volume-decr|upperlip-volume-incr', .5, 'mouth'], ['philtrum-volume-decr|philtrum-volume-incr', .4, 'mouth'], ['scale-horiz-decr|scale-horiz-incr', .5, 'mouth'], ['trans-down|trans-up', .35, 'mouth'],
@@ -50,4 +50,3 @@ export function rostros(T, ruta) {
     pide(p, apuro) { if (!api.listas) return 0; if (p.capa && capas[p.capa] === p) { p.capaT = reloj; return p.capa; } if (hechas >= (apuro ? 12 : 4)) return 0; let c = 0, viejo = reloj - 2; for (let i = 1; i < CUPO; i++) { if (!capas[i]) { c = i; break; } if (capas[i].capaT < viejo) { viejo = capas[i].capaT; c = i; } } if (!c) return 0; if (capas[c]) capas[c].capa = 0; hechas++; capas[c] = p; p.capa = c; p.capaT = reloj; sube(p.rostro || (p.rostro = mezcla(p.genes)), c); return c; } };
   return api;
 }
-export { lum };

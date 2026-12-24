@@ -44,20 +44,22 @@ function produce(W) {
   W.expAcc += (cap - used) * clamp((worth - .55) * 1.6, 0, .8); W.made += used;
 }
 // Cuando cambia el IVA, el precio no se mueve solo: cada empresa decide qué parte traslada, según cómo le va, y va remarcando de a poco.
-// a.ti: el IVA que hoy tiene metido en sus precios; a.tk: hasta dónde piensa llevarlo; a.t0: el que tenía antes del cambio; a.tx: qué parte del cambio decidió pasar quien dirige (si no decidió, vale la regla).
+// a.ti: el IVA que hoy tiene metido en sus precios; a.tk: hasta dónde piensa llevarlo; a.t0: el que tenía antes del cambio; a.tm: su marca ese día; a.tx: qué parte del cambio decidió pasar quien dirige.
+// Si no decidió: con a.tp (deciden los agentes) el precio queda quieto hasta que quien dirige diga otra cosa; sin eso, vale la regla.
 const EXENTAS = ['clin', 'farm', 'trans', 'obra', 'obr2'], carga = (W, f) => EXENTAS.includes(f) ? 1 : (100 + (UTIL.includes(f) || W.a[f].ti === undefined ? W.r.iva : W.a[f].ti)) / (100 + IVA0 * 100); // en luz, agua y gas la tarifa la fija el Estado y el cambio pasa entero
 function veIVA(W, f, mudo) { // se entera de que cambió el IVA; devuelve false si a este lugar no le toca
   const a = W.a[f], v = W.r.iva; if (EXENTAS.includes(f) || UTIL.includes(f) || a.shut) return false; if (a.ti === undefined) a.ti = a.tk = a.tv = W.iv0 === undefined ? v : W.iv0;
-  if (a.tv !== v) { const baja = v < a.tv, u = a.ud || a.util || .85, k = baja ? clamp(FIJO.tBaj + clamp((.85 - u) * 1.2, -.2, .35) - (a.dep < a.costM ? .2 : 0) + .2 * noise(W, 'tras' + f), .1, 1) : clamp(FIJO.tSub + .1 * noise(W, 'tras' + f), .5, 1); a.t0 = a.ti; a.tx = undefined; a.tv = v; a.tk = a.ti + (v - a.ti) * k; if (!mudo && (f === 'super' || f === 'tecno' || f === 'ropa')) news(W, f, `${a.n}: ${baja ? `le bajan el IVA y piensa pasar a los precios ${Math.round(k * 100)} de cada 100 pesos` : `le suben el IVA y piensa cargar en los precios ${Math.round(k * 100)} de cada 100 pesos`}.`, baja ? 'bien' : 'mal'); } return true;
+  if (a.tv !== v) { const baja = v < a.tv, u = a.ud || a.util || .85, k = baja ? clamp(FIJO.tBaj + clamp((.85 - u) * 1.2, -.2, .35) - (a.dep < a.costM ? .2 : 0) + .2 * noise(W, 'tras' + f), .1, 1) : clamp(FIJO.tSub + .1 * noise(W, 'tras' + f), .5, 1); a.t0 = a.ti; a.tm = marca(W, f); a.tx = undefined; a.tp = 0; a.tv = v; a.tk = a.ti + (v - a.ti) * k; if (!mudo && (f === 'super' || f === 'tecno' || f === 'ropa')) news(W, f, `${a.n}: ${baja ? `le bajan el IVA y piensa pasar a los precios ${Math.round(k * 100)} de cada 100 pesos` : `le suben el IVA y piensa cargar en los precios ${Math.round(k * 100)} de cada 100 pesos`}.`, baja ? 'bien' : 'mal'); } return true;
 }
 function traslado(W, f) { // una vez por semana, cada una en su día
   if (!veIVA(W, f)) return; const a = W.a[f], v = W.r.iva;
-  if (a.tx === undefined) a.tk += (v - a.tk) * FIJO.tCom; else a.tk = a.t0 + (v - a.t0) * a.tx / 100; a.ti += (a.tk - a.ti) * (a.tk < a.ti ? .2 : .45); // la competencia va gastando lo que se guardó
+  if (a.tx === undefined && a.tp) a.tk = a.ti; else if (a.tx === undefined) a.tk += (v - a.tk) * FIJO.tCom; else a.tk = a.t0 + (v - a.t0) * a.tx / 100; a.ti += (a.tk - a.ti) * (a.tk < a.ti ? .2 : .45); // la competencia va gastando lo que se guardó
 }
 const conIVA = f => !EXENTAS.includes(f) && !['dist', 'coop'].includes(f); // los que venden al por mayor lo cobran aparte
 const tocaIVA = (W, f) => { const a = W.a[f]; return !!a && a.k === 'empresa' && ponePx(f) && conIVA(f) && a.t0 !== undefined && a.tv === W.r.iva && Math.abs(a.t0 - a.tv) > .5; }; // le cambió el IVA de lo que vende y puede elegir cuánto pasa a sus precios
-const pasoIVA = (W, f) => { const a = W.a[f], d = a.tv - a.t0; return { antes: a.t0, hoy: a.tv, ya: (a.ti - a.t0) / d * 100, va: (a.tk - a.t0) / d * 100, queda: (a.rev || 0) * (a.ti - a.tv) / (100 + a.ti) }; }; // cuánto pasó ya, hasta dónde piensa llegar y cuánta plata por mes le deja (o le saca) lo que todavía no pasó
+const pasoIVA = (W, f) => { const a = W.a[f], d = a.tv - a.t0; return { antes: a.t0, hoy: a.tv, ya: (a.ti - a.t0) / d * 100, va: (a.tk - a.t0) / d * 100, movio: ((100 + a.ti) / (100 + a.t0) * marca(W, f) / (a.tm || marca(W, f)) - 1) * 100, queda: (a.rev || 0) * (1 - (100 + a.tv) * (a.tm || marca(W, f)) / ((100 + a.ti) * marca(W, f))) }; }; // cuánto pasó ya, hasta dónde piensa llegar y cuánto movió su precio por decisión suya y cuánta plata por mes le deja (o le saca) lo que no pasó
 const avisaIVA = W => FIRMS.filter(f => veIVA(W, f, 1) && tocaIVA(W, f) && W.a[f].tx === undefined && Math.abs(W.a[f].ti - W.a[f].t0) < 1e-9); // el día del cambio: a quiénes les toca decidir antes de que se mueva un precio
+const esperan = W => { for (const f of FIRMS) if (tocaIVA(W, f)) { const a = W.a[f]; a.tp = 1; if (a.tx === undefined) a.tk = a.ti; } }; // desde ahora el precio de cada lugar lo mueve solo quien lo dirige
 // Cada empresa remarca en su propio día y mirando solo sus facturas, sus sueldos y su depósito.
 const PRICE = {
   hidro(W) { const t = PF0 * (.35 * own(W, 'hidro') + .65 * W.tc / TC0 * W.r.wex / 100) * (1 - W.r.des / 100) * carga(W, 'hidro') * marca(W, 'hidro'), p = W.pf; W.pf += (t - p) * W.r.s_rem / 100; return W.pf / p; },
