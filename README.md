@@ -33,6 +33,7 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 2. **Dejá pasar el tiempo**, en tiempo real, un mes o un año.
 3. **Elegí quién decide:** las reglas del juego, o cada persona con IA.
 4. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
+5. **Guardá el informe**, si querés, como una página que se abre en cualquier navegador y se puede imprimir.
 
 ![Informe de un experimento](capturas/informe.jpg)
 

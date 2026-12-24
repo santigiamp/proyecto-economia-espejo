@@ -14,6 +14,7 @@ Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tre
 - **Pantalla despejada.** Sin carteles sobre el mapa ni avisos de cada pago. Poco scroll, pocos deslizadores.
 - **Tiempo.** Un solo ritmo, lento, con día y noche. Para apurar, solo un mes o un año. La gente camina despacio.
 - **Gráficos hacia adelante.** Empiezan cuando se empieza a jugar o el día del cambio, con hoy en el medio. La secuencia completa se ve al terminar un experimento.
+- **Relaciones.** La ficha dice qué es cada uno para el otro (familia, amistad, trabajo). No explica a quién le pide ayuda: eso solo pasa.
 - **Física.** Nadie atraviesa paredes ni muebles; los autos no se enciman.
 - **Sociedad hipotética.** El pueblo no está en ningún país. No nombrar países, provincias ni ciudades reales en textos, comentarios, README ni commits. Solo quedan los enlaces a las fuentes.
 - **Terreno llano.** Precios en pesos, con fuente o marcados como estimados.
@@ -24,7 +25,7 @@ Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tre
 - La IA propone y el motor dispone: Claude devuelve reglas y decisiones, `revisa`, `decide` y `decidenP` dejan pasar solo lo que existe, y el texto que explica una ley lo arma `leeRegla`, no la IA.
 - Cada persona contesta por sí misma, con su carácter (fijo), su casa, lo que recuerda y lo que escuchó de su gente. No recibe números del pueblo entero. Es libre de no cumplir y de decir que no.
 - Lo que hace una casa sale de lo que quieren quienes viven ahí. Un proyecto de vida se cumple solo si el motor puede: hay vacante, alcanza la plata.
-- En un experimento con «Cada persona, con IA» (`correrIA`, `decidenExp`), el tiempo se frena a los 62 y 184 días. Cada casa ve cómo le cambió la plata contra la copia sin el cambio. El Gobierno y el Banco Central no deciden, y nadie puede mover la palanca que se está probando. `X.solo` es la copia con el cambio y sin decisiones: separa una cosa de la otra.
+- En un experimento con «Cada persona, con IA» (`correrIA`, `decidenExp`), el tiempo se frena a los 62 y 184 días. Cada casa ve cómo le cambió la plata contra la copia sin el cambio. El Gobierno y el Banco Central no deciden, y nadie puede mover la palanca que se está probando. `X.solo` es la copia con el cambio y sin decisiones: separa una cosa de la otra. Se guarda con la partida, así el informe vuelve igual al recargar.
 - Se pregunta solo ante un clic, nunca en bucle, en grupos de unas treinta personas con familias enteras. Todo lo que escribe la IA entra como texto escapado (`esc`).
 - Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
 
