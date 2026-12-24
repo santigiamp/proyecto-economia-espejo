@@ -5,15 +5,19 @@ const N$ = x => { const v = x * PESO, a = Math.abs(v); return a >= 1e6 ? (v / 1e
 const live = W => HH.filter(h => W.a[h].np > 0); // hogares habitados
 const held = W => sum(HH.map(h => W.a[h].usd || 0)); // dólares en manos de los hogares
 const inn = W => W.border === 'pais';
-// ───────── calendario: el día 1 es el 1 de enero de 2027 ─────────
+// ───────── calendario: el día 1 es siempre el primero de un mes. El juego arranca un año adelante de la fecha real, y cada pueblo recuerda la suya en W.ep ─────────
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const FIX = { '1-1': 'Año Nuevo', '3-24': 'Día de la Memoria', '4-2': 'Día de Malvinas', '5-1': 'Día del Trabajador', '5-25': '25 de Mayo', '6-17': 'Paso a la Inmortalidad de Güemes', '6-20': 'Día de la Bandera', '7-9': 'Día de la Independencia', '8-17': 'Paso a la Inmortalidad de San Martín', '10-12': 'Día de la Diversidad Cultural', '11-20': 'Día de la Soberanía', '12-8': 'Inmaculada Concepción', '12-25': 'Navidad' };
-const EPOCH = Date.UTC(2027, 0, 1), DAY = 864e5, calMemo = new Map();
+const EPO0 = Date.UTC(2027, 0, 1), DAY = 864e5, calMemo = new Map(); let EPOCH = EPO0, ANO0 = 2027, MES0 = 0;
+function ponFecha(ms) { const t = new Date(Number.isFinite(ms) ? ms : EPO0); EPOCH = +t; ANO0 = t.getUTCFullYear(); MES0 = t.getUTCMonth(); calMemo.clear(); if (typeof fieMemo !== 'undefined') { fieMemo.clear(); ferM.clear(); } }
+function arranque(hoy = new Date()) { // [desde cuándo hay que hacer andar el pueblo, qué día se empieza a jugar]: hoy, un año después, con un año entero vivido antes
+  const f = Date.UTC(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate()), d = new Date(f - 365 * DAY), e = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); return [e, Math.round((f - e) / DAY) + 1];
+}
+const mesDe = n => { const k = MES0 + Math.floor(n) - 1; return { y: ANO0 + Math.floor(k / 12), m: (k % 12 + 12) % 12 }; }; // de número de mes a mes y año
 function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114; return Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1); }
 function cal(day) {
   let c = calMemo.get(day); if (c) return c; const t = new Date(EPOCH + (day - 1) * DAY), y = t.getUTCFullYear(), m = t.getUTCMonth(), d = t.getUTCDate(), wd = t.getUTCDay(), ea = Math.round((t - easter(y)) / DAY);
-  const fer = FIX[(m + 1) + '-' + d] || (ea === -48 || ea === -47 ? 'Carnaval' : ea === -2 ? 'Viernes Santo' : ''), rec = m < 2 || (m === 11 && d >= 20) ? 'Vacaciones de verano' : m === 6 && d >= 10 && d <= 23 ? 'Vacaciones de invierno' : '';
-  c = { y, m, d, wd, fer, rec, fin: wd === 0 || wd === 6, hab: wd > 0 && wd < 6 && !fer, last: new Date(+t + DAY).getUTCDate() === 1, n: (y - 2027) * 12 + m + 1 }; if (calMemo.size > 4000) calMemo.clear(); calMemo.set(day, c); return c;
+  const rec = m < 2 || (m === 11 && d >= 20) ? 'Vacaciones de verano' : m === 6 && d >= 10 && d <= 23 ? 'Vacaciones de invierno' : '';
+  c = { y, m, d, wd, ea, fer: '', rec, fin: wd === 0 || wd === 6, hab: wd > 0 && wd < 6, last: new Date(+t + DAY).getUTCDate() === 1, n: (y - ANO0) * 12 + m - MES0 + 1 }; if (calMemo.size > 4000) calMemo.clear(); calMemo.set(day, c); return c;
 }
 const dayOf = iso => Math.round((Date.parse(iso + 'T00:00:00Z') - EPOCH) / DAY) + 1;
 const wave = (m, peak) => Math.cos((m - peak) / 6 * Math.PI); // 1 en el mes pico, -1 seis meses después

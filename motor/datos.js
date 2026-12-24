@@ -93,7 +93,9 @@ const FAMILIES = [
   ['h49', 'Cáceres', 'bs', { dep: 90, prop: 'gob', sin: 1, niv: 'villa', dur: '', par: [1, 2] }, [['Delia', 66], ['Rubén', 38, null], ['Tamara', 36, 'gob', 420, 'Auxiliar de Enfermería'], ['Uriel', 9], ['Lola', 5]]],
   ['h50', 'Montiel', 'bn', { dep: 50, prop: 'gob', sin: 1, niv: 'villa', dur: '' }, [['Gladys', 39, 'bar', 350, 'Ayudante de cocina'], ['Axel', 19, null], ['Morena', 12], ['Gael', 7]]],
   ['h51', 'Vallejos', 'bs', { dep: 150, prop: 'gob', sin: 1, niv: 'villa', dur: 'h', par: [0, 1] }, [['Hugo', 50, 'gob', 400, 'Barrendero'], ['Rosa', 48, null], ['Elías', 23, 'acei', 430, 'Estibador'], ['Keila', 17]]],
-  ['h52', 'Ponce', 'bn', { dep: 100, prop: 'gob', sin: 1, niv: 'villa', dur: '', par: [0, 1] }, [['Marina', 30, 'super', 360, 'Repositora'], ['Cristian', 32, 'cant', 390, 'Operario de cantera'], ['Bruna', 8], ['Teo', 3]]]
+  ['h52', 'Ponce', 'bn', { dep: 100, prop: 'gob', sin: 1, niv: 'villa', dur: '', par: [0, 1] }, [['Marina', 30, 'super', 360, 'Repositora'], ['Cristian', 32, 'cant', 390, 'Operario de cantera'], ['Bruna', 8], ['Teo', 3]]],
+  // al oeste, sobre la ruta: campo del Estado hasta que alguien abre un barrio (barrio.js)
+  ...['h53', 'h54', 'h55', 'h56', 'h57', 'h58', 'h59', 'h60', 'h61', 'h62', 'h63', 'h64'].map(h => [h, '', 'bn', { dep: 0, prop: 'gob', niv: 'medio', lot: 3 }, []]),
 ];
 
 const NODES = {
@@ -105,6 +107,8 @@ const NODES = {
   luz: ['empresa', 'Represa y electricidad'], agua: ['empresa', 'Planta potabilizadora'], gas: ['empresa', 'Gas importado'],
   aseg: ['empresa', 'Aseguradora'], estan: ['empresa', 'Estancia'], fab: ['empresa', 'Metalúrgica'], igl: ['iglesia', 'Iglesia'], ext: ['ext', 'Resto del mundo']
 };
+const LARGOS = new Set(['Pilar', 'Mía', 'Inés', 'Belén', 'Raquel', 'Isabel', 'Luz', 'Beatriz', 'Soledad', 'Mercedes', 'Carmen', 'Abril', 'Nahir', 'Ester', 'Miriam', 'Sol', 'Lourdes', 'Milagros', 'Maribel', 'Noemí', 'Ruth', 'Irene', 'Matilde']), CORTOS = new Set(['Bautista', 'Luca', 'Joshua', 'Elías']); // para saber quién es mujer por el nombre
+const mujer = p => LARGOS.has(p.n) || (/a$/.test(p.n) && !CORTOS.has(p.n));
 const FIRMS = Object.keys(NODES).filter(k => NODES[k][0] === 'empresa'), BANKS = ['bn', 'bs'], HH = FAMILIES.map(f => f[0]), FIJA = 'h41'; // FIJA: un hogar que está siempre, con su oficio y su conducta
 // de quién es cada empresa al empezar; después cambia con las herencias (W.own)
 const OWN = {

@@ -20,13 +20,13 @@ function privatize(W, f) { // vende la parte del Estado a quien pueda pagarla
   O.gob -= y; if (O.gob < .001) delete O.gob; fixOwn(W, f); board(W, f); news(W, f, `El Estado vendió ${Math.round(y * 100)}% de ${W.a[f].n}.`, 'regla'); return true;
 }
 function freeCrew(W, f) { if (!W.pro.wk[f] || W.pro.reg !== 'priv') return false; delete W.pro.wk[f]; news(W, f, `${W.a[f].n} vuelve a tener acciones que se pueden vender: quedan para quienes trabajan hoy.`, 'regla'); return true; }
-const landlords = W => HH.filter(h => h !== 'h19' && !W.a[h].obr && W.a[h].lot !== 1 && W.a[h].lot !== 2); // casas terminadas para vivir
+const landlords = W => HH.filter(h => h !== 'h19' && !W.a[h].obr && !W.a[h].lot); // casas terminadas para vivir
 function regime(W, r, pc, how) { // cambia la regla de propiedad para todo el pueblo
   const P = W.pro; if (r === P.reg || !REG[r]) return false; pc = pc || 0; const ALLF = [...FIRMS, ...BANKS].filter(f => !W.a[f].shut);
   if (P.reg === 'priv') P.pre = JSON.parse(JSON.stringify({ own: W.own, land: W.land.o, on: W.bol.on, wk: P.wk, prop: Object.fromEntries(HH.map(h => [h, W.a[h].prop])) }));
   if (r === 'priv') { const old = P.pre, ok = o => W.a[o] && (W.a[o].k !== 'hogar' || W.a[o].np); P.reg = r; P.wk = {};
     if (how === 'todos') { const l = live(W), n = sum(l.map(h => W.a[h].np)); for (const f of ALLF) W.own[f] = Object.fromEntries(l.map(h => [h, W.a[h].np / n])); W.land.o = PLOTS.slice(); for (const h of landlords(W)) { const c = W.a[h]; c.prop = c.np ? h : 'inmo'; c.alq = null; c.owe = 0; } }
-    else { for (const f of ALLF) { const O = {}; for (const o in old.own[f]) { const q = ok(o) ? o : 'gob'; O[q] = (O[q] || 0) + old.own[f][o]; } W.own[f] = O; if (old.wk[f]) P.wk[f] = 1; } W.land.o = old.land.map(o => ok(o) ? o : 'gob'); for (const h of HH) { const c = W.a[h]; if (c.obr || c.lot === 1 || h === 'h19') continue; const o = ok(old.prop[h]) ? old.prop[h] : 'gob'; c.prop = o; c.alq = c.np && o !== h ? o : null; if (!c.np && o === h) c.prop = 'inmo'; } }
+    else { for (const f of ALLF) { const O = {}; for (const o in old.own[f]) { const q = ok(o) ? o : 'gob'; O[q] = (O[q] || 0) + old.own[f][o]; } W.own[f] = O; if (old.wk[f]) P.wk[f] = 1; } W.land.o = old.land.map(o => ok(o) ? o : 'gob'); for (const h of HH) { const c = W.a[h]; if (c.obr || c.lot === 1 || c.lot === 3 || h === 'h19') continue; const o = ok(old.prop[h]) ? old.prop[h] : 'gob'; c.prop = o; c.alq = c.np && o !== h ? o : null; if (!c.np && o === h) c.prop = 'inmo'; } }
     for (const f in old.on) if (!W.a[f].shut) { W.bol.on[f] = 1; W.bol.p[f] = fundV(W, f); } P.pre = null;
   } else {
     let lost = 0; if (P.reg === 'priv') for (const f of ALLF) lost += take1(W, f, r === 'trab' ? 'trab' : 'estado', pc); else for (const f of ALLF) take1(W, f, r === 'trab' ? 'trab' : 'estado', 0);
@@ -76,5 +76,5 @@ function meet(W, f) { // reunión mensual: mira solo los números de su empresa 
   else if (a.dep > .15 * W.hp + cost(W) / 6 + .4 * a.costM && a.prof > cost(W) / 7 && dice(W, 'ladrillo' + f) < .05 && mood > -.5 && W.pro.reg === 'priv' && brick(W, f) > Math.max(back(W, f), rDep(W, a.bank) * 12 + .03) && free(W).length < 3 && !HH.some(h => W.a[h].obr && W.a[h].obr.who === f) && lots(W).length) { startHome(W, lots(W)[0], f); t = `Construir una casa para alquilar: esperan ganar ${Math.round(brick(W, f) * 100)}% por año, contra ${Math.round(back(W, f) * 100)}% de ampliar la empresa.`; }
   else t = a.prof > 0 ? `Repartir ${ru(W, 'div', f)}% de lo que sobra entre los dueños.` : 'Esperar: el mes no dejó ganancia.';
   if (a.dep < a.costM * .3) { let x = 0; for (const o in W.own[f]) { if (o !== 'gob' && W.own[f][o] < .1) continue; const m = a.costM * .5 * W.own[f][o]; if (o === 'gob' && W.own[f].gob > .5) x += gpay(W, f, m, 'Aporte de los dueños'); const y = o === 'ext' ? m : o === 'gob' ? 0 : Math.min(m, Math.max(0, W.a[o].dep - (W.a[o].fijo || 0)) * .4); x += pay(W, o, f, y, 'Aporte de los dueños'); } if (x > a.costM * .1) t = 'Pedir plata a los dueños para seguir funcionando.'; }
-  if (a.acta[0] && a.acta[0].t === t) a.acta[0].n = (a.acta[0].n || 1) + 1; else a.acta.unshift({ d: W.day, t, q: c ? `${c.n} ${c.ap}` : '' }); a.acta.length = Math.min(a.acta.length, 6); a.pol = pol;
+  if (a.acta[0] && a.acta[0].t === t) a.acta[0].n = (a.acta[0].n || 1) + 1; else a.acta.unshift({ d: W.day, t, q: c ? `${c.n} ${c.ap}` : '' }); a.acta.length = Math.min(a.acta.length, 6); a.pol = a.enca && W.day < a.enca.h ? a.enca.p : pol;
 }

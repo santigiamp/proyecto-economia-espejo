@@ -2,7 +2,7 @@
 'use strict';
 
 // ───────── cierre de mes ─────────
-const wealth = (W, h) => nfw(W, h) + sum(Object.keys(W.own).map(f => W.pro.wk[f] ? 0 : (W.own[f][h] || 0) * (listed(W, f) ? W.bol.p[f] : Math.max(0, nfw(W, f))))) + W.land.o.filter(o => o === h).length * W.land.p + sum(HH.map(k => W.a[k].prop === h && W.a[k].lot !== 1 ? hval(W, k) : 0)); // plata menos deudas, más su parte de las empresas, la tierra y las casas
+const wealth = (W, h) => nfw(W, h) + sum(Object.keys(W.own).map(f => W.pro.wk[f] ? 0 : (W.own[f][h] || 0) * (listed(W, f) ? W.bol.p[f] : Math.max(0, nfw(W, f))))) + W.land.o.filter(o => o === h).length * W.land.p + sum(HH.map(k => W.a[k].prop === h && W.a[k].lot !== 1 && W.a[k].lot !== 3 ? hval(W, k) : 0)); // plata menos deudas, más su parte de las empresas, la tierra y las casas
 function rich(W, l) { const s = l.map(h => Math.max(0, wealth(W, h))).sort((a, b) => b - a), t = sum(s); return t ? sum(s.slice(0, Math.max(1, Math.round(l.length / 5)))) / t * 100 : 0; }
 const SECT = { Campo: ['coop', 'estan'], Industria: ['acei', 'fab'], 'Petróleo y gas': ['hidro'], 'Luz, agua y gas': ['luz', 'agua', 'gas'], Comercio: ['super', 'dist', 'tecno', 'ropa', 'corr'], 'Construcción': ['obra', 'obr2'], Canteras: ['cant'], Servicios: ['aseg', 'inmo', 'tele', 'clin', 'farm', 'bar', 'trans', 'tall', 'pelu', 'estu', 'limp', 'igl', 'bn', 'bs'], Estado: ['gob', 'bc'] };
 // Comercio con el exterior. Bienes y servicios que se venden y se compran afuera; el tercer dato dice si es un servicio
@@ -53,7 +53,7 @@ function cierraMes(W) {
   const inc = [];
   for (const h of HL) {
     const a = W.a[h], x = sum(Object.values(W.flu[h].in)) - (W.flu[h].out['Impuesto a los ingresos'] || 0) - (W.flu[h].in.Herencia || 0) - (W.flu[h].in['Premio del loto'] || 0) - (W.flu[h].in['Dinero nuevo del Central'] || 0) - (W.flu[h].in['Venta de dólares ahorrados'] || 0) - (W.flu[h].in['Compra de tierra'] || 0) - (W.flu[h].in['Compra de acciones'] || 0) - (W.flu[h].in[EXI] || 0) - (W.flu[h].in['Compra de casa'] || 0) - (W.flu[h].in['Inversión extranjera directa'] || 0) - (W.flu[h].in['Indemnización por accidente'] || 0) - (W.flu[h].in['Ayuda para mudarse'] || 0); const x1 = x - (W.flu[h].out['Aporte al fondo común'] || 0); a.y += (x1 - a.y) * .4; a.fcs = (a.fcs || 0) + ((a.fc || 0) - (a.fcs || 0)) * .4; a.ing = x1;
-    a.wPrev = W.flu[h].in.Sueldo || 0; a.fijo = seen(a) + care(W, h) + facturas(W, a) + rentOf(W, a); // lo que le sale su compra de siempre y sus gastos fijos
+    a.wPrev = W.flu[h].in.Sueldo || 0; a.y12 = (a.y12 || a.y) * .92 + a.y * .08; a.fijo = seen(a) + care(W, h) + facturas(W, a) + rentOf(W, a); // lo que le sale su compra de siempre y sus gastos fijos
     for (const k in a.dur) if (--a.dur[k] <= 0) { delete a.dur[k]; if (k === 'compu') a.net = false; if (k === 'auto') a.da = 0; }
     inc.push(a.y / Math.max(.3, a.ae));
   }
@@ -78,6 +78,7 @@ function cierraMes(W) {
   for (const e of STEADY) { const a = W.a[e]; if (a.shut) continue; const t = Math.max(1, a.n0 + ru(W, 'pla', e)), n = jobs(W, e).length, k = t - n; if (k > (a.op || 0)) seek(W, e, k - (a.op || 0)); else a.op = Math.max(0, k); if (k < 0 && !W.pro.wk[e]) fire(W, e); }
   for (const f of FIRMS) {
     const a = W.a[f]; if (STEADY.includes(f)) continue; const x = ru(W, 'pla', f) - (a.plx || 0); if (x > 0) { seek(W, f, x); a.plx = (a.plx || 0) + x; } else if (x < 0) { if (a.op > 0) a.op--; else fire(W, f); a.plx = (a.plx || 0) - 1; } if (!jobs(W, f).length && !a.op) { seek(W, f, 1); continue; }
+    if (a.cri) { if (planta(W, f)) continue; }
     if (a.bad >= 3) { a.op = 0; fire(W, f); a.bad = 0; a.strain = 0; continue; }
     const need = a.util > R.s_aum / 100 ? 1 : a.util < R.s_des / 100 ? -1 : 0; a.strain = need ? (Math.sign(a.strain) === need ? a.strain + need : need) : 0;
     if (a.strain >= 2 && !a.op && a.pol !== 'caja' && a.dep > a.costM * .4) { seek(W, f, 1, ': no da abasto'); a.strain = 0; } if (a.strain <= -3) { a.op = 0; fire(W, f); a.strain = 0; }
@@ -91,7 +92,7 @@ function cierraMes(W) {
   let sur = A.cta - gout * .5; if (sur > 0) { const x = Math.min(A.adel, sur * .5); A.adel -= x; A.cta -= x; if (!inn(W)) W.a.ext.cta += x; sur -= x; for (const b of BANKS) { const y = Math.min(W.a[b].bonos, sur * .4); W.a[b].bonos -= y; W.a[b].res += y; A.cta -= y; } }
   // indicadores
   const s = inc.slice().sort((a, b) => a - b), gi = sum(s.map((x, i) => (2 * (i + 1) - s.length - 1) * x)) / (s.length * sum(s));
-  const sf = (f, l) => sum(l.map(k => W.flu[f].out[k] || 0)), ki = sum(FIRMS.map(f => sf(f, ['Compra de máquinas', 'Obras en la empresa', 'Importación de máquinas', 'Mantenimiento de máquinas']))) + sum(HH.map(h => sf(h, ['Construcción de viviendas']))) + sf('gob', ['Obra pública', 'Construcción de viviendas', 'Piedra y arena para las calles', 'Insumos de escuelas y oficinas', 'Insumos del hospital', 'Limpieza', 'Internet y teléfono', 'Nafta y gasoil', 'Electricidad', 'Agua y cloacas', 'Gas', 'Reparación de vehículos']); // lo que se construye o equipa, y las compras del Estado
+  const sf = (f, l) => sum(l.map(k => W.flu[f].out[k] || 0)), ki = sum(FIRMS.map(f => sf(f, ['Compra de máquinas', 'Obras en la empresa', 'Importación de máquinas', 'Mantenimiento de máquinas']))) + sum(HH.map(h => sf(h, ['Construcción de viviendas', 'Asfalto de la calle']))) + sf('gob', ['Obra pública', 'Construcción de viviendas', 'Piedra y arena para las calles', 'Insumos de escuelas y oficinas', 'Insumos del hospital', 'Limpieza', 'Internet y teléfono', 'Nafta y gasoil', 'Electricidad', 'Agua y cloacas', 'Gas', 'Reparación de vehículos']); // lo que se construye o equipa, y las compras del Estado
   const gdp = W.cons + W.gw + ki + W.exp - W.imp, wage = sum(act.map(p => p.w)) / Math.max(1, act.filter(p => p.job && p.w).length);
   const H = { m: cal(W.day).n, neto: W.exp - W.imp, cpi, pi: pi * 100, gdp, gdpR: (W.conS || 0) / food + (W.cons - (W.conS || 0) + ki) / (sum(Object.values(W.px)) / Object.keys(W.px).length) + W.gw / W.wi + (W.exp - W.imp) * TC0 / W.tc, // cada componente con su propio precio
     un: un * 100, wr: wage / cpi * 100, res, resP: res / gdp * 100, gin, gout, base: W.a.bn.res + W.a.bs.res + cashed(W), m2: W.a.bn.deps + W.a.bs.deps, cred: W.a.bn.loans + W.a.bs.loans, fx: A.fx || 0, lp: W.land.p, le: W.land.o.filter(o => o === 'ext').length, own: sum(FIRMS.map(f => W.own[f].ext || 0)) / FIRMS.length * 100, deuda: W.a.bn.bonos + W.a.bs.bonos + A.adel, usd: W.a.bc.usd, tc: W.tc, gini: gi, tasa: R.tasa, emi: W.emi, exp: W.exp, imp: W.imp, pers: W.p.length, falt: W.miss.filter(x => x > 10).length,

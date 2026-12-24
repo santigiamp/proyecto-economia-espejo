@@ -2,7 +2,7 @@
 
 ### El juego de la micro y la macro
 
-Un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
+El proyecto Economía Espejo es un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
 
 ![El pueblo de día](capturas/pueblo.jpg)
 
@@ -18,12 +18,16 @@ Son tres cosas a la vez:
 
 ## Qué hay en el pueblo
 
-- Unas 157 personas en 46 hogares, con familia, amistades, oficio, ahorros y deudas.
+- Unas 160 personas en 46 hogares, con familia, amistades, oficio, ahorros y deudas.
 - 27 empresas, dos bancos, Banco Central, Gobierno, Congreso, Censo, escuela, hospital e iglesia.
 - Campo, puerto, represa, planta de agua, aeropuerto, un country y una villa.
 - Precios en pesos, tomados de valores reales de diciembre de 2026 para que se puedan leer con naturalidad. Adentro del juego figura cuáles tienen fuente y cuáles son estimados.
 
 Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su plata, baja la góndola y sube su despensa. Hay día y noche, y se puede entrar a las casas y a los edificios.
+
+- **El calendario pesa.** Navidad, Reyes, Pascua y otras fiestas cambian lo que se compra, a quién se visita y cuánto se junta en la parroquia. La fiesta es una costumbre: cada casa decide cuánto festeja. El feriado es una norma: lo pone o lo saca el Gobierno. Los domingos a las once, los fieles van a misa.
+- **El pueblo crece y alguien lo construye.** Cuando los hijos crecen y faltan terrenos, el barrio nuevo lo puede abrir el Gobierno, por licitación, o varios vecinos y empresas que se asocian. Nace con calle de tierra. Los vecinos reclaman el asfalto y, si nadie lo hace, pueden juntarse para pagarlo en cuotas, si les alcanza. Los padres le pueden encargar una casa chica a un hijo.
+- **La partida empieza un año adelante** de la fecha real.
 
 | De noche | El Congreso por dentro |
 |---|---|
@@ -34,8 +38,9 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 1. **Elegí un cambio.** Puede ser una regla (sacar el IVA, subir jubilaciones, cambiar el encaje), una situación (sequía, corrida bancaria, trueque) o algo puntual sobre una persona, una casa o una empresa.
 2. **Dejá pasar el tiempo**, en tiempo real, un mes o un año.
 3. **Elegí quién decide:** las reglas del juego, o cada persona con IA.
-4. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
-5. **Guardá el informe**, si querés, como una página que se abre en cualquier navegador y se puede imprimir.
+4. **Compará varios mundos**, si querés: hasta cuatro, que salen del mismo día, cada uno con sus cambios, y otro sin tocar como referencia. Por ejemplo, distintos grados de Estado, de más grande a casi ninguno. Cada mundo se repite con cuatro suertes para separar el efecto de la casualidad.
+5. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
+6. **Guardá el informe**, si querés, como una página que se abre en cualquier navegador y se puede imprimir.
 
 ![Informe de un experimento](capturas/informe.jpg)
 
@@ -54,8 +59,10 @@ En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la tra
 Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **Es libre de no cumplir.** También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
 
 - La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
+- Cada casa puede fijar su propio criterio de gasto, y cada empresa, cuándo toma o despide gente. El motor los cumple hasta que les pase algo que los haga pensar de nuevo.
+- Quien juega también puede intervenir: pedirle a una casa que ahorre o saque un crédito, a una empresa que amplíe. La orden se cumple solo si las leyes, la plata y el banco lo permiten.
 - Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley y unas doce por experimento.
-- Las diez copias que muestran «Qué puede pasar» reaccionan solo con las reglas: no llevan decisiones de la IA.
+- Las diez copias que muestran «Qué puede pasar» y los varios mundos reaccionan solo con las reglas: no llevan decisiones de la IA.
 - **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Falta probarlos con esa conexión real; hasta ahora se probó con respuestas de agentes a través de un puente local.
 - Sin conexión, el resto del juego anda igual.
 
@@ -83,12 +90,14 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 
 ## Lo que todavía no hace bien
 
+- La tabla de arriba se midió con versiones anteriores del motor y no se volvió a medir después de sumar los criterios propios, el calendario y el barrio nuevo.
+- En los experimentos con menos Estado no hay justicia, seguridad ni contratos privados que lo reemplacen, así que muestran solo una parte.
+- El barrio nuevo tiene lugar para doce casas. Después, el pueblo vuelve a quedarse sin terrenos.
 - El desempleo casi no reacciona a ningún cambio.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
 - Las decisiones de la IA se probaron en un solo cambio y con una semilla: no se sabe cuánto varían si se repite.
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
-- La tabla de arriba se midió antes de que cada sueldo se arreglara entre jefe y empleado. En cuatro pueblos seguidos dos años, los precios y el sueldo medio quedaron a menos de 2% de los de antes, pero los experimentos no se volvieron a medir.
 - No hay sindicatos ni convenios colectivos: cada sueldo se arregla entre dos.
 
 ## Cómo está hecho
@@ -99,7 +108,7 @@ HTML, CSS y JavaScript, sin dependencias ni compilación. Es un modelo de agente
 |---|---|
 | `motor/` | La economía: personas, empresas, bancos, Estado, leyes y el paso del tiempo |
 | `pueblo.js`, `interior.js`, `edificios.js`, `figuras.js` | El mapa, las casas y los edificios por dentro, y la gente |
-| `paneles.js`, `tableros.js`, `oficina.js`, `experimento.js` | Fichas, gráficos, libros contables e informes |
+| `paneles.js`, `tableros.js`, `oficina.js`, `experimento.js`, `mundos.js` | Fichas, gráficos, libros contables, informes y varios mundos |
 | `ia.js` | Los agentes de IA |
 | `CLAUDE.md` | Reglas del proyecto y cómo se edita |
 | `RUMBO.md` | Hacia dónde va: qué queda fijo y qué conductas pasan a decidir los agentes |

@@ -4,11 +4,10 @@
   const ALTO = 1.2247; // cuánto mide un metro para arriba, si un metro de piso mide 1 de costado
   const PIEL = ['#f0c8a4', '#e2b088', '#c98f66', '#a8714a', '#8a5a3a'], PELO = ['#2a1c14', '#4a2f1c', '#6f4a26', '#a8783c', '#1c1a1c', '#8c3f22'];
   const REMERA = ['#c8553d', '#2f6f8f', '#e0b04a', '#4f7f52', '#7b5a94', '#d9d4c6', '#345078', '#b8456a', '#3f8a86', '#e58a5a'], ABAJO = ['#2c3e5a', '#3b4a52', '#5b4a3c', '#1f2a36', '#6d7480', '#7a6a4a'];
-  const LARGOS = new Set(['Pilar', 'Mía', 'Inés', 'Belén', 'Raquel', 'Isabel', 'Luz', 'Beatriz', 'Soledad', 'Mercedes', 'Carmen', 'Abril', 'Nahir', 'Ester', 'Miriam', 'Sol', 'Lourdes', 'Milagros', 'Maribel', 'Noemí', 'Ruth', 'Irene', 'Matilde']), CORTOS = new Set(['Bautista', 'Luca', 'Joshua', 'Elías']);
   const memo = {};
   function aspecto(p, mes = 0) { // fijo para cada persona, salvo que se lo cambien
     const k = p.id + '|' + p.age + '|' + mes + '|' + (p.asp ? JSON.stringify(p.asp) : ''); if (memo[k]) return memo[k];
-    const n = p.id * 7919 % 9973, h = (m, s) => Math.floor(n / s) % m, largo = LARGOS.has(p.n) || (/a$/.test(p.n) && !CORTOS.has(p.n)), frio = mes > 3 && mes < 8, z = p.asp || {}, viejo = p.age >= 64;
+    const n = p.id * 7919 % 9973, h = (m, s) => Math.floor(n / s) % m, largo = mujer(p), frio = mes > 3 && mes < 8, z = p.asp || {}, viejo = p.age >= 64;
     const L = { piel: PIEL[h(20, 3) < 8 ? 0 : h(20, 3) < 14 ? 1 : h(20, 3) < 18 ? 2 : 3], pelo: viejo ? ['#d8d8d4', '#b9b9b6', '#efeeea'][h(3, 5)] : p.age > 50 && h(3, 7) ? '#7d7670' : PELO[h(6, 11)], corte: largo ? ['largo', 'cola', 'rodete', 'largo', 'melena'][viejo ? 2 + h(3, 13) % 3 : h(4, 13)] : p.age > 48 && h(3, 17) === 0 ? 'pelado' : ['corto', 'corto', 'rulos', 'raya'][h(4, 13)], arriba: REMERA[h(10, 19)], abajo: ABAJO[h(6, 23)], falda: largo && p.age > 4 && h(4, 29) === 0, larga: frio || h(4, 31) === 0, barba: !largo && p.age > 24 && h(4, 37) === 0, ancho: p.age < 14 ? .94 : [.94, 1, 1.06, 1.16][h(4, 41)], zap: ['#2b2b2e', '#5a3a26', '#e8e6e0', '#7a2f2a'][h(4, 43)], edad: p.age };
     if (z.piel) L.piel = z.piel; if (z.pelo) L.pelo = z.pelo; if (z.corte) { L.corte = z.corte; } if (z.arriba) L.arriba = z.arriba; if (z.barba) L.barba = z.barba === 'si'; return memo[k] = L;
   }

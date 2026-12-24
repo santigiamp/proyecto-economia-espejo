@@ -67,6 +67,7 @@ const LEVERS = [
   ['dol', 'hh', 'Parte del ahorro que pasa a dólares', 0, 100, 5, '%', 0, 'Además de lo que cada uno compra por miedo a que suban los precios. Usa reservas del Banco Central y saca pesos de los bancos.', 'hh'],
   ['col', 'hh', 'Parte del ahorro que guarda en efectivo en casa', 0, 100, 5, '%', 0, 'No da intereses, pero queda a salvo si cierra el banco. El banco pierde depósitos y puede prestar menos.', 'hh'],
   ['clu', 'hh', 'Club de trueque', 0, 1, 1, 'on', 0, 'Los fines de semana, quien está sin trabajo o no llega cambia lo que sabe hacer por lo que hace otro. Usan créditos que solo valen ahí adentro.'],
+  ['fie', 'hh', 'Cuánto se festejan las fiestas', 0, 250, 10, '%', 100, 'Regalos, mesas, salidas y colectas de Navidad, Año Nuevo, Reyes y Pascua, y menos carne en Cuaresma. Con 100, cada casa sigue su costumbre. Con 0, son días como cualquier otro.', 'hh'],
   ['p_rop', 'hh', 'Gusto por la ropa y las cosas de la casa', 0, 300, 10, '%', 100, 'Con 100, cada hogar sigue su propio gusto, que es distinto en cada uno. Lo que no se gasta acá va a la comida o al ahorro.', 'hh'],
   ['p_bar', 'hh', 'Gusto por salir', 0, 300, 10, '%', 100, 'Bar, café y salidas.', 'hh'],
   ['p_tec', 'hh', 'Gusto por la tecnología', 0, 300, 10, '%', 100, 'Celulares y electro.', 'hh'],
@@ -133,7 +134,7 @@ const LEVERS = [
   ['s_imp', 'sup', 'Cuánto importa el precio para elegir lo importado', 0, 20, 1, '', 6, 'A igual precio se compra mitad y mitad. Con 6, si lo de afuera cuesta 20% menos se lleva casi el 80%. Con 0, siempre la mitad.'],
   ['s_dol', 'sup', 'Cuánto responde la compra de dólares', 0, 12, .5, '', 3, 'Se compara lo que rinde un plazo fijo con lo que se espera que suban los precios o el dólar. Con 0, nadie ahorra en dólares.'],
   ['s_via', 'sup', 'Ganas de viajar en vacaciones', 0, 300, 10, '%', 100, 'Solo viaja quien puede pagarlo.'],
-  ['s_est', 'sup', 'Fuerza de las estaciones', 0, 250, 10, '%', 100, 'Verduras y frutas de temporada, gas en invierno, gripe y compras de fin de año. Con 0, todos los meses son iguales.'],
+  ['s_est', 'sup', 'Fuerza de las estaciones', 0, 250, 10, '%', 100, 'Verduras y frutas de temporada, gas en invierno y gripe. Con 0, todos los meses son iguales.'],
   ['ied', 'ext', 'Inversión extranjera que llega', 0, 500, 10, '%', 100, 'Con 100 llega una cada dos años, más o menos. Buscan empresas que ganan y vienen menos si no pueden girar ganancias.'],
   ['f_tas', 'ext', 'Interés del organismo de crédito', 0, 20, .5, '% anual', 6, 'En dólares, sobre lo que debe el Estado.'],
   ['f_pla', 'ext', 'Plazo del crédito internacional', 18, 240, 6, 'meses', 60, 'Incluye un año de gracia en que solo se pagan intereses.'],
@@ -195,7 +196,7 @@ const FIJOS = [ // tema, [clave, valor, nombre, cómo se lee, por qué o qué ha
     ['eLuz', -.2, 'Cuánto baja el consumo de luz y agua si sube la tarifa', '2% por cada 10%', ''], ['eGas', -.4, 'Y el de gas', '4% por cada 10%', '']]],
   ['Barrios', [
     ['vGar', 1.4, 'Lo que cuesta el gas en garrafa, contra el de red', '40% más', 'Lo compra quien no tiene conexión, sin subsidio.'], ['vGas', .6, 'Gas que usa una casa sin conexión', '60% de una igual con red', ''], ['vAgu', .5, 'Agua que usa quien la busca en una canilla pública', 'la mitad', 'La paga el Gobierno. La luz de la villa es una conexión sin medidor: la usa todo el barrio y la empresa no la cobra.'],
-    ['vClo', 1.3, 'Cuánto más se enferma quien no tiene cloacas ni agua en la casa', '30% más', ''], ['vCar', 110, 'Lo que se saca por mes juntando cartón y chatarra', '$ 385 mil', 'Lo hace cualquier adulto sin empleo cuando en su casa queda menos de un mes de gastos. Lo compra la metalúrgica.'], ['vExp', 70, 'Expensas del country, por casa', '$ 245 mil por mes', 'Pagan jardinería, limpieza y la entrada.'], ['vUrb', .25, 'Lo que cuesta urbanizar, por casa', 'un cuarto de una casa nueva', 'Doce meses de obra.']]],
+    ['vClo', 1.3, 'Cuánto más se enferma quien no tiene cloacas ni agua en la casa', '30% más', ''], ['vCar', 110, 'Lo que se saca por mes juntando cartón y chatarra', '$ 385 mil', 'Lo hace cualquier adulto sin empleo cuando en su casa queda menos de un mes de gastos. Lo compra la metalúrgica.'], ['vExp', 70, 'Expensas del country, por casa', '$ 245 mil por mes', 'Pagan jardinería, limpieza y la entrada.'], ['vUrb', .25, 'Lo que cuesta urbanizar, por casa', 'un cuarto de una casa nueva', 'Doce meses de obra en la villa; cuatro en un barrio nuevo.'], ['vAsf', 1, 'Lo que cuesta asfaltar la calle de un barrio', 'lo mismo que una casa nueva', 'Dos meses de obra. Con calle de tierra, las casas valen 8% menos.']]],
   ['Estado', [['inf', .0015, 'Cuánto mejoran o empeoran las calles con la obra pública', '0,15% por mes', 'Si se duplica la obra pública inicial mejoran eso; si no se hace nada, empeoran lo mismo.']]]
 ];
 const FIJO = Object.fromEntries(FIJOS.flatMap(g => g[1]).map(f => [f[0], f[1]]));

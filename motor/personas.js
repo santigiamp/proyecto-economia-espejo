@@ -99,7 +99,7 @@ function moves(W) { // casas vacías: se mudan los jóvenes con trabajo; si no h
 }
 function arrive(W, v, ready) {
   if (ready.length) {
-    const p = ready[0], q = ready.find(x => x.h !== p.h && Math.abs(x.age - p.age) < 9), from = p.h, g = q && q.h;
+    const p = ready[0], cer = x => x.h !== p.h && Math.abs(x.age - p.age) < 9, q = ready.find(x => cer(x) && mujer(x) !== mujer(p)) || ready.find(cer), from = p.h, g = q && q.h;
     for (const x of [p, q]) if (x) for (const z of W.p) if (z.h === x.h && z !== x) W.fam.push([x.id, z.id]); settle(W, v, q ? `Casa de ${p.n} y ${q.n}` : `Casa de ${p.n} ${p.ap}`, q ? `${p.n} y ${q.n}` : `${p.n} ${p.ap}`, from); p.h = v; if (q) { q.h = v; p.par = q.id; q.par = p.id; }
     for (const h of [from, g]) if (h) { size(W, h); pay(W, h, v, Math.min(W.a[h].dep * .15, 700 * W.gIdx), 'Ayuda para mudarse'); }
     size(W, v); W.a[v].y = sum(W.p.filter(x => x.h === v).map(x => x.w * .9)); news(W, v, `${p.n}${q ? ' y ' + q.n + ' se fueron' : ' se fue'} a vivir ${q ? 'juntos' : 'por su cuenta'}.`, 'bien');
@@ -149,7 +149,7 @@ function health(W) { // enfermedades, accidentes, muertes y nacimientos del mes
     if (!p.sick && dice(W, 'enf' + p.id) < FIJO.enf * (p.age > 60 ? 2.5 : 1) * (a.cov < .7 ? 1.7 : 1) * sano(W) * (W.a[p.h].sin ? FIJO.vClo : 1) * W.r.s_enf / 100 * (1 + .5 * W.r.s_est / 100 * wave(cal(W.day).m, 6))) { p.sick = Math.round((20 + 60 * dice(W, 'dura' + p.id)) * (a.prep ? .6 : 1.4 - .4 * W.hosp)); p.acc = 0; if (dice(W, 'trt' + p.id) < W.r.s_trt / 100) treatment(W, p); }
     if (dice(W, 'fin' + p.id) < mortal(W, p)) die(W, p, p.sick ? 'después de una enfermedad' : '');
   }
-  for (const h of live(W)) { const c = W.p.filter(p => p.h === h && p.par !== undefined && p.age >= 20 && p.age <= 41); if (c.length === 2 && W.p.filter(p => p.h === h && p.t === 'menor').length < 3 && dice(W, 'nace' + h) < Math.min(.6, .10 / 12 * W.r.env * W.r.s_nac / 100 * (1 + ru(W, 'expe', h) / 150))) { const b = birth(W, h, c[0]); news(W, h, `Nació ${b.n} en ${W.a[h].n}.`, 'bien'); } }
+  for (const h of live(W)) { const c = W.p.filter(p => p.h === h && p.par !== undefined && p.age >= 20 && p.age <= 41); if (c.length === 2 && mujer(c[0]) !== mujer(c[1]) && W.p.filter(p => p.h === h && p.t === 'menor').length < 3 && dice(W, 'nace' + h) < Math.min(.6, .10 / 12 * W.r.env * W.r.s_nac / 100 * (1 + ru(W, 'expe', h) / 150))) { const b = birth(W, h, c.find(mujer)); news(W, h, `Nació ${b.n} en ${W.a[h].n}.`, 'bien'); } }
 }
 function learn(W) { // lo que sabe cada uno: la computadora con internet es la diferencia
   for (const p of W.p) {

@@ -16,7 +16,7 @@ function seek(W, e, n, why) { // abre una búsqueda; el sueldo que ofrece arranc
   const a = W.a[e]; if (a.shut || e === 'igl') return; if (!a.op) { const z = W.tra && W.tra[craftOf(e)]; a.of = own(W, e) * (1 + .12 * Math.min(0, z ? z.p : 0)); a.opd = 0; news(W, e, `${a.n} busca a alguien${why || ''}. Ofrece cerca de $${N$(Math.round(HIRE[e][0] * a.of))}.`, 'regla'); } a.op = (a.op || 0) + n;
 }
 function quit(W, p, pos) { // deja su puesto, por la razón que sea; el empleador decide si lo cubre
-  const e = p.job, a = W.a[e], w = p.w; p.job = null; p.w = 0; p.pos = pos; p.vac = 0; p.rw = w * .97; p.un = 0; if (!a || a.shut) return; if (e === 'gob' || STEADY.includes(e) || jobs(W, e).length === 0 || a.util > .7) if (e !== 'gob' && e !== 'igl') seek(W, e, 1, ' para reemplazar a ' + p.n);
+  const e = p.job, a = W.a[e], w = p.w; p.job = null; p.w = 0; p.pos = pos; p.vac = 0; p.rw = w * .97; p.un = 0; if (!a || a.shut) return; if (e === 'gob' || STEADY.includes(e) || jobs(W, e).length === 0 || repone(W, e)) if (e !== 'gob' && e !== 'igl') seek(W, e, 1, ' para reemplazar a ' + p.n);
 }
 function fire(W, e, who) {
   if (!who && W.pro.wk[e]) { for (const p of jobs(W, e)) p.w *= .97; news(W, e, `En ${W.a[e].n} prefirieron bajarse el sueldo antes que echar a alguien.`, 'regla'); return; }

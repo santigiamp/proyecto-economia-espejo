@@ -3,7 +3,7 @@
 
 const EXO = new Set(['Compra de casa', 'Inversión extranjera directa', 'Compra de tierra', 'Venta de tierra fiscal', 'Aporte de los dueños', 'Dividendos', 'Impuesto a las ganancias', 'Compra de acciones', 'Emisión de acciones', 'Venta de empresas del Estado', EXI]);
 function step(W) {
-  W.day++; const C = cal(W.day), d = C.d, R = W.r, to = C.last ? 31 : C.hab ? d : 0, from = W.dn + 1, due = n => n >= from && n <= to; if (to) W.dn = to; // due(n): hoy toca lo que vencía el día n
+  W.day++; const C = calW(W, W.day), d = C.d, R = W.r, to = C.last ? 31 : C.hab ? d : 0, from = W.dn + 1, due = n => n >= from && n <= to; if (to) W.dn = to; // due(n): hoy toca lo que vencía el día n
   if (W.guion) seguir(W); fridge(W); const HL = live(W), ALL = [...HL, ...FIRMS, 'igl']; for (const f of ['gob', ...BANKS]) if (d === 1) own(W, f);
   if (d === 1) { W.volS = 0; W.volD = 0; W.a.coop.capA = 0; W.a.coop.useA = 0; }
   W.dayDem = Array(N).fill(0);
@@ -12,7 +12,7 @@ function step(W) {
   W.usdM = (W.usdM || W.a.bc.usd) + (W.a.bc.usd - (W.usdM || W.a.bc.usd)) / FIJO.dMem; // lo que venía habiendo en las últimas semanas
   if (!R.flo && inn(W) && !W.shock.dev && W.a.bc.usd < W.usd0 * FIJO.dPis) { setTC(W, W.tc * FIJO.dSal); W.shock.dev = 60; news(W, 'bc', 'Se agotaron las reservas: el Central no pudo sostener el dólar y devaluó 35%.', 'mal'); }
   if (d === 1) { for (const h of HL) W.a[h].cq = ru(W, 'cup', h) * W.p.filter(p => p.h === h && p.age >= 18).length; holidays(W, HL); }
-  if (W.trips.length) travel(W);
+  if (W.trips.length) travel(W); fiestasDia(W, HL);
   produce(W);
   if (W.day % 3 === 0) restock(W);
   if (W.day % 5 === 0) supply(W);
@@ -31,7 +31,7 @@ function step(W) {
   if (due(2)) { payroll(W); if (inn(W)) gpay(W, 'bc', sum(jobs(W, 'bc').map(p => p.w)), 'Presupuesto del Banco Central'); }
   if (due(18) && R.sac && (C.m === 5 || C.m === 11)) for (const p of W.p.slice()) if (p.job) { const x = p.w / 2, d1 = p.n; if (p.job === 'gob') { gpay(W, p.h, x, 'Aguinaldo', d1); W.gw += x; } else if (priv(W.a[p.job])) pay(W, p.job, p.h, fund(W, p.job, x), 'Aguinaldo', d1); else pay(W, p.job, p.h, x, 'Aguinaldo', d1); }
   if (due(19)) for (const h of HL) { hoard(W, h); const a = W.a[h], c = a.cash || 0, k = R.tru || R.cor || W.a[a.bank].seco ? 0 : Math.max(ru(W, 'col', h) / 100, .5 * W.fear, a.ran && W.day - a.ran < 75 ? .7 : 0), w = k * Math.max(0, a.dep + c - .8 * (a.fijo || 400)), x = (w - c) * (w > c ? .5 : 1); if (Math.abs(x) > 5) stash(W, h, x); }
-  if (due(20)) { const x = pay(W, 'ext', 'bar', 420 * R.tur / 100 * (C.m < 2 || C.m === 6 ? 2 : .7) * W.tc / TC0 * Math.pow(W.tc / TC0 / W.px.bar, .8), 'Turistas'); W.exp += x; W.a.bar.iva += x * R.iva / (100 + R.iva); }
+  if (due(20)) { const x = pay(W, 'ext', 'bar', 420 * R.tur / 100 * (C.m < 2 || C.m === 6 ? 2 : .7) * visitas(W) * W.tc / TC0 * Math.pow(W.tc / TC0 / W.px.bar, .8), 'Turistas'); W.exp += x; W.a.bar.iva += x * R.iva / (100 + R.iva); }
   if (due(3)) for (const h of HL) { const a = W.a[h], v = ru(W, 'vic', h); if (v) { abroad(W, h, Math.min(a.y * v / 100, a.dep * .8), 'Apuestas y vicios'); } }
   if (due(14)) for (const h of HL) { const c = care(W, h); if (c) sell(W, h, 'farm', fund(W, h, c), 'Remedios y cuidados'); }
   if (C.wd === 3) clinicWeek(W); if (C.wd === 4) session(W);
@@ -142,9 +142,9 @@ function step(W) {
     const a = W.a[h], real = rLoan(W, a.bank) - a.piE, goal = a.y * clamp(.75 - 1.55 * W.r.s_crd * real, 0, 1.6) * (1 + ru(W, 'expe', h) / 100) * ru(W, 'cre', a.bank) / 100;
     if (a.loan < goal) borrow(W, h, (goal - a.loan) * .15);
     const B = budget(W, a); abroad(W, h, Math.min(B.ext / (1 + R.rec / 100), a.dep * .4), 'Compras fuera del pueblo');
-    equip(W, sell(W, h, 'tecno', Math.min(B.tec * (1 + (C.m === 11 ? .5 : C.m === 1 ? .2 : 0) * R.s_est / 100), a.dep * .3), 'Celulares y electro')); sell(W, h, 'ropa', Math.min(B.rop * (1 + (C.m === 11 ? .5 : C.m === 4 ? .2 : 0) * R.s_est / 100), a.dep * .3), 'Ropa y cosas para la casa'); sell(W, h, contractor(W, h), Math.min(B.obr * .65, a.dep * .2), 'Arreglos de la casa'); sell(W, h, 'corr', Math.min(B.obr * .35, a.dep * .1), 'Materiales para la casa');
+    equip(W, sell(W, h, 'tecno', Math.min(B.tec * (1 + (C.m === 1 ? .2 : 0) * R.s_est / 100), a.dep * .3), 'Celulares y electro')); sell(W, h, 'ropa', Math.min(B.rop * (1 + (C.m === 4 ? .2 : 0) * R.s_est / 100), a.dep * .3), 'Ropa y cosas para la casa'); sell(W, h, contractor(W, h), Math.min(B.obr * .65, a.dep * .2), 'Arreglos de la casa'); sell(W, h, 'corr', Math.min(B.obr * .35, a.dep * .1), 'Materiales para la casa');
   }
-  if (due(26)) { housing(W); works(W); }
+  if (due(26)) { housing(W); works(W); barrioMes(W); }
   if (due(27)) {
     for (const id of ALL) if (id !== 'igl') pay(W, W.a[id].bank, id, W.a[id].dep * rDep(W, W.a[id].bank), 'Intereses de depósitos');
     for (const b of BANKS) {

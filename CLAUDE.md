@@ -27,6 +27,10 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - **Terreno llano.** Precios en pesos, con fuente o marcados como estimados.
 - El sacerdote no cobra sueldo: vive de donaciones, con lo mínimo. El personaje del autor tiene rasgos fijos que no se pueden cambiar (están en el código). Los guiños no se explican en ningún cartel.
 - Siempre nacional: no hay selector de municipio o provincia.
+- **Fiesta y feriado son cosas distintas.** La fiesta es una costumbre que cada casa decide; el feriado, una norma del Gobierno. Misa: domingos y fiestas a las 11, prioridad máxima para los fieles.
+- **Todo lo que existe tiene un origen.** Alguien lo encargó, alguien lo pagó y alguien lo hizo, o vino de afuera y se pagó en dólares. No aparecen casas, calles ni terrenos solos.
+- Quien juega puede darle una orden a cualquiera (`ordenes.js`), pero la orden respeta las leyes, la plata y las reglas del banco como todo lo demás.
+- La computadora manda. El celular se mantiene si no limita.
 
 ## Agentes de IA
 - La IA propone y el motor dispone: Claude devuelve reglas y decisiones, `revisa`, `decide` y `decidenP` dejan pasar solo lo que existe, y el texto que explica una ley lo arma `leeRegla`, no la IA.
@@ -41,7 +45,7 @@ Página estática, sin compilación ni dependencias. Son scripts clásicos que *
 
 | Archivo | Qué hace |
 |---|---|
-| `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
+| `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `criterio.js` (criterio propio de gasto y de tomar gente), `ordenes.js` (lo que pide quien juega), `fiestas.js` (calendario), `barrio.js` (terrenos, calle y casas para los hijos), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
 | `pueblo.js` | El mapa: edificios, calles, gente, autos. Expone `Pueblo` |
 | `figuras.js` | Cómo se dibuja una persona |
 | `interior.js` | Casas por dentro, caminos y dibujo. Expone `Interior` |
@@ -49,18 +53,20 @@ Página estática, sin compilación ni dependencias. Son scripts clásicos que *
 | `textos.js`, `acciones.js` | Textos, experimentos y qué puede hacer cada uno |
 | `tableros.js`, `envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
 | `paneles.js`, `oficina.js`, `experimento.js` | Paneles, libros contables, experimento e informe |
+| `mundos.js` | Varios mundos del mismo día, con cuatro suertes cada uno. No toca `A` ni `B` |
 | `ia.js` | Los agentes de IA: qué se le pregunta a Claude, qué se hace con la respuesta y cómo se muestra |
-| `futuros.js` | Worker que corre las diez copias |
+| `futuros.js` | Worker que corre las diez copias y los varios mundos |
 | `app.js` | Reloj, menú, fichas y guardado |
 
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
+- La partida nueva empieza un año después de hoy: `Motor.arranque` da la época (`W.ep`) y el día. Al cargar una partida, primero `ponFecha(W.ep)` y `completa(W)`, que agrega lo que esa partida no tenía, y recién después `audit`.
 - El azar sale de `dice` y `noise`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
 - La plata no aparece ni desaparece: `Motor.audit(W)` tiene que dar casi cero después de cualquier cambio.
 
 ## Cómo se edita y se prueba
 - Hay líneas muy largas: no poner `//` en el medio de una. Editar con reemplazos que comprueben que el texto aparece una sola vez.
-- Después de editar: `node --check` en cada archivo y revisar que no haya nombres repetidos entre archivos, juntándolos en el orden de `index.html`.
+- Después de editar: `node --check` en cada archivo y revisar que no haya nombres repetidos entre archivos, juntándolos en el orden de `index.html`. Ojo con las funciones: dos `function` con el mismo nombre no dan error, la segunda pisa a la primera.
 - Un cambio del motor se mide con varias semillas y por lo menos un año, mirando `audit`, reservas y precios.
 - Lo visual se mira en pantalla, de día y de noche, en computadora y celular.
 - En pruebas, no borrar la partida guardada del usuario.
