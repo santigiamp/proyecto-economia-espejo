@@ -73,7 +73,7 @@ const LUGAR = { igl: 'la iglesia', plaza: 'la plaza', esc: 'la escuela', super: 
 const lugarDe = x => LUGAR[x] || Pb.LABEL[x] || (A.a[x] ? A.a[x].n : NAME(x));
 function haciendo(p) { // lo mismo que se ve en el mapa, dicho en palabras
   const q = Pb.que(p.id); if (!q || q.away) return q ? 'De viaje' : 'En casa'; const w = p.job && M.place(p), en = x => x === p.h ? 'En casa: ' + low(Interior.toca(p).t) : x === w ? 'Trabajando en ' + lugarDe(x) : x === 'esc' && p.t === 'menor' ? 'En la escuela' : 'En ' + lugarDe(x); if (!q.to) return en(q.at);
-  return (q.to === p.h ? q.bag ? 'Vuelve a casa con la compra' : 'Vuelve a casa' : q.to === q.err ? 'Va a comprar a ' + lugarDe(q.to) : q.to === w ? 'Va a trabajar a ' + lugarDe(q.to) : 'Va a ' + lugarDe(q.to)).replace(/ a el /, ' al ') + (q.car ? ', en auto' : ', a pie');
+  return (q.to === p.h ? q.bag ? 'Vuelve a casa con la compra' : 'Vuelve a casa' : q.to === 'igl' && p.job !== 'igl' ? 'Va a la iglesia' : q.to === q.err ? 'Va a comprar a ' + lugarDe(q.to) : q.to === w ? 'Va a trabajar a ' + lugarDe(q.to) : 'Va a ' + lugarDe(q.to)).replace(/ a el /, ' al ') + (q.car ? ', en auto' : ', a pie');
 }
 function alacena(id) { // qué hay en la casa y para cuántos días alcanza
   const a = A.a[id]; if (!a || !a.np || !a.al) return '<p class="mut">Todavía no hicieron la primera compra.</p>'; const L = M.GOODS.map((g, i) => ({ g, i, d: M.diasDe(a, i) })).filter(x => a.rit[x.i] > 1e-6), t = (HI(id) - A.day % 7 + 7) % 7 || 7;

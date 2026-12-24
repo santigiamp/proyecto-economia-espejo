@@ -1,7 +1,7 @@
 /* Economía Espejo en 3D · Los faroles y la luz de la calle de noche. La luz se pinta en un plano visto de arriba y se suma al final sobre lo que haya abajo, así cuesta lo mismo con diez faroles que con cien. */
 import * as T from 'three';
 import { Malla, lin } from './util.js';
-export const PLANO = { x: -90, z: -70, w: 330, d: 230 };
+export const PLANO = { x: -90, z: -75, w: 360, d: 250 };
 export function luces(esc, D0, S, F) {
   const g = new Malla(), b = new Malla(), c = lin('#3a4245'); // un farol: base, caño, brazo y tulipa
   g.tubo([0, 0, 0], [0, .5, 0], .13, .1, 10, c); g.tubo([0, .5, 0], [0, 5, 0], .062, .045, 10, c, 0); g.tubo([0, 4.7, 0], [.55, 5.28, 0], .035, .03, 6, c, 0); g.tubo([.55, 5.28, 0], [1.15, 5.36, 0], .03, .03, 6, c, 0); g.caja(1.3, 5.3, 0, .72, .1, .27, c); b.caja(1.32, 5.255, 0, .56, .05, .2, [1, 1, 1], 0, 0);
