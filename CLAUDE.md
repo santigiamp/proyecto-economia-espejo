@@ -6,6 +6,9 @@ Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tre
 - Con el usuario, siempre en español rioplatense, también en los avances. En el juego, español claro, sin jerga.
 - El nombre del juego va literal. El botón dice «Play» y «Pausar».
 
+## Rumbo
+Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con lo que tiene y lo que sabe. Queda fijo lo material, lo que no se elige y las reglas de juego. La lista y el orden están en `RUMBO.md`: no sumar conductas fijas nuevas si puede decidirlas alguien.
+
 ## Reglas del juego
 - **Neutral.** Sin bienestar, caritas ni juicios. No se mide pobreza ni se pone una línea. El Censo cuenta y registra, no clasifica.
 - **Nada inventado.** Todo texto sobre un cambio sale de comparar el pueblo con su copia sin el cambio. Lo que en otras copias no se repite se dice como casualidad.
