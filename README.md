@@ -6,7 +6,13 @@ Un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás 
 
 Nadie maneja el pueblo desde arriba. Cada persona, casa, empresa y banco decide con lo que conoce de cerca, y lo que solemos llamar «la macro» (precios, producto, desempleo, reservas) sale de sumar todas esas decisiones chicas.
 
-**Es una sociedad hipotética, y un juego para entender, no para predecir.** Sirve para hacerse preguntas y ver por qué camino viaja un cambio, no para anticipar qué va a pasar en un lugar real.
+Son tres cosas a la vez:
+
+- **Un juego.** Se mira, se toca y se prueba.
+- **Una emulación**, lo más fiel que se pueda, de cómo un cambio viaja de una persona a otra. Por eso cada una es libre de decidir.
+- **Una propuesta a futuro:** probar en un modelo una decisión de gobierno o de empresa antes de tomarla.
+
+**Hoy es una sociedad hipotética y no predice nada.** Para eso harían falta datos reales y anónimos, y comprobar que el modelo acierta con cosas que ya pasaron. Por ahora sirve para hacerse preguntas y ver por qué camino viaja un cambio.
 
 ## Qué hay en el pueblo
 
@@ -25,19 +31,29 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 1. **Elegí un cambio.** Puede ser una regla (sacar el IVA, subir jubilaciones, cambiar el encaje), una situación (sequía, corrida bancaria, trueque) o algo puntual sobre una persona, una casa o una empresa.
 2. **Dejá pasar el tiempo**, en tiempo real, un mes o un año.
-3. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
+3. **Elegí quién decide:** las reglas del juego, o cada persona con IA.
+4. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
 
 ![Informe de un experimento](capturas/informe.jpg)
 
-## Leyes escritas con tus palabras y agentes de IA
+## Agentes de IA: que decida la gente
+
+En un experimento de un año se puede pedir que decida cada persona. A los dos meses y a los seis, el tiempo se frena. Cada una ve cuánto entra en su casa, cuánto entraría sin el cambio y cuánto le sobra o le falta, y elige: gastar, guardar, comprar dólares, pagar la deuda, ayudar a alguien, buscar otro trabajo o seguir igual. No recibe los números del pueblo.
+
+También deciden las empresas y los bancos. El Estado hace solo lo que le pone quien juega, y nadie puede deshacer el cambio que se está probando. El resultado muestra tres pueblos: sin el cambio, con el cambio y las reglas solas, y con el cambio y las decisiones de la gente.
+
+Al sacar el IVA, en una prueba, lo que se llevaba la gente del súper subía 26% con las reglas solas y 13% con la gente decidiendo: muchos prefirieron bajar deudas, guardar o comprar dólares.
+
+## Leyes escritas con tus palabras
 
 En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la traduce a reglas que el motor puede hacer cumplir y avisa qué parte queda afuera.
 
 Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **Es libre de no cumplir.** También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
 
 - La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
-- Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley.
-- **Esta parte solo funciona abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Falta probarla con esa conexión real; hasta ahora se probó con respuestas de agentes a través de un puente local.
+- Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley y unas doce por experimento.
+- Las diez copias que muestran «Qué puede pasar» reaccionan solo con las reglas: no llevan decisiones de la IA.
+- **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Falta probarlos con esa conexión real; hasta ahora se probó con respuestas de agentes a través de un puente local.
 - Sin conexión, el resto del juego anda igual.
 
 ## Cómo abrirlo
@@ -58,6 +74,7 @@ Después abrí <http://localhost:8765>. Abrir `index.html` con doble clic no alc
 | Empresas en manos del Estado, dos años, 3 semillas | Producto +1 a +2% si rinden igual; −6 a −7% si rinden 15% menos |
 | Encaje bancario del 100%, dos años, 3 semillas | Préstamos −70 a −79%, producto −11 a −13% |
 | $150 mil por mes por chico, un año, 1 semilla | Precios +3%, reservas −20%, producto casi igual |
+| Salario mínimo de $2,1 millones, más que el sueldo del medio, un año, 10 semillas | Sueldo real +23 a +26% el primer mes; al año, precios +194 a +241% y desempleo +4 a +9 puntos |
 
 También lo comparamos con una crisis real, con depósitos retenidos, bonos y devaluación. **Se parece solo en parte:** el producto, el sueldo real y las importaciones caen, pero menos que en la realidad, y la inversión sube cuando en la realidad cayó fuerte.
 
@@ -66,6 +83,7 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 - El desempleo casi no reacciona a ningún cambio.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
+- Las decisiones de la IA se probaron en un solo cambio y con una semilla: no se sabe cuánto varían si se repite.
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
 
 ## Cómo está hecho

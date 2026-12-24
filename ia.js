@@ -77,38 +77,46 @@ function escucha(p) { // hasta tres voces cercanas: una de su casa y el resto de
 }
 const vacante = p => { if (!ECO) ecos(); if (p.age < 18 || p.t !== 'activo') return ''; const s = new Set([...(ECO.o[p.id] || [])].map(([id]) => ECO.m.get(id).job).filter(e => e && e !== p.job && e !== 'igl' && A.a[e].op > 0)); return [...s].slice(0, 2).map(e => `en ${A.a[e].n} [${e}] buscan gente, pagan cerca de ${$P(M.HIRE[e][0] * A.a[e].of)}`).join('; '); };
 const memoria = p => (p.dj || []).slice(0, 3).map(m => `${dd(m.d)}${m.l ? ` por «${m.l}»` : ''}: «${m.x}»`).join(' / ');
-const quienEs = p => `#${p.id} ${p.n} ${p.ap}, ${p.age} años, ${p.t === 'menor' ? 'va a la escuela' : p.t === 'jubilado' ? 'jubilación' : p.job ? `${p.pos.toLowerCase()} en ${A.a[p.job].n}, gana ${$P(p.w)}` : p.t === 'activo' ? 'busca trabajo' : 'no trabaja afuera'}${p.fe ? ', va a misa' : ''}${p.diet === 'veg' ? ', no come carne' : ''}${p.sick ? ', está enfermo/a' : ''}. Carácter: ${M.caracter(A, p).join('; ')}.${p.pl ? ` Su proyecto: ${planTxt(p.pl)}, desde el ${dd(p.pl.d)}.` : ''}${memoria(p) ? ` Recuerda: ${memoria(p)}.` : ''}${(e => e.length ? ` Escuchó: ${e.map(([id, x, d]) => `${ECO.m.get(id).n} (${low(d)}): «${x}»`).join(' / ')}.` : '')(escucha(p))}${(v => v ? ` Le contaron que ${v}.` : '')(vacante(p))}`;
+const quienEs = p => `#${p.id} ${p.n} ${p.ap}, ${p.age} años, ${p.t === 'menor' ? 'va a la escuela' : p.t === 'jubilado' ? 'jubilación' : p.job ? `${p.pos.toLowerCase()} en ${A.a[p.job].n}, gana ${$P(p.w)}${sueldoTxt(p)}` : p.t === 'activo' ? 'busca trabajo' : 'no trabaja afuera'}${p.fe ? ', va a misa' : ''}${p.diet === 'veg' ? ', no come carne' : ''}${p.sick ? ', está enfermo/a' : ''}. Carácter: ${M.caracter(A, p).join('; ')}.${p.pl ? ` Su proyecto: ${planTxt(p.pl)}, desde el ${dd(p.pl.d)}.` : ''}${memoria(p) ? ` Recuerda: ${memoria(p)}.` : ''}${(e => e.length ? ` Escuchó: ${e.map(([id, x, d]) => `${ECO.m.get(id).n} (${low(d)}): «${x}»`).join(' / ')}.` : '')(escucha(p))}${(v => v ? ` Le contaron que ${v}.` : '')(vacante(p))}`;
 const planesIA = () => `PROYECTO DE VIDA ("plan", optativo): qué quiere hacer con su vida, si es que quiere algo. No hace falta que todas tengan uno; puede seguir con el que tiene, cambiarlo por lo que vivió o escuchó, o dejarlo. ${Object.entries(M.PLANES).map(([k, x]) => `${k}: ${x[0]} (${x[1]})`).join('; ')}; nada: deja el que tenía. Para "trabajo" va también "e", uno de: ${[...M.FIRMS, ...M.BANKS, 'bc', 'gob'].filter(alive).map(e => `${e} (${A.a[e].n})`).join(', ')}.`;
+const enExp = () => IA.exp && X.antes && X.antes.day === A.day; // se está mirando un experimento: lo que cambió se mide contra la copia sin el cambio, así no se mezcla con el aguinaldo ni la época del año
+function bolsillo(h) { // [lo que entra por mes, lo que entraría sin el cambio, cuánto más o menos le rinde, a precios de hoy]
+  const V = X.antes, a = A.a[h], b = V.a[h]; if (!b) return null; return [a.y, b.y, a.y - b.y * A.cpi / V.cpi];
+}
+const plataTxt = h => { const z = bolsillo(h); if (!z) return ''; const [y, y0, d] = z, V = X.antes, c = A.cpi / V.cpi, g = Math.abs(d) < y0 * .02; return ` DESDE EL CAMBIO: entran ${$P(y)} por mes${Math.abs(y / y0 - 1) < .01 ? ', como antes' : ` y antes serían ${$P(y0)}`}; la compra que saldría $100.000 hoy cuesta ${nf(c * 1e5)}. ${g ? 'Contando todo, le rinde casi igual.' : `Contando todo, le ${d > 0 ? 'sobran' : 'faltan'} cerca de ${$P(Math.abs(d))} por mes.`}`; };
+const sueldoTxt = p => { if (!enExp() || !p.job) return ''; const q = X.antes.p.find(q => q.id === p.id); return !q || !q.job ? '' : Math.abs(p.w / q.w - 1) > .02 ? ` (sin el cambio ganaría ${$P(q.w)})` : ''; };
+const expTxt = () => `Hace ${lapso(A.day - BR.antes.d)} hubo un cambio en el pueblo: "${BR.antes.n}". Cada casa ve en su renglón cómo le cambió la plata. Cada persona decide libremente qué hace con lo que le sobra o cómo se arregla con lo que le falta: gastar más o menos y en qué, guardar en el banco, en efectivo o en dólares, pagar deudas, ayudar a alguien, encarar un proyecto, buscar otro trabajo, o seguir igual. Que se note que cada una es distinta.`;
 function pedidoPersonas(H, l) { // un grupo de familias enteras; cada persona contesta por sí misma y con lo que ella sabe
   return `${NEUTRO}
 Cada persona de la lista es un agente aparte. Metete en el papel de cada una, de a una por vez, y contestá desde adentro: su carácter, su edad, su trabajo, su casa, lo que recuerda y lo que escuchó de su gente. Lo que le contaron puede convencerla, molestarla o no importarle. Una persona sabe solo lo que figura en su renglón y en el de su casa, más lo que dice la ley: no conoce las cuentas ni las ideas de otras casas ni cómo anda el pueblo entero. No hables como narrador ni como experto.
 Cada una es libre: puede cumplir siempre, a veces o nunca, si eso es propio de quien es. En una misma casa pueden pensar distinto. A muchas no les cambia nada, y está bien. Que cada una hable con su voz; las criaturas, como criaturas.
 Hoy es ${full(A.day)}.
-${l ? leyTxt(l) : 'No hay una ley nueva: que cada una mire cómo viene su casa y diga si cambiaría algo.'}
+${l ? leyTxt(l) : enExp() ? expTxt() : 'No hay una ley nueva: que cada una mire cómo viene su casa y diga si cambiaría algo.'}
 
-LO QUE CADA UNA PUEDE QUERER CAMBIAR EN SU CASA ("reg", hasta 2; lo que hace la casa sale de lo que quieren todos sus miembros):
+LO QUE CADA UNA PUEDE QUERER CAMBIAR EN SU CASA ("reg", hasta ${enExp() ? 3 : 2}; lo que hace la casa sale de lo que quieren todos sus miembros):
 ${M.propias(A, H[0]).filter(l => l.u !== 'on').map(l => `${l.id}: ${l.l}, de ${rangoIA(l)}`).join('\n')}
 
-${planesIA()}
+${enExp() ? 'PAGAR DEUDAS ("paga", optativo): de 0 a 100, qué parte de la deuda de su casa cancelaría hoy con ahorros.\n\n' : ''}${planesIA()}
 
 CASAS Y PERSONAS:
-${H.map(h => `${retrato(h, 1)}. Siente que los precios suben ${nf(A.a[h].piE * 100, 1)}% por mes. Hoy: ${M.propias(A, h).filter(l => l.u !== 'on').map(l => `${l.id} ${valorIA(l, M.ru(A, l.id, h))}`).join(', ')}.\n${A.p.filter(p => p.h === h && M.opina(p)).map(quienEs).join('\n')}`).join('\n\n')}
+${H.map(h => `${retrato(h, 1)}. Siente que los precios suben ${nf(A.a[h].piE * 100, 1)}% por mes.${enExp() ? plataTxt(h) : ''} Hoy: ${M.propias(A, h).filter(l => l.u !== 'on').map(l => `${l.id} ${valorIA(l, M.ru(A, l.id, h))}`).join(', ')}.\n${A.p.filter(p => p.h === h && M.opina(p)).map(quienEs).join('\n')}`).join('\n\n')}
 
-Respondé solo con un arreglo JSON, con un objeto por persona y en el mismo orden: {"id":número,${l ? '"cumple":0 a 100 (qué parte de las veces va a cumplir),' : ''}"reg":[{"id":"palanca","x":valor}],"plan":{"k":"proyecto","e":"lugar","x":"con sus palabras, hasta 8 palabras"},"dice":"en primera persona, con sus palabras, hasta 15 palabras"}. Lo que no cambia, no lo pongas.`;
+Respondé solo con un arreglo JSON, con un objeto por persona y en el mismo orden: {"id":número,${l ? '"cumple":0 a 100 (qué parte de las veces va a cumplir),' : ''}"reg":[{"id":"palanca","x":valor}],${enExp() ? '"paga":0 a 100,' : ''}"plan":{"k":"proyecto","e":"lugar","x":"con sus palabras, hasta 8 palabras"},"dice":"en primera persona, con sus palabras, hasta 15 palabras"}. Lo que no cambia, no lo pongas.`;
 }
 const aCargo = id => { const a = A.a[id], d = a.dir && a.dir[0] && A.p.find(p => p.id === a.dir[0][0]); return d || A.p.find(p => p.job === id && /Gerent|Encargad|Direct|President|Intendent|Sacerdot|Párroc/i.test(p.pos)); };
+const lugarTxt = id => { if (!enExp()) return ''; const a = A.a[id], b = X.antes.a[id]; return !b || a.k !== 'empresa' ? '' : `. Sin el cambio habría vendido ${$P(b.rev || 0)} y ganado ${$P(b.prof || 0)}`; };
 function pedidoLugares(ids, l) {
   return `${NEUTRO}
 Interpretá a quien está a cargo de cada uno de estos lugares, de a uno por vez: decide según lo que el lugar es, lo que tiene, lo que debe y su propio carácter, no según lo que convendría al pueblo. Es libre de cumplir o no. Muchos no cambian nada, y está bien.
 ${climaIA()}
-${l ? leyTxt(l) : 'Que cada uno revise cómo viene y decida si cambia algo.'}
+${l ? leyTxt(l) : enExp() ? `Hace ${lapso(A.day - BR.antes.d)} hubo un cambio en el pueblo: "${BR.antes.n}". Cada lugar ve en su renglón cómo venía a esta altura sin el cambio. Que cada uno decida qué hace con lo que ahora le sobra o le falta: precios, puestos, inversión, ganancias a repartir, o nada.` : 'Que cada uno revise cómo viene y decida si cambia algo.'}
 
 LO QUE PUEDE CAMBIAR CADA UNO ("reg", hasta 3):
 ${ids.map(id => `[${id}]\n${opcIA(id)}`).join('\n')}
 Además, "precio": % que sube o baja sus precios (quien los fija), y "empleo": puestos que suma o recorta, de -5 a 5.
 
 LUGARES:
-${ids.map(id => { const p = aCargo(id); return retrato(id) + (p ? `. A cargo: ${p.n} ${p.ap}, ${p.age} años; ${M.caracter(A, p).join('; ')}` : ''); }).join('\n')}
+${ids.map(id => { const p = aCargo(id); return retrato(id) + lugarTxt(id) + (p ? `. A cargo: ${p.n} ${p.ap}, ${p.age} años; ${M.caracter(A, p).join('; ')}` : ''); }).join('\n')}
 
 Respondé solo con un arreglo JSON, con un objeto por lugar y en el mismo orden: {"id":"...",${l ? '"cumple":0 a 100,' : ''}"reg":[{"id":"palanca","x":valor}],"precio":%,"empleo":n,"dice":"en primera persona, por qué, en hasta 18 palabras"}. Lo que no cambia, no lo pongas.`;
 }
@@ -132,7 +140,7 @@ const leeLey = (txt, modo) => conCalma('Leyendo la ley…', async () => {
   for (const r of z.reg.slice(0, 14)) { const q = M.revisa(A, r); if (typeof q === 'string') no.push(`Una parte quedó afuera: ${q}.`); else ok.push(q); } const ctl = Math.max(0, Math.min(100, +z.ctl || 0)), mul = Math.max(0, +z.mul || 0) / M.PESO;
   IA.ley = { modo: MODOS[z.modo] ? z.modo : '', tit: String(z.tit || 'Ley nueva').slice(0, 70), txt, reg: ok, ctl: mul ? ctl : 0, mul: ctl ? mul : 0, meses: Math.max(0, +z.meses || 0), no, sup: [].concat(z.supuse || []).map(String).slice(0, 8) };
 });
-const LUGARES = () => [...M.FIRMS, ...M.BANKS, 'gob', 'bc', 'igl'].filter(alive);
+const LUGARES = () => ([...M.FIRMS, ...M.BANKS, 'gob', 'bc', 'igl'].filter(alive)).filter(id => !IA.exp || (id !== 'gob' && id !== 'bc')); // en un experimento, el Estado hace solo lo que le pone quien juega
 function grupos30() { // familias enteras juntas, en grupos parejos de unas treinta personas
   const k = h => A.p.filter(p => p.h === h && M.opina(p)).length, L = M.live(A).filter(k), T = M.sum(L.map(k)), c = T / Math.max(1, Math.ceil(T / 32)); const G = []; let n = 0; for (const h of L) { (G[Math.min(Math.floor(n / c), Math.ceil(T / 32) - 1)] ||= []).push(h); n += k(h); } return G.filter(Boolean);
 }
@@ -147,6 +155,11 @@ const sancionar = () => { const L = IA.ley; if (!L || !L.reg.length) return; con
   const D = await piensan(l, 'Cada persona está decidiendo qué hacer con la ley'); cambio('Ley: ' + l.tit, 'cong', key, () => { l.res = aplica(D, l); }); guardar(true);
 }); };
 const revisen = () => conCalma('Cada uno está mirando cómo viene…', async () => { const D = await piensan(null, 'Cada uno está mirando cómo viene'); let n = 0; const r = cambio('Cada uno revisó lo que hace', 'plaza', 'piensan' + A.day, () => { n = aplica(D, null)[1]; return n > 0; }); aviso(r === false ? 'Lo pensaron, y nadie cambió nada.' : `${n} ${n > 1 ? 'cambiaron' : 'cambió'} algo.`); guardar(true); });
+async function decidenExp() { // en medio de un experimento: el pueblo espera quieto mientras cada uno decide qué hace con lo que le cambió
+  const r = BR.antes; if (!X.solo || X.solo0 !== r.d) { X.solo = copia(A); X.solo0 = r.d; } let D = null; IA.exp = 1; IA.est = 'Cada persona decide qué hace con su plata'; IA.err = ''; IA.ctl = new AbortController(); render();
+  try { D = await piensan(null, 'Cada persona decide qué hace con su plata'); } catch (e) { IA.err = FALLA[e && e.code] || 'No se pudo consultar a Claude. El tiempo siguió sin sus decisiones.'; if (!e || !e.code) console.error(e); }
+  if (D) { const pr = (r.t || []).map(x => String(x[0]).replace(/^x/, '')); for (const d of [...D.P, ...D.F]) if (Array.isArray(d.reg)) d.reg = d.reg.filter(q => q && !pr.includes(q.id)); /* lo que se está probando no lo deshace nadie */ const z = aplica(D, null); (r.ia = r.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2] }); graba(A); } IA.exp = 0; IA.est = ''; IA.ctl = null; return !!D;
+}
 const anular = id => { const l = (A.nor || []).find(l => l.id === id); if (l) { aviso(cambio('Derogada: ' + l.tit, 'cong', 'dno' + id, () => M.deroga(A, id))); render(); } };
 // ───────── una orden a uno solo ─────────
 const NOVOL = /^(loto|robo|choque|incendio|hela|vaca|ied|accidente|enfermo|sana|trata|muerte|despide|dano|acc|hijo|canasta)$/, NOGR = /Percances|Clima|masivos|Corrida|^Salud$/;
@@ -177,7 +190,7 @@ const ordenar = (id, txt) => conCalma('Lo está pensando…', async () => {
   const D = { reg: z.reg, precio: z.precio, empleo: z.empleo, plan: z.plan, dice: z.dice }, pp = tipo(id) === 'persona' ? persona(id) : null, da = () => pp ? M.decidenP(A, [{ ...D, id: pp.id }])[h] : M.decide(A, h, D); if ((D.reg && D.reg.length) || +D.precio || +D.empleo || D.plan) cambio(`Pedido a ${NAME(id)}`, id, 'ia' + id + A.day, () => { const x = pp && JSON.stringify(pp.pl); H = da() || []; if (pp && JSON.stringify(pp.pl) !== x) hizo.push(pp.pl ? 'Su proyecto es ' + planTxt(pp.pl) : 'Dejó su proyecto'); return H.length > 0 || hizo.length > 0; }); else da();
   if (A.dic && A.dic[0] && A.dic[0].id === h) { A.dic[0].z = hizo; if (pp && pp.dj) pp.dj[0].l = ''; } IA.res[id] = { q: txt, dice: String(z.dice || ''), hizo: [...hizo, ...H.map(cuentaH)], falla }; if (BR.antes && BR.antes.key === 'ia' + id + A.day) BR.antes.n = A.marks.at(-1).t = `Pedido a ${NAME(id)}`; IA.ord[id] = ''; guardar(true);
 });
-const cuentaH = h => { const l = LV[h[3]], f = v => h[3] === 'mk' ? sg(v - 100, 0) + '%' : h[3] === 'pla' ? nf(v) : h[3] === 'cum' ? nf(v) + '%' : val(l, v); return h[3] === 'mk' ? `Precios: ${sg((h[2] / h[1] - 1) * 100, 0)}%` : h[3] === 'cum' ? h[2] <= 0 ? 'No cumple la ley' : `Cumple la ley ${nf(h[2])}% de las veces` : `${h[0]}: de ${f(h[1])} a ${f(h[2])}`; };
+const cuentaH = h => { const l = LV[h[3]], f = v => h[3] === 'deu' ? $$(v) : h[3] === 'mk' ? sg(v - 100, 0) + '%' : h[3] === 'pla' ? nf(v) : h[3] === 'cum' ? nf(v) + '%' : val(l, v); return h[3] === 'mk' ? `Precios: ${sg((h[2] / h[1] - 1) * 100, 0)}%` : h[3] === 'cum' ? h[2] <= 0 ? 'No cumple la ley' : `Cumple la ley ${nf(h[2])}% de las veces` : `${h[0]}: de ${f(h[1])} a ${f(h[2])}`; };
 // ───────── cómo se ve ─────────
 const pensando = () => IA.est ? `<p class="piensa" role="status">${IA.est}</p><div class="act"><button data-iax="para">Frenar</button></div>` : IA.err ? `<p class="mal" role="alert">${IA.err}</p>` : '';
 const quienDic = d => d.w !== undefined && persona('p' + d.w) ? ['p' + d.w, who(persona('p' + d.w))] : [d.id, NAME(d.id)], cumpleTxt = c => c === undefined ? '' : c >= 95 ? 'Va a cumplir' : c <= 5 ? 'No va a cumplir' : `Va a cumplir ${nf(c)}% de las veces`;

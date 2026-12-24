@@ -3,7 +3,7 @@ const Pb = Pueblo, $ = i => document.getElementById(i);
 const nf = (x, d = 0) => (Object.is(x, -0) || Math.abs(x) < .5 / 10 ** d ? 0 : x).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const $$ = x => (x * M.PESO < -.5 ? '−$\u00a0' : '$\u00a0') + N$(Math.abs(x)).replace(' ', '\u00a0'), $s = x => (x * M.PESO > .5 ? '+' : '') + $$(x), sg = (x, d = 1) => (x > .5 / 10 ** d ? '+' : x < -.5 / 10 ** d ? '−' : '') + nf(Math.abs(x), d);
 const US = x => { const v = x * M.USDK, a = Math.abs(v); return (v < -.5 ? '−' : '') + 'US$ ' + (a >= 1e6 ? nf(a / 1e6, a < 1e7 ? 1 : 0) + ' M' : a >= 1e4 ? nf(a / 1e3) + ' mil' : nf(a)); }, TC = x => '$ ' + nf(x * M.DOLAR / 10), pct = d => v => nf(v, d) + '%', nn = v => nf(v);
-const clone = o => JSON.parse(JSON.stringify(o)), LV = Object.fromEntries(M.LEVERS.map(l => [l.id, l])), low = s => s[0].toLowerCase() + s.slice(1), cap = s => s[0].toUpperCase() + s.slice(1);
+const clone = o => JSON.parse(JSON.stringify(o)), LV = Object.fromEntries(M.LEVERS.map(l => [l.id, l])), low = s => /^[A-ZÁÉÍÓÚÑ]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1), cap = s => s[0].toUpperCase() + s.slice(1);
 let A = null, B = null; // A: tu pueblo · B: el que siguió igual (null si todavía no cambiaste nada)
 
 const dd = d => { const c = M.cal(Math.max(1, Math.ceil(d - 1e-6))); return `${c.d} ${M.MES[c.m].slice(0, 3)}`; }, ddy = d => `${dd(d)} ${M.cal(Math.max(1, Math.ceil(d - 1e-6))).y}`, full = d => { const c = M.cal(d); return `${M.DIA[c.wd]} ${c.d} de ${M.MES[c.m]} de ${c.y}`; }, mon = d => { const c = M.cal(d); return c.n + (c.d - 1) / 31; }, mm = n => `${M.MES[(Math.floor(n) - 1) % 12].slice(0, 3)} ${2027 + Math.floor((Math.floor(n) - 1) / 12)}`;
@@ -73,7 +73,7 @@ const LUGAR = { igl: 'la iglesia', plaza: 'la plaza', esc: 'la escuela', super: 
 const lugarDe = x => LUGAR[x] || Pb.LABEL[x] || (A.a[x] ? A.a[x].n : NAME(x));
 function haciendo(p) { // lo mismo que se ve en el mapa, dicho en palabras
   const q = Pb.que(p.id); if (!q || q.away) return q ? 'De viaje' : 'En casa'; const w = p.job && M.place(p), en = x => x === p.h ? 'En casa: ' + low(Interior.toca(p).t) : x === w ? 'Trabajando en ' + lugarDe(x) : x === 'esc' && p.t === 'menor' ? 'En la escuela' : 'En ' + lugarDe(x); if (!q.to) return en(q.at);
-  return (q.to === p.h ? q.bag ? 'Vuelve a casa con la compra' : 'Vuelve a casa' : q.to === q.err ? 'Va a comprar a ' + lugarDe(q.to) : q.to === w ? 'Va a trabajar a ' + lugarDe(q.to) : 'Va a ' + lugarDe(q.to)) + (q.car ? ', en auto' : ', a pie');
+  return (q.to === p.h ? q.bag ? 'Vuelve a casa con la compra' : 'Vuelve a casa' : q.to === q.err ? 'Va a comprar a ' + lugarDe(q.to) : q.to === w ? 'Va a trabajar a ' + lugarDe(q.to) : 'Va a ' + lugarDe(q.to)).replace(/ a el /, ' al ') + (q.car ? ', en auto' : ', a pie');
 }
 function alacena(id) { // qué hay en la casa y para cuántos días alcanza
   const a = A.a[id]; if (!a || !a.np || !a.al) return '<p class="mut">Todavía no hicieron la primera compra.</p>'; const L = M.GOODS.map((g, i) => ({ g, i, d: M.diasDe(a, i) })).filter(x => a.rit[x.i] > 1e-6), t = (HI(id) - A.day % 7 + 7) % 7 || 7;

@@ -1,6 +1,6 @@
 # El juego de la micro y la macro
 
-Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Sirve para entender qué le pasa al conjunto cuando se toca una variable o una regla. No predice.
+Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tres cosas a la vez: un juego, una emulación lo más fiel posible con gente libre de decidir, y una propuesta a futuro para probar decisiones antes de tomarlas. Hoy no predice.
 
 ## Cómo hablar y escribir
 - Con el usuario, siempre en español rioplatense, también en los avances. En el juego, español claro, sin jerga.
@@ -24,6 +24,7 @@ Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Sirve 
 - La IA propone y el motor dispone: Claude devuelve reglas y decisiones, `revisa`, `decide` y `decidenP` dejan pasar solo lo que existe, y el texto que explica una ley lo arma `leeRegla`, no la IA.
 - Cada persona contesta por sí misma, con su carácter (fijo), su casa, lo que recuerda y lo que escuchó de su gente. No recibe números del pueblo entero. Es libre de no cumplir y de decir que no.
 - Lo que hace una casa sale de lo que quieren quienes viven ahí. Un proyecto de vida se cumple solo si el motor puede: hay vacante, alcanza la plata.
+- En un experimento con «Cada persona, con IA» (`correrIA`, `decidenExp`), el tiempo se frena a los 62 y 184 días. Cada casa ve cómo le cambió la plata contra la copia sin el cambio. El Gobierno y el Banco Central no deciden, y nadie puede mover la palanca que se está probando. `X.solo` es la copia con el cambio y sin decisiones: separa una cosa de la otra.
 - Se pregunta solo ante un clic, nunca en bucle, en grupos de unas treinta personas con familias enteras. Todo lo que escribe la IA entra como texto escapado (`esc`).
 - Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
 
