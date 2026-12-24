@@ -111,3 +111,5 @@ h1 small{font:600 12px/1.2 "Nunito Sans",system-ui,sans-serif;opacity:.85;margin
 .quienf .g2{gap:10px 12px}.quienf .g2>div{display:grid;gap:4px;align-content:end;min-width:0}.quienf select{width:100%;min-width:0}.quienf .pri{margin-top:10px}
 .cul{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}.cul label{font-weight:600;font-size:15px}.cul p{grid-column:1/-1;margin:0}.cul.mod label{color:var(--acc,inherit)}.cada{margin-top:12px}
 
+/* al empezar de cero: solo la iglesia, sin controles del pueblo */
+.ini #masb,.ini .modo,.ini #fecha,.ini header .ctl:not(#inicio),.ini #tray,.ini #alerta{display:none}#inicio{margin-left:auto}#comenzar{background:var(--hink);color:var(--head)}.ini.dentro #entraigl{display:none}

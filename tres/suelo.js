@@ -24,7 +24,7 @@ export function texturas() {
 
 export function suelo(D, tex) {
   const gr = new T.Group(), { orilla, lejos, ISLAS, RX, RY, CB, CAL, TIE, SENDA, WEST, VY, HW, CO, LOTS, PLACES, RIG } = D, m3 = (x, y, h = 0) => { const [a, b] = D.doblar(x, y); return [a * M6, h, b * M6]; }, enR = (id, x, y, h = 0) => { const [a, b] = D.enc3(id, x, y); return [a * M6, h, b * M6]; };
-  let cerca, tCerca; const mat = {}, M = {}, de = k => M[k] || (M[k] = new Malla());
+  let cerca, tCerca, virgen = false; const mat = {}, M = {}, de = k => M[k] || (M[k] = new Malla());
 
   // ───── cuánto mide el terreno en cada punto ─────
   const muelle = x => x > 16.3 && x < 23.7, fondoDe = (x, y) => { const a = y - orilla(x), b = lejos(x) - y; if (a < -.12 && b > 0) return 0; const s = muelle(x) ? .06 : .95; let h = b > 0 ? -suave(-.1, s, a) * -FONDO : -suave(-.35, .8, b) * -FONDO; if (a > 0 && b > 0) h = Math.max(-suave(-.1, s, a), -suave(-.35, .8, b) * 0 - suave(-.1, s, a)) * -FONDO; if (b < 1.2) h = Math.max(h, FONDO * suave(-.3, 1.2, b)); for (const [p, q, u, v] of ISLAS) { const e = 1 - Math.sqrt(((x - p) / (u * 1.08)) ** 2 + ((y - q) / (v * 1.12)) ** 2); if (e > -.35) h = Math.max(h, AGUA + cl(e * 5.5, -2, 1.25)); } return h; };
@@ -45,23 +45,23 @@ export function suelo(D, tex) {
       g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 90; i++) { g.globalAlpha = .1; g.fillStyle = r() < .6 ? '#3c5626' : '#9aa75a'; g.beginPath(); g.ellipse(LEJOS[0] + r() * LEJOS[2], LEJOS[1] + r() * LEJOS[3], 2 + r() * 6, 1 + r() * 3, r() * 3, 0, 7); g.fill(); } g.globalAlpha = 1;
     })); afuera.colorSpace = T.SRGBColorSpace; afuera.anisotropy = 8;
     cerca = lienzo(ZONA[2] * PX, ZONA[3] * PX, () => {}); tCerca = new T.CanvasTexture(cerca); tCerca.colorSpace = T.SRGBColorSpace; tCerca.anisotropy = 8;
-    const m = new T.MeshStandardMaterial({ roughness: .96, metalness: 0 }); m.userData.u = { tP: { value: tex.pasto }, tT: { value: tex.tierra }, tL: { value: afuera }, tC: { value: tCerca }, tR: { value: tex.manchas }, seco: { value: 0 }, moja: { value: 0 } };
+    const m = new T.MeshStandardMaterial({ roughness: .96, metalness: 0 }); m.userData.u = { tP: { value: tex.pasto }, tT: { value: tex.tierra }, tL: { value: afuera }, tC: { value: tCerca }, tR: { value: tex.manchas }, seco: { value: 0 }, vir: { value: 0 }, moja: { value: 0 } };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, m.userData.u); s.vertexShader = 'attribute float aArena;varying float vA;varying vec2 vC;varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=aArena;vC=uv;vW=position;');
-      s.fragmentShader = 'uniform sampler2D tP,tT,tL,tC,tR;uniform float seco;varying float vA;varying vec2 vC;varying vec3 vW;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+      s.fragmentShader = 'uniform sampler2D tP,tT,tL,tC,tR;uniform float seco,vir;varying float vA;varying vec2 vC;varying vec3 vW;\n' + s.fragmentShader.replace('#include <map_fragment>', `
         float dc=distance(vW,cameraPosition);vec2 w=vW.xz;float g1=texture2D(tR,w*.0015).r,g2=texture2D(tR,w*.0069+.3).r;
         vec3 p0=texture2D(tP,w/2.6).rgb,p1=texture2D(tP,w.yx/17.+.3).rgb,p=mix(p0,p1,.30+.45*smoothstep(18.,120.,dc));p=mix(vec3(.118,.196,.044),p,.85-.35*smoothstep(10.,70.,dc));p*=1.34-.24*smoothstep(15.,60.,dc);float lu=dot(p,vec3(.35,.5,.15));
         p*=mix(vec3(.90,.94,.62),vec3(1.40,1.18,.80),g1*.75+g2*.35);p=mix(p,vec3(dot(p,vec3(.3,.6,.1)))*vec3(1.02,1.06,.62),.16);p=mix(p,vec3(.40,.33,.17)*(.55+lu*2.1),smoothstep(.70,.90,g2)*.22+seco*.6);
         vec3 t=texture2D(tT,w/3.).rgb;float lt=dot(t,vec3(.34));
-        vec2 ul=(vC-vec2(${LEJOS[0]}.,${LEJOS[1]}.))/vec2(${LEJOS[2]}.,${LEJOS[3]}.);if(ul.x>0.&&ul.x<1.&&ul.y>0.&&ul.y<1.){vec4 l=texture2D(tL,vec2(ul.x,1.-ul.y));float e=l.a*smoothstep(0.,.04,min(min(ul.x,1.-ul.x),min(ul.y,1.-ul.y)));p=mix(p,l.rgb/max(l.a,.01)*(.42+lu*2.6),e*.8);}
+        vec2 ul=(vC-vec2(${LEJOS[0]}.,${LEJOS[1]}.))/vec2(${LEJOS[2]}.,${LEJOS[3]}.);if(ul.x>0.&&ul.x<1.&&ul.y>0.&&ul.y<1.){vec4 l=texture2D(tL,vec2(ul.x,1.-ul.y));float e=l.a*smoothstep(0.,.04,min(min(ul.x,1.-ul.x),min(ul.y,1.-ul.y)));p=mix(p,l.rgb/max(l.a,.01)*(.42+lu*2.6),e*.8*(1.-vir));}
         vec2 uc=(vC-vec2(${ZONA[0].toFixed(1)},${ZONA[1].toFixed(1)}))/vec2(${ZONA[2]}.,${ZONA[3]}.);float moj=0.;if(uc.x>0.&&uc.x<1.&&uc.y>0.&&uc.y<1.){vec4 c=texture2D(tC,vec2(uc.x,1.-uc.y));float a=smoothstep(.18,.82,c.a+(texture2D(tR,w*.13).g-.5)*.6*step(.02,c.a));p=mix(p,c.rgb/max(c.a,.01)*(.5+lt*1.75),a);}
         vec3 ar=vec3(.62,.53,.37)*(.62+lt*1.35);float hu=smoothstep(-.35,-1.25,vW.y+g2*.25);ar*=mix(vec3(1.),vec3(.42,.42,.40),hu);float sa=smoothstep(.25,.75,vA+(g2-.45)*.7);p=mix(p,ar,sa);p=mix(p,vec3(.10,.115,.085),smoothstep(-1.4,-2.8,vW.y));
         diffuseColor.rgb*=p;`).replace('#include <normal_fragment_maps>', `if(dc<90.){float k=1.-smoothstep(30.,90.,dc);vec2 e=vec2(.02,0.);float h0=dot(texture2D(tP,w/5.).rgb,vec3(.34)),hx=dot(texture2D(tP,(w+e.xy)/5.).rgb,vec3(.34)),hz=dot(texture2D(tP,(w+e.yx)/5.).rgb,vec3(.34));normal=normalize(normal+(viewMatrix*vec4((h0-hx)*.8*k,0.,(h0-hz)*.8*k,0.)).xyz);}`); };
-    m.customProgramCacheKey = () => 'suelo4'; mat.suelo = m; return m;
+    m.customProgramCacheKey = () => 'suelo5'; mat.suelo = m; return m;
   }
   function pinta(W) { // cambia con el mes, la sequía, los terrenos y el barrio nuevo
     const g = cerca.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cerca.width, cerca.height); g.setTransform(PX, 0, 0, PX, -ZONA[0] * PX, -ZONA[1] * PX); g.lineJoin = g.lineCap = 'round'; const r = azar(17);
     const raya = (q, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }, pol = (q, c) => { g.fillStyle = c; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); }, RE = (id, x, y) => { const [a, b] = D.enc3(id, x, y); return D.plano((a - b) * 32, (a + b) * 16); }, rec = (id, x, y, w, d, c) => pol([RE(id, x, y), RE(id, x + w, y), RE(id, x + w, y + d), RE(id, x, y + d)], c);
-    const S = '#b39b78', oc = '#8f775a'; // senderos
+    const S = '#b39b78', oc = '#8f775a'; mat.suelo.userData.u.vir.value = virgen ? 1 : 0; if (virgen) { const i = PLACES.igl; rec('igl', i.x - .26, i.y - .24, i.w + .52, i.d + .48, 'rgba(158,140,106,.75)'); raya(D.CAMI, .3, S); raya(D.CAMI, .1, 'rgba(120,98,70,.5)'); tCerca.needsUpdate = true; return; } // senderos
     for (const id in PLACES) { const b = PLACES[id]; if (D.campo(id) || D.away(id)) continue; const cs = b.t === 'casa', a = W.a[id];
       if (cs) { const obra = a && a.obr; if (obra || (a && a.lot === 1)) rec(id, b.x - .22, b.y - .2, b.w + .44, b.d + .5, obra ? '#a08562' : 'rgba(150,128,92,.55)'); else if (b.k === 'villa') rec(id, b.x - .3, b.y - .28, b.w + .6, b.d + .6, 'rgba(158,132,98,.85)'); else if (b.k === 'bajo') rec(id, b.x - .2, b.y + b.d - .05, b.w + .4, .3, 'rgba(150,130,95,.5)'); }
       else if (['cant', 'hidro', 'corr', 'obra', 'obr2', 'puerto', 'gas'].includes(b.t)) rec(id, b.x - .35, b.y - .3, b.w + .7, b.d + .75, b.t === 'cant' ? '#b59a74' : '#9d8f78'); }
@@ -140,7 +140,8 @@ export function suelo(D, tex) {
   // ───── el río ─────
   const agua = new T.Mesh((() => { const g = new T.PlaneGeometry(260 * M6, 40 * M6, 1, 1).rotateX(-Math.PI / 2); return g; })(), matAgua(tex)); { const [x, , z] = m3(38, 37); agua.position.set(x, AGUA, z + 20); agua.geometry = franja(-11.35, 118); agua.position.set(0, AGUA, 0); } const emb = new T.Mesh(franja(-190, -12.05), agua.material); emb.position.y = AGUA + .75; agua.receiveShadow = emb.receiveShadow = true; gr.add(agua, emb);
   function franja(x0, x1) { const p = [], ix = [], n = Math.ceil((x1 - x0) / 1.5); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; p.push(...m3(x, orilla(x) - .4), ...m3(x, lejos(x) + (x < -60 || x > 90 ? 1 : 1.6))); if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
-  return { grupo: gr, mat, agua, emb, seto, poste, m3, enR, losa, pinta, fondoDe, texturas: tex };
+  const solo = v => { virgen = v; for (const o of gr.children) if (o.name !== 'terreno' && o !== agua && o !== emb) o.visible = !v; emb.position.y = AGUA + (v ? 0 : .75); };
+  return { grupo: gr, solo, mat, agua, emb, seto, poste, m3, enR, losa, pinta, fondoDe, texturas: tex };
 }
 
 function matAgua(tex) { // dos capas de olas que corren con la corriente, más clara y transparente cerca de la orilla

@@ -22,7 +22,7 @@ export async function casas(ren, esc, D0, S) {
   }
   const saca = g => { if (!g) return; gr.remove(g); g.children.forEach(m => m.geometry.dispose()); };
   let on = {}, cola = []; const pinta = (g, id) => { for (const [i, G, o, c] of g.userData.luz) { if (id && i !== id) continue; const a = G.attributes.aLuz; for (let j = o; j < o + c; j++) a.array[j] = on[i] ? G.userData.aLuz[j] : 1; a.needsUpdate = true; } };
-  const yo = { mats, E, grupo: gr,
+  const yo = { mats, E, grupo: gr, falta: () => cola.length,
     revisa(W, D1, noche) { D = D1; const primera = !Object.values(E).some(e => e.f !== undefined), sucias = new Set(); for (const id in E) { const f = firma(id, W); if (f !== E[id].f) { E[id].f = f; sucias.add(E[id].k); } } for (const k of sucias) { const z = Z.get(k); if (primera) { z.g.forEach((g, i) => { saca(g); z.g[i] = junta(z, i); gr.add(z.g[i]); z.g[i].visible = false; }); } else if (!cola.includes(k)) cola.push(k); } if (cola.length) { const z = Z.get(cola.shift()); z.g.forEach((g, i) => { const n = junta(z, i); n.visible = g ? g.visible : false; saca(g); z.g[i] = n; gr.add(n); for (const id of z.ids) pinta(n, id); }); }
       if (noche > .01) for (const id in E) { const p = !!D.prende(id); if (p !== on[id]) { on[id] = p; for (const g of Z.get(E[id].k).g) pinta(g, id); } } },
     noche(n) { if (mats.noche) mats.noche(n); }, cuadro(dt, cam, t) { const R = cam.position.y > 120 ? 0 : 135; for (const z of Z.values()) { const d = Math.hypot(z.c[0] - cam.position.x, z.c[1] - cam.position.z, cam.position.y * .8), c = d < R ? 1 : 0; if (z.g[0]) { z.g[0].visible = !c; z.g[1].visible = !!c; } } if (mats.cuadro) mats.cuadro(dt, t); },
