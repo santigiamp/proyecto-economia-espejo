@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Qué consume cada uno, nacer, enfermarse, aprender, viajar, mudarse, morir y heredar. */
+/* Economía Espejo · Qué consume cada uno, nacer, enfermarse, aprender, viajar, mudarse, morir y heredar. */
 'use strict';
 
 const adult = age => age < 4 ? .4 : age < 14 ? .65 : age < 65 ? 1 : .8; // cuánto consume cada edad, en adultos

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · oficina: listados de gente y casas, los dos mundos, la Bolsa, la propiedad, la ciencia y los libros de cada empresa.
+/* Economía Espejo · oficina: listados de gente y casas, los dos mundos, la Bolsa, la propiedad, la ciencia y los libros de cada empresa.
    Usa el mismo formato que paneles.js y suma sus paneles a PANEL. */
 const DU = o => o === 'gob' ? 'Estado' : o === 'ext' ? 'Gente de afuera' : A.a[o] ? A.a[o].n : 'Nadie'; // cómo se nombra a un dueño
 const solapas = (k, l) => `<div class="seg" role="group">${l.map(([v, n]) => `<button data-set="${k}:${v}" aria-pressed="${ui[k] === v}">${n}</button>`).join('')}</div>`;

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Luz, agua y gas, y la regla que decide si un faltante se ajusta por precio o por cantidad. */
+/* Economía Espejo · Luz, agua y gas, y la regla que decide si un faltante se ajusta por precio o por cantidad. */
 'use strict';
 
 // ───────── luz, agua y gas ─────────

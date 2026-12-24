@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Autos, seguros, siniestros y clima. */
+/* Economía Espejo · Autos, seguros, siniestros y clima. */
 'use strict';
 
 // ───────── autos, seguros y siniestros ─────────

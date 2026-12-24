@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Préstamos internacionales, inversión de afuera y tierras. */
+/* Economía Espejo · Préstamos internacionales, inversión de afuera y tierras. */
 'use strict';
 
 // ───────── crédito internacional, inversión extranjera y tierras ─────────

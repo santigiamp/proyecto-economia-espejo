@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Tasas, crédito, tarjeta, billetes, impuestos y ventas. */
+/* Economía Espejo · Tasas, crédito, tarjeta, billetes, impuestos y ventas. */
 'use strict';
 
 // ───────── tasas y crédito ─────────

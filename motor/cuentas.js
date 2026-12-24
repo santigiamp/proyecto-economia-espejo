@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Todo pago pasa por acá. Cada peso que sale de un lado entra en otro; las empresas llevan partida doble. */
+/* Economía Espejo · Todo pago pasa por acá. Cada peso que sale de un lado entra en otro; las empresas llevan partida doble. */
 'use strict';
 
 // ───────── contabilidad ─────────

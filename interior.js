@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · interior: una casa por dentro.
+/* Economía Espejo · interior: una casa por dentro.
    La casa se arma con lo que el motor sabe de esa familia: cuántos son, qué heladera o computadora tienen, qué hay en la despensa y quién está ahora.
    toca(p) dice qué hace cada persona a esta hora; lo usan esta escena y la ficha, para que digan lo mismo. */
 (() => {

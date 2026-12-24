@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Corridas y otros comportamientos que se contagian. Retención de depósitos. */
+/* Economía Espejo · Corridas y otros comportamientos que se contagian. Retención de depósitos. */
 'use strict';
 
 // ───────── comportamientos masivos: cada hogar mira a los que conoce y decide ─────────

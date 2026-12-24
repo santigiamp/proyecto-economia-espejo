@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · edificios por dentro.
+/* Economía Espejo · edificios por dentro.
    Cada edificio se arma con lo que el motor sabe: cuánta gente trabaja, qué stock tiene y quién está adentro a esta hora. Interior lo dibuja igual que una casa. */
 (() => {
   const PI = Math.PI, AR = -PI / 2, AB = PI / 2, IZ = PI, DE = 0; // hacia dónde mira cada uno: pared del fondo, frente, pared izquierda, derecha

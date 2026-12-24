@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Cómo gasta un hogar: presupuesto, súper, compras grandes y trueque. */
+/* Economía Espejo · Cómo gasta un hogar: presupuesto, súper, compras grandes y trueque. */
 'use strict';
 
 const durP = (W, k) => DUR[k][1] * W.px.tecno; // precio de hoy en la vidriera

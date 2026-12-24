@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · tableros: los indicadores propios de cada persona, hogar, empresa, banco, entidad o lugar */
+/* Economía Espejo · tableros: los indicadores propios de cada persona, hogar, empresa, banco, entidad o lugar */
 const Pb = Pueblo, $ = i => document.getElementById(i);
 const nf = (x, d = 0) => (Object.is(x, -0) || Math.abs(x) < .5 / 10 ** d ? 0 : x).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const $$ = x => (x * M.PESO < -.5 ? '−$\u00a0' : '$\u00a0') + N$(Math.abs(x)).replace(' ', '\u00a0'), $s = x => (x * M.PESO > .5 ? '+' : '') + $$(x), sg = (x, d = 1) => (x > .5 / 10 ** d ? '+' : x < -.5 / 10 ** d ? '−' : '') + nf(Math.abs(x), d);

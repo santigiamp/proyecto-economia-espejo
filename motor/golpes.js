@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Lo que se puede provocar desde el mapa, y lo que el motor le muestra al resto del juego. */
+/* Economía Espejo · Lo que se puede provocar desde el mapa, y lo que el motor le muestra al resto del juego. */
 'use strict';
 
 // ───────── lo que se puede hacer tocando el mapa ─────────

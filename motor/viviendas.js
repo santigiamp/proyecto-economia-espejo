@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Construir, comprar, alquilar. */
+/* Economía Espejo · Construir, comprar, alquilar. */
 'use strict';
 
 // ───────── viviendas ─────────

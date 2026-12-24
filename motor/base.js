@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Utilidades: calendario, estaciones y azar reproducible (sale de semilla, día y clave). */
+/* Economía Espejo · Utilidades: calendario, estaciones y azar reproducible (sale de semilla, día y clave). */
 'use strict';
 
 const N$ = x => { const v = x * PESO, a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: a < 1e7 ? 1 : 0 }) + ' M' : a >= 1e4 ? Math.round(v / 1e3) + ' mil' : Math.round(v).toLocaleString('es-AR'); }; // plata en pesos, abreviada

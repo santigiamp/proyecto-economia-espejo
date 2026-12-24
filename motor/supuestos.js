@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Las reglas y los supuestos que se pueden mover desde el juego, y a quién se le puede aplicar cada uno. */
+/* Economía Espejo · Las reglas y los supuestos que se pueden mover desde el juego, y a quién se le puede aplicar cada uno. */
 'use strict';
 
 // Palancas: id, actor, etiqueta, min, max, paso, unidad, inicial, ayuda

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Campo, distribuidora, bar, cómo se fija cada precio. */
+/* Economía Espejo · Campo, distribuidora, bar, cómo se fija cada precio. */
 'use strict';
 
 function kitchen(W) { // el bar cocina con mercadería de la distribuidora

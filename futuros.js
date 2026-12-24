@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · corre aparte, sin trabar el juego: repite el mismo cambio en varias copias del pueblo, con la misma gente y otra suerte.
+/* Economía Espejo · corre aparte, sin trabar el juego: repite el mismo cambio en varias copias del pueblo, con la misma gente y otra suerte.
    Recibe las dos fotos del momento del cambio (con y sin él) y devuelve los datos de cada mes de los dos mundos. */
 importScripts(...['datos', 'supuestos', 'base', 'leyes', 'cuentas', 'pagos', 'comunidad', 'servicios', 'personas', 'compras', 'trabajo', 'empresas', 'viviendas', 'propiedad', 'bolsa', 'ciencia', 'exterior', 'percances', 'multitudes', 'mundo', 'dia', 'mes', 'libre', 'golpes'].map(x => `motor/${x}.js`));
 let L = [], fin = 0, andando = false, claves = [], m0 = 0;

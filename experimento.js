@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · experimento: un cambio, un tiempo y el resultado de los dos mundos, en un solo recorrido.
+/* Economía Espejo · experimento: un cambio, un tiempo y el resultado de los dos mundos, en un solo recorrido.
    ui.x guarda en qué paso está: 'armar', 'corre' o 'ver'. El resultado sirve igual para lo que se cambia tocando el mapa. */
 const PASA = [[0, 'En tiempo real'], [30, 'Pasar 1 mes'], [365, 'Pasar 1 año']];
 const USUALES = ['iva', 'jub', 'min', 'car', 'obp', 'tasa', 'enc', 'aut', 'tar_luz', 's_llu'];
@@ -158,7 +158,7 @@ function hojaInforme() {
     c.querySelectorAll('svg, svg *').forEach(e => { const g = getComputedStyle(e); e.setAttribute('style', PROPS.map(p => `${p}:${g.getPropertyValue(p)}`).join(';')); });
     c.querySelectorAll('*').forEach(e => { for (const a of [...e.attributes]) if (/^(data-|tabindex|aria-pressed)/.test(a.name)) e.removeAttribute(a.name); });
     const D = r.ia && ui.vs === 'antes' ? dijeron(r).filter(d => persona('p' + d.w) && (d.x || d.h.length)) : [], L = document.createElement('div'); if (D.length) { L.innerHTML = `<h2>Lo que dijo cada persona</h2>${htmlDic(D)}`; L.querySelectorAll('button').forEach(b => b.replaceWith(Object.assign(document.createElement('b'), { textContent: b.textContent }))); }
-    const n = esc(ui.vs === 'antes' ? r.n : 'Todos tus cambios'); return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${n}</title><style>${CSSINF}</style></head><body><h1>${n}</h1><p class="mut">Informe de El juego de la micro y la macro</p>${c.innerHTML}${L.innerHTML}<p class="mut" style="margin-top:32px">Es un pueblo imaginario y un solo experimento: muestra qué pasó en este modelo, con sus supuestos. No es una predicción.</p></body></html>`;
+    const n = esc(ui.vs === 'antes' ? r.n : 'Todos tus cambios'); return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${n}</title><style>${CSSINF}</style></head><body><h1>${n}</h1><p class="mut">Informe de Economía Espejo · El juego de la micro y la macro</p>${c.innerHTML}${L.innerHTML}<p class="mut" style="margin-top:32px">Es un pueblo imaginario y un solo experimento: muestra qué pasó en este modelo, con sus supuestos. No es una predicción.</p></body></html>`;
   } finally { c.remove(); ui.x.vi = vi; }
 }
 async function guardaInforme() {

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Con qué arranca el pueblo: productos, familias, empresas, sueldos, insumos y precios de partida. */
+/* Economía Espejo · Con qué arranca el pueblo: productos, familias, empresas, sueldos, insumos y precios de partida. */
 'use strict';
 
 // nombre, unidad, cantidad mensual por adulto, precio de góndola inicial, elasticidad-ingreso, origen (L local / X de afuera)

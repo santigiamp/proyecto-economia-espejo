@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · figuras: el cuerpo de la gente, con articulaciones en tres dimensiones.
+/* Economía Espejo · figuras: el cuerpo de la gente, con articulaciones en tres dimensiones.
    La misma figura se usa en el mapa y adentro de las casas. figura(c, o) la dibuja; aspecto(p, mes) dice cómo es cada persona. */
 (() => {
   const ALTO = 1.2247; // cuánto mide un metro para arriba, si un metro de piso mide 1 de costado

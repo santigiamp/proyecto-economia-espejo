@@ -1,4 +1,6 @@
-# El juego de la micro y la macro
+# Economía Espejo
+
+### El juego de la micro y la macro
 
 Un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
 

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Agentes de IA. La página le pregunta a Claude con la cuenta de quien juega, solo cuando se aprieta un botón.
+/* Economía Espejo · Agentes de IA. La página le pregunta a Claude con la cuenta de quien juega, solo cuando se aprieta un botón.
    La IA escribe reglas y decisiones; el motor revisa que existan, que haya con qué, y hace las cuentas. Sin conexión, el juego sigue con sus reglas de siempre. */
 const IA = { fn: null, est: '', err: '', ley: null, ctl: null, txt: '', ord: {}, res: {} };
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); // lo que escribe la IA entra siempre como texto

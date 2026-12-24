@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · paneles: lo que no cabe en un solo lugar del mapa.
+/* Economía Espejo · paneles: lo que no cabe en un solo lugar del mapa.
    Cada panel es { t: título, w: 1 si necesita ancho, html(), din: { nombre: () => html } }. Lo de `din` se actualiza mientras corre el tiempo. */
 const kvs = r => `<ul class="kv">${r.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul>`, D = n => `<div data-d="${n}"></div>`, opc = (o, v) => o.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${l}</option>`).join('');
 const barras = (l, c = '') => { l = l.filter(x => Math.abs(x[1]) > .5); const m = Math.max(1, ...l.map(x => Math.abs(x[1]))); return l.length ? `<ul class="bars ${c}">${l.map(([k, v, s]) => `<li><div class="t"><span>${k}</span><b>${s || $$(v)}</b></div><div class="b" style="width:${Math.max(1, Math.abs(v) / m * 100)}%"></div></li>`).join('')}</ul>` : '<p class="mut">Nada este mes.</p>'; };

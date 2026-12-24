@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · acciones: qué se le puede hacer a cada cosa del mapa.
+/* Economía Espejo · acciones: qué se le puede hacer a cada cosa del mapa.
    ACTS(id) devuelve una lista de { id, g: grupo, l: nombre, h: explicación, f: campos, go(valores), no: por qué puede fallar, m: aparece en el menú del mapa } */
 const tipo = id => {
   if (/^auto_/.test(id)) { const a = A.a[id.slice(5)]; return a && a.dur && a.dur.auto && a.np ? 'auto' : ''; }

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Cierre de mes: índices, balanza, sectores y reglas automáticas. */
+/* Economía Espejo · Cierre de mes: índices, balanza, sectores y reglas automáticas. */
 'use strict';
 
 // ───────── cierre de mes ─────────

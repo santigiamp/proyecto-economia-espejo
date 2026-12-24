@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Acciones y granos. */
+/* Economía Espejo · Acciones y granos. */
 'use strict';
 
 // ───────── Bolsa de Comercio: acciones y granos ─────────

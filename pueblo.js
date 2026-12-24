@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · dibujo del pueblo en vista isométrica (canvas 2D), con cámara para recorrerlo.
+/* Economía Espejo · dibujo del pueblo en vista isométrica (canvas 2D), con cámara para recorrerlo.
    La ubicación de cada lugar es un dato: para sumar uno, se agrega en PLACES. Cada edificio y cada árbol se
    dibuja una vez con todo su detalle en una lámina, y en cada cuadro solo se copia; lo que se mueve va aparte. */
 (function () {

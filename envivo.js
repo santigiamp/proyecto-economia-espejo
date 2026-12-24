@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · los números en vivo.
+/* Economía Espejo · los números en vivo.
    Cada hora del pueblo se anota cómo está cada agente. El motor resuelve el día entero de una vez; acá se descuentan los pagos que todavía no se vieron en el mapa, para que el gráfico se mueva con cada uno. */
 const ahora = () => reloj === 99 ? A.day : A.day - 1 + Math.min(24, reloj) / 24; // el día 10 a las 12 es 9,5
 const FUERA = k => M.EXO.has(k) || /Préstamo|Devolución entre|Dólares|dólares|FMI/.test(k);

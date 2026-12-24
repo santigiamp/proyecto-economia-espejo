@@ -1,10 +1,12 @@
-# El juego de la micro y la macro
+# Economía Espejo
+
+Subtítulo: «El juego de la micro y la macro». En inglés, The Mirror Economy Game.
 
 Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Es tres cosas a la vez: un juego, una emulación lo más fiel posible con gente libre de decidir, y una propuesta a futuro para probar decisiones antes de tomarlas. Hoy no predice.
 
 ## Cómo hablar y escribir
 - Con el usuario, siempre en español rioplatense, también en los avances. En el juego, español claro, sin jerga.
-- El nombre del juego va literal. El botón dice «Play» y «Pausar».
+- El juego se llama «Economía Espejo» y el subtítulo va literal. El botón dice «Play» y «Pausar».
 
 ## Rumbo
 Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con lo que tiene y lo que sabe. Queda fijo lo material, lo que no se elige y las reglas de juego. La lista y el orden están en `RUMBO.md`: no sumar conductas fijas nuevas si puede decidirlas alguien.

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · De quién es cada cosa y quién decide en cada empresa. */
+/* Economía Espejo · De quién es cada cosa y quién decide en cada empresa. */
 'use strict';
 
 // ───────── propiedad: de quién son las empresas, los bancos, la tierra y las casas ─────────

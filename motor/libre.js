@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Leyes escritas con palabras propias y lo que decide cada uno.
+/* Economía Espejo · Leyes escritas con palabras propias y lo que decide cada uno.
    Una ley libre es una lista de reglas (W.nor[].reg) que el motor sabe hacer cumplir. Una decisión cambia solo lo que ese agente maneja. Toda la plata pasa por pay. */
 'use strict';
 

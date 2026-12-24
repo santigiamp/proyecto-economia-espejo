@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Vacantes, búsquedas, sueldos y despidos. */
+/* Economía Espejo · Vacantes, búsquedas, sueldos y despidos. */
 'use strict';
 
 function payroll(W) {

@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Crea un pueblo nuevo a partir de una semilla. */
+/* Economía Espejo · Crea un pueblo nuevo a partir de una semilla. */
 'use strict';
 
 // ───────── creación del mundo ─────────

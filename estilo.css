@@ -102,3 +102,4 @@ header .z{display:grid;place-items:center;line-height:1}
 .libre{margin:4px 0 10px}.libre button{justify-self:start}.puntos{margin:4px 0 10px;padding-left:20px;list-style:disc}.puntos li{margin:5px 0;font-size:15px;line-height:1.4}
 .resp{background:var(--soft);border-radius:12px;padding:10px 14px;margin:4px 0 12px}.resp p{margin:4px 0}.dijo{margin:6px 0 10px;font-size:15px}.dic li>span:first-child{flex:1}.dic li>small{flex:none}
 .seg+p.mut{margin-top:8px}#ficha [data-xgo]{margin-top:16px}.piensa{font-weight:600}@media(prefers-reduced-motion:no-preference){.piensa{animation:piensa 1.6s ease-in-out infinite alternate}@keyframes piensa{to{opacity:.45}}}
+h1 small{font:600 12px/1.2 "Nunito Sans",system-ui,sans-serif;opacity:.85;margin-left:6px;white-space:nowrap}@media(max-width:1180px){h1 small{display:none}}

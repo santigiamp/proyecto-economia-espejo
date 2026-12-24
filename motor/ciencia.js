@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · El instituto y sus avances. */
+/* Economía Espejo · El instituto y sus avances. */
 'use strict';
 
 // ───────── ciencia: un instituto público que a veces descubre algo ─────────

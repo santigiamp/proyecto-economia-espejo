@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Vínculos entre personas, ayuda, fondo común e iglesia. */
+/* Economía Espejo · Vínculos entre personas, ayuda, fondo común e iglesia. */
 'use strict';
 
 // ───────── vínculos entre personas ─────────

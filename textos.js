@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · textos: qué es cada lugar, qué explica cada pago y qué experimentos hay */
+/* Economía Espejo · textos: qué es cada lugar, qué explica cada pago y qué experimentos hay */
 const M = Motor;
 const DESC = {
   inst: 'Investiga con plata del Estado y, a veces, de las empresas. De vez en cuando descubre algo que cambia cómo se trabaja o cómo se cura.', bolsa: 'Una vez por semana se compran y venden partes de empresas, y se fija el precio del grano que le vende la estancia a la aceitera.',

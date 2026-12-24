@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Lo que pasa en un día, en orden. */
+/* Economía Espejo · Lo que pasa en un día, en orden. */
 'use strict';
 
 const EXO = new Set(['Compra de casa', 'Inversión extranjera directa', 'Compra de tierra', 'Venta de tierra fiscal', 'Aporte de los dueños', 'Dividendos', 'Impuesto a las ganancias', 'Compra de acciones', 'Emisión de acciones', 'Venta de empresas del Estado', EXI]);

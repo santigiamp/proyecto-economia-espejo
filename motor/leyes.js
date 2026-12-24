@@ -1,4 +1,4 @@
-/* El juego de la micro y la macro · Lo que sanciona y deroga el Congreso. */
+/* Economía Espejo · Lo que sanciona y deroga el Congreso. */
 'use strict';
 
 // ───────── leyes ─────────
