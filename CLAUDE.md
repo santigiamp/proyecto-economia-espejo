@@ -1,0 +1,57 @@
+# El juego de la micro y la macro
+
+Juego gráfico, visto desde arriba, que modela la economía de un pueblo. Sirve para entender qué le pasa al conjunto cuando se toca una variable o una regla. No predice.
+
+## Cómo hablar y escribir
+- Con el usuario, siempre en español rioplatense, también en los avances. En el juego, español claro, sin jerga.
+- El nombre del juego va literal. El botón dice «Play» y «Pausar».
+
+## Reglas del juego
+- **Neutral.** Sin bienestar, caritas ni juicios. No se mide pobreza ni se pone una línea. El Censo cuenta y registra, no clasifica.
+- **Nada inventado.** Todo texto sobre un cambio sale de comparar el pueblo con su copia sin el cambio. Lo que en otras copias no se repite se dice como casualidad.
+- **Lo que se ve coincide con lo que pasa.** Arcos, gente, stock, gráficos y fichas leen el mismo motor.
+- **Acciones propias de cada uno.** Expropia el Estado, no la empresa. El resumen de una ficha no tiene acciones: van en «Qué hacer». El menú del clic derecho usa los mismos grupos, nombres y orden.
+- **Pantalla despejada.** Sin carteles sobre el mapa ni avisos de cada pago. Poco scroll, pocos deslizadores.
+- **Tiempo.** Un solo ritmo, lento, con día y noche. Para apurar, solo un mes o un año. La gente camina despacio.
+- **Gráficos hacia adelante.** Empiezan cuando se empieza a jugar o el día del cambio, con hoy en el medio. La secuencia completa se ve al terminar un experimento.
+- **Física.** Nadie atraviesa paredes ni muebles; los autos no se enciman.
+- **Sociedad hipotética.** El pueblo no está en ningún país. No nombrar países, provincias ni ciudades reales en textos, comentarios, README ni commits. Solo quedan los enlaces a las fuentes.
+- **Terreno llano.** Precios en pesos, con fuente o marcados como estimados.
+- El sacerdote no cobra sueldo: vive de donaciones, con lo mínimo. El personaje del autor tiene rasgos fijos que no se pueden cambiar (están en el código). Los guiños no se explican en ningún cartel.
+- Siempre nacional: no hay selector de municipio o provincia.
+
+## Agentes de IA
+- La IA propone y el motor dispone: Claude devuelve reglas y decisiones, `revisa`, `decide` y `decidenP` dejan pasar solo lo que existe, y el texto que explica una ley lo arma `leeRegla`, no la IA.
+- Cada persona contesta por sí misma, con su carácter (fijo), su casa, lo que recuerda y lo que escuchó de su gente. No recibe números del pueblo entero. Es libre de no cumplir y de decir que no.
+- Lo que hace una casa sale de lo que quieren quienes viven ahí. Un proyecto de vida se cumple solo si el motor puede: hay vacante, alcanza la plata.
+- Se pregunta solo ante un clic, nunca en bucle, en grupos de unas treinta personas con familias enteras. Todo lo que escribe la IA entra como texto escapado (`esc`).
+- Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
+
+## Cómo está hecho
+Página estática, sin compilación ni dependencias. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`.
+
+| Archivo | Qué hace |
+|---|---|
+| `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
+| `pueblo.js` | El mapa: edificios, calles, gente, autos. Expone `Pueblo` |
+| `figuras.js` | Cómo se dibuja una persona |
+| `interior.js` | Casas por dentro, caminos y dibujo. Expone `Interior` |
+| `edificios.js` | Planta y muebles de cada edificio. Expone `Edificios` |
+| `textos.js`, `acciones.js` | Textos, experimentos y qué puede hacer cada uno |
+| `tableros.js`, `envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
+| `paneles.js`, `oficina.js`, `experimento.js` | Paneles, libros contables, experimento e informe |
+| `ia.js` | Los agentes de IA: qué se le pregunta a Claude, qué se hace con la respuesta y cómo se muestra |
+| `futuros.js` | Worker que corre las diez copias |
+| `app.js` | Reloj, menú, fichas y guardado |
+
+- `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
+- 1 en el motor = `Motor.PESO` pesos.
+- El azar sale de `dice` y `noise`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
+- La plata no aparece ni desaparece: `Motor.audit(W)` tiene que dar casi cero después de cualquier cambio.
+
+## Cómo se edita y se prueba
+- Hay líneas muy largas: no poner `//` en el medio de una. Editar con reemplazos que comprueben que el texto aparece una sola vez.
+- Después de editar: `node --check` en cada archivo y revisar que no haya nombres repetidos entre archivos, juntándolos en el orden de `index.html`.
+- Un cambio del motor se mide con varias semillas y por lo menos un año, mirando `audit`, reservas y precios.
+- Lo visual se mira en pantalla, de día y de noche, en computadora y celular.
+- En pruebas, no borrar la partida guardada del usuario.

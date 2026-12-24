@@ -1,0 +1,153 @@
+/* El juego de la micro y la macro · Leyes escritas con palabras propias y lo que decide cada uno.
+   Una ley libre es una lista de reglas (W.nor[].reg) que el motor sabe hacer cumplir. Una decisión cambia solo lo que ese agente maneja. Toda la plata pasa por pay. */
+'use strict';
+
+const COMERCIOS = ['super', 'bar', 'ropa', 'tecno', 'farm', 'pelu', 'corr'];
+const JUNTO = {
+  hogares: ['los hogares', W => live(W)], empresas: ['las empresas', W => FIRMS.filter(f => !W.a[f].shut)], comercios: ['los comercios', W => COMERCIOS.filter(f => W.a[f] && !W.a[f].shut)],
+  bancos: ['los bancos', W => BANKS.filter(b => !W.a[b].shut)], patrones: ['quienes dan trabajo', W => [...FIRMS, ...BANKS, 'bc', 'gob'].filter(f => !W.a[f].shut)]
+};
+const saldo = (W, id) => { const a = W.a[id]; return (a.dep || 0) + (a.cash || 0) + (a.usd && a.k === 'hogar' ? a.usd * W.tc : 0); };
+const pasado = (W, id, s, q) => { const F = W.prev[id], t = low1(q); return F ? sum(Object.entries(F[s]).filter(([k]) => low1(k).includes(t)).map(x => x[1])) : 0; }, low1 = s => String(s).toLowerCase();
+// Lo que se puede medir de cada uno: [nombre, cuenta, 1 si es plata]
+const MIDE = {
+  ingreso: ['lo que ingresó en el mes', (W, id) => W.a[id].k === 'hogar' ? W.a[id].y : W.a[id].rev || 0, 1], ahorro: ['la plata que tiene guardada', saldo, 1], patrimonio: ['todo lo que tiene', (W, id) => W.a[id].k === 'hogar' ? wealth(W, id) : saldo(W, id), 1],
+  ventas: ['lo que vendió en el mes', (W, id) => W.a[id].rev || 0, 1], ganancia: ['lo que ganó en el mes', (W, id) => Math.max(0, W.a[id].k === 'hogar' ? 0 : W.a[id].prof || 0), 1], deuda: ['lo que debe', (W, id) => (W.a[id].loan || 0) + (W.a[id].hipo || 0) + (W.a[id].card || 0), 1],
+  empleados: ['quienes trabajan ahí', (W, id) => jobs(W, id).length], personas: ['quienes viven ahí', (W, id) => W.a[id].np || 0], hijos: ['menores de 18', (W, id) => W.p.filter(p => p.h === id && p.age < 18).length], mayores: ['jubilados', (W, id) => W.p.filter(p => p.h === id && p.t === 'jubilado').length],
+  desocupados: ['quienes buscan trabajo', (W, id) => W.p.filter(p => p.h === id && p.t === 'activo' && !p.job).length], tierras: ['lotes de campo', (W, id) => W.land.o.filter(o => o === id).length], casas: ['casas que alquila a otros', (W, id) => HH.filter(h => h !== id && W.a[h].prop === id).length], auto: ['autos', (W, id) => W.a[id].dur && W.a[id].dur.auto ? 1 : 0]
+};
+const mide = (W, id, m) => { if (MIDE[m]) return MIDE[m][1](W, id); const z = /^(paga|cobra):(.+)$/.exec(m || ''); return z ? pasado(W, id, z[1] === 'paga' ? 'out' : 'in', z[2]) : 0; };
+const valeM = m => !!MIDE[m] || /^(paga|cobra):.{3,}$/.test(m || ''), plataM = m => !MIDE[m] || !!MIDE[m][2];
+const valeQ = (W, s) => typeof s === 'string' && !!(JUNTO[s] || GROUPS[s] || W.a[s]);
+function quien(W, s, si) { // a quiénes les toca hoy
+  const l = [...new Set([].concat(s || []).flatMap(x => JUNTO[x] ? JUNTO[x][1](W) : GROUPS[x] ? live(W).filter(h => GROUPS[x][1](W, h)) : W.a[x] && !W.a[x].shut && (W.a[x].k !== 'hogar' || W.a[x].np) ? [x] : []))];
+  return (si || []).length ? l.filter(id => si.every(c => { const v = mide(W, id, c.m); return c.o === '<' ? v < c.x : c.o === '=' ? Math.abs(v - c.x) < .5 : v > c.x; })) : l;
+}
+// ───────── las reglas que se pueden combinar ─────────
+const tocaRegla = (W, r, id) => { // si una regla le llega a ese agente
+  if (r.v === 'pago') return r.s === 'cobra' ? quien(W, r.de).includes(id) : quien(W, r.de, r.si).includes(id) && !(r.desde && mide(W, id, r.m) <= r.desde); if (r.v === 'prod') return r.a ? quien(W, r.a, r.si).includes(id) : id === 'super' || W.a[id].k === 'hogar'; if (r.v === 'palanca' && !r.a.length) return true; return quien(W, r.a, r.si).includes(id);
+}, alcanza = (W, l, id) => !!W.a[id] && l.reg.some(r => tocaRegla(W, r, id));
+const cum = (l, id) => l.cum && l.cum[id] !== undefined ? l.cum[id] / 100 : 1; // cuánto cumple cada uno
+const normas = (W, v) => { const o = []; for (const l of W.nor || []) for (const r of l.reg) if (r.v === v) o.push([r, l]); return o; };
+function cerrado(W, f, wd) { if (!(W.nor || []).length) return false; for (const [r, l] of normas(W, 'cierra')) if (r.d.includes(wd === undefined ? cal(W.day).wd : wd) && cum(l, f) >= .5 && quien(W, r.a, r.si).includes(f)) return true; return false; }
+const diasCierra = (W, f) => (W.nor || []).length ? [0, 1, 2, 3, 4, 5, 6].filter(d => cerrado(W, f, d)).length : 0;
+function jornada(W, f) { let k = 1; if (!(W.nor || []).length) return k; for (const [r, l] of normas(W, 'jornada')) if (quien(W, r.a, r.si).includes(f)) k *= 1 + (r.x / 100 - 1) * cum(l, f); return k * (1 - diasCierra(W, f) / 7); }
+const vende = (W, f) => { const n = diasCierra(W, f); return !n ? 1 : n >= 7 || (f === 'bar' && cerrado(W, f)) ? 0 : 1 - .3 * n / 6; }; // la mayoría compra otro día; supuesto: tres de cada diez ventas de esos días se pierden
+const marca = (W, f) => W.a[f].mk || 1; // cuánto decidió cobrar de más o de menos
+function gondola(W, h) { // qué cambia en la góndola para ese hogar: null si nada
+  if (!(W.nor || []).length) return null; const L = normas(W, 'prod'); if (!L.length) return null; const t = Array(N).fill(0), mx = Array(N).fill(1e9), S = Array(N).fill(0);
+  for (const [r, l] of L) { if (r.c === 'prohibe' && cum(l, 'super') < .5) continue; if (r.a && !quien(W, r.a, r.si).includes(h)) continue; for (const i of r.g) if (r.c === 'prohibe') mx[i] = 0; else if (r.c === 'racion') mx[i] = Math.min(mx[i], r.x * W.a[h].np * 7 / 30); else if (r.c === 'impuesto') t[i] += r.x / 100; else S[i] += r.x / 100; }
+  return { p: W.ps.map((p, i) => p * Math.max(.02, 1 + t[i] - S[i])), t, s: S.map(x => Math.min(.98, x)), mx };
+}
+const paraP = (W, l) => { const t = 'Ley: ' + l.tit; return t.length > 46 ? t.slice(0, 45) + '…' : t; };
+function saca(W, f, x) { const a = W.a[f]; if (a.k === 'gob') return x; if (a.k === 'bc' || a.k === 'ext') return x; if (a.k === 'banco') return Math.min(x, Math.max(0, a.res) * .6); return Math.min(x, a.dep * .95) >= x - .01 ? x : Math.min(a.dep * .95, x); }
+const paga1 = (W, f, t, x, k) => f === t ? 0 : f === 'gob' ? gpay(W, t, x, k) : pay(W, f, t, saca(W, f, x), k);
+function monto(W, r, id) { // cuánto le corresponde a ese agente
+  if (r.u === '%') { const b = mide(W, id, r.m); return Math.max(0, Math.min(b, r.hasta || 1e12) - (r.desde || 0)) * r.x / 100; } return r.x * (r.m ? mide(W, id, r.m) : 1);
+}
+function cobraLey(W, r, l) { // hace el pago que manda la ley
+  const k = paraP(W, l), P = quien(W, r.de, r.s === 'cobra' ? null : r.si), C = quien(W, r.a, r.s === 'cobra' ? r.si : null); if (!P.length || !C.length) return 0; let tot = 0;
+  if (r.s === 'cobra') for (const c of C) { const x = monto(W, r, c) / P.length; for (const p of P) if (x > .01) tot += paga1(W, p, c, x * cum(l, p), k); }
+  else { const w = C.map(c => r.por ? Math.max(0, mide(W, c, r.por)) : W.a[c].k === 'hogar' ? W.a[c].np || 1 : 1), T = sum(w); if (!T) return 0; for (const p of P) { const x = saca(W, p, monto(W, r, p) * cum(l, p)); if (x > .01) C.forEach((c, i) => { tot += paga1(W, p, c, x * w[i] / T, k); }); } } // se reparte por cabeza, o según la medida que diga la ley
+  l.mov = (l.mov || 0) + tot; return tot;
+}
+function sueldos(W, r, l) { for (const e of quien(W, r.a, r.si)) for (const p of jobs(W, e)) if (p.w && e !== 'igl') { const t = r.c === 'piso' ? Math.max(p.w, r.x) : r.c === 'techo' ? Math.min(p.w, r.x) : p.w; p.w += (t - p.w) * cum(l, e); } }
+const sinDespido = (W, e) => normas(W, 'empleo').some(([r, l]) => r.c === 'nodespide' && cum(l, e) >= .5 && quien(W, r.a, r.si).includes(e));
+function reparte(W, r, l) { // lo que pasa del tope cambia de dueño: al Estado o a quien trabaja o vive ahí
+  for (const id of quien(W, r.a, r.si)) { if (id === 'gob' || cum(l, id) < .5) continue; const L = r.c === 'tierras' ? W.land.o.map((o, k) => o === id ? k : -1).filter(k => k >= 0) : HH.filter(h => h !== id && W.a[h].prop === id && W.a[h].np); for (const k of L.slice(r.x)) if (r.c === 'tierras') expLand(W, k, r.para, r.pc); else expHome(W, k, r.para, r.pc); }
+}
+// ───────── revisar, sancionar y derogar ─────────
+const lis = x => [].concat(x === undefined || x === null ? [] : x), num = x => typeof x === 'number' ? x : parseFloat(x);
+function revisa(W, r) { // deja pasar solo lo que el motor entiende; devuelve la regla limpia o un motivo
+  if (!r || typeof r !== 'object') return 'no se entiende'; const a = lis(r.a).filter(s => valeQ(W, s)), si = lis(r.si).filter(c => c && valeM(c.m) && Number.isFinite(num(c.x))).slice(0, 3).map(c => ({ m: c.m, o: ['<', '=', '>'].includes(c.o) ? c.o : '>', x: num(c.x) / (plataM(c.m) ? PESO : 1) })), x = num(r.x), o = { v: r.v, a }; if (si.length) o.si = si;
+  if (r.v !== 'prod' && lis(r.a).length && !a.length) return 'no se sabe a quién le toca';
+  if (r.v === 'palanca') { const q = LEVERS.find(l => l.id === r.id); if (!q || q.a === 'sup' || !Number.isFinite(x)) return 'esa regla no existe'; const d = q.sc ? a.filter(s => GROUPS[s] || SCOPES[q.sc].includes(s)) : []; if (a.length && q.sc && !d.length && !a.some(s => JUNTO[s])) return 'esa regla no se puede aplicar a quien dice'; return { v: 'palanca', id: q.id, x: clamp(q.u === '$' ? x / PESO : x, q.min, q.max), a: d }; }
+  if (r.v === 'pago') { const de = lis(r.de).filter(s => valeQ(W, s)); if (!de.length || !a.length || !(x > 0)) return 'falta quién paga, quién cobra o cuánto'; if (r.u === '%' && !valeM(r.m)) return 'no se sabe sobre qué se calcula'; Object.assign(o, { de, u: r.u === '%' ? '%' : '$', x: r.u === '%' ? Math.min(100, x) : x / PESO, s: r.s === 'cobra' ? 'cobra' : 'paga', n: r.n === 'vez' ? 'vez' : 'mes' }); if (valeM(r.m)) o.m = r.m; if (o.s === 'paga' && valeM(r.por)) o.por = r.por; for (const k of ['desde', 'hasta']) if (num(r[k]) > 0) o[k] = num(r[k]) / (plataM(r.m) ? PESO : 1); return o; }
+  if (r.v === 'prod') { const g = lis(r.g).includes('todos') ? GOODS.map((_, i) => i) : [...new Set(lis(r.g).map(num).filter(i => GOODS[i]))]; if (!g.length || !['prohibe', 'racion', 'impuesto', 'subsidio'].includes(r.c) || (r.c !== 'prohibe' && !(x >= 0))) return 'no se sabe qué producto'; o.g = g; o.c = r.c; if (r.c !== 'prohibe') o.x = r.c === 'subsidio' ? Math.min(98, x) : r.c === 'impuesto' ? Math.min(500, x) : x; if (!a.length) delete o.a; return o; }
+  if (!a.length) return 'no se sabe a quién le toca';
+  if (r.v === 'cierra') { const d = [...new Set(lis(r.d).map(num).filter(n => n >= 0 && n <= 6))]; return d.length ? { ...o, d } : 'no se sabe qué días'; }
+  if (r.v === 'jornada') return x > 0 ? { ...o, x: clamp(x, 20, 130) } : 'no se sabe cuántas horas';
+  if (r.v === 'sueldo') return ['piso', 'techo'].includes(r.c) && x > 0 ? { ...o, c: r.c, x: x / PESO } : r.c === 'sube' && Number.isFinite(x) ? { ...o, c: 'sube', x: clamp(x, -80, 300) } : 'no se sabe cuánto';
+  if (r.v === 'deuda') return x > 0 ? { ...o, x: Math.min(100, x) } : 'no se sabe cuánto';
+  if (r.v === 'empleo') return r.c === 'nodespide' ? { ...o, c: r.c } : r.c === 'suma' && x ? { ...o, c: 'suma', x: clamp(Math.round(x), -8, 8) } : 'no se entiende';
+  if (r.v === 'precio') return r.c === 'congela' || (r.c === 'cambia' && Number.isFinite(x)) ? { ...o, c: r.c, x: r.c === 'cambia' ? clamp(x, -80, 200) : 0 } : 'no se entiende';
+  if (r.v === 'tope') return ['tierras', 'casas'].includes(r.c) && x >= 0 ? { ...o, c: r.c, x: Math.floor(x), pc: clamp(num(r.pc) || 0, 0, 150), para: r.para === 'trab' ? 'trab' : 'gob' } : 'no se sabe de qué ni cuánto';
+  return 'el motor no sabe hacerlo cumplir';
+}
+const palancaA = (W, r) => { const q = LEVERS.find(l => l.id === r.id); return r.a.length && q.sc ? r.a.flatMap(s => GROUPS[s] ? [s] : [s]) : [null]; };
+function sanciona(W, L) { // L: { tit, txt, reg, ctl, mul, meses }
+  const reg = L.reg.filter(r => r && r.v); if (!reg.length) return false; W.nor = W.nor || []; const l = { id: W.lid++, d: W.day, tit: String(L.tit || 'Ley sin título').slice(0, 70), txt: String(L.txt || '').slice(0, 1200), reg: JSON.parse(JSON.stringify(reg)), cum: {}, ctl: clamp(num(L.ctl) || 0, 0, 100), mul: Math.max(0, num(L.mul) || 0), mov: 0, modo: L.modo || '' }; if (num(L.meses) > 0) l.fin = W.day + Math.round(num(L.meses) * 30.4);
+  for (const r of l.reg) {
+    if (r.v === 'palanca') { r.old = palancaA(W, r).map(a => [a, a ? (W.ov[r.id] && W.ov[r.id][a] !== undefined ? W.ov[r.id][a] : null) : W.r[r.id]]); for (const a of palancaA(W, r)) setRule(W, r.id, r.x, a); }
+    if (r.v === 'precio') { r.p0 = {}; for (const f of quien(W, r.a, r.si)) { if (r.c === 'cambia') { r.p0[f] = marca(W, f); W.a[f].mk = clamp(marca(W, f) * (1 + r.x / 100), .2, 3); } else r.p0[f] = W.px[f]; } }
+    if (r.v === 'empleo' && r.c === 'suma') { r.p0 = {}; for (const f of quien(W, r.a, r.si)) { r.p0[f] = 1; setRule(W, 'pla', clamp(ru(W, 'pla', f) + r.x, -8, 8), f); } }
+  }
+  W.nor.push(l); W.acts.unshift({ d: W.day, on: 1, x: l.tit }); W.acts.length = Math.min(W.acts.length, 60); news(W, 'gob', `El Congreso sancionó: ${l.tit}.`, 'regla'); return l;
+}
+function unaVez(W, l) { // lo que la ley hace en el acto, cuando ya se sabe cuánto cumple cada uno
+  if (l.hecho) return; l.hecho = 1; for (const r of l.reg) {
+    if (r.v === 'tope') reparte(W, r, l);
+    if (r.v === 'pago' && r.n === 'vez') cobraLey(W, r, l); if (r.v === 'sueldo') { if (r.c === 'sube') { for (const e of quien(W, r.a, r.si)) for (const p of jobs(W, e)) if (e !== 'igl') p.w *= 1 + r.x / 100 * cum(l, e); } else sueldos(W, r, l); }
+    if (r.v === 'deuda') for (const id of quien(W, r.a, r.si)) { const a = W.a[id], b = W.a[a.bank]; if (!b) continue; for (const f of ['loan', 'hipo', 'card']) { const x = (a[f] || 0) * r.x / 100; if (x > 0) { a[f] -= x; a.cum += x; b.loans -= x; b.cum -= x; l.mov += x; } } }
+  }
+}
+function deroga(W, id) {
+  const l = (W.nor || []).find(x => x.id === id); if (!l) return false; W.nor = W.nor.filter(x => x !== l);
+  for (const r of l.reg) { if (r.v === 'palanca') for (const [a, v] of r.old || []) { if (a ? W.ov[r.id] && W.ov[r.id][a] === r.x : W.r[r.id] === r.x) setRule(W, r.id, v, a); } if (r.v === 'precio' && r.c === 'cambia') for (const f in r.p0) W.a[f].mk = r.p0[f]; if (r.v === 'empleo' && r.c === 'suma') for (const f in r.p0) setRule(W, 'pla', clamp(ru(W, 'pla', f) - r.x, -8, 8), f); }
+  W.acts.unshift({ d: W.day, on: 0, x: l.tit }); W.acts.length = Math.min(W.acts.length, 60); news(W, 'gob', `El Congreso derogó: ${l.tit}.`, 'regla'); return true;
+}
+function normasDia(W, due) { // cada día: lo que recién entra en vigencia, lo que vence, y el día 22 los pagos y los controles del mes
+  if (!(W.nor || []).length) return; for (const l of W.nor.slice()) { unaVez(W, l); if (l.fin && W.day >= l.fin) { deroga(W, l.id); continue; } if (!due(22)) continue;
+    for (const r of l.reg) if (r.v === 'pago' && r.n === 'mes') cobraLey(W, r, l); else if (r.v === 'sueldo' && r.c !== 'sube') sueldos(W, r, l); else if (r.v === 'tope') reparte(W, r, l);
+    if (l.ctl && l.mul) for (const id in l.cum) if (l.cum[id] < 100 && W.a[id] && priv(W.a[id]) && alcanza(W, l, id) && dice(W, 'ctl' + l.id + id) < l.ctl / 100 * (1 - l.cum[id] / 100)) { const x = pay(W, id, 'gob', Math.min(l.mul, W.a[id].dep * .5), 'Multa'); l.mu = (l.mu || 0) + x; news(W, id, `${W.a[id].n} pagó una multa por no cumplir: ${l.tit}.`, 'mal'); } }
+}
+const topePx = (W, f) => { let m = 1e12; for (const [r] of normas(W, 'precio')) if (r.c === 'congela' && r.p0 && r.p0[f] !== undefined) m = Math.min(m, r.p0[f]); return m; };
+// ───────── lo que decide cada uno ─────────
+const propias = (W, id) => { const k = W.a[id] && W.a[id].k; return LEVERS.filter(l => l.id !== 'clu' && l.id !== 'lle' && l.id !== 'ida' && l.id !== 'env' && l.id !== 'par' && l.id !== 'pla' && !(id === FIJA && (l.id === 'vic' || l.id === 'sol')) && (l.a === id || (l.a === 'hh' && k === 'hogar' && l.sc === 'hh') || (l.a === 'bancos' && k === 'banco') || (l.a === 'emps' && l.sc && SCOPES[l.sc].includes(id)))); };
+const ponePx = f => (PRICED.includes(f) && !UTIL.includes(f)) || ['super', 'dist', 'coop', 'hidro'].includes(f);
+const suyaDe = (l, id) => l.sc && SCOPES[l.sc].includes(id) ? id : null;
+function decide(W, id, D, mudo) { // aplica una decisión y devuelve qué cambió: [qué, antes, después, palanca]
+  const a = W.a[id], H = []; if (!a || !D) return H; const L = propias(W, id);
+  for (const q of lis(D.reg).slice(0, 6)) { const l = q && L.find(l => l.id === q.id), x = q && num(q.x); if (!l || !Number.isFinite(x)) continue; const w = suyaDe(l, id), v0 = ru(W, l.id, w), v = clamp(l.u === '$' ? x / PESO : x, l.min, l.max); if (Math.abs(v - v0) < 1e-6) continue; setRule(W, l.id, v, w); const v1 = ru(W, l.id, w); if (v1 !== v0) H.push([l.l, v0, v1, l.id]); }
+  if (ponePx(id) && num(D.precio)) { const m0 = marca(W, id); a.mk = clamp(m0 * (1 + clamp(num(D.precio), -50, 100) / 100), .5, 2); if (a.mk !== m0) H.push(['Precios', m0 * 100, a.mk * 100, 'mk']); }
+  if (SCOPES.emp.includes(id) && num(D.empleo)) { const n = clamp(Math.round(num(D.empleo)), -5, 5), p0 = ru(W, 'pla', id), p1 = clamp(p0 + n, -8, 8); if (p1 !== p0) { setRule(W, 'pla', p1, id); H.push(['Puestos', jobs(W, id).length, jobs(W, id).length + p1 - p0, 'pla']); } }
+  if (D.cumple !== undefined && Number.isFinite(num(D.cumple))) { const l = (W.nor || []).find(l => l.id === D.ley); if (l && id !== 'gob') { const c = clamp(num(D.cumple), 0, 100); l.cum[id] = c; if (c < 100) H.push(['Cumple la ley', 100, c, 'cum']); } }
+  if (!mudo || H.length) deja(W, { d: W.day, id, x: String(D.dice || '').slice(0, 220), h: H }); return H;
+}
+function deja(W, e) { W.dic = W.dic || []; W.dic.unshift(e); W.dic.length = Math.min(W.dic.length, 420); }
+// ───────── lo que decide cada persona ─────────
+const RASGOS = [['norma', 'las normas le importan poco', 'cumple si le encuentra sentido', 'cumple las normas aunque no le gusten'], ['plata', 'gasta sin pensarlo mucho', '', 'cuida cada peso'], ['riesgo', 'prefiere lo seguro', '', 'se anima a arriesgar'], ['otros', 'mira primero por su casa', '', 'se ocupa de los demás'], ['nuevo', 'desconfía de lo nuevo', '', 'le gusta probar cosas nuevas'], ['habla', 'habla poco', '', 'dice todo lo que piensa']];
+function caracter(W, p) { // es de cada uno y no cambia: sale de su número, no del día
+  const l = RASGOS.map(([k, a, b, c]) => { let h = Math.imul((W.seed || 1) + 77, 2654435761) ^ Math.imul(p.id + 1, 40503); for (const ch of k) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; const v = (h >>> 0) / 4294967295; return v < .3 ? a : v > .7 ? c : b; });
+  return (p.fijo ? l.slice(1) : l).filter(Boolean).slice(0, 4);
+}
+const opina = p => p.age >= 6, peso = p => p.age >= 18 ? 1 : p.age >= 13 ? .35 : .1; // cuánto pesa cada uno en lo que hace su casa
+const PLANES = { // proyectos de vida: [cómo se dice, qué hace el motor con eso]
+  trabajo: ['cambiar de trabajo', 'se postula en ese lugar cada vez que buscan gente'], estudiar: ['estudiar', 'aprende más rápido mientras siga con eso, y con el tiempo cobra más'], auto: ['tener un auto', 'su casa lo compra cuando junta la plata'], viaje: ['irse de vacaciones', 'viaja la casa entera cuando junta la plata'],
+  hijo: ['tener un hijo', 'llega a los nueve meses si lo mantiene'], jubila: ['jubilarse', 'deja su puesto en un par de meses; desde los 60'], irse: ['irse del pueblo', 'se va a los dos meses si no cambia de idea']
+};
+const busca = (p, e) => !!p.pl && p.pl.k === 'trabajo' && p.pl.e === e;
+function planea(W, p, q) { // toma o deja un proyecto; solo lo que esa persona puede encarar
+  if (!q || typeof q !== 'object') return; if (q.k === 'nada') { delete p.pl; return; } const h = W.a[p.h], ok = { trabajo: () => p.age >= 18 && p.age < 70 && !p.fijo && p.job !== 'igl' && p.pos !== 'Intendente' && W.a[q.e] && SCOPES.emp.includes(q.e) && q.e !== 'igl' && q.e !== p.job && !W.a[q.e].shut, estudiar: () => p.age >= 14, auto: () => p.age >= 18 && !h.dur.auto, viaje: () => p.age >= 18, hijo: () => p.age >= 18 && p.age < 45 && !p.fijo && p.job !== 'igl' && W.p.some(x => x.h === p.h && x.par !== undefined && x.id !== p.id), jubila: () => p.age >= 60 && p.t === 'activo' && !p.fijo && p.job !== 'igl', irse: () => p.age >= 18 && !p.fijo && p.job !== 'igl' }[q.k];
+  if (!ok || !ok()) return; if (p.pl && p.pl.k === q.k && p.pl.e === (q.k === 'trabajo' ? q.e : undefined)) { if (q.x) p.pl.x = String(q.x).slice(0, 90); return; } p.pl = { k: q.k, x: String(q.x || '').slice(0, 90), d: W.day }; if (q.k === 'trabajo') p.pl.e = q.e;
+}
+function proyectos(W) { // una vez por mes, cada uno avanza con lo suyo
+  for (const p of W.p.slice()) { const q = p.pl; if (!q || !W.p.includes(p)) continue; const a = W.a[p.h], t = W.day - q.d, fijo = a.fijo || 400; let hecho = '';
+    if (q.k === 'trabajo') { if (p.job === q.e) hecho = `Empezó a trabajar en ${W.a[q.e].n}`; else if (!W.a[q.e] || W.a[q.e].shut) delete p.pl; }
+    else if (q.k === 'estudiar') { const n = Math.min(100, p.edu + .3), g = n - p.edu; p.edu = n; if (p.job && p.w) { const k = 1 + g * .004; p.k *= k; p.b *= k; p.w *= k; } if (t > 730) hecho = 'Terminó de estudiar'; }
+    else if (q.k === 'auto') { if (a.dur.auto) hecho = 'Ya tiene auto en su casa'; else if (a.dep > durP(W, 'auto') + fijo && buyDur(W, p.h, 'auto')) hecho = 'Se compró el auto'; }
+    else if (q.k === 'viaje') { if (t > 20 && a.dep > fijo * 3 && !W.trips.some(z => z.h === p.h) && plan(W, p.h, null, W.day + 8, W.day + 18, 'avion')) hecho = 'Se fue de vacaciones'; }
+    else if (q.k === 'hijo') { if (t >= 260 && life(W, 'hijo', p.h)) hecho = 'Tuvo un hijo'; }
+    else if (q.k === 'jubila') { if (t >= 50 && life(W, 'jubila', 'p' + p.id)) hecho = 'Se jubiló'; }
+    else if (q.k === 'irse') { if (t >= 55 && !life(W, 'seva', 'p' + p.id)) delete p.pl; }
+    if (hecho) { p.dj = [{ d: W.day, x: hecho, l: '', f: 1 }, ...(p.dj || [])].slice(0, 5); delete p.pl; } }
+}
+function decidenP(W, L, ley) { // cada persona decide; su casa hace lo que resulta de todos los que viven ahí
+  const l = (W.nor || []).find(l => l.id === ley), casa = {}, P = []; for (const d of lis(L)) { const p = d && W.p.find(p => p.id === num(d.id)); if (!p || !opina(p) || P.some(x => x.p === p)) continue; const s = propias(W, p.h), q = [], le = l && alcanza(W, l, p.h);
+    for (const r of lis(d.reg).slice(0, 3)) { const k = r && s.find(l => l.id === r.id && l.u !== 'on'), x = r && num(r.x); if (!k || !Number.isFinite(x) || q.some(z => z[3] === k.id)) continue; const v0 = ru(W, k.id, p.h), v = clamp(k.u === '$' ? x / PESO : x, k.min, k.max); if (Math.abs(v - v0) > 1e-6) q.push([k.l, v0, v, k.id]); }
+    const c = le && Number.isFinite(num(d.cumple)) ? p.fijo ? 100 : clamp(num(d.cumple), 0, 100) : undefined; if (c !== undefined) (l.cp = l.cp || {})[p.id] = c; const x = String(d.dice || '').slice(0, 220);
+    p.dj = [{ d: W.day, x, l: l ? l.tit : '', c }, ...(p.dj || [])].slice(0, 5); if (d.oy) p.oy = d.oy; planea(W, p, d.plan); (casa[p.h] = casa[p.h] || []).push([p, q]); P.push({ p, x, q, c }); }
+  const R = {}; for (const h in casa) { const G = W.p.filter(p => p.h === h && opina(p)), T = sum(G.map(peso)), k = {}, reg = []; for (const [p, q] of casa[h]) for (const z of q) (k[z[3]] = k[z[3]] || [z[1], 0])[1] += (z[2] - z[1]) * peso(p) / T;
+    for (const id in k) { const v = Math.round((k[id][0] + k[id][1]) * 10) / 10; if (v !== k[id][0]) reg.push([id, v]); } const D = { reg: reg.map(([id, v]) => ({ id, x: LEVERS.find(l => l.id === id).u === '$' ? v * PESO : v })), ley }; if (l && l.cp && alcanza(W, l, h)) D.cumple = Math.round(sum(G.map(p => peso(p) * (l.cp[p.id] === undefined ? 100 : l.cp[p.id]))) / T); R[h] = decide(W, h, D, true); }
+  for (const z of P.reverse()) deja(W, { d: W.day, id: z.p.h, w: z.p.id, x: z.x, h: z.q, c: z.c }); return R;
+}

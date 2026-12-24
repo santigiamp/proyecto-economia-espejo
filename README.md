@@ -1,0 +1,99 @@
+# El juego de la micro y la macro
+
+Un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
+
+![El pueblo de día](capturas/pueblo.jpg)
+
+Nadie maneja el pueblo desde arriba. Cada persona, casa, empresa y banco decide con lo que conoce de cerca, y lo que solemos llamar «la macro» (precios, producto, desempleo, reservas) sale de sumar todas esas decisiones chicas.
+
+**Es una sociedad hipotética, y un juego para entender, no para predecir.** Sirve para hacerse preguntas y ver por qué camino viaja un cambio, no para anticipar qué va a pasar en un lugar real.
+
+## Qué hay en el pueblo
+
+- Unas 157 personas en 46 hogares, con familia, amistades, oficio, ahorros y deudas.
+- 27 empresas, dos bancos, Banco Central, Gobierno, Congreso, Censo, escuela, hospital e iglesia.
+- Campo, puerto, represa, planta de agua, aeropuerto, un country y una villa.
+- Precios en pesos, tomados de valores reales de diciembre de 2026 para que se puedan leer con naturalidad. Adentro del juego figura cuáles tienen fuente y cuáles son estimados.
+
+Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su plata, baja la góndola y sube su despensa. Hay día y noche, y se puede entrar a las casas y a los edificios.
+
+| De noche | El Congreso por dentro |
+|---|---|
+| ![El pueblo de noche](capturas/noche.jpg) | ![El Congreso por dentro](capturas/congreso.jpg) |
+
+## Cómo se juega
+
+1. **Elegí un cambio.** Puede ser una regla (sacar el IVA, subir jubilaciones, cambiar el encaje), una situación (sequía, corrida bancaria, trueque) o algo puntual sobre una persona, una casa o una empresa.
+2. **Dejá pasar el tiempo**, en tiempo real, un mes o un año.
+3. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
+
+![Informe de un experimento](capturas/informe.jpg)
+
+## Leyes escritas con tus palabras y agentes de IA
+
+En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la traduce a reglas que el motor puede hacer cumplir y avisa qué parte queda afuera.
+
+Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **Es libre de no cumplir.** También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
+
+- La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
+- Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley.
+- **Esta parte solo funciona abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Falta probarla con esa conexión real; hasta ahora se probó con respuestas de agentes a través de un puente local.
+- Sin conexión, el resto del juego anda igual.
+
+## Cómo abrirlo
+
+No hay nada que instalar ni compilar. Desde la carpeta del repositorio:
+
+```bash
+python3 -m http.server 8765
+```
+
+Después abrí <http://localhost:8765>. Abrir `index.html` con doble clic no alcanza, porque las copias del pueblo se calculan en un proceso aparte que necesita un servidor. La partida se guarda en el navegador.
+
+## Qué dio al probar algunos cambios
+
+| Cambio | Resultado en el pueblo |
+|---|---|
+| Sacar el IVA, un año, 9 semillas de azar | Precios −4 a −6%, producto +10 a +17%, recaudación −26 a −41% |
+| Empresas en manos del Estado, dos años, 3 semillas | Producto +1 a +2% si rinden igual; −6 a −7% si rinden 15% menos |
+| Encaje bancario del 100%, dos años, 3 semillas | Préstamos −70 a −79%, producto −11 a −13% |
+| $150 mil por mes por chico, un año, 1 semilla | Precios +3%, reservas −20%, producto casi igual |
+
+También lo comparamos con una crisis real, con depósitos retenidos, bonos y devaluación. **Se parece solo en parte:** el producto, el sueldo real y las importaciones caen, pero menos que en la realidad, y la inversión sube cuando en la realidad cayó fuerte.
+
+## Lo que todavía no hace bien
+
+- El desempleo casi no reacciona a ningún cambio.
+- Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
+- Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
+- Los guiones con los que se midieron estos resultados no están en el repositorio.
+
+## Cómo está hecho
+
+HTML, CSS y JavaScript, sin dependencias ni compilación. Es un modelo de agentes con cuentas que cierran: cada pago sale de alguien y le llega a alguien, y una auditoría lo comprueba. El azar parte de una semilla, así que la misma partida se puede repetir.
+
+| Parte | Qué hace |
+|---|---|
+| `motor/` | La economía: personas, empresas, bancos, Estado, leyes y el paso del tiempo |
+| `pueblo.js`, `interior.js`, `edificios.js`, `figuras.js` | El mapa, las casas y los edificios por dentro, y la gente |
+| `paneles.js`, `tableros.js`, `oficina.js`, `experimento.js` | Fichas, gráficos, libros contables e informes |
+| `ia.js` | Los agentes de IA |
+| `CLAUDE.md` | Reglas del proyecto y cómo se edita |
+
+Programado con [Claude Code](https://claude.com/claude-code).
+
+## Ideas para más adelante
+
+- Otras instituciones: monarquía, otros regímenes políticos, asociaciones civiles, Justicia y seguridad.
+- Reglas de otras épocas, como el perdón periódico de las deudas, o topes a la acumulación.
+- Ideas, arte y costumbres que cambian la conducta sin ser una compra.
+- Llevarlo a una ciudad real, con datos reales.
+- Que cada uno conecte su propia IA y arme sus experimentos.
+
+## Y una pregunta para el final
+
+En muchos países, el censo nacional pasa casa por casa más o menos cada diez años. Entre uno y otro hay encuestas, pero le preguntan a una muestra.
+
+¿Y si algún día cada persona tuviera un agente propio que la representara, y se le pudiera consultar seguido, de forma anónima y solo si quiere? Quizás una sociedad podría probar una regla en un modelo antes de vivirla, y organizarse un poco mejor. También habría que resolver quién cuida esos datos, quién hace las preguntas y quién decide qué es «mejor».
+
+Qué sé yo. Por ahora es un juego.

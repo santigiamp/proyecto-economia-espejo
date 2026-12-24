@@ -1,0 +1,48 @@
+/* El juego de la micro y la macro · Crea un pueblo nuevo a partir de una semilla. */
+'use strict';
+
+// ───────── creación del mundo ─────────
+function create(seed, log, border) {
+  const W = { v: 11, aj: {}, dmd: {}, rat: {}, falS: {}, luz: { emb: .72, per: 0, cut: 0, mc: 0, n: 0, imp: 0, rot: 0, lin: 0, ps: 0, vende: 0 }, agua: { cut: 0, q: 1, mc: 0, mq: 0, n: 0, rot: 0, suc: 0 }, gnl: { st: 1300, d: 850, cut: 0, nave: 0, tra: 0 }, sci: { k: 0, meta: 26, foco: '', fund: 0, av: {}, l: [], g: 0 }, pro: { reg: 'priv', wk: {}, exr: 0, pre: null }, bol: { on: Object.fromEntries(COT.map(f => [f, 1])), p: {}, p0: {}, n: {}, h: {}, o: {}, ops: [], vm: 0, mood: 0, gr: { p: 1, h: [], fwd: null } }, eh: {}, ph: {}, yl: { coop: 1, estan: 1 }, pend: [], runs: {}, past: [], sky: null, ins: 1, qb: 0, qv: 1, corP: 0, fear: 0, club: { n: 0, vol: 0, l: [] }, lent: [], fam: [], fr: [], own: JSON.parse(JSON.stringify(OWN)), nid: 0, dead: [], born: 0, gone: 0, fmi: { left: 0, wait: 0, grace: 0, quota: 0, bad: 0 }, land: { o: PLOTS.map((e, k) => k < 12 ? 'estan' : k === 12 ? 'coop' : 'gob'), p: 17000, r: 0, n: 0 }, infra: 1, laws: [], lid: 1, acts: [], sale: Array(N).fill(0), brt: Array(N).fill(0), hp: 21500, hs: 0, built: 0, matl: MATS.map(() => 0), matx: MATS.map(() => 0), brv: Array(N).fill(0), loc: Array(N).fill(0), mk: Array(N).fill(0), dn: 0, tcM: TC0, trips: [], tid: 0, silo: 0, herd: { estan: 230, coop: 110 }, pcm: PB[12], hosp: 1, escu: 1, oil: 0, px: Object.fromEntries(PRICED.map(f => [f, 1])), border: border || 'pais', ov: {}, nat: 0, pairN: {}, pairs: {}, seed: seed || 7, log: !!log, day: 0, tc: TC0, r: defaults(), auto: [], shock: {}, a: {}, p: [], tx: [], ev: [], news: [], hist: [], flu: {}, piE: 0, cpi: 100, cpiP: 100, gIdx: 1, alqIdx: 1, alqN: 0, newCred: 0, emi: 0, usd0: 5000,
+    ps: GOODS.map(g => g.p), pd: PB.map(p => p * (1 + MD0)), pc: PB.slice(), pf: PF0, scar: Array(N).fill(1), frozen: null, dem: Array(N).fill(0), miss: Array(N).fill(0), expAcc: 0, made: 0, fuelLeft: 0, exp: 0, imp: 0, cons: 0, gw: 0 };
+  for (const id in NODES) W.a[id] = { id, k: NODES[id][0], n: NODES[id][1], cum: 0 };
+  let AE = 0;
+  for (const [id, n, bank, o, pp] of FAMILIES) {
+    let ae = 0, y = 0; const ids = [];
+    pp.forEach(([nm, age, job, w, pos]) => {
+      const t = age < 18 ? 'menor' : age >= 65 ? 'jubilado' : job === false ? 'inactivo' : 'activo'; ae += adult(age);
+      y += t === 'menor' ? 40 : t === 'jubilado' ? 230 : job ? w * .9 : t === 'activo' ? 150 : 0;
+      const p = { id: W.nid++, h: id, n: nm, ap: o.par === null ? '' : n, age, t, job: job || null, w: w || 0, b: w || 1, k: 1, edu: t === 'menor' ? Math.max(0, age - 5) * 4 : clamp(job ? 30 + (w - 300) / 8 : t === 'jubilado' ? 40 : 35, 15, 95), pos: pos || (t === 'menor' ? (age < 4 ? 'Bebé' : 'Estudiante') : t === 'jubilado' ? 'Jubilado/a' : 'Busca trabajo'), since: 0 };
+      p.mm = (p.id * 5 + 3) % 12; ids.push(p); W.p.push(p);
+    });
+    if (o.par) { ids[o.par[0]].par = ids[o.par[1]].id; ids[o.par[1]].par = ids[o.par[0]].id; }
+    AE += ae; const D = o.dur || '', dur = {}; for (const [c, k] of [['h', 'hela'], ['c', 'compu'], ['a', 'auto']]) if (D.includes(c)) dur[k] = Math.round(DUR[k][2] * (.25 + .7 * ((id.charCodeAt(1) * 7 + id.length * 13 + k.length * 5 + pp.length * 3) % 10) / 10));
+    W.a[id] = { id, k: 'hogar', lot: o.lot || 0, n: o.lot === 2 ? 'Casa de fin de semana' : o.lot ? 'Terreno' : !pp.length ? 'Casa vacía' : o.par === null ? n : 'Familia ' + n, s: n, np: pp.length, niv: o.niv, sin: o.sin || 0, bank, dep: o.dep, loan: 0, hipo: o.hipo || 0, cum: 0, ae, y, alq: o.alq || null, am: o.am || 1, prop: o.prop || o.alq || id, dur, prep: D.includes('p'), net: !!dur.compu, kin: null, cov: 1, piE: 0, piW: 0, mem: GOODS.map(g => g.p), late: 0, wPrev: 0, owe: 0, froz: 0, card: 0, cl: 0, usd: 0, dE: 0, trip: -400 };
+    W.a[id].wPrev = sum(W.p.filter(p => p.h === id && p.job).map(p => p.w));
+  }
+  for (const [i, h] of HH.entries()) { const a = W.a[h]; size(W, h); if (a.np) despensa(W, h, i % 7 || 7); a.cat = a.cat0 = 0; a.fc = a.fcs = 0; a.gus = Object.fromEntries(TASTE.map(k => [k, +(1 + .4 * noise(W, k + h)).toFixed(2)])); } W.com = 'algunos';
+  Object.assign(W.p.find(p => p.h === FIJA), { fijo: 1, diet: 'veg' }); size(W, FIJA); W.a[FIJA].n = W.a[FIJA].s = 'Santino Giampietro'; friends0(W); nucleo(W);
+  for (const h of HH.filter(h => W.a[h].np && !W.a[h].lot && W.p.some(p => p.h === h && (p.job === 'coop' || p.job === 'estan'))).slice(0, 5)) W.a[h].vaca = 1;
+  const F = { super: ['bs', 13000], dist: ['bn', 8600], hidro: ['bn', 4200], coop: ['bs', 5200], inmo: ['bn', 900], tecno: ['bs', 2400], tele: ['bn', 1300], luz: ['bn', 2600], agua: ['bn', 1500], gas: ['bs', 1500], clin: ['bs', 2200], farm: ['bs', 1200], ropa: ['bs', 1500], obr2: ['bs', 1700], corr: ['bn', 1900], cant: ['bs', 1500], bar: ['bs', 1500], obra: ['bn', 2300], tall: ['bn', 1100], pelu: ['bn', 700], estu: ['bs', 1300], limp: ['bn', 800], trans: ['bn', 800], acei: ['bn', 5600], estan: ['bs', 2800], fab: ['bn', 2300], igl: ['bs', 700], aseg: ['bn', 9000] };
+  for (const f in F) Object.assign(W.a[f], { bank: F[f][0], dep: F[f][1], loan: 0, hipo: 0, costM: F[f][1] * .8, prof: F[f][1] * .1, rev: F[f][1], iva: f === 'super' ? 2000 : f === 'hidro' ? 220 : 0, bad: 0, util: .85, strain: 0, piE: 0, oi: 1, vac: 0, maq: 1, pol: 'normal', acta: [], late: 0 });
+  for (const e of [...Object.keys(F), ...BANKS, 'bc']) W.a[e].n0 = W.p.filter(p => p.job === e).length;
+  GOODS.forEach((g, i) => { W.dem[i] = g.q * sum(HH.map(h => W.a[h].bk[i])) * 1.45 / 30; });
+  for (const f of ['dist', 'coop']) W.a[f].dem = W.dem.slice(); W.a.super.cost = PB.map(p => p * (1 + MD0)); W.a.dist.cost = PB.slice();
+  W.a.super.st = W.dem.map(d => d * 13); W.a.dist.st = W.dem.map(d => d * 13); W.a.coop.st = W.dem.map((d, i) => GOODS[i].o === 'L' ? d * 9 : 0);
+  Object.assign(W.a.gob, { cta: 5200, adel: 3000 }); Object.assign(W.a.bc, { usd: W.usd0 });
+  for (const b of BANKS) {
+    let d = 0, l = 0; for (const id in W.a) if (W.a[id].bank === b) { d += W.a[id].dep; l += W.a[id].loan + W.a[id].hipo; }
+    Object.assign(W.a[b], { deps: d, loans: l, bonos: 4000, red: 0, res: 0 });
+    W.a[b].res = d - l - 4000 + 4500;
+  }
+  W.a.ext.cta = 0; W.a.ext.n = BORDERS[W.border][4]; if (W.border !== 'pais') Object.assign(W.r, { tas: 3, cop: W.border === 'provincia' ? 25 : 32 });
+  for (const id in W.a) { W.a[id].cum = nfw(W, id); W.flu[id] = { in: {}, out: {} }; }
+  W.a.gob.opd = 0; W.prev = JSON.parse(JSON.stringify(W.flu)); W.ae = AE; for (const f in W.own) board(W, f); for (const f in W.bol.on) W.bol.p[f] = W.bol.p0[f] = fundV(W, f); abreLibros(W);
+  return W;
+}
+
+// ───────── índices ─────────
+const jobs = (W, e) => W.p.filter(p => p.job === e);
+const able = (W, e) => jobs(W, e).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
+const gente = (W, e) => { let v = 0, f = 0; for (const p of jobs(W, e)) if (p.sick || p.leave || p.vac) f += p.k; else v += p.k; return v + (e === 'hidro' || e === 'luz' || e === 'agua' ? 1 : FIJO.cub) * Math.min(f, v * .5); }; // a quien falta un tiempo lo cubren en parte los compañeros; un pozo, la represa y la planta de agua siguen andando
+const lab = (W, e) => gente(W, e) * W.a[e].maq * W.infra * inputs(W, e) * zeal(W, e) * tec(W, e) * grid(W, e) * (W.r.tru ? .7 + .3 * mt(W) : 1); // trabajo efectivo: gente, lo que sabe, máquinas, calles e insumos
