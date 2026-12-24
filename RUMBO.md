@@ -1,5 +1,7 @@
 # Hacia dónde va
 
+Lo que se hace ahora está en `PLAN.md`. Acá queda lo que viene después.
+
 Que lo que pasa en el pueblo salga de lo que decide cada uno desde su lugar: con la plata y las cosas que tiene, lo que sabe, lo que recuerda y a quién escucha. No de una fórmula que ya trae el resultado.
 
 ## Se juega con IA
@@ -77,5 +79,17 @@ Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente.
 - **Quién gobierna y desde dónde.** Un gobierno mundial que decide desde afuera, contra uno propio; una dictadura o un régimen totalitario, contra una república. Qué cambia es quién puede dictar reglas, quién las puede frenar y qué le pasa a quien no cumple.
 - **Precios puestos por el Estado.** Primero algunos, después todos. Contra la copia con precios libres se mira qué falta, qué sobra y si aparecen colas, trueque o mercado paralelo.
 - **Planificación completa.** El Estado decide qué se produce, cuánto y cómo se reparte. Decide con la información que le llega, que puede venir tarde, incompleta o mal contada, y cada uno decide si cumple.
+
+- **Reglas del antiguo Israel.** Perdón de deudas cada tantos años, devolución de la tierra, descanso, y lo que se deja en el campo para el que no tiene.
+- **Doctrina social de la Iglesia, topes a la acumulación e impuesto a la riqueza.** Una parte ya se puede probar con las leyes de hoy.
+- **Otras instituciones.** Monarquía, partido único, partidos y asociaciones civiles.
+- **Sindicato, huelga y convenio.** Hoy cada sueldo se arregla entre dos.
+- **Distintos grados de Estado, hasta casi ninguno.** Faltan árbitros, seguros y vigilancia por abono (`CIUDAD.md`, punto 10).
+- **Ideas, arte y costumbres** que cambian la conducta sin ser una compra.
+- **Cosas nuevas escritas con palabras.** Una ficha dice qué es, de quién, dónde está, cuánto cuesta y qué permite, entre unos pocos efectos generales: herir, amenazar, romper, abrir, trasladar, proteger. El motor conoce los efectos, no cada objeto. Prueba: sumar armas sin escribir nada especial. Los gestos en 3D sí hay que animarlos antes.
+- **Que cada uno conecte su propia IA**, abrir el repositorio y, más lejos, una ciudad real con datos reales.
+- **Detalles de movimiento por pulir.** Un auto que muy de vez en cuando espera un minuto en una esquina, quien tarda en pasar entre dos estacionados, los cruces apretados a la salida de misa y una prueba en un celular de verdad.
+
+**En qué orden, después del mínimo de `PLAN.md`:** hechos, dueños y testigos; acciones libres; quién hace cumplir y quién se organiza; armar la sociedad y vivirla; quién manda; crecer.
 
 Estas son pruebas que se quieren hacer, no pedidos de programación. El resultado no se escribe de antemano: tiene que salir de lo que decida cada uno frente a esas reglas.
