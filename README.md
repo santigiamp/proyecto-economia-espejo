@@ -4,7 +4,7 @@
 
 El proyecto Economía Espejo es un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
 
-![El pueblo de día](capturas/pueblo.jpg)
+![El pueblo de día](docs/capturas/pueblo.jpg)
 
 Nadie maneja el pueblo desde arriba. Cada persona, casa, empresa y banco decide con lo que conoce de cerca, y lo que solemos llamar «la macro» (precios, producto, desempleo, reservas) sale de sumar todas esas decisiones chicas.
 
@@ -33,7 +33,7 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 | De noche | El Congreso por dentro |
 |---|---|
-| ![El pueblo de noche](capturas/noche.jpg) | ![El Congreso por dentro](capturas/congreso.jpg) |
+| ![El pueblo de noche](docs/capturas/noche.jpg) | ![El Congreso por dentro](docs/capturas/congreso.jpg) |
 
 ## Cómo se juega
 
@@ -44,9 +44,9 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 5. **Mirá qué se separó.** El pueblo se copia el día del cambio: uno sigue con el cambio y el otro sin él. El informe sale de comparar las cuentas de los dos.
 6. **Guardá el informe**, si querés, como una página que se abre en cualquier navegador y se puede imprimir.
 
-![Una casa por dentro, de noche](capturas/casa.jpg)
+![Una casa por dentro, de noche](docs/capturas/casa.jpg)
 
-![Informe de un experimento](capturas/informe.jpg)
+![Informe de un experimento](docs/capturas/informe.jpg)
 
 ## Agentes de IA: que decida la gente
 
@@ -70,9 +70,11 @@ Quien dirige un negocio decide también cuánto de un cambio del IVA pasa a sus 
 Los valores por mes son el promedio de los últimos tres. En la tercera, 62 personas cambiaron algo con su plata y el súper vendió menos que con las reglas solas: se sumaron muchos recortes chicos, cambios de trabajo y alguien que se fue del pueblo.
 
 ## Cada persona es única
+
 Cada persona tiene su ficha: de dónde viene, carácter, gustos, lo que piensa, lo que quisiera, si hace planes y en qué se contradice. Sale coherente con su familia y su situación, con errores incluidos: un hijo se parece a sus padres, pero no siempre. Sobre eso va el ánimo de cada momento. Si alguien predispuesto pierde el trabajo, puede tomar de más o gastar por impulso, y después salir o no.
 
 Todo se puede cambiar, en tres lugares distintos:
+
 - **Una persona:** en su ficha, solapa «Cómo es», con opciones o con tus palabras.
 - **La cultura:** en el panel «Cultura», lo que el pueblo comparte (perdonar, guardar, la familia primero, el domingo). Nadie lo controla ni lo multa.
 - **Las leyes:** en el panel «Leyes».
@@ -135,17 +137,23 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 
 HTML, CSS y JavaScript, sin compilación. Para el 3D usa la biblioteca Three.js, que se baja de internet al abrir. Es un modelo de agentes con cuentas que cierran: cada pago sale de alguien y le llega a alguien, y una auditoría lo comprueba. El azar parte de una semilla, así que la misma partida se puede repetir.
 
-| Parte | Qué hace |
+| Carpeta | Qué hay |
 |---|---|
-| `motor/` | La economía: personas, empresas, bancos, Estado, leyes y el paso del tiempo |
-| `tres/` | El pueblo en 3D: suelo, edificios, árboles, luz, gente, vehículos y los interiores |
-| `pueblo.js`, `interior.js`, `edificios.js`, `figuras.js` | El mapa, las casas y los edificios por dentro, y la gente |
-| `paneles.js`, `tableros.js`, `oficina.js`, `experimento.js`, `mundos.js` | Fichas, gráficos, libros contables, informes y varios mundos |
-| `ia.js` | Los agentes de IA |
-| `CLAUDE.md` | Reglas del proyecto y cómo se edita |
-| `CIUDAD.md` | Cómo pasar de este pueblo a una ciudad de 50.000: inventario, necesidades sin cubrir, etapas y moldes para sumar agentes, conductas y reglas |
-| `PLAN.md` | Lo que se hace ahora: el mínimo y cuándo está listo |
-| `RUMBO.md` | Hacia dónde va: qué queda fijo y qué conductas pasan a decidir los agentes |
+| [`motor/`](motor) | La economía: personas, empresas, bancos, Estado, leyes y el paso del tiempo |
+| [`pueblo/`](pueblo) | El mapa, quién va adónde, las casas y los edificios por dentro, y los vínculos entre la gente |
+| [`agentes/`](agentes) | Los agentes de IA: qué se les pregunta, cómo se pasa al juego lo que contestan, y la ficha de cada persona |
+| [`pantalla/`](pantalla) | Lo que se ve y se toca: menús, fichas, gráficos, libros contables, experimentos, informes y varios mundos |
+| [`tres/`](tres) | El pueblo en 3D: suelo, edificios, árboles, luz, gente, vehículos y los interiores |
+| [`docs/`](docs) | Los documentos del proyecto y las capturas |
+
+El juego arranca en `index.html`, que carga todo en orden.
+
+Para leer más:
+
+- [El plan](docs/PLAN.md): lo que se hace ahora, el mínimo y cuándo está listo.
+- [El rumbo](docs/RUMBO.md): hacia dónde va, qué queda fijo y qué conductas pasan a decidir los agentes.
+- [De pueblo a ciudad](docs/CIUDAD.md): cómo llegar a 50.000 habitantes, con inventario, necesidades sin cubrir, etapas y moldes para sumar agentes, conductas y reglas.
+- [Las reglas del proyecto](CLAUDE.md): cómo se escribe, se edita y se prueba.
 
 Programado con [Claude Code](https://claude.com/claude-code).
 

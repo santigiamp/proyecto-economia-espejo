@@ -9,9 +9,9 @@ Juego gráfico en 3D que modela la economía de un pueblo. Es tres cosas a la ve
 - El juego se llama «Economía Espejo» y el subtítulo va literal. El botón dice «Play» y «Pausar».
 
 ## Rumbo
-**Ahora se trabaja solo en el mínimo de `PLAN.md`:** cambiás una regla y ves qué hace cada persona, al lado del mismo pueblo sin ese cambio. Una idea nueva que no ayude a eso se anota en `RUMBO.md` y no se programa todavía, salvo que el usuario lo pida.
+**Ahora se trabaja solo en el mínimo de `docs/PLAN.md`:** cambiás una regla y ves qué hace cada persona, al lado del mismo pueblo sin ese cambio. Una idea nueva que no ayude a eso se anota en `docs/RUMBO.md` y no se programa todavía, salvo que el usuario lo pida.
 
-Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con lo que tiene y lo que sabe. Queda fijo lo material, lo que no se elige y las reglas de juego. La lista y el orden están en `RUMBO.md`: no sumar conductas fijas nuevas si puede decidirlas alguien. El juego se piensa para jugarse siempre con IA; las reglas sin conexión son el respaldo.
+Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con lo que tiene y lo que sabe. Queda fijo lo material, lo que no se elige y las reglas de juego. La lista y el orden están en `docs/RUMBO.md`: no sumar conductas fijas nuevas si puede decidirlas alguien. El juego se piensa para jugarse siempre con IA; las reglas sin conexión son el respaldo.
 
 ## Reglas del juego
 - **Neutral.** Sin bienestar, caritas ni juicios. No se mide pobreza ni se pone una línea. El Censo cuenta y registra, no clasifica.
@@ -48,23 +48,23 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - Sin conexión con Claude, el juego anda igual con sus reglas de siempre.
 
 ## Cómo está hecho
-Página estática, sin compilación. La única dependencia es Three.js, que se baja de internet. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`.
+Página estática, sin compilación. La única dependencia es Three.js, que se baja de internet. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`. En la raíz quedan solo `index.html`, `README.md` y este archivo: lo demás va en su carpeta, y un archivo nuevo también. Los textos de abajo nombran cada archivo sin la carpeta. Los `Worker` se piden desde la raíz (`pantalla/futuros.js`), pero lo que carga `futuros.js` y el `import` del 3D en `app.js` salen de su propia carpeta (`../motor/`, `../tres/`).
 
 | Archivo | Qué hace |
 |---|---|
 | `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `criterio.js` (criterio propio de gasto y de tomar gente), `ficha.js` (genera cada persona, su ficha, su ánimo pasajero y la cultura), `ordenes.js` (lo que pide quien juega), `fiestas.js` (calendario), `barrio.js` (terrenos, calle y casas para los hijos), `comunidad.js`, `golpes.js` (lo que exporta `Motor`) |
-| `pueblo.js` | El mapa sin dibujo: dónde está cada lugar, las calles, quién va adónde y por dónde. Expone `Pueblo` |
-| `figuras.js` | Qué aspecto tiene cada persona (`aspecto`) |
-| `interior.js` | Casas y edificios por dentro: la planta, por dónde camina cada uno y qué hace. Expone `Interior` |
-| `edificios.js` | Planta y muebles de cada edificio. Expone `Edificios` |
-| `textos.js`, `acciones.js` | Textos, experimentos y qué puede hacer cada uno |
-| `tableros.js`, `envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
-| `paneles.js`, `oficina.js`, `experimento.js` | Paneles, libros contables, experimento e informe |
-| `mundos.js` | Varios mundos del mismo día, con cuatro suertes cada uno. No toca `A` ni `B` |
-| `ia.js` | Los agentes de IA: qué se le pregunta a Claude, qué se hace con la respuesta y cómo se muestra |
-| `quienes.js` | La solapa «Cómo es», su edición y el panel «Cultura» |
-| `futuros.js` | Worker que corre las diez copias y los varios mundos |
-| `app.js` | Reloj, menú, fichas y guardado |
+| `pueblo/pueblo.js` | El mapa sin dibujo: dónde está cada lugar, las calles, quién va adónde y por dónde. Expone `Pueblo` |
+| `pueblo/figuras.js` | Qué aspecto tiene cada persona (`aspecto`) |
+| `pueblo/interior.js` | Casas y edificios por dentro: la planta, por dónde camina cada uno y qué hace. Expone `Interior` |
+| `pueblo/edificios.js` | Planta y muebles de cada edificio. Expone `Edificios` |
+| `pantalla/textos.js`, `pantalla/acciones.js` | Textos, experimentos y qué puede hacer cada uno |
+| `pantalla/tableros.js`, `pantalla/envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
+| `pantalla/paneles.js`, `pantalla/oficina.js`, `pantalla/experimento.js` | Paneles, libros contables, experimento e informe |
+| `pantalla/mundos.js` | Varios mundos del mismo día, con cuatro suertes cada uno. No toca `A` ni `B` |
+| `agentes/ia.js` | Los agentes de IA: qué se le pregunta a Claude, qué se hace con la respuesta y cómo se muestra |
+| `agentes/quienes.js` | La solapa «Cómo es», su edición y el panel «Cultura» |
+| `pantalla/futuros.js` | Worker que corre las diez copias y los varios mundos |
+| `pantalla/app.js` | Reloj, menú, fichas y guardado |
 | `tres/` | El pueblo en 3D (ver abajo) |
 
 **El 3D.** `tres/` son módulos con `import` y usan Three.js desde internet (la dirección está en `index.html`). No deciden nada: en cada cuadro leen `Pueblo.datos3()` y `Pueblo.vivos3()` y dibujan. `mundo.js` abre todo y maneja la cámara; `suelo`, `verde`, `cielo`, `luces`, `adornos` y `efectos` hacen el lugar y la luz; `materiales` y `edificios` arman los edificios y `casas` los ubica; `andantes` pasa quién va adónde a `gente` y `vehiculos`; `lazos` dibuja lo elegido y los montos que se pagan. Al tocar a una persona la cámara se pone sola detrás y un poco por encima, y va con ella también adentro de los edificios (`sigueA` y `acompana` en `app.js`, `sigue` en `mundo.js`). `telas.js` y `telar` preparan las texturas aparte, para que la página abra directo en 3D detrás de la pantalla de carga (`#carga`). `adentro` es el interior de casas y edificios: lee `Interior.vivos3()` (la planta, quién está, qué hace, qué luces hay), con los modelos de `muebles` y los materiales y la luz por ambiente de `pisos`. `Interior` decide quién va adónde. Un mueble sin modelo propio se arma con cajas (`muebles` en `edificios.js`, `respaldo` en `tres/muebles.js`). Los modelos de gente y vehículos se rehacen con Blender desde `tres/modelos/`. Al cargar la ropa, `despega` (en `gente.js`) separa las mangas de la cadera, que en el modelo quedaron soldadas. `rostros.js` le da a cada persona su cara: mezcla unos 180 rasgos de `modelos/caras.bin` según su semilla, edad, sexo, tono y padres, y los deja en una textura que lee `gente.js`. Cabezas, peinados y pieles salen de MakeHuman (licencia CC0) con `modelos/cabezas.py`, que necesita esos archivos bajados aparte (variables `MH` y `MHP`). El aspecto del personaje del autor está en `FIJO`, en `figuras.js`; ninguna foto va al repo.

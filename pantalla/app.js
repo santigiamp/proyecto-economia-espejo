@@ -273,7 +273,7 @@ function telar() { // otros núcleos van haciendo las texturas mientras el puebl
   window.Telar = { pide: k => { const p = P.get(k); return p ? p.q : null; } };
 }
 async function tresD(si) { // sin 3D no hay mapa: si no se puede, la pantalla de carga dice por qué
-  try { if (!si) throw new Error('sin WebGL 2'); const m = await import('./tres/mundo.js'); Pb.vista3 = await m.abre($('c3'), $('s3'), Pb, { cam: ui.cam3, va: velo }); $('c3').hidden = $('s3').hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => velo(1))); }
+  try { if (!si) throw new Error('sin WebGL 2'); const m = await import('../tres/mundo.js'); Pb.vista3 = await m.abre($('c3'), $('s3'), Pb, { cam: ui.cam3, va: velo }); $('c3').hidden = $('s3').hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => velo(1))); }
   catch (e) { console.warn('3D', e); Pb.vista3 = null; $('carga').classList.add('no'); $('cargat').textContent = si ? 'No se pudo armar el pueblo. Hace falta conexión a internet: probá recargar la página.' : 'Esta computadora o este navegador no pueden mostrar el 3D, y el juego lo necesita. Probá con otro navegador o activá la aceleración gráfica.'; }
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => clone(pack())); if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);

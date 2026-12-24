@@ -98,7 +98,7 @@ const NF = 10; let FU = null;
 function futuros(hasta) { // arranca o sigue las copias; corren aparte y van llegando de a una
   const r = BR.antes; if (!r || !X.antes || typeof Worker === 'undefined') return;
   if (A.day === r.d) { frena(); const claves = [...new Set([...COMPARA.map(c => c[0]), 'exp', 'imp', 'tc'])], n = Math.max(1, Math.min(innerWidth < 760 ? 2 : 4, (navigator.hardwareConcurrency || 4) - 2)), con = copia(A), sin = copia(X.antes);  FU = { d: r.d, key: r.key, R: {}, W: [], hasta };
-    try { for (let i = 0; i < n; i++) { const w = new Worker('futuros.js'), az = []; for (let s = i; s < NF; s += n) az.push((s + 1) * 7919); w.onmessage = e => { if (!FU || !FU.W.includes(w)) return; FU.R[e.data.az] = e.data; if (ui.panel === 'exps' && ui.x.paso === 'ver') partes(); }; w.onerror = () => { FU = null; frena(); }; w.postMessage({ con, sin, az, claves, m0: Math.floor(mon(r.d) - .001), hasta }); FU.W.push(w); } } catch (e) { FU = null; }
+    try { for (let i = 0; i < n; i++) { const w = new Worker('pantalla/futuros.js'), az = []; for (let s = i; s < NF; s += n) az.push((s + 1) * 7919); w.onmessage = e => { if (!FU || !FU.W.includes(w)) return; FU.R[e.data.az] = e.data; if (ui.panel === 'exps' && ui.x.paso === 'ver') partes(); }; w.onerror = () => { FU = null; frena(); }; w.postMessage({ con, sin, az, claves, m0: Math.floor(mon(r.d) - .001), hasta }); FU.W.push(w); } } catch (e) { FU = null; }
   } else if (FU && FU.d === r.d && hasta > FU.hasta) { FU.hasta = hasta; for (const w of FU.W) w.postMessage({ hasta }); }
 }
 function frena() { if (FU) for (const w of FU.W) w.terminate(); FU = null; }

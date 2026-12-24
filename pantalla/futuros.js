@@ -1,6 +1,6 @@
 /* Economía Espejo · corre aparte, sin trabar el juego: repite el mismo cambio en varias copias del pueblo, con la misma gente y otra suerte.
    Recibe las dos fotos del momento del cambio (con y sin él) y devuelve los datos de cada mes de los dos mundos. */
-importScripts(...['datos', 'supuestos', 'base', 'leyes', 'cuentas', 'pagos', 'comunidad', 'servicios', 'personas', 'compras', 'trabajo', 'empresas', 'viviendas', 'barrio', 'propiedad', 'bolsa', 'ciencia', 'exterior', 'percances', 'multitudes', 'mundo', 'fiestas', 'dia', 'mes', 'libre', 'ficha', 'criterio', 'ordenes', 'golpes'].map(x => `motor/${x}.js`));
+importScripts(...['datos', 'supuestos', 'base', 'leyes', 'cuentas', 'pagos', 'comunidad', 'servicios', 'personas', 'compras', 'trabajo', 'empresas', 'viviendas', 'barrio', 'propiedad', 'bolsa', 'ciencia', 'exterior', 'percances', 'multitudes', 'mundo', 'fiestas', 'dia', 'mes', 'libre', 'ficha', 'criterio', 'ordenes', 'golpes'].map(x => `../motor/${x}.js`));
 let L = [], fin = 0, andando = false, claves = [], m0 = 0;
 const rastro = (a, b) => { if (!a.ac || !b.ac) return null; const H = Motor.huella(a, b), o = {}; for (const id in H) if (H[id].z > .01) o[id] = [Math.round(H[id].di), Math.round(H[id].dd), H[id].z]; return o; }; // a quién le cambió en esta copia
 const lee = W => W.hist.filter(h => h.m > m0).map(h => Object.fromEntries(['m', ...claves].map(k => [k, h[k]])));
