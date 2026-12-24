@@ -77,29 +77,42 @@
   const sala = (x, y) => { const i = planta.salas.findIndex(r => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1); return i < 0 ? planta.salas.length - 1 : i; };
   function mueve(dt) {
     const quien = quienes(), adentro = new Set(adentroDe().map(p => p.id)); if (!planta.ed) for (const p of quien) { const v = window.Pueblo.que(p.id); if (v && v.bag && v.to === casa) trajo[p.id] = 1; }
-    for (const p of quien) if (adentro.has(p.id) && !gente.has(p.id)) { const g = { p, x: planta.entrada[0], y: planta.entrada[1], th: -PI / 2, u: h01(p.id) * 9, t: 0, mz: 0 }; gente.set(p.id, g); if (!g.ya && planta.recien) { const c = hacer(g), z = puesto(g, c.k); if (z) { g.x = z.x; g.y = z.y; g.th = z.th || 0; g.st = z; g.k = c.k; g.mz = 1; g.w = null; g.t = 3 + h01(p.id, 5) * 16; } } else if (trajo[p.id]) { g.bolsa = 5; delete trajo[p.id]; } }
+    for (const p of quien) if (adentro.has(p.id) && !gente.has(p.id) && (planta.recien || ![...gente.values()].some(o => Math.hypot(o.x - planta.entrada[0], o.y - planta.entrada[1]) < (o.k === 'sale' ? 1.1 : .65)))) { const g = { p, x: planta.entrada[0], y: planta.entrada[1], th: -PI / 2, u: h01(p.id) * 9, t: 0, mz: 0 }; gente.set(p.id, g); if (!g.ya && planta.recien) { const c = hacer(g), z = puesto(g, c.k); if (z) { g.x = z.x; g.y = z.y; g.th = z.th || 0; g.st = z; g.k = c.k; g.mz = 1; g.w = null; g.t = 3 + h01(p.id, 5) * 16; } } else if (trajo[p.id]) { g.bolsa = 5; delete trajo[p.id]; } }
     planta.recien = 0; const sillas = new Map();
     for (const [id, g] of gente) {
       g.u += dt; const sale = !adentro.has(id), q = sale ? { k: 'sale' } : g.bolsa > 0 ? { k: 'ordena' } : hacer(g); g.p = quien.find(p => p.id === id) || g.p; g.t -= dt;
       if (g.k !== q.k || ((q.k === 'limpia' || (planta.ronda && !sale)) && g.t < 0 && !g.w)) { // va a cambiar de actividad: primero se levanta, después camina
-        if (g.st && g.st.ap && !g.w && g.mz > 0) { g.mz = Math.max(0, g.mz - dt * ritmo(g)); [g.x, g.y] = lugar(g.st, g.mz, g); }
+        if (g.st && g.st.ap && !g.w && g.mz > .97 && (g.pasa = (g.pasa || 0) + dt) < 4 && [...gente.values()].some(o => o !== g && !(o.st && o.st.ap && !o.w && o.mz > .3) && Math.hypot(o.x - g.st.ap[0], o.y - g.st.ap[1]) < .6)) continue; // espera a que pase quien viene por ahí
+        if (g.st && g.st.ap && !g.w && g.mz > 0) { g.lev = 1; g.pasa = 0; g.mz = Math.max(0, g.mz - dt * ritmo(g)); [g.x, g.y] = lugar(g.st, g.mz, g); }
         else { const z = sale ? { x: planta.entrada[0], y: planta.entrada[1], th: PI / 2, k: 'nada' } : puesto(g, q.k); if (z) { const w = camino(planta, [g.x, g.y], z.ap || [z.x, z.y]); if (w) { g.w = w; g.i = 0; g.st = z; g.k = q.k; g.mz = 0; g.t = planta.ed ? 9 + h01(id, T) * 14 : 7; g.pa0 = 0; } else if (sale) { gente.delete(id); continue; } } }
       } else if (g.w) anda(g, dt, sale, id);
-      else if (g.st) { g.mz = Math.min(1, g.mz + dt * ritmo(g)); if (g.bolsa > 0) g.bolsa -= dt; if (g.st.ap) [g.x, g.y] = lugar(g.st, g.mz, g); const via = g.st.via && g.mz > .25 && g.mz < .62; if (!via) gira(g, g.st.cama ? PI / 2 : g.st.th, dt * 8); }
+      else if (g.st) { g.lev = 0; g.mz = Math.min(1, g.mz + dt * ritmo(g)); if (g.bolsa > 0) g.bolsa -= dt; if (g.st.ap) [g.x, g.y] = lugar(g.st, g.mz, g); const via = g.st.via && g.mz > .25 && g.mz < .62; if (!via) gira(g, g.st.cama ? PI / 2 : g.st.th, dt * 8); }
       if (gente.has(id) && g.st && g.st.silla && !g.w) sillas.set(g.st.silla, g.mz);
     }
     for (const s of planta.sl.silla) { const m = sillas.get(s.silla), o = m === undefined || m <= 0 ? -.16 : m < .25 ? -.16 + m / .25 * .68 : m < .7 ? .52 : .52 * (1 - (m - .7) / .3); s.silla.y = s.silla.y0 + o * s.silla.u; s.silla.par.y = s.silla.par.y0 + o * s.silla.u; }
   }
-  const ritmo = g => g.st.silla ? .75 : 1.4, gira = (g, a, k) => { let e = a - g.th; e = Math.atan2(S(e), Math.cos(e)); g.th += e * Math.min(1, k); };
+  const ritmo = g => g.st.silla ? g.mz >= .7 ? .3 : .6 : g.st.cama ? .6 : g.mz > .35 ? .72 : 1.1, gira = (g, a, k) => { let e = a - g.th; e = Math.atan2(S(e), Math.cos(e)); g.th += e * Math.min(1, k); };
   function lugar(z, m, g) { // del costado del mueble a sentarse, sin pasar por encima. En la mesa: corre la silla, entra por el costado y se arrima
     const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], f = [z.x, z.y]; if (!z.via) return L(z.ap, f, m); if (m < .25) return z.ap; if (m >= .7) return L(z.via[1], f, (m - .7) / .3); const t = (m - .25) / .45, d = t < .6 ? [z.ap, z.via[0], t / .6] : [z.via[0], z.via[1], (t - .6) / .4]; if (g) g.th = Math.atan2(d[1][1] - d[0][1], d[1][0] - d[0][0]); return L(...d);
   }
   const baja = g => !g.st || g.w ? 0 : g.st.via ? Math.max(0, (g.mz - .7) / .3) : g.st.ap ? Math.max(0, (g.mz - .35) / .65) : g.mz; // cuánto lleva de sentarse o acostarse
-  function anda(g, dt, sale, id) {
-    const n = g.w[g.i + 1]; if (!n) { g.w = null; if (sale) gente.delete(id); return; } const dx = n[0] - g.x, dy = n[1] - g.y, d = Math.hypot(dx, dy), v = 1.1 * dt * (g.p.age > 72 ? .7 : 1), x = d <= v ? n[0] : g.x + dx / d * v, y = d <= v ? n[1] : g.y + dy / d * v;
-    const cerca = [...gente.values()].filter(o => o !== g && !(o.st && (o.st.ap || o.st.cama) && !o.w && o.mz > .3)), ch = cerca.find(o => { const a = Math.hypot(o.x - x, o.y - y); return a < .42 && a < Math.hypot(o.x - g.x, o.y - g.y); }); // alguien adelante: espera un momento y después lo rodea
-    if (ch) { g.esp = (g.esp || 0) + dt; g.quieto = 1; if (g.esp > (ch.w ? .5 + g.p.id % 5 * .25 : .1)) { const w = camino(planta, [g.x, g.y], g.w.at(-1), cerca.filter(o => Math.hypot(o.x - g.x, o.y - g.y) < 1.6).map(o => [o.x, o.y])); g.esp = 0; if (w) { g.w = w; g.i = 0; } else if ((g.tr = (g.tr || 0) + 1) > 6) { g.tr = 0; g.k = ''; } } return; }
-    g.esp = 0; g.quieto = 0; g.x = x; g.y = y; if (d <= v) g.i++; else gira(g, Math.atan2(dy, dx), dt * 10); g.pa = (g.pa || 0) + v * 5.4 / F.talla(g.p.age);
+  const libre = (x, y) => { const { NX, NY, q, M } = planta, i = Math.floor(x / q), j = Math.floor(y / q); return i >= 0 && j >= 0 && i < NX && j < NY && !M[j * NX + i]; }, recta = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .08); for (let i = 1; i < n; i++) if (!libre(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; };
+  const DES = [0, .3, -.3, .6, -.6, .95, -.95, 1.35, -1.35, 1.8, -1.8];
+  function anda(g, dt, sale, id) { // camina hacia un punto del camino que tenga a la vista, y se corre o afloja el paso si viene alguien
+    const w = g.w, n = w.length - 1, yo = [g.x, g.y], fin = Math.hypot(w[n][0] - g.x, w[n][1] - g.y), V = 1.1 * (g.p.age > 72 ? .7 : 1), v = V * dt; if (g.wi !== w) { g.wi = w; g.vx = g.vy = 0; }
+    const otros = [...gente.values()].filter(o => o !== g && Math.abs(o.x - g.x) < 2.4 && Math.abs(o.y - g.y) < 2.4 && !(o.st && (o.st.ap || o.st.cama) && !o.w && o.mz > .3)), tapa = fin < .7 && otros.find(o => Math.hypot(o.x - w[n][0], o.y - w[n][1]) < .45);
+    if (fin <= v || (sale && fin < .5 && tapa)) { if (sale) { gente.delete(id); return; } g.x = w[n][0]; g.y = w[n][1]; g.w = null; g.quieto = 0; return; }
+    for (let j = Math.min(n, g.i + 9); j > g.i; j--) if (Math.hypot(w[j][0] - g.x, w[j][1] - g.y) < .22) { g.i = j; break; }
+    let m = null; for (let j = Math.min(n, g.i + 8); j > g.i && !m; j--) if (j === g.i + 1 || recta(yo, w[j])) m = w[j]; m = m || w[n];
+    const a0 = Math.atan2(m[1] - g.y, m[0] - g.x), afl = (g.topa || 0) > 4 ? .16 : .44, cierra = Math.min(1, fin / .5); let mejor = 1e9, ba = a0, bk = 0;
+    for (const k of [1, .5, 0]) for (const e of k ? DES : [0]) { const a = a0 + e, c = Math.cos(a), s = Math.sin(a), X = g.x + c * v * k, Y = g.y + s * v * k; if (k && e && !(libre(X, Y) && libre(g.x + c * .16, g.y + s * .16))) continue;
+      if (k && otros.some(o => { const r = Math.hypot(o.x - X, o.y - Y); return r < afl && r < Math.hypot(o.x - g.x, o.y - g.y) - 1e-6; })) continue;
+      let x = Math.abs(e) * .55 + (1 - k) * 1.1 - e * .02 + (g.dir === undefined ? 0 : Math.abs(Math.atan2(Math.sin(a - g.dir), Math.cos(a - g.dir))) * .12); for (const t of [.3, .6, 1, 1.4]) for (const o of otros) { const r = Math.hypot(o.x + (o.w ? o.vx || 0 : 0) * t - g.x - c * V * k * t * cierra, o.y + (o.w ? o.vy || 0 : 0) * t - g.y - s * V * k * t * cierra); if (r < .62) x += (.62 - r) / .62 * 4 * (1 - t / 2); }
+      if (x < mejor) { mejor = x; ba = a; bk = k; } }
+    const f = Math.min(1, dt * 6), dx = Math.cos(ba) * V * bk, dy = Math.sin(ba) * V * bk; g.vx += (dx - g.vx) * f; g.vy += (dy - g.vy) * f;
+    if (!bk) { g.quieto = 1; g.topa = (g.topa || 0) + dt; g.esp = (g.esp || 0) + dt; if (g.esp > .7 + g.p.id % 5 * .25) { g.esp = 0; const l = camino(planta, yo, w[n], otros.filter(o => Math.hypot(o.x - g.x, o.y - g.y) < 1.6).map(o => [o.x, o.y])); if (l) { g.w = l; g.i = 0; } else if ((g.tr = (g.tr || 0) + 1) > 6) { g.tr = 0; g.k = ''; } } return; }
+    g.quieto = 0; g.topa = Math.max(0, (g.topa || 0) - dt); g.x += dx * dt; g.y += dy * dt; g.dir = ba; gira(g, ba, dt * 8); g.pa = (g.pa || 0) + v * bk * 5.4 / F.talla(g.p.age);
+    if ((g.lejo = m === w[n] || recta([g.x, g.y], m) ? 0 : (g.lejo || 0) + dt) > .4) { g.lejo = 0; const l = camino(planta, [g.x, g.y], w[n]); if (l) { g.w = l; g.i = 0; } } // se corrió y perdió de vista el camino: busca otro
   }
 
   // ───── lo que mira el 3D ─────
@@ -118,7 +131,7 @@
   /* Lo que necesita el 3D para dibujar: la planta, dónde está cada uno y qué hace, y qué luces hay prendidas. */
   function vivos3() {
     if (!casa || !planta) return null; const ed = !!planta.ed, mes = window.Motor.calW(W, Math.max(1, W.day)).m;
-    return { casa, W, planta, on, LZ, hora: window.Pueblo.hora, still: T === vivos3.T, T: vivos3.T = T, cocinan: [...gente.values()].some(g => g.k === 'cocina' && !g.w), gente: [...gente.values()].map(g => { const st = g.st || {}, cam = !!g.w, cama = !!st.cama && !cam; return { g, p: g.p, id: g.p.id, x: g.x, y: g.y, z: tarima(g), th: g.th, k: cam ? 'camina' : st.k || 'nada', hace: g.k, baja: baja(g), cama, lecho: st.z ? .33 : .43, camina: cam && !g.quieto, silla: !cam && planta.sl.silla.includes(st.s) ? st.s : null, st, bolsa: g.bolsa > 0, duerme: cama && g.mz === 1 && !g.p.sick, pijama: ed ? cama : g.k === 'cama' || dormido(), asp: F.aspecto(g.p, mes), dice: cuenta(g) }; }) };
+    return { casa, W, planta, on, LZ, hora: window.Pueblo.hora, still: T === vivos3.T, T: vivos3.T = T, cocinan: [...gente.values()].some(g => g.k === 'cocina' && !g.w), gente: [...gente.values()].map(g => { const st = g.st || {}, cam = !!g.w, cama = !!st.cama && !cam; return { g, p: g.p, id: g.p.id, x: g.x, y: g.y, z: tarima(g), th: g.th, k: cam ? 'camina' : st.k || 'nada', hace: g.k, baja: baja(g), lev: !!g.lev && !g.w, cama, lecho: st.z ? .33 : .43, camina: cam && !g.quieto, silla: !cam && planta.sl.silla.includes(st.s) ? st.s : null, st, bolsa: g.bolsa > 0, duerme: cama && g.mz === 1 && !g.p.sick, pijama: ed ? cama : g.k === 'cama' || dormido(), asp: F.aspecto(g.p, mes), dice: cuenta(g) }; }) };
   }
   window.Interior = { init(o) { on = o; }, set world(w) { W = w; }, vivos3, get casa() { return casa; }, entrar, salir, tiene, esEd, cuadro, toca, _g: () => gente, _p: () => planta, _t: { plano, camino, mueve: d => mueve(d), pon(h) { casa = h; planta = arma(h); planta.recien = 1; gente = new Map(); return planta; } } };
 })();
