@@ -11,16 +11,16 @@ Ese es el centro. El juego es lo que se hace, la simulación es lo que lo vuelve
 El pueblo que ya está, con sus 160 personas y sus gráficos, y tres leyes bien probadas: sacar el IVA, perdonar las deudas y un impuesto a la riqueza.
 
 ### 1. Que decida la gente, con IA real
-- Probar una ley con agentes reales, con la conexión del propio juego. Hasta ahora se usaron respuestas simuladas o un puente local.
-- Probar un experimento de un año completo.
-- Anotar cuántas consultas y cuánto texto gasta, en grupos y de a una persona.
-- Mirar si cada uno contesta desde su ficha o si todos suenan parecidos, prudentes y amables.
+- **Hecho.** Una ley con agentes reales, tres veces, y un año completo sin IVA, otras tres.
+- **Hecho, en grupos.** Un año gasta entre 27 y 30 consultas y entre 185 y 225 mil tokens. Falta medirlo de a una persona.
+- **A medias.** Los negocios deciden según cómo vienen. Las personas todavía suenan parecidas: 120 de 434 frases repetidas en el último año.
 
 ### 2. Que el resultado sea confiable
-- Correr cada una de las tres leyes varias veces y ver cuánto cambia el resultado.
+- Correr cada una de las tres leyes varias veces y ver cuánto cambia el resultado. Hecho con el impuesto a la riqueza; el IVA falta repetirlo con las preguntas actuales, y perdonar las deudas no se probó.
 - Que el desempleo reaccione cuando tiene que reaccionar.
 - Que la aseguradora y la de electro y autos no pierdan plata si nada cambió.
 - Volver a medir la tabla del README y guardar en el repositorio las pruebas con que se mide.
+- **Límite conocido.** Los números que elige la IA se agrupan en valores redondos y tienden al medio. En la prueba con los negocios el día en que se saca el IVA, 21 de 56 respuestas fueron «paso la mitad» y ninguna pasó todo. También se pega a cualquier número que ya figure en la pregunta: no mostrarle nunca el que saldría de una regla.
 
 ### 3. Que se entienda
 - Al terminar, qué cambió en el conjunto, corto y en palabras comunes.

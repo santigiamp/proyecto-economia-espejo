@@ -50,13 +50,24 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 ## Agentes de IA: que decida la gente
 
-> **Consume muchos tokens.** El juego está pensado para jugarse conectado a una IA, y cada decisión del pueblo son consultas. Conviene una API con buen margen o un plan generoso. Preguntarle a todo el pueblo una vez, de a una persona, son unas 180 consultas; en grupos, unas seis. Todavía no se midió cuánto gasta una partida completa con agentes reales.
+> **Consume muchos tokens.** El juego está pensado para jugarse conectado a una IA, y cada decisión del pueblo son consultas. Conviene una API con buen margen o un plan generoso. Preguntarle a todo el pueblo una vez, de a una persona, son unas 180 consultas; en grupos, unas seis. Pasar al juego lo que contestaron suma otras seis. Un experimento de un año con agentes reales, en grupos, gastó entre 185 y 225 mil tokens antes de separar esos dos pasos; ahora son cerca de 50 consultas y va a gastar algo más.
 
 En un experimento de un año se puede pedir que decida cada persona. No hay fechas fijas: cada una decide cuando le pasa algo, como en la vida. Puede ser que la plata le rinda distinto que en el pueblo sin el cambio, que pierda o consiga un trabajo, que nazca un hijo o que su empresa venda menos. El tiempo se frena, se le pregunta solo a esa gente y sigue. Cada una ve cuánto entra en su casa, cuánto entraría sin el cambio y cuánto le sobra o le falta, y elige: gastar, guardar, comprar dólares, pagar la deuda, ayudar a alguien, buscar otro trabajo o seguir igual. No recibe los números del pueblo.
 
 También deciden las empresas y los bancos. El Estado hace solo lo que le pone quien juega, y nadie puede deshacer el cambio que se está probando. El resultado muestra tres pueblos: sin el cambio, con el cambio y las reglas solas, y con el cambio y las decisiones de la gente.
 
-Al sacar el IVA, en una prueba, lo que se llevaba la gente del súper subía 26% con las reglas solas y 13% con la gente decidiendo: muchos prefirieron bajar deudas, guardar o comprar dólares.
+Quien dirige un negocio decide también cuánto de un cambio del IVA pasa a sus precios, el mismo día en que cambia. Sabe lo que sabría su dueño: si alguien más vende lo mismo, cuánta plata le deja y cuánto le cuesta bajar un precio.
+
+**Sacar el IVA, un año, con agentes reales.** Tres corridas del mismo pueblo. Entre una y otra se corrigieron las preguntas, así que no son tres repeticiones iguales. Después de la tercera se sacó todo lo que sugería qué hacer, y desde entonces cada uno contesta lo que quiere. Falta repetir la prueba así:
+
+| | Con IVA | Sin IVA, reglas solas | 1.ª corrida | 2.ª corrida | 3.ª corrida |
+|---|---|---|---|---|---|
+| Índice de precios al final | 116 | 103 | 101 | 97 | 103 |
+| Lo que se lleva la gente del súper, por mes | $94 M | $119 M | $118 M | $118 M | $109 M |
+| Recaudación, por mes | $95 M | $67 M | $66 M | $65 M | $61 M |
+| Producto sin inflación, por mes | $301 M | $339 M | $348 M | $343 M | $320 M |
+
+Los valores por mes son el promedio de los últimos tres. En la tercera, 62 personas cambiaron algo con su plata y el súper vendió menos que con las reglas solas: se sumaron muchos recortes chicos, cambios de trabajo y alguien que se fue del pueblo.
 
 ## Cada persona es única
 Cada persona tiene su ficha: de dónde viene, carácter, gustos, lo que piensa, lo que quisiera, si hace planes y en qué se contradice. Sale coherente con su familia y su situación, con errores incluidos: un hijo se parece a sus padres, pero no siempre. Sobre eso va el ánimo de cada momento. Si alguien predispuesto pierde el trabajo, puede tomar de más o gastar por impulso, y después salir o no.
@@ -72,15 +83,16 @@ El generador puede crear 50.000 personas distintas en unos dos segundos, pero el
 
 En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la traduce a reglas que el motor puede hacer cumplir y avisa qué parte queda afuera.
 
-Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **Es libre de no cumplir.** También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
+Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **A nadie se le dice qué hacer ni qué opciones tiene:** recibe la ley y su propia situación, y contesta lo que quiere. Es libre de no cumplir. También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
 
 - Se elige cómo se les pregunta: **en grupos** de unas treinta personas, o **de a una**, en una consulta aparte que no ve lo que piensa nadie más. De a una manda unas seis veces más texto.
+- Recién después, en otra consulta, se pasa lo que dijo a lo que el juego sabe hacer. Lo que el juego no sabe hacer queda dicho igual, a la vista. Si alguien no dijo cuánto, el número lo elige esa segunda consulta según sus palabras. Si no dijo que no cumple la ley, se toma que la cumple.
 - La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
 - Cada casa puede fijar su propio criterio de gasto, y cada empresa, cuándo toma o despide gente. El motor los cumple hasta que les pase algo que los haga pensar de nuevo.
 - Quien juega también puede intervenir: pedirle a una casa que ahorre o saque un crédito, a una empresa que amplíe. La orden se cumple solo si las leyes, la plata y el banco lo permiten.
-- Se pregunta solo cuando quien juega aprieta un botón: unas siete consultas por ley y, en un experimento de un año, entre unas seis si el cambio toca a pocos y unas veinticinco si toca a casi todos.
+- Se pregunta solo cuando quien juega aprieta un botón: unas trece consultas por ley y, en un experimento de un año, cerca de cincuenta si el cambio toca a casi todos.
 - Las diez copias que muestran «Qué puede pasar» y los varios mundos reaccionan solo con las reglas: no llevan decisiones de la IA.
-- **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Falta probarlos con esa conexión real; hasta ahora se probó con respuestas de agentes a través de un puente local.
+- **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Ya se probaron con esa conexión: una ley, tres veces, y un año completo, otras tres. Un impuesto a la riqueza juntó entre 40 y 45 millones de los 77 que habría juntado si todos pagaran.
 - Sin conexión, el resto del juego anda igual.
 
 ## Cómo abrirlo
@@ -113,8 +125,9 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 - El desempleo casi no reacciona a ningún cambio.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
-- El modo en que cada uno decide cuando le pasa algo se probó con respuestas simuladas, todavía no con agentes reales. La prueba del IVA de más arriba es de cuando se preguntaba en dos fechas fijas.
-- Las decisiones de la IA se probaron en un solo cambio y con una semilla: no se sabe cuánto varían si se repite.
+- La forma actual de preguntar, con respuestas libres, se ensayó con una IA simulada y todavía no con agentes reales.
+- Las decisiones de la IA se probaron en dos cambios, sacar el IVA y un impuesto a la riqueza, y con una sola semilla.
+- Los agentes todavía suenan parecidos: en el último año, 120 de 434 frases estaban repetidas. También tienden al medio: ante la baja del IVA, muchos negocios contestaron «paso la mitad».
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
 - No hay sindicatos ni convenios colectivos: cada sueldo se arregla entre dos.
 

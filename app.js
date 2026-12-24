@@ -2,7 +2,7 @@
 const KEY = 'micro-macro-11', QUIETO = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ui = { sel: null, panel: null, act: null, per: null, speed: 'lenta', play: false, modo: 'exp', sort: 'ing', cam: null, rel: ['fam', 'ami'], open: ['entro'], vs: 'antes', tray: true, gt: 'p', gf: '', op: 'ap', oh: 'n', dq: 'plaza', dm: '', dt: 'h', dv: '', ct: 'res', cu: 'ban', emp: 'super', tb: {}, x: null, ini: 0 };
 let X = { antes: null, nunca: null }, BR = { antes: null, nunca: null }; // los pueblos paralelos y el día en que se separó cada uno
-const RITMO = .4, HORA = () => reloj < 5 || reloj >= 23.5 ? 5.25 : 21; // un solo ritmo, lento: cada hora del pueblo dura veintiún segundos, y cinco de madrugada. Para apurar, un mes o un año
+const RITMO = .4, HORA = () => reloj < 5 || reloj >= 23.5 ? 7 : Pueblo.segHora(); // un solo ritmo, lento: cada hora del pueblo dura veintiocho segundos (`segHora`), y siete de madrugada. Para apurar, un mes o un año
 
 // ───── cambios y trayectorias ─────
 const copia = W => { const c = clone({ ...W, ev: [], tx: [], news: [], marks: [] }); c.log = false; return c; };
