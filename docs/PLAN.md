@@ -19,7 +19,7 @@ Ese es el centro. El motor pone el mundo material y las reglas; adentro, cada pe
 | **7. Separar el pueblo del motor** | Otro lugar se arma con su ficha, sin tocar la economía | Conviene la 3 | Muy grande |
 | **8. Armar la sociedad y vivirla** | Elegir de qué está hecha y ver qué sale | 5 y 7 | Grande |
 | **9. Quién manda** | Comparar formas de gobierno | 6 | Mediano |
-| **10. Crecer** | De 160 personas a 1.000, y después a una ciudad | 7 | Muy grande |
+| **10. Crecer** | De 1.000 personas a una ciudad, y de un año a varias generaciones | 7 | Muy grande |
 
 El tamaño es una estimación, para comparar una etapa con otra.
 
@@ -47,27 +47,31 @@ El tamaño es una estimación, para comparar una etapa con otra.
 5. Que el desempleo reaccione cuando tiene que reaccionar.
 6. Que la aseguradora y la de electro y autos no pierdan plata si nada cambió.
 7. Guardar en el repositorio los guiones con los que se mide, y volver a medir la tabla.
-8. Que nadie guarde 40 kilos de asado. Hoy todo lo que le queda del presupuesto a una casa va al súper: una pareja de ingresos altos gasta ahí cerca del 40% de lo que gana y se lleva unos 350 kilos de comida por persona y por mes. Lo que pasa de lo que se puede comer tiene que ir a otras compras o al ahorro. Mueve las ventas, el empleo y los precios, así que después hay que volver a medir.
+8. Volver a medir la tabla de cambios: ahora una casa no compra más comida de la que puede comer (lo que sobra va a otras compras o queda guardado), y eso mueve las ventas y el empleo.
 9. Contar al final qué cambió en el conjunto, corto y en palabras comunes; y al tocar a una persona, qué habría hecho sin el cambio.
 
 **Está listo cuando** el mismo cambio, repetido, da resultados parecidos o se sabe por qué no; se sabe cuánto cuesta; y alguien que no conoce el juego lo usa quince minutos sin ayuda y cuenta con sus palabras qué pasó y por qué.
 
 ## 2. Abrir el proyecto
 
-**Hecho:** la presentación, la guía para conectar una IA y la [guía para colaborar](CONTRIBUTING.md).
+**Hecho**
+- La presentación, la guía para conectar una IA, la [guía para colaborar](CONTRIBUTING.md) y la [guía para recibir aportes](MANTENER.md).
+- La [explicación del motor](MOTOR.md) para economistas e investigadores: las fórmulas principales, de dónde sale cada número y cómo repetir las pruebas.
+- Un experimento se guarda en un archivo y otra persona lo puede repetir: con lo que ya decidió cada uno, sin decisiones, o preguntándoles de nuevo a la IA.
+- Las piezas del motor separadas de la IA: cada una es un archivo en `motor/piezas/`, y una prueba (`mapa.js --revisa`) avisa si una parte usa algo que no le corresponde.
 
 **Falta**
 1. **Elegir la licencia.** La decide quien es dueño del proyecto. Sin licencia, otros pueden mirar el código pero no usarlo.
 2. Anotar de dónde sale cada modelo 3D, textura y tipografía, y con qué permiso.
 3. Revisar que en todo el historial de cambios no haya claves ni datos personales.
-4. **Auditoría para economistas:** cada fórmula en palabras y en símbolos, de dónde sale cada número, qué se supone, qué queda afuera y cómo repetir cada prueba con la misma semilla.
+4. Completar la [explicación del motor](MOTOR.md) con las fórmulas que faltan (están listadas al final) y medir cuánto cambia cada resultado al mover cada supuesto.
 5. Una lista corta de piezas que faltan, para quien quiera empezar.
 
 **Está listo cuando** alguien baja el repositorio, conecta su IA y prueba algo suyo sin preguntar nada. Hacerlo público es el último paso y es una decisión aparte.
 
 ## 3. Jugar hablando
 
-**Hecho:** en «Qué hacer», cada persona y cada lugar tiene una caja para escribir qué querés que pase, en vez de una lista de opciones (`agentes/hacer.js`). Y la prueba de las veinte situaciones, armadas a mano: 5 enteras, 3 en parte y 12 que solo se pueden contar ([cuáles y qué falta](MEDICIONES.md)).
+**Hecho:** en «Qué hacer», cada persona y cada lugar tiene una caja para escribir qué querés que pase, en vez de una lista de opciones (`agentes/hacer.js`). Y la prueba de las veinte situaciones, armadas a mano: hoy 7 enteras, 2 en parte y 11 que solo se pueden contar ([cuáles y qué falta](MEDICIONES.md)).
 
 **Falta**
 1. Describir en un solo lugar todas las acciones y consultas del juego. Las acciones de cada ficha ya están juntas en `acciones.js`; faltan las leyes, los experimentos y las consultas.
@@ -80,7 +84,7 @@ El tamaño es una estimación, para comparar una etapa con otra.
 
 ## 4. Hechos, dueños y testigos
 
-1. Cada cosa que importa tiene dueño y lugar: autos, plata en casa, mercadería, llaves. Se da, se pierde, se rompe y se encuentra. Una parte ya está. **Es la pieza que más falta: aparece en 6 de las veinte situaciones.**
+1. Cada cosa que importa tiene dueño y lugar: autos, plata en casa, mercadería, llaves. Se da, se pierde, se rompe y se encuentra. Una parte ya está. Desde ahora se puede decir quién tiene qué (el celular es la primera, en `motor/cosas.js`), pero cada cosa todavía no tiene un dueño que la dé, la venda o la pierda. **Es una de las piezas que más faltan: aparece en 5 de las veinte situaciones.**
 2. Un registro de hechos: qué pasó, quién fue, a quién le tocó, quién lo vio. La base es `motor/hecho.js`, que hoy lleva un hecho por vez.
 3. Lo que cada uno sabe sale solo de lo que vio o le contaron.
 4. Lo que alguien quiso y no encontró también queda anotado: qué era, por qué no pudo y cuánto habría pagado (`CIUDAD.md`, punto 3). De ahí van a salir los negocios nuevos.
@@ -100,12 +104,22 @@ El tamaño es una estimación, para comparar una etapa con otra.
 
 **Está listo cuando** los dos casos de prueba de `RUMBO.md` (un robo; una sociedad con vínculos muy sueltos) se pueden correr sin escribir ninguna rutina para ellos, y la plata cierra igual.
 
+4. **Que cada uno perciba el lugar desde su cuerpo.** El juego ya sabe dónde está cada persona, hacia dónde va, en qué casa o edificio y quién más está ahí. Falta pasárselo a la IA como lo que esa persona ve y oye desde su lugar, y que pueda contestar moviéndose o usando algo que tiene cerca. En este orden:
+   - **Mensajes por celular**, a quien uno conoce y entre varios. Hoy un hecho corre de boca en boca (casa, familia, amigos, trabajo); el celular sería un camino más, para quien lo tiene.
+   - **El entorno contado con palabras**: su coordenada, lo que tiene a la vista, quién está cerca, qué hora es. Nadie ve a través de una pared ni sabe lo que no vio o no le contaron.
+   - **Moverse y usar cosas** con las acciones básicas del punto 1.
+   - **Una internet propia del juego**: noticias, avisos, precios publicados. La de verdad quedaría para mucho después: haría que dos corridas iguales no se puedan comparar.
+   - **Una imagen de lo que ve.** Se puede, pero encarece cada consulta, así que se prueba con pocas personas.
+
 Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin que se rompan las cuentas.
 
 ## 6. Hacer cumplir y organizarse
 
 1. Denuncia, policía y juez. Quien se entera decide si denuncia, calla, perdona o se cobra.
-2. Que varios se pongan de acuerdo: sindicato, huelga, convenio, partidos, asociaciones.
+2. Que varios se pongan de acuerdo: sindicato, huelga, convenio, partidos, asociaciones. **Instituciones y votaciones tienen que poder sumarse como piezas sueltas.** Una votación ya se puede: `pruebas/piezas.js` arma una de ejemplo, donde se cuenta un voto por persona y, si gana, la ley se sanciona, sin tocar nada más. Falta lo que no entra en una pieza de hoy:
+   - crear mientras se juega una institución con su propia caja, sus miembros y quien la dirige;
+   - que un grupo converse y decida en conjunto, con la IA;
+   - que un cargo se gane y se pierda, y que eso cambie quién puede dictar una regla.
 3. Lo que podría reemplazar al Estado: árbitros, seguros, vigilancia por abono (`CIUDAD.md`, punto 10). Si nadie quiere ofrecerlo o pagarlo, no aparece, y eso también es un resultado.
 
 **Está listo cuando** se puede no cumplir una ley y lo que pasa después sale de lo que decidieron los demás.
@@ -114,7 +128,13 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 
 1. Una **ficha del lugar**: quiénes viven, qué hay, qué se hace, con qué y dónde queda. Hoy las empresas figuran con nombre propio adentro de la economía.
 2. Los tres moldes de `CIUDAD.md` (agente, conducta, regla). Primero se pasa la peluquería, que ya existe, y el pueblo tiene que dar los mismos números. Después la carpintería, que no existe.
-3. Que una persona del pueblo pueda abrir un negocio: lo decide, consigue la plata y contrata.
+3. Que una persona del pueblo pueda abrir un negocio: lo decide, consigue la plata y contrata. **De esto dependen los que no estaban al empezar**: un remis, viajes pedidos por celular, una casa de comida, el reparto en moto. No se programa cada uno: se combinan piezas sueltas.
+   - el vehículo, que tiene dueño, gasta nafta y se rompe;
+   - el oficio de quien maneja o reparte, por su cuenta o para otro;
+   - quien cobra: una empresa, una cooperativa o la misma persona;
+   - el pedido: por teléfono, por celular o en la puerta.
+
+   Así, una casa de comida suma reparto sin tocar lo demás. El colectivo ya existe; en un pueblo más grande hacen falta más recorridos.
 4. Reglas por capas: municipio, provincia y país, cada una con lo que puede decidir y cobrar.
 5. Trabajo por cuenta propia y sin registrar, casas sin título y servicios compartidos.
 
@@ -122,9 +142,10 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 
 ## 8. Armar la sociedad y vivirla
 
-1. Elegir al empezar cuánta gente vive, qué instituciones hay, qué valores comparten y qué tan parejo arranca cada uno. También contarlo con palabras.
-2. Rasgos y costumbres que se pueden mover en todo el pueblo: más generoso, más individualista.
-3. La noche, con negocios de verdad. El trabajo que agota. Ideas, arte y costumbres que llegan de afuera.
+1. Elegir al empezar cuánta gente vive, qué instituciones hay, qué valores comparten y qué tan parejo arranca cada uno. **Hecho en parte:** se cuenta con palabras cuánta gente vive (de 157 a 1.000), de qué vive el lugar, qué tan parejo arranca y qué cosas tiene la gente (`motor/poblacion.js`). Faltan las instituciones, el suelo y la geografía.
+2. **Que se pueda empezar con gente viviendo en la calle**, y ver cómo se resuelve. Hoy el motor le da una casa a cada persona. Ese supuesto está en el alquiler, los servicios, la compra de viviendas, las herencias, las mudanzas, el mapa y el 3D. Hay que separar «el hogar» (quiénes comparten la plata) de «la casa» (dónde duermen): un hogar sin casa no paga luz ni alquiler, duerme en un lugar del mapa y puede conseguir una. Se cuenta como un hecho, sin clasificar a nadie.
+3. Rasgos y costumbres que se pueden mover en todo el pueblo: más generoso, más individualista.
+4. La noche, con negocios de verdad. El trabajo que agota. Ideas, arte y costumbres que llegan de afuera.
 
 **Está listo cuando** dos sociedades armadas distinto, con el mismo hecho, se pueden comparar persona por persona.
 
@@ -136,10 +157,18 @@ Quién puede dictar reglas, quién las frena y qué le pasa a quien no cumple. C
 
 ## 10. Crecer
 
-1. Llegar a 1.000 personas y volver a medir cuánto tarda y cuánto consume.
+**Hecho:** hasta 1.000 personas, cada una distinta, con su casa, su trabajo y sus cuentas ([cuánto tarda](MEDICIONES.md)).
+
+1. Medir cuánto consume la IA con 400 y con 1.000 personas.
 2. Comparar preguntarles a todos con preguntarle a una muestra, en el pueblo de hoy.
 3. Guardar los datos de forma más compacta y calcular por barrios, para ir hacia 50.000.
-4. Mucho después, una ciudad con datos reales y anónimos. Antes hay que comprobar que el modelo reproduce algo que ya pasó.
+4. Pasar el cálculo a un servidor para las poblaciones grandes. Hasta 1.000 corre en el navegador; decenas de miles no entran ahí.
+5. Transporte público de varias líneas, barrios con sus propios comercios y más de una escuela.
+6. **Historia y generaciones.**
+   - Experimentos de más de un año, y proyecciones más largas.
+   - Una historia hacia atrás: qué vivió ese lugar antes de empezar, y qué dejó.
+   - Que cada generación lleve sus marcas: a quien vivió una crisis o una guerra no le pasa lo mismo que a quien nació después, y eso pesa cuando se hablan. Al principio, con poco detalle.
+7. Mucho después, una ciudad con datos reales y anónimos. Antes hay que comprobar que el modelo reproduce algo que ya pasó.
 
 El detalle está en [CIUDAD.md](CIUDAD.md).
 
@@ -149,10 +178,11 @@ El detalle está en [CIUDAD.md](CIUDAD.md).
 
 La primera prueba con una cuenta real y las veinte situaciones ya están hechas. El orden que sigue sale de lo que mostraron:
 
-1. **La despensa de las casas** (etapa 1, punto 8). Es chico, y hoy tuerce lo que la gente decide.
-2. **Cosas con dueño y lugar** (etapa 4, punto 1). La pieza que más falta, y la base de las otras.
-3. **El puesto de flores** (etapa 5, punto 3). Prueba a la vez vender algo nuevo y dibujarlo mientras se juega.
-4. **La lista única de acciones** (etapa 3, punto 1). La usan el chat, los agentes y quien colabore.
-5. **Usar el tiempo y juntarse** (etapa 5, puntos 1 y 2). Aparecen en 5 y en 4 de las veinte.
+1. **Cosas con dueño y lugar** (etapa 4, punto 1). Una de las que más faltan, y la base de las otras.
+2. **El puesto de flores** (etapa 5, punto 3). Prueba a la vez vender algo nuevo y dibujarlo mientras se juega. Con eso, los demás negocios nuevos.
+3. **Mensajes por celular y percibir el entorno** (etapa 5, punto 4). Los mensajes son lo más chico: el celular y el boca en boca ya están.
+4. **Usar el tiempo y juntarse** (etapa 5, puntos 1 y 2). Aparecen en 5 y en 4 de las veinte.
+5. **Hogar y casa por separado** (etapa 8, punto 2), para que alguien pueda vivir en la calle.
+6. **La lista única de acciones** (etapa 3, punto 1). La usan el chat, los agentes y quien colabore.
 
 La licencia se puede elegir en cualquier momento.

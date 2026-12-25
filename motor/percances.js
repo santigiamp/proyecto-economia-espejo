@@ -32,14 +32,14 @@ function hurtHome(W, h, x) { const a = W.a[h]; if (a.lot) return 0; a.dc = (a.dc
 function hurtFirm(W, f, x, why) { const a = W.a[f]; if (a.shut) return 0; if (a.asg !== false && f !== 'aseg') claim(W, f, x * .85, why || a.n); const y = pay(W, f, winner(W), fund(W, f, x), 'Arreglos por daños', why); a.maq = Math.max(.6, a.maq * (1 - .5 * (x - y) / Math.max(1, a.costM))); return x; }
 const usedP = (W, a) => durP(W, 'auto') * .75 * (a.dur.auto || 0) / DUR.auto[2] * (a.da > 1 ? .6 : 1);
 function sellCar(W, h) { // a otro hogar del pueblo que no tenga y pueda pagarlo al contado
-  const a = W.a[h], p = usedP(W, a); if (!a.dur.auto) return false; const l = live(W).filter(g => g !== h && !W.a[g].dur.auto && W.a[g].dep > p + (W.a[g].fijo || 400) * .8 && W.p.some(q => q.h === g && q.age >= 18 && q.age < 80)).sort((x, y) => W.a[y].dep - W.a[x].dep); if (!l.length) return false;
+  const a = W.a[h], p = usedP(W, a); if (!a.dur.auto) return false; const l = live(W).filter(g => g !== h && !W.a[g].dur.auto && W.a[g].dep > p + (W.a[g].fijo || 400) * .8 && deCasa(W, g).some(q => q.age >= 18 && q.age < 80)).sort((x, y) => W.a[y].dep - W.a[x].dep); if (!l.length) return false;
   const b = l[0]; pay(W, b, h, p, 'Venta de un auto usado'); Object.assign(W.a[b].dur, { auto: a.dur.auto }); W.a[b].da = a.da || 0; delete a.dur.auto; a.da = 0; a.cb = null; news(W, h, `${a.n} le vendió el auto usado a ${W.a[b].n}.`, 'regla'); return true;
 }
 function crash(W, h, s) { // s: 0 un raspón … 1 destrucción total
   const a = W.a[h]; if (!runs(a)) return false; const v = durP(W, 'auto'), c = cover(W, a), l = live(W).filter(g => g !== h && runs(W.a[g])), o = l.length && dice(W, 'choca' + h) < .55 ? l[Math.floor(dice(W, 'conq' + h) * l.length * .999)] : null; let t = `${a.n} chocó ${o ? 'con el auto de ' + W.a[o].n : 'en la calle'}`;
   if (s > .95) { const x = usedP(W, a) / .75; delete a.dur.auto; a.da = 0; if (c === 2) claim(W, h, x, 'Destrucción total'); t += ' y el auto quedó destruido'; } else hurtCar(W, h, v * (.05 + .45 * s * s), 1);
   if (o) { const x = v * (.04 + .3 * s * s); hurtCar(W, o, x); if (c) claim(W, o, x, 'Daño a terceros'); else pay(W, h, o, fund(W, h, x), 'Daños del choque'); }
-  if (s > .7) { const q = W.p.filter(p => p.h === h && p.age >= 18 && !p.away), p = q[Math.floor(dice(W, 'mane' + h) * q.length * .999)]; if (p) { p.sick = Math.round(20 + 90 * s); p.acc = 1; if (s > .8) treatment(W, p, 1); t += `; ${p.n} quedó con heridas`; } }
+  if (s > .7) { const q = deCasa(W, h).filter(p => p.age >= 18 && !p.away), p = q[Math.floor(dice(W, 'mane' + h) * q.length * .999)]; if (p) { p.sick = Math.round(20 + 90 * s); p.acc = 1; if (s > .8) treatment(W, p, 1); t += `; ${p.n} quedó con heridas`; } }
   news(W, h, t + (c === 2 ? '. Tenía todo riesgo.' : c ? '. Tenía seguro contra terceros.' : '. No tenía seguro.'), 'mal'); return true;
 }
 function stolen(W, h) { const a = W.a[h]; if (!a.dur.auto) return false; const x = usedP(W, a) / .75, c = cover(W, a); delete a.dur.auto; a.da = 0; if (c === 2) claim(W, h, x, 'Robo del auto'); news(W, h, `Le robaron el auto a ${a.n}${c === 2 ? '; lo cubre el seguro' : ' y no lo cubre ningún seguro'}.`, 'mal'); return true; }

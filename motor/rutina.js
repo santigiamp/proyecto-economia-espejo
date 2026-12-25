@@ -2,7 +2,7 @@
 'use strict';
 
 const SALIDAS = { com: [6, 26, 'ropa'], ofi: [5, 27, 'pelu'], rem: [4, 26, 'farm'], dur: [7, 27, 'tecno'], don: [1, 21, ''] }; // lo que se hace una vez por mes: entre qué días cae la costumbre de cada casa y qué lugar tiene que estar abierto
-const quedan = (W, h) => W.p.filter(p => p.h === h && !p.away), trabajanTodos = (W, h) => { const l = quedan(W, h).filter(p => p.age >= 18); return l.length > 0 && l.every(p => p.job); };
+const quedan = (W, h) => deCasa(W, h).filter(p => !p.away), trabajanTodos = (W, h) => { const l = quedan(W, h).filter(p => p.age >= 18); return l.length > 0 && l.every(p => p.job); };
 const malTiempo = W => { const s = W.sky; return !!s && !s.one && s.k !== 'sequia' && s.k !== 'helada' && W.day - s.d <= (s.k === 'inundacion' ? 2 : 1) && W.day >= s.d; }; // ese día y el siguiente nadie sale a hacer mandados
 const elige = (W, k, l) => { let x = fija(W, k); for (const [d, q] of l) if ((x -= q) < 0) return d; return l[0][0]; }; // siempre lo mismo para la misma casa
 const diaSuper = (W, h) => elige(W, 'rsup' + h, trabajanTodos(W, h) ? [[6, .3], [5, .18], [1, .12], [2, .12], [3, .12], [4, .12], [0, .04]] : [[1, .18], [2, .18], [3, .18], [4, .18], [5, .16], [6, .12]]);
@@ -23,7 +23,7 @@ function alBar(W, h) { // su noche de la semana; si llueve fuerte, la que sigue
   const a = W.a[h]; if (cal(W.day).wd !== noche(W, h) && !a.bp) return false; if (malTiempo(W)) { a.bp = 1; return false; } delete a.bp; return quedan(W, h).length > 0;
 }
 function conRutina(W) { // una partida que venía de antes, cuando salían todos el mismo día: lo de este mes que ya se hizo no se repite
-  if (W.rut) return; W.rut = 1; const C = cal(W.day), V = { com: 22, ofi: 11, rem: 14, dur: 23, don: 5 }; HH.forEach((h, i) => { const a = W.a[h]; if (!a) return; a.ag = {}; for (const k in V) if (C.d >= V[k]) a.ag[k] = C.y * 12 + C.m; if (W.day > 7) a.us = W.day - ((W.day % 7 - i % 7 + 7) % 7); delete a.pnd; });
+  if (W.rut) return; W.rut = 1; const C = cal(W.day), V = { com: 22, ofi: 11, rem: 14, dur: 23, don: 5 }; hogares(W).forEach((h, i) => { const a = W.a[h]; if (!a) return; a.ag = {}; for (const k in V) if (C.d >= V[k]) a.ag[k] = C.y * 12 + C.m; if (W.day > 7) a.us = W.day - ((W.day % 7 - i % 7 + 7) % 7); delete a.pnd; });
 }
 const horaSalida = (W, h, k) => { // a qué hora: quien trabaja, a la salida o el sábado; los demás, a la mañana o a la tarde
   const c = fija(W, 'rh' + k + h), u = dice(W, 'rh' + k + h) * .8; if (k === 'bar') return 20.4 + c * 1.4 + u * .5; if (k === 'don') return 11.6 + c * .8; const wd = cal(W.day).wd; return trabajanTodos(W, h) && wd > 0 && wd < 6 ? 16.4 + c * 2 + u : c < .6 ? 8.8 + c * 4.6 + u : 15.8 + (c - .6) * 6 + u;

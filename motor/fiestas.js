@@ -39,7 +39,7 @@ const suyo = h => { let s = 7; for (const c of h) s = (s * 31 + c.charCodeAt(0))
 function gana(W, a) { // la costumbre de la casa, o lo que quiere cada uno si ya lo dijo; por la regla que se haya tocado
   const b = suyo(a.id), l = W.cri ? deLaCasa(W, a.id) : [], t = sum(l.map(peso)); return (t && l.some(p => p.cri && p.cri.f !== undefined) ? sum(l.map(p => (p.cri && p.cri.f !== undefined ? p.cri.f / 100 : b) * peso(p))) / t : b) * ru(W, 'fie', a.id) / 100;
 }
-const festeja = (W, h, x) => (!x.fe || goes(W, h)) && (!x.chicos || W.p.some(p => p.h === h && p.age < 13)); // las que son solo de fe, solo en las casas de fe
+const festeja = (W, h, x) => (!x.fe || goes(W, h)) && (!x.chicos || deCasa(W, h).some(p => p.age < 13)); // las que son solo de fe, solo en las casas de fe
 function mesa(W, a) { // cuánto más grande es la compra si en los siete días que vienen hay fiesta
   let k = 0; for (let d = W.day; d < W.day + 7; d++) for (const f of fiestaDe(d)) { const x = FIESTAS[f]; if (x.com && festeja(W, a.id, x)) k += x.com; } return k ? 1 + k * gana(W, a) : 1;
 }
@@ -49,10 +49,10 @@ function vigilia(W, a) { // qué parte de la carne de la semana se cambia por ot
 }
 function fiestasDia(W, HL) { // lo que pasa los días de fiesta y los anteriores
   for (let d = 0; d < 6; d++) for (const f of fiestaDe(W.day + d)) { const x = FIESTAS[f]; if (!x.reg) continue; for (const h of HL) { // cada casa sale a comprar los regalos un día distinto, entre uno y cinco días antes
-    const a = W.a[h]; if ((Math.round(suyo(h) * 1000) % 5) + 1 !== d || !festeja(W, h, x) || !W.p.some(p => p.h === h && !p.away)) continue; const B = budget(W, a), g = gana(W, a), n = f === 'nav' ? 'Regalos de Navidad' : 'Regalos de Reyes';
+    const a = W.a[h]; if ((Math.round(suyo(h) * 1000) % 5) + 1 !== d || !festeja(W, h, x) || !deCasa(W, h).some(p => !p.away)) continue; const B = budget(W, a), g = gana(W, a), n = f === 'nav' ? 'Regalos de Navidad' : 'Regalos de Reyes';
     sell(W, h, 'ropa', Math.min(B.rop * x.reg * g, a.dep * .15), n); equip(W, sell(W, h, 'tecno', Math.min(B.tec * x.reg * g, a.dep * .15), n)); } }
   for (const f of fiestaDe(W.day)) { const x = FIESTAS[f];
-    if (x.sal) for (const h of HL) { const a = W.a[h]; if (W.p.some(p => p.h === h && !p.away)) sell(W, h, 'bar', Math.min(budget(W, a).bar * x.sal * gana(W, a), a.dep * .15), 'Bar y salidas'); }
+    if (x.sal) for (const h of HL) { const a = W.a[h]; if (deCasa(W, h).some(p => !p.away)) sell(W, h, 'bar', Math.min(budget(W, a).bar * x.sal * gana(W, a), a.dep * .15), 'Bar y salidas'); }
     if (x.don && priest(W)) for (const h of HL) { const a = W.a[h], y = pay(W, h, 'igl', Math.min(dona(W, h) * ru(W, 'sol', h) / 100 * a.y * x.don * gana(W, a) * (a.cov < .9 ? .3 : 1), Math.max(0, a.dep - .1 * (a.fijo || 400)) * .2), 'Donativo a la iglesia', 'colecta de ' + x.n); W.cons += y; } }
 }
 const visitas = W => { const c = cal(W.day), e = 1; let k = 0; for (let d = 1; d <= c.d + 5 && k < 1; d++) for (const f of fiestaDe(W.day - c.d + d)) if (cal(W.day - c.d + d).m === c.m) k += (FIESTAS[f].tur || 0) * W.r.fie / 100; return e + k; }; // quienes vienen de afuera ese mes

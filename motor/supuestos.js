@@ -153,11 +153,12 @@ const LEVERS = [
   ['wal', 'ext', 'Precio internacional de alimentos', 40, 250, 5, '%', 100, '100 es el precio inicial.']
 ].map(([id, a, l, min, max, st, u, def, h, sc]) => ({ id, a, l, min, max, st, u, def, h, sc }));
 // a quién se le puede aplicar una regla distinta
-const SCOPES = { hh: HH, bank: BANKS, firm: FIRMS, emp: [...FIRMS, 'gob', ...BANKS] };
+const SCOPES = { hh: HH, // las casas del pueblo del comienzo; para saber si algo es una casa de este lugar, usar `esDe`
+  bank: BANKS, firm: FIRMS, emp: [...FIRMS, 'gob', ...BANKS] };
 const GROUPS = {
   inquilinos: ['Hogares que alquilan', (W, a) => !!W.a[a].alq],
-  duenos: ['Hogares dueños de empresas', (W, a) => [...FIRMS, ...BANKS].some(f => W.own[f][a] > .2)], country: ['Hogares del country', (W, a) => W.a[a].niv === 'country'], villa: ['Hogares de la villa', (W, a) => W.a[a].niv === 'villa'], rurales: ['Hogares del campo', (W, a) => W.a[a].niv === 'campo'], mayores: ['Hogares con jubilados', (W, a) => W.p.some(p => p.h === a && p.t === 'jubilado')],
-  hijos: ['Hogares con menores', (W, a) => W.p.some(p => p.h === a && p.t === 'menor')], desoc: ['Hogares con desocupados', (W, a) => W.p.some(p => p.h === a && p.t === 'activo' && !p.job)]
+  duenos: ['Hogares dueños de empresas', (W, a) => [...FIRMS, ...BANKS].some(f => W.own[f][a] > .2)], country: ['Hogares del country', (W, a) => W.a[a].niv === 'country'], villa: ['Hogares de la villa', (W, a) => W.a[a].niv === 'villa'], rurales: ['Hogares del campo', (W, a) => W.a[a].niv === 'campo'], mayores: ['Hogares con jubilados', (W, a) => deCasa(W, a).some(p => p.t === 'jubilado')],
+  hijos: ['Hogares con menores', (W, a) => deCasa(W, a).some(p => p.t === 'menor')], desoc: ['Hogares con desocupados', (W, a) => deCasa(W, a).some(p => p.t === 'activo' && !p.job)]
 };
 // valor de una regla para un actor: primero la suya, después la de su grupo, después la general
 function ru(W, id, a) {
@@ -182,6 +183,7 @@ const BORDERS = {
 
 // ───────── números fijos ─────────
 // Los que no son una regla del pueblo pero igual deciden resultados. El motor los lee de acá y el juego los muestra en «Supuestos y fuentes». Todos son elegidos, no medidos, salvo donde se aclara.
+const esDe = (sc, id) => sc === 'hh' ? /^h\d+$/.test(id) : !!SCOPES[sc] && SCOPES[sc].includes(id), deSc = (W, sc) => sc === 'hh' ? hogares(W) : SCOPES[sc]; // si algo es de ese grupo, y quiénes son en este pueblo
 const FIJOS = [ // tema, [clave, valor, nombre, cómo se lee, por qué o qué hace]
   ['Precios y dólar', [
     ['cAli', .76, 'Peso de alimentos y artículos del hogar en el índice de precios', '76%', 'Sigue la canasta del juego, no una oficial.'],
@@ -201,7 +203,8 @@ const FIJOS = [ // tema, [clave, valor, nombre, cómo se lee, por qué o qué ha
     ['enf', .005, 'Chance de enfermarse', '0,5% por mes', 'Más alta en mayores de 60, sin comida suficiente o con agua de mala calidad.'], ['mie', .998, 'Cuánto tarda en irse la desconfianza', 'baja a la mitad en 11 meses', 'Después de una corrida, una retención de depósitos o el cierre de un banco.']]],
   ['Luz, agua y gas', [
     ['emb', 5200, 'Lo que entra en el embalse', '5.200 unidades', 'En la misma medida que el consumo: lleno alcanza para casi tres meses sin lluvia.'], ['llu', 2300, 'Agua que trae un mes promedio', '2.300 unidades', 'Cambia con la época del año, el azar y la sequía.'],
-    ['eLuz', -.2, 'Cuánto baja el consumo de luz y agua si sube la tarifa', '2% por cada 10%', ''], ['eGas', -.4, 'Y el de gas', '4% por cada 10%', '']]],
+    ['eLuz', -.2, 'Cuánto baja el consumo de luz y agua si sube la tarifa', '2% por cada 10%', ''], ['eGas', -.4, 'Y el de gas', '4% por cada 10%', ''],
+    ['pcs', .6, 'Casas que quieren tener computadora', '6 de cada 10', 'Con el celular ya alcanza para tener internet. Es un supuesto: siempre son las mismas casas.'], ['mesa', 2, 'Hasta cuánto puede llevar una casa del súper', 'el doble de su canasta', 'A una casa con mucha plata no le entra más comida. Es un supuesto: cambia mucho de una familia a otra.'], ['otr', .6, 'De lo que ya no entra en la mesa, cuánto se va en otras compras', '60%', 'En las cosas que más le gustan a cada casa. El resto queda guardado. Con IA, cada persona decide cuánto gasta y en qué.']]],
   ['Barrios', [
     ['vGar', 1.4, 'Lo que cuesta el gas en garrafa, contra el de red', '40% más', 'Lo compra quien no tiene conexión, sin subsidio.'], ['vGas', .6, 'Gas que usa una casa sin conexión', '60% de una igual con red', ''], ['vAgu', .5, 'Agua que usa quien la busca en una canilla pública', 'la mitad', 'La paga el Gobierno. La luz de la villa es una conexión sin medidor: la usa todo el barrio y la empresa no la cobra.'],
     ['vClo', 1.3, 'Cuánto más se enferma quien no tiene cloacas ni agua en la casa', '30% más', ''], ['vCar', 110, 'Lo que se saca por mes juntando cartón y chatarra', '$ 385 mil', 'Lo hace cualquier adulto sin empleo cuando en su casa queda menos de un mes de gastos. Lo compra la metalúrgica.'], ['vExp', 70, 'Expensas del country, por casa', '$ 245 mil por mes', 'Pagan jardinería, limpieza y la entrada.'], ['vUrb', .25, 'Lo que cuesta urbanizar, por casa', 'un cuarto de una casa nueva', 'Doce meses de obra en la villa; cuatro en un barrio nuevo.'], ['vAsf', 1, 'Lo que cuesta asfaltar la calle de un barrio', 'lo mismo que una casa nueva', 'Dos meses de obra. Con calle de tierra, las casas valen 8% menos.']]],

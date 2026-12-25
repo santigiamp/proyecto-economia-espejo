@@ -5,16 +5,20 @@
 const KIN = [['h20', 'Yésica', 'h21', 'Ramona'], ['h18', 'Omar', 'h9', 'Esteban'], ['h4', 'Carla', 'h2', 'Raúl'], ['h29', 'Dora', 'h22', 'Nancy'], ['h26', 'Lorena', 'h24', 'Teresa'], ['h25', 'Juana', 'h24', 'Ramón'], ['h10', 'Gabriela', 'h15', 'Norma'], ['h16', 'Adriana', 'h14', 'Cecilia'], ['h28', 'Rubén', 'h27', 'Karina'], ['h1', 'Marta', 'h3', 'Nélida'], ['h7', 'Sofía', 'h6', 'Daniel'], ['h5', 'Beatriz', 'h13', 'Gustavo'], ['h11', 'Graciela', 'h12', 'Valeria'], ['h8', 'Federico', 'h17', 'Liliana'], ['h33', 'Susana', 'h22', 'Oscar'], ['h34', 'Claudia', 'h14', 'Ramiro'], ['h35', 'Romina', 'h34', 'Marcelo']];
 const near = (p, q) => p.job && q.job ? place(p) === place(q) ? 2 : 0 : p.t === 'menor' && q.t === 'menor' && p.age >= 5 && q.age >= 5 && Math.abs(p.age - q.age) < 3 ? 2 : 0; // comparten lugar de trabajo o curso
 function friends0(W) { // amistades de partida: compañeros, chicos del mismo curso y vecinos de edad parecida
-  for (const [h, n, g, m] of KIN) { const p = W.p.find(p => p.h === h && p.n === n), q = W.p.find(p => p.h === g && p.n === m); W.fam.push([p.id, q.id]); W.a[h].kin = g; }
-  const c = {}, add = (p, q) => { W.fr.push([p.id, q.id]); c[p.id] = (c[p.id] || 0) + 1; c[q.id] = (c[q.id] || 0) + 1; }, score = (p, q) => near(p, q) + (W.a[p.h].niv === W.a[q.h].niv ? 1 : 0) - Math.abs(p.age - q.age) / 15 + noise(W, 'am' + p.id + '_' + q.id);
-  for (const p of W.p) if (p.age >= 5) { const l = W.p.filter(q => q.h !== p.h && q.age >= 5 && (q.age < 18) === (p.age < 18) && (c[q.id] || 0) < 4 && !W.fr.some(f => f.includes(p.id) && f.includes(q.id)) && !W.fam.some(f => f.includes(p.id) && f.includes(q.id))).map(q => [q, score(p, q)]).sort((a, b) => b[1] - a[1]); for (const [q, v] of l.slice(0, 2)) if ((c[p.id] || 0) < 3 && (v > .8 || !c[p.id])) add(p, q); }
+  for (const [h, n, g, m] of KIN) { const p = deCasa(W, h).find(p => p.n === n), q = deCasa(W, g).find(p => p.n === m); W.fam.push([p.id, q.id]); W.a[h].kin = g; }
+  const c = {}, add = (p, q) => { W.fr.push([p.id, q.id]); ya.add(cl(p.id, q.id)); c[p.id] = (c[p.id] || 0) + 1; c[q.id] = (c[q.id] || 0) + 1; }, base = (p, q) => near(p, q) + (W.a[p.h].niv === W.a[q.h].niv ? 1 : 0) - Math.abs(p.age - q.age) / 15;
+  const ya = new Set(), cl = (a, b) => a < b ? a + '_' + b : b + '_' + a; for (const f of W.fam) ya.add(cl(f[0], f[1]));
+  for (const p of W.p) if (p.age >= 5) { let u = null, v = null; // los dos más afines. El azar suma uno como mucho: a quien ni así llega no hace falta mirarlo más
+    for (const q of W.p) { if (q.h === p.h || q.age < 5 || (q.age < 18) !== (p.age < 18) || (c[q.id] || 0) >= 4) continue; const b = base(p, q); if (v && b + 1 <= v[1]) continue; if (ya.has(cl(p.id, q.id))) continue; const x = b + noise(W, 'am' + p.id + '_' + q.id); if (!u || x > u[1]) { v = u; u = [q, x]; } else if (!v || x > v[1]) v = [q, x]; }
+    for (const z of [u, v]) if (z && (c[p.id] || 0) < 3 && (z[1] > .8 || !c[p.id])) add(p, z[0]); }
 }
 function bonds(W) { // una vez por mes: nacen amistades donde la gente se cruza y se enfrían las que ya no comparten nada
   const m = new Map(W.p.map(p => [p.id, p])), ok = f => m.has(f[0]) && m.has(f[1]), c = {}; W.fam = W.fam.filter(ok); W.fr = W.fr.filter(f => ok(f) && (near(m.get(f[0]), m.get(f[1])) || dice(W, 'af' + f[0] + '_' + f[1]) > .006)); const has = new Set([...W.fam, ...W.fr].map(f => Math.min(...f) + '_' + Math.max(...f))); for (const f of W.fr) for (const i of f) c[i] = (c[i] || 0) + 1;
   W.p.forEach((p, i) => { if (p.age >= 5) for (let j = i + 1; j < W.p.length; j++) { const q = W.p[j]; if (q.h === p.h || (c[p.id] || 0) > 4 || (c[q.id] || 0) > 4) continue; const k = near(p, q) ? .01 : W.a[p.h].niv === W.a[q.h].niv && p.age >= 18 && q.age >= 18 && Math.abs(p.age - q.age) < 12 ? .0008 : 0; if (k && !has.has(Math.min(p.id, q.id) + '_' + Math.max(p.id, q.id)) && dice(W, 'na' + p.id + '_' + q.id) < k) { W.fr.push([p.id, q.id]); c[p.id] = (c[p.id] || 0) + 1; c[q.id] = (c[q.id] || 0) + 1; } } });
 }
+const GID = new WeakMap(), porId = W => { let z = GID.get(W.p); if (!z || z.n !== W.p.length) GID.set(W.p, z = { n: W.p.length, m: new Map(W.p.map(p => [p.id, p])) }); return z.m; };
 function ties(W, h) { // hogares a los que se les puede pedir una mano: primero parientes, después amigos
-  const o = {}, m = new Map(W.p.map(p => [p.id, p])); for (const [l, k] of [[W.fam, 1], [W.fr, 0]]) for (const f of l) { const p = m.get(f[0]), q = m.get(f[1]); if (!p || !q || p.h === q.h) continue; const g = p.h === h ? q.h : q.h === h ? p.h : null; if (g && !(o[g] >= k) && (k || (p.age >= 18 && q.age >= 18))) o[g] = k; }
+  const o = {}, m = porId(W); for (const [l, k] of [[W.fam, 1], [W.fr, 0]]) for (const f of l) { const p = m.get(f[0]), q = m.get(f[1]); if (!p || !q || p.h === q.h) continue; const g = p.h === h ? q.h : q.h === h ? p.h : null; if (g && !(o[g] >= k) && (k || (p.age >= 18 && q.age >= 18))) o[g] = k; }
   return Object.entries(o).map(([g, k]) => ({ h: g, kin: !!k })).sort((x, y) => y.kin - x.kin || W.a[y.h].dep - W.a[x.h].dep);
 }
 function give(W, f, t, x, loan, kin) { // plata de un hogar a otro, regalada o prestada
@@ -30,12 +34,12 @@ function pideAyuda(W, h, x, why) { // pide ayuda: cada uno da según lo que le s
 const priest = W => W.p.find(p => p.job === 'igl' && !p.sick && !p.away); // sin sacerdote nadie reparte
 const goes = (W, h) => !!W.a[h].cat; // hogares que forman la comunidad católica
 // La comunidad la forman personas, no casas. p.fe: 2 los que están siempre, 1 los que se acercaron, 0 el resto. Un hogar es de la comunidad si va alguien de la casa.
-const NUCLEO = 12, creer = (W, h) => { W.a[h].cat = h === 'h19' || W.p.some(p => p.h === h && p.fe) ? 1 : 0; }, puede = p => p.age >= 14 && p.job !== 'igl';
+const NUCLEO = 12, creer = (W, h) => { W.a[h].cat = h === 'h19' || deCasa(W, h).some(p => p.fe) ? 1 : 0; }, puede = p => p.age >= 14 && p.job !== 'igl';
 function nucleo(W) { // los que están desde el comienzo, uno por casa
   Ficha.doce(W.p, p => p.h, p => p.age, p => p.h === FIJA, p => noise(W, 'fe' + p.h) + noise(W, 'fp' + p.id) / 1e3); alDia(W);
 }
 function alDia(W) {
-  for (const h of HH) { creer(W, h); W.a[h].cat0 = W.a[h].cat; }
+  for (const h of hogares(W)) { creer(W, h); W.a[h].cat0 = W.a[h].cat; }
 }
 function doceJustos(W) { // al empezar a jugar son doce: los del comienzo y, si falta alguno, otro en su lugar
   let n = 0; for (const p of W.p) if (p.fe === 2 && n < NUCLEO) n++; else p.fe = 0; if (n < NUCLEO) for (const p of W.p.filter(p => puede(p) && p.age >= 18 && !p.fe).sort((x, y) => noise(W, 'fe' + y.id) - noise(W, 'fe' + x.id)).slice(0, NUCLEO - n)) p.fe = 2; alDia(W);
@@ -44,11 +48,11 @@ function seAcercan(W) { // una vez por mes: la fe se contagia por los vínculos 
   if (W.com !== 'todos' && W.com !== 'nadie') { const m = new Map(W.p.map(p => [p.id, p])), v = {}, cura = !!priest(W), hay = new Set(W.p.filter(p => p.fe).map(p => p.h)); for (const f of [...W.fam, ...W.fr]) { const p = m.get(f[0]), q = m.get(f[1]); if (!p || !q) continue; if (p.fe) v[q.id] = (v[q.id] || 0) + 1; if (q.fe) v[p.id] = (v[p.id] || 0) + 1; }
     for (const p of W.p) { if (!puede(p) || p.fe === 2) continue; const d = dice(W, 'fe' + p.id), a = W.a[p.h]; if (p.fe) { if (d < (cura ? .07 : .25)) p.fe = 0; } else if (cura && d < .004 * Math.min(3, v[p.id] || 0) + (hay.has(p.h) ? .02 : 0) + (W.day - (a.ayu || -999) < 60 ? .03 : 0)) p.fe = 1; }
     const n = W.p.filter(p => p.fe === 2).length; if (n < NUCLEO) for (const p of W.p.filter(p => p.fe === 1).slice(0, NUCLEO - n)) p.fe = 2; // si falta alguno de los de siempre, ocupa su lugar quien ya venía
-  } else if (W.com === 'todos') for (const p of W.p) if (puede(p) && !p.fe) p.fe = 1; for (const h of HH) creer(W, h);
+  } else if (W.com === 'todos') for (const p of W.p) if (puede(p) && !p.fe) p.fe = 1; for (const h of hogares(W)) creer(W, h);
 }
 function community(W, m) { // quiénes la forman: 'algunos' (los del comienzo), 'todos', 'nadie', o un hogar que entra o sale
   if (m === FIJA || m === 'h19') return; const fijo = p => p.h === FIJA; if (W.a[m]) { const on = !W.a[m].cat; for (const p of W.p) if (p.h === m && puede(p)) p.fe = on ? 1 : 0; creer(W, m); W.com = 'elegidos'; news(W, m, `${W.a[m].n} ${on ? 'entró a' : 'dejó'} la comunidad católica.`, 'regla'); return; }
-  W.com = m; if (m === 'algunos') nucleo(W); else for (const p of W.p) if (!fijo(p)) p.fe = m === 'todos' && puede(p) ? p.fe || 1 : 0; for (const h of HH) creer(W, h);
+  W.com = m; if (m === 'algunos') nucleo(W); else for (const p of W.p) if (!fijo(p)) p.fe = m === 'todos' && puede(p) ? p.fe || 1 : 0; for (const h of hogares(W)) creer(W, h);
   news(W, 'igl', m === 'todos' ? 'Todo el pueblo entró a la comunidad católica.' : m === 'nadie' ? 'La iglesia se quedó casi sin gente.' : 'La comunidad católica vuelve a ser la del comienzo.', 'regla');
 }
 const austero = W => Math.max(60, W.a.h19.fijo || 200); // lo mínimo del mes en la casa parroquial: comida, luz, agua, gas y remedios
@@ -84,7 +88,7 @@ const drop = (W, l) => { W.a[l.f].cum -= l.x; W.a[l.t].cum += l.x; l.x = 0; };
 function unlend(W, h) { for (const l of W.lent) if (l.t === h) { const y = pay(W, h, l.f, Math.min(l.x, W.a[h].dep), `Devolución entre ${l.kin ? 'familiares' : 'amigos'}`); l.x -= y; W.a[l.f].cum -= y; W.a[h].cum += y; } for (const l of W.lent) if (l.t === h || l.f === h) drop(W, l); W.lent = W.lent.filter(l => l.x > 0); }
 function contact(W, e, p) { return W.p.find(q => q.job === e && q !== p && (q.h === p.h || W.fr.some(f => f.includes(p.id) && f.includes(q.id)) || W.fam.some(f => f.includes(p.id) && f.includes(q.id)))); }
 function links(W) { // todos los vínculos entre personas: [id, id, tipo, detalle]
-  const L = [], by = {}, rep = h => { const l = W.p.filter(p => p.h === h && p.age >= 18); return l.sort((x, y) => y.w - x.w)[0]; }, add = (p, q, t, d) => { if (p && q && p !== q) L.push([p.id, q.id, t, d]); }, m = new Map(W.p.map(p => [p.id, p])), J = new Map(W.p.filter(p => p.job).map(p => [p, jefeDe(W, p)]));
+  const L = [], by = {}, rep = h => { const l = deCasa(W, h).filter(p => p.age >= 18); return l.sort((x, y) => y.w - x.w)[0]; }, add = (p, q, t, d) => { if (p && q && p !== q) L.push([p.id, q.id, t, d]); }, m = new Map(W.p.map(p => [p.id, p])), J = new Map(W.p.filter(p => p.job).map(p => [p, jefeDe(W, p)]));
   W.p.forEach((p, i) => { for (let j = i + 1; j < W.p.length; j++) { const q = W.p[j]; if (p.h === q.h) add(p, q, 'fam', p.par === q.id ? 'Pareja' : 'Viven juntos'); if (p.job && q.job && place(p) === place(q)) add(p, q, 'tra', J.get(q) === p ? `${p.n} dirige a ${q.n}` : J.get(p) === q ? `${q.n} dirige a ${p.n}` : 'Trabajan juntos'); if (p.t === 'menor' && q.t === 'menor' && p.age >= 5 && q.age >= 5 && p.h !== q.h && Math.abs(p.age - q.age) < 3) add(p, q, 'esc', 'Van juntos a la escuela'); } });
   for (const f of W.fam) if (m.has(f[0]) && m.has(f[1]) && m.get(f[0]).h !== m.get(f[1]).h) add(m.get(f[0]), m.get(f[1]), 'fam', 'Son parientes'); for (const f of W.fr) if (m.has(f[0]) && m.has(f[1])) add(m.get(f[0]), m.get(f[1]), 'ami', 'Son amigos');
   for (const h of live(W)) { const o = W.a[h].alq; if (o && W.a[o].k === 'hogar') add(rep(h), rep(o), 'alq', 'Inquilino y dueño de la casa'); }

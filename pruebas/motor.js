@@ -20,6 +20,6 @@ for (const s of SEM) {
   const dol = W => W.tc / M.TC0 * M.DOLAR, F = R['sin IVA, dólar fijo que nadie mueve']; J.ve(M.deFlota(W0) && Math.abs(dol(W0) / M.DOLAR - 1) < .35, `semilla ${s}: el dólar arranca flotando ($ ${dol(W0).toFixed(0)})`);
   J.ve(Math.abs(dol(F) - dol(W0)) < 1 && F.a.bc.usd >= 0, `semilla ${s}: si lo decide el Central y no lo mueve, no salta solo (reservas ${F.a.bc.usd | 0})`); J.ve(Math.abs(dol(R['el Central lo fija en 2.500']) - 2500) < 1, `semilla ${s}: el Central puede ponerle precio`);
   { const g = q => { const W = structuredClone(W0); W.fl = { u: 5000, t: W.tc, m: 5000 * q }; W.a.bc.usd = 5000 * q; for (let i = 0; i < 200; i++) M.flota(W); return Math.log(W.tc / W0.tc); }; J.ve(Math.abs(g(.5) + g(2)) < .02 && g(.5) > .15, `semilla ${s}: flotando, sube y baja con la misma fuerza`); }
-  const a = corre(M, structuredClone(W0), 60), M2 = abre(s).M, W2 = pueblo(M2, s), b = corre(M2, W2, 60); J.ve(JSON.stringify(a.a) === JSON.stringify(b.a), `semilla ${s}: la misma semilla da lo mismo`);
+  const a = corre(M, structuredClone(W0), 60), M2 = abre(s).M, W2 = pueblo(M2, s), b = corre(M2, W2, 60); J.ve(JSON.stringify(a.a) === JSON.stringify(b.a), `semilla ${s}: la misma semilla da lo mismo`); { const g = structuredClone(a), x = JSON.stringify(g); M.completa(g, g); J.ve(JSON.stringify(g) === x, 'abrir una partida guardada no le cambia nada'); }
 }
 J.fin();

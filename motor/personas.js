@@ -19,8 +19,8 @@ function setBasket(W, p, i, k) { // cuánto consume una persona de un producto, 
 function setDiet(W, l, x) { for (const p of l) if (p.fijo) continue; else if (x === 'nor') delete p.diet; else p.diet = x; for (const h of new Set(l.map(p => p.h))) size(W, h); }
 const need = (a, i) => GOODS[i].q * (a.bk ? a.bk[i] : a.ae) * (a.ah || 1); // consumo mensual del hogar: la suma de las canastas de quienes viven ahí
 const basket = (W, a) => sum(GOODS.map((g, i) => need(a, i) * W.ps[i]));
-const care = (W, id) => sum(W.p.filter(p => p.h === id).map(p => (p.sick ? 75 : 0) + 6 + (p.age >= 80 ? 90 : p.age >= 65 ? 28 : 0))) * W.px.farm; // enfermedad y vejez
-const size = (W, id) => { W.a[id].np = W.p.filter(p => p.h === id).length; const l = W.p.filter(p => p.h === id); W.a[id].ae = sum(l.map(p => adult(p.age))); W.a[id].bk = GOODS.map((g, i) => +sum(l.map(p => wants(p, i))).toFixed(4)); };
+const care = (W, id) => sum(deCasa(W, id).slice().map(p => (p.sick ? 75 : 0) + 6 + (p.age >= 80 ? 90 : p.age >= 65 ? 28 : 0))) * W.px.farm; // enfermedad y vejez
+const size = (W, id) => { W.a[id].np = deCasa(W, id).slice().length; const l = deCasa(W, id).slice(); W.a[id].ae = sum(l.map(p => adult(p.age))); W.a[id].bk = GOODS.map((g, i) => +sum(l.map(p => wants(p, i))).toFixed(4)); };
 function destinos(W, who) { // '' todos · grupo · hogar · 'p3' persona
   if (/^p\d+$/.test(who)) { const p = W.p.find(q => q.id === +who.slice(1)); return p ? { hh: [p.h], pp: [p] } : { hh: [], pp: [] }; }
   const l = live(W), hh = !who ? l : W.a[who] ? l.filter(h => h === who) : l.filter(h => GROUPS[who][1](W, h)); return { hh, pp: W.p.filter(p => hh.includes(p.h)) };
@@ -34,7 +34,7 @@ function life(W, type, who, x) {
   } else if (type === 'trata') { // una persona, o la primera adulta del hogar elegido
     const p = pp.length === 1 ? pp[0] : hh.length === 1 ? pp.find(p => p.age >= 18) : null; if (!p || p.tx) return false; p.acc = 0; treatment(W, p, undefined, x);
   } else if (type === 'hijo') {
-    let k = 0; for (const h of hh) { const ad = W.p.filter(p => p.h === h && p.age >= 18 && p.age < 50); if (!ad.length) continue; birth(W, h, ad.find(p => p.par !== undefined) || ad[0]); k++; }
+    let k = 0; for (const h of hh) { const ad = deCasa(W, h).filter(p => p.age >= 18 && p.age < 50); if (!ad.length) continue; birth(W, h, ad.find(p => p.par !== undefined) || ad[0]); k++; }
     if (!k) return false; news(W, hh[0], k === 1 ? `Nació ${W.p[W.p.length - 1].n} en la ${name}.` : `Nacieron ${k} bebés en el pueblo.`, 'bien');
   } else if (type === 'canasta') { setDiet(W, pp.length ? pp : W.p.filter(p => hh.includes(p.h)), x); news(W, hh[0], `${name}: cambio en la canasta, ${DIETS[x][0].toLowerCase()}.`, 'regla'); }
   else if (type === 'muerte' || type === 'accidente') { // de a una persona
@@ -59,7 +59,7 @@ function person(W, h, n, ap, age, t, pos, x = {}) { // x: { mu, ge, edu, pa: [de
   const p = { id: W.nid++, h, n, ap, age, t, job: null, w: 0, b: 1, k: 1, edu: x.edu !== undefined ? x.edu : t === 'menor' ? Math.max(0, age - 5) * 4 : 35, pos, since: W.day, mm: 0 }; if (x.mu !== undefined) p.mu = x.mu; if (x.ge) p.ge = x.ge; W.p.push(p); Ficha.nueva(W, p, x.pa, x.f); size(W, h); return p;
 }
 function birth(W, h, par) { // sale a sus padres en la cara y en parte del carácter; el resto es suyo
-  const c = par && par.job ? par : null; if (c) c.leave = 90; const s = (W.seed || 1) ^ (W.az || 0), k = 'nace' + W.nid, mu = Ficha.az(s, k) < .5, ap = par ? par.ap : '', ya = usados(W), n = Ficha.nombre(s, k, 0, mu, n => ya.has(n + ' ' + ap) || W.p.some(q => q.h === h && q.n === n)); W.born++; return person(W, h, n, ap, 0, 'menor', 'Bebé', { mu: mu ? 1 : 0, pa: par ? [par.id, ...(par.par !== undefined ? [par.par] : [])] : [] });
+  const c = par && par.job ? par : null; if (c) c.leave = 90; const s = (W.seed || 1) ^ (W.az || 0), k = 'nace' + W.nid, mu = Ficha.az(s, k) < .5, ap = par ? par.ap : '', ya = usados(W), n = Ficha.nombre(s, k, 0, mu, n => ya.has(n + ' ' + ap) || deCasa(W, h).some(q => q.n === n)); W.born++; return person(W, h, n, ap, 0, 'menor', 'Bebé', { mu: mu ? 1 : 0, pa: par ? [par.id, ...(par.par !== undefined ? [par.par] : [])] : [] });
 }
 function retire(W, p) { const e = p.job; if (e) p.ex = p.pos; p.t = 'jubilado'; quit(W, p, 'Jubilado/a'); news(W, p.h, `${p.n} ${p.ap} se jubiló${e ? ' y deja su puesto en ' + W.a[e].n : ''}.`, 'bien'); }
 function birthdays(W) {
@@ -83,15 +83,15 @@ function die(W, p, why) {
   if (p.job) quit(W, p, ''); const w = W.p.find(q => q.id === p.par); if (w) { delete w.par; if (w.job) w.leave = Math.max(w.leave || 0, 10); }
   news(W, h, `Murió ${p.n} ${p.ap}, a los ${p.age} años${why ? ', ' + why : ''}.`, 'mal'); size(W, h);
   const x = pay(W, h, 'igl', Math.min(260 * W.gIdx, a.dep * .25), 'Sepelio', p.n); W.cons += x;
-  if (!W.p.some(q => q.h === h && q.age >= 18)) succession(W, h);
+  if (!deCasa(W, h).some(q => q.age >= 18)) succession(W, h);
 }
 function succession(W, h) { // el hogar se quedó sin adultos: pasa todo a los parientes o, si no hay, al Estado
-  const a = W.a[h], l = live(W).filter(x => x !== h && W.p.some(q => q.h === x && q.age >= 18)), heir = W.pro.reg === 'nada' ? 'gob' : l.includes(a.kin) ? a.kin : l.find(x => W.a[x].kin === h) || 'gob', name = a.n;
-  const kids = W.p.filter(q => q.h === h); if (kids.length) { const to = heir !== 'gob' ? heir : l.slice().sort((x, y) => W.a[y].dep / W.a[y].np - W.a[x].dep / W.a[x].np)[0]; if (!to) return; kids.forEach(k => { k.h = to; }); size(W, to); news(W, to, `${kids.map(k => k.n).join(' y ')} ${kids.length > 1 ? 'quedan' : 'queda'} al cuidado de ${W.a[to].n}.`, 'mal'); }
+  const a = W.a[h], l = live(W).filter(x => x !== h && deCasa(W, x).some(q => q.age >= 18)), heir = W.pro.reg === 'nada' ? 'gob' : l.includes(a.kin) ? a.kin : l.find(x => W.a[x].kin === h) || 'gob', name = a.n;
+  const kids = deCasa(W, h).slice(); if (kids.length) { const to = heir !== 'gob' ? heir : l.slice().sort((x, y) => W.a[y].dep / W.a[y].np - W.a[x].dep / W.a[x].np)[0]; if (!to) return; kids.forEach(k => { k.h = to; }); mudo(W); size(W, to); news(W, to, `${kids.map(k => k.n).join(' y ')} ${kids.length > 1 ? 'quedan' : 'queda'} al cuidado de ${W.a[to].n}.`, 'mal'); }
   stash(W, h, -(a.cash || 0)); a.dep += a.froz || 0; a.froz = a.cz = 0; if (a.qb) { const q = a.qb; a.qb = 0; W.qb -= q; a.cum -= q; W.a.gob.cum += q; } if (a.usd > 0) trade(W, h, -a.usd * W.tc); a.usd = 0; repay(W, h, a.card, 'card'); W.trips = W.trips.filter(t => t.h !== h); repay(W, h, a.loan, 'loan'); repay(W, h, a.hipo, 'hipo'); writeOff(W, h); unlend(W, h);
   if (heir !== 'gob') pay(W, h, 'gob', a.dep * W.r.her / 100, 'Impuesto a la herencia'); const x = pay(W, h, heir, a.dep, 'Herencia');
   let sh = 0; for (const f in W.own) if (W.own[f][h]) { W.own[f][heir] = (W.own[f][heir] || 0) + W.own[f][h]; delete W.own[f][h]; sh++; board(W, f); }
-  for (const k of HH) if (W.a[k].prop === h) { W.a[k].prop = heir; if (W.a[k].alq) W.a[k].alq = heir === k ? null : heir; }
+  for (const k of hogares(W)) if (W.a[k].prop === h) { W.a[k].prop = heir; if (W.a[k].alq) W.a[k].alq = heir === k ? null : heir; }
   W.land.o = W.land.o.map(o => o === h ? heir : o); news(W, heir, `${W.a[heir].n} ${heir === 'gob' ? 'recibe, por falta de herederos,' : 'hereda'} $${N$(Math.round(x))}${sh ? ' y acciones de ' + sh + (sh > 1 ? ' empresas' : ' empresa') : ''} de ${name}.`, '');
   vacate(W, h);
 }
@@ -99,14 +99,14 @@ function settle(W, v, n, s, kin) { const a = W.a[v]; a.al = null; Object.assign(
 function moves(W) { // casas vacías: se mudan los jóvenes con trabajo; si no hay, llega gente de afuera
   const v = paraQuien(W)[0] || (!W.a.h19.np && 'h19'); if (!v || dice(W, 'mudanza') > .4) return;
   const vac = sum([...FIRMS, ...BANKS].map(e => W.a[e].op || 0)), un = W.p.filter(p => p.t === 'activo' && !p.job).length; if (vac > 1 && un < 3 && W.r.lle) return arrive(W, v, []); // faltan brazos: corre la voz y vienen de afuera
-  arrive(W, v, W.p.filter(p => p.age >= 22 && p.age <= 40 && p.job && p.job !== 'igl' && p.par === undefined && W.p.filter(q => q.h === p.h && q.age >= 18).length >= 3).sort((x, y) => W.a[y.h].dep - W.a[x.h].dep));
+  arrive(W, v, W.p.filter(p => p.age >= 22 && p.age <= 40 && p.job && p.job !== 'igl' && p.par === undefined && deCasa(W, p.h).filter(q => q.age >= 18).length >= 3).sort((x, y) => W.a[y.h].dep - W.a[x.h].dep));
 }
 function arrive(W, v, ready) {
   if (ready.length) {
     const p = ready[0], cer = x => x.h !== p.h && Math.abs(x.age - p.age) < 9, q = ready.find(x => cer(x) && mujer(x) !== mujer(p)) || ready.find(cer), from = p.h, g = q && q.h;
-    for (const x of [p, q]) if (x) for (const z of W.p) if (z.h === x.h && z !== x) W.fam.push([x.id, z.id]); settle(W, v, q ? `Casa de ${p.n} y ${q.n}` : `Casa de ${p.n} ${p.ap}`, q ? `${p.n} y ${q.n}` : `${p.n} ${p.ap}`, from); p.h = v; if (q) { q.h = v; p.par = q.id; q.par = p.id; }
+    for (const x of [p, q]) if (x) for (const z of W.p) if (z.h === x.h && z !== x) W.fam.push([x.id, z.id]); settle(W, v, q ? `Casa de ${p.n} y ${q.n}` : `Casa de ${p.n} ${p.ap}`, q ? `${p.n} y ${q.n}` : `${p.n} ${p.ap}`, from); p.h = v; if (q) { q.h = v; p.par = q.id; q.par = p.id; } mudo(W);
     for (const h of [from, g]) if (h) { size(W, h); pay(W, h, v, Math.min(W.a[h].dep * .15, 700 * W.gIdx), 'Ayuda para mudarse'); }
-    size(W, v); W.a[v].y = sum(W.p.filter(x => x.h === v).map(x => x.w * .9)); news(W, v, `${p.n}${q ? ' y ' + q.n + ' se fueron' : ' se fue'} a vivir ${q ? 'juntos' : 'por su cuenta'}.`, 'bien');
+    size(W, v); W.a[v].y = sum(deCasa(W, v).slice().map(x => x.w * .9)); news(W, v, `${p.n}${q ? ' y ' + q.n + ' se fueron' : ' se fue'} a vivir ${q ? 'juntos' : 'por su cuenta'}.`, 'bien');
   } else if (ready.force || dice(W, 'llegan') < W.r.lle / 12 / .4 * (W.p.filter(p => p.t === 'activo' && !p.job).length > 5 ? .3 : 1)) {
     const F = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'llega' + W.nid, { ya: usados(W), max: 16, busca: 1, nv: dice(W, 'nivel') < .7 ? 1 : dice(W, 'nivel2') < .5 ? 0 : 2, tipo: dice(W, 'tipo') < .56 ? 'hijos' : dice(W, 'tipo2') < .6 ? 'pareja' : dice(W, 'tipo3') < .5 ? 'solo' : 'uno' }), ap = F.ap, l = [];
     settle(W, v, F.l.length > 1 ? 'Familia ' + ap : `Casa de ${F.l[0].n} ${ap}`, ap, null); for (const q of F.l) l.push(person(W, v, q.n, ap, q.edad, q.edad < 18 ? 'menor' : 'activo', q.edad < 4 ? 'Bebé' : q.edad < 18 ? 'Estudiante' : 'Busca trabajo', { mu: q.mu, ge: q.ge, edu: q.edu, pa: q.pa.map(i => l[i].id), f: q.f })); if (F.l[1] && F.l[1].rol === 'b') { l[0].par = l[1].id; l[1].par = l[0].id; }
@@ -114,9 +114,9 @@ function arrive(W, v, ready) {
   }
 }
 function leave(W, p) { // se va del pueblo: solo, o toda la casa si no queda otro adulto
-  const h = p.h, a = W.a[h], al = W.p.filter(q => q.h === h), rest = al.filter(q => q !== p && q.age >= 18), go = l => { for (const q of l) { if (q.job) quit(W, q, ''); const w = W.p.find(z => z.id === q.par); if (w) delete w.par; } W.p = W.p.filter(q => !l.includes(q)); W.gone += l.length; };
+  const h = p.h, a = W.a[h], al = deCasa(W, h).slice(), rest = al.filter(q => q !== p && q.age >= 18), go = l => { for (const q of l) { if (q.job) quit(W, q, ''); const w = W.p.find(z => z.id === q.par); if (w) delete w.par; } W.p = W.p.filter(q => !l.includes(q)); W.gone += l.length; };
   if (rest.length) { pay(W, h, 'ext', p.hu ? 0 : Math.min(a.dep * .2, 600 * W.gIdx), 'Ahorros que se llevan', p.n); go([p]); size(W, h); news(W, h, `${p.n} ${p.ap} se fue del pueblo.`, 'mal'); return true; }
-  if (Object.keys(W.own).some(f => W.own[f][h] && !W.pro.wk[f] && !(listed(W, f) && W.own[f][h] <= .1)) || HH.some(k => k !== h && W.a[k].prop === h) || W.land.o.includes(h) || h === 'h19' || p.fijo) return false; // quien tiene empresa o casas para alquilar se queda
+  if (Object.keys(W.own).some(f => W.own[f][h] && !W.pro.wk[f] && !(listed(W, f) && W.own[f][h] <= .1)) || hogares(W).some(k => k !== h && W.a[k].prop === h) || W.land.o.includes(h) || h === 'h19' || p.fijo) return false; // quien tiene empresa o casas para alquilar se queda
   sellOut(W, h);
   if (a.prop === h) { a.prop = 'inmo'; pay(W, 'inmo', h, Math.min(W.a.inmo.dep * .5, .5 * hval(W, h)), 'Compra de casa'); } stash(W, h, -(a.cash || 0)); a.dep += a.froz || 0; a.froz = a.cz = 0; if (a.qb) { const q = a.qb; a.qb = 0; W.qb -= q; a.cum -= q; W.a.gob.cum += q; } if (a.usd > 0) trade(W, h, -a.usd * W.tc); a.usd = 0;
   for (const k of ['card', 'loan', 'hipo']) repay(W, h, a[k], k); writeOff(W, h); unlend(W, h); pay(W, h, 'ext', a.dep, 'Ahorros que se llevan'); W.trips = W.trips.filter(t => t.h !== h); const n = a.n; go(al); vacate(W, h); news(W, h, `${n} se fue del pueblo.`, 'mal'); return true;
@@ -153,7 +153,7 @@ function health(W) { // enfermedades, accidentes, muertes y nacimientos del mes
     if (!p.sick && dice(W, 'enf' + p.id) < FIJO.enf * (p.age > 60 ? 2.5 : 1) * (a.cov < .7 ? 1.7 : 1) * sano(W) * (W.a[p.h].sin ? FIJO.vClo : 1) * W.r.s_enf / 100 * (1 + .5 * W.r.s_est / 100 * wave(cal(W.day).m, 6))) { p.sick = Math.round((20 + 60 * dice(W, 'dura' + p.id)) * (a.prep ? .6 : 1.4 - .4 * W.hosp)); p.acc = 0; if (dice(W, 'trt' + p.id) < W.r.s_trt / 100) treatment(W, p); }
     if (dice(W, 'fin' + p.id) < mortal(W, p)) die(W, p, p.sick ? 'después de una enfermedad' : '');
   }
-  for (const h of live(W)) { const c = W.p.filter(p => p.h === h && p.par !== undefined && p.age >= 20 && p.age <= 41); if (c.length === 2 && mujer(c[0]) !== mujer(c[1]) && W.p.filter(p => p.h === h && p.t === 'menor').length < 3 && dice(W, 'nace' + h) < Math.min(.6, .10 / 12 * W.r.env * W.r.s_nac / 100 * (1 + ru(W, 'expe', h) / 150))) { const b = birth(W, h, c.find(mujer)); news(W, h, `Nació ${b.n} en ${W.a[h].n}.`, 'bien'); } }
+  for (const h of live(W)) { const c = deCasa(W, h).filter(p => p.par !== undefined && p.age >= 20 && p.age <= 41); if (c.length === 2 && mujer(c[0]) !== mujer(c[1]) && deCasa(W, h).filter(p => p.t === 'menor').length < 3 && dice(W, 'nace' + h) < Math.min(.6, .10 / 12 * W.r.env * W.r.s_nac / 100 * (1 + ru(W, 'expe', h) / 150))) { const b = birth(W, h, c.find(mujer)); news(W, h, `Nació ${b.n} en ${W.a[h].n}.`, 'bien'); } }
 }
 function learn(W) { // lo que sabe cada uno: la computadora con internet es la diferencia
   for (const p of W.p) {
@@ -167,7 +167,7 @@ function learn(W) { // lo que sabe cada uno: la computadora con internet es la d
 const VIA = { avion: ['Avión', 130, 26], bus: ['Ómnibus', 35, 13], auto: ['Auto', 12, 13] }; // pasaje y gasto por persona y por día, a precios iniciales
 const tripCost = (W, n, days, via) => n * (VIA[via][1] + VIA[via][2] * days) * W.tc / TC0;
 function plan(W, h, ids, from, to, via) { // reserva un viaje; se paga al salir y durante la estadía
-  if (!(to > from) || from <= W.day || !VIA[via] || (via === 'auto' && !runs(W.a[h]))) return false; ids = ids && ids.length ? ids : W.p.filter(p => p.h === h).map(p => p.id); if (!ids.length) return false;
+  if (!(to > from) || from <= W.day || !VIA[via] || (via === 'auto' && !runs(W.a[h]))) return false; ids = ids && ids.length ? ids : deCasa(W, h).slice().map(p => p.id); if (!ids.length) return false;
   W.trips.push({ id: W.tid++, h, ids, from, to: Math.min(to, from + 90), via }); return true;
 }
 function travel(W) {

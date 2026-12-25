@@ -24,7 +24,7 @@ export function texturas() {
 
 export function suelo(D, tex) {
   const gr = new T.Group(), { orilla, lejos, ISLAS, RX, RY, CB, CAL, TIE, SENDA, WEST, VY, HW, CO, LOTS, PLACES, RIG } = D, m3 = (x, y, h = 0) => { const [a, b] = D.doblar(x, y); return [a * M6, h, b * M6]; }, enR = (id, x, y, h = 0) => { const [a, b] = D.enc3(id, x, y); return [a * M6, h, b * M6]; };
-  let cerca, tCerca, virgen = false; const mat = {}, M = {}, de = k => M[k] || (M[k] = new Malla());
+  let cerca, tCerca, afuera, virgen = false; const mat = {}, M = {}, de = k => M[k] || (M[k] = new Malla());
 
   // ───── cuánto mide el terreno en cada punto ─────
   const muelle = x => x > 16.3 && x < 23.7, fondoDe = (x, y) => { const a = y - orilla(x), b = lejos(x) - y; if (a < -.12 && b > 0) return 0; const s = muelle(x) ? .06 : .95; let h = b > 0 ? -suave(-.1, s, a) * -FONDO : -suave(-.35, .8, b) * -FONDO; if (a > 0 && b > 0) h = Math.max(-suave(-.1, s, a), -suave(-.35, .8, b) * 0 - suave(-.1, s, a)) * -FONDO; if (b < 1.2) h = Math.max(h, FONDO * suave(-.3, 1.2, b)); for (const [p, q, u, v] of ISLAS) { const e = 1 - Math.sqrt(((x - p) / (u * 1.08)) ** 2 + ((y - q) / (v * 1.12)) ** 2); if (e > -.35) h = Math.max(h, AGUA + cl(e * 5.5, -2, 1.25)); } return h; };
@@ -39,7 +39,7 @@ export function suelo(D, tex) {
 
   // ───── lo que se pinta arriba del pasto: huellas, canteros, tierra arada ─────
   function matSuelo() {
-    const r = azar(5), afuera = new T.CanvasTexture(lienzo(LEJOS[2] * 9, LEJOS[3] * 9, (g, w, h) => { // quintas y potreros sin dueño en el juego: solo paisaje
+    const r = azar(5); afuera = new T.CanvasTexture(lienzo(LEJOS[2] * 9, LEJOS[3] * 9, (g, w, h) => { // quintas y potreros sin dueño en el juego: solo paisaje
       g.scale(9, 9); g.translate(-LEJOS[0], -LEJOS[1]); const K = ['#5f8238', '#7f9544', '#587a34', '#a39c50', '#6b8a3c', '#4f7230', '#77903f', '#668539']; let n = 0;
       for (let x = LEJOS[0]; x < LEJOS[0] + LEJOS[2]; x += 7.4) for (let y = LEJOS[1]; y < 24; y += 5.6) { n++; const a = 6.7 + n % 3 * .3, d = 5 - n % 4 * .25; if ((x + a > -20 && x < 40 && y + d > -2.4) || (x + a > 3.4 && x < 22.5 && y + d > -9.8) || (y < 10 && y + d > 8) || y + d > orilla(x) - 1.6 || y + d > orilla(x + a) - 1.6 || n * 7 % 6 === 0 || (x + a > 33 && y + d > 14.6 && y < 21)) continue; g.globalAlpha = .82; g.fillStyle = K[(n * 5 + (n >> 3)) % 8]; g.fillRect(x, y, a, d); g.globalAlpha = .1; if (n % 3) for (let i = .15; i < d; i += .34) { g.fillStyle = n % 2 ? '#22300f' : '#d9e6a0'; g.fillRect(x, y + i, a, .15); } g.globalAlpha = .7; g.strokeStyle = '#56663a'; g.lineWidth = .16; g.strokeRect(x, y, a, d); }
       g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 90; i++) { g.globalAlpha = .1; g.fillStyle = r() < .6 ? '#3c5626' : '#9aa75a'; g.beginPath(); g.ellipse(LEJOS[0] + r() * LEJOS[2], LEJOS[1] + r() * LEJOS[3], 2 + r() * 6, 1 + r() * 3, r() * 3, 0, 7); g.fill(); } g.globalAlpha = 1;
@@ -59,6 +59,7 @@ export function suelo(D, tex) {
     m.customProgramCacheKey = () => 'suelo5'; mat.suelo = m; return m;
   }
   function pinta(W) { // cambia con el mes, la sequía, los terrenos y el barrio nuevo
+    crece(W);
     const g = cerca.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cerca.width, cerca.height); g.setTransform(PX, 0, 0, PX, -ZONA[0] * PX, -ZONA[1] * PX); g.lineJoin = g.lineCap = 'round'; const r = azar(17);
     const raya = (q, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }, pol = (q, c) => { g.fillStyle = c; g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); }, RE = (id, x, y) => { return D.plano(...D.enc3(id, x, y)); }, rec = (id, x, y, w, d, c) => pol([RE(id, x, y), RE(id, x + w, y), RE(id, x + w, y + d), RE(id, x, y + d)], c);
     const S = '#b39b78', oc = '#8f775a'; mat.suelo.userData.u.vir.value = virgen ? 1 : 0; if (virgen) { const i = PLACES.igl; rec('igl', i.x - .26, i.y - .24, i.w + .52, i.d + .48, 'rgba(158,140,106,.75)'); raya(D.CAMI, .3, S); raya(D.CAMI, .1, 'rgba(120,98,70,.5)'); tCerca.needsUpdate = true; return; } // senderos
@@ -143,7 +144,16 @@ export function suelo(D, tex) {
   const agua = new T.Mesh((() => { const g = new T.PlaneGeometry(260 * M6, 40 * M6, 1, 1).rotateX(-Math.PI / 2); return g; })(), matAgua(tex)); { const [x, , z] = m3(38, 37); agua.position.set(x, AGUA, z + 20); agua.geometry = franja(-11.35, 118); agua.position.set(0, AGUA, 0); } const emb = new T.Mesh(franja(-190, -12.05), agua.material); emb.position.y = AGUA + .75; agua.receiveShadow = emb.receiveShadow = true; gr.add(agua, emb);
   function franja(x0, x1) { const p = [], ix = [], n = Math.ceil((x1 - x0) / 1.5); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; p.push(...m3(x, orilla(x) - .4), ...m3(x, lejos(x) + (x < -60 || x > 90 ? 1 : 1.6))); if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
   const solo = v => { virgen = v; for (const o of gr.children) if (o.name !== 'terreno' && o !== agua && o !== emb) o.visible = !v; emb.position.y = AGUA + (v ? 0 : .75); };
-  return { grupo: gr, solo, mat, agua, emb, seto, poste, m3, enR, losa, pinta, fondoDe, texturas: tex };
+  // ───── las calles de tierra de los barrios que crecen al oeste: solo las que tienen a alguien, y hasta donde llegan sus casas ─────
+  const nuevas = W => D.VX.map(x => { const l = Object.entries(PLACES).filter(([id, b]) => b.vx === x && W.a[id]).map(([, b]) => b.y + b.d + .35); return l.length ? [x, Math.min(8.4, ...l), Math.max(9.6, ...l)] : null; }).filter(Boolean);
+  let hay = '', huellas = null, limpio = null; const mTie = new T.MeshStandardMaterial({ map: tex.tierra, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  function crece(W) {
+    const L = nuevas(W), k = JSON.stringify(L); if (k === hay) return; hay = k; if (huellas) { gr.remove(huellas); huellas.geometry.dispose(); huellas = null; }
+    const c = afuera.image, g = c.getContext('2d'); if (!limpio) { limpio = document.createElement('canvas'); limpio.width = c.width; limpio.height = c.height; limpio.getContext('2d').drawImage(c, 0, 0); } g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height); g.drawImage(limpio, 0, 0); for (const [x, a, b] of L) g.clearRect((x - 6 - LEJOS[0]) * 9, (a - 3 - LEJOS[1]) * 9, 12 * 9, (b - a + 4) * 9); g.restore(); afuera.needsUpdate = true; // donde hay casas ya no hay quintas
+    if (!L.length) return; const p = [], uv = [], ix = []; for (const [x, a, b] of L.flatMap(([x, a, b]) => [[x, a, 9 - D.desde(9, 4.4)], [x, 9 + D.desde(9, 4.4), b]])) { const n = Math.ceil((b - a) * 2); for (let i = 0; i <= n; i++) { const y = a + (b - a) * i / n; for (const s of [-.4, .4]) { const q = m3(x + s, y, .03); p.push(...q); uv.push(q[0] / 5, q[2] / 5); } if (i) { const v = p.length / 3; ix.push(v - 4, v - 2, v - 3, v - 3, v - 2, v - 1); } } }
+    const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); G.setIndex(ix); G.computeVertexNormals(); huellas = new T.Mesh(G, mTie); huellas.receiveShadow = true; huellas.visible = !virgen; gr.add(huellas);
+  }
+  return { nuevas, crece, grupo: gr, solo, mat, agua, emb, seto, poste, m3, enR, losa, pinta, fondoDe, texturas: tex };
 }
 
 function matAgua(tex) { // dos capas de olas que corren con la corriente, más clara y transparente cerca de la orilla

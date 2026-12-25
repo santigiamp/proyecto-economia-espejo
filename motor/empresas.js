@@ -32,7 +32,7 @@ function ranch(W) { // la carne sale del rodeo: no se puede apurar
   const e = heads * W.herd.estan / tot; W.herd.estan -= e; W.herd.coop -= heads - e; W.sold = (W.sold || 0) + e * HEAD * W.pc[12] * .62; W.head = (W.head || 0) + heads;
 }
 function breed(W) { // pariciones del mes, según el campo disponible y la lluvia
-  const K = { estan: 900 * W.r.cam / 100, coop: 200 }; for (const f in K) { const n = W.herd[f]; W.herd[f] = Math.max(0, n + n * .045 * (1 - n / Math.max(1, K[f])) * (W.shock.sequia ? -.6 : 1)); }
+  const K = { estan: 900 * talla(W) * W.r.cam / 100, coop: 200 * talla(W) }; for (const f in K) { const n = W.herd[f]; W.herd[f] = Math.max(0, n + n * .045 * (1 - n / Math.max(1, K[f])) * (W.shock.sequia ? -.6 : 1)); }
   W.pcm += (W.pc[12] - W.pcm) * .15;
 }
 function produce(W) {
@@ -82,7 +82,7 @@ const PRICE = {
   }
 };
 const elec = W => { const l = law(W, 'open', 'elec'); return l ? l.v / 100 : 1; };
-function services(W) { for (const f of PRICED) { const [w, e, x] = CO[f].w, t = w * own(W, f) / tec(W, f) + e * W.pf / PF0 + x * (f === 'tecno' ? elec(W) : f === 'gas' ? W.r.wgn / 100 : 1) * W.tc / TC0 * (1 + W.r.ara / 100) / 1.1, u = W.a[f].ud === undefined ? W.a[f].util || .85 : W.a[f].ud, K = adj(W, f) / 50, p = W.px[f], z = CO[f].prod ? 1 + (OB.includes(f) ? .15 * clamp((W.a[f].util || .8) - .8, -.8, .6) * Math.min(1, K) : 0) + .5 * K * K * Math.max(0, u - 1.05) : f === 'gas' ? 1 + 1.2 * K * K * W.gnl.cut : f === 'luz' ? 1 + .4 * W.luz.ps : 1; W.px[f] = Math.min(p + (t * z * carga(W, f) * marca(W, f) - p) * W.r.s_rem / 100, topePx(W, f)); const a = W.a[f]; a.piE += ((W.px[f] / p - 1) * 30 / 7 - a.piE) * .15; } }
+function services(W) { for (const f of PRICED) { const [w, e, x] = CO[f].w, t = w * own(W, f) / tec(W, f) + e * W.pf / PF0 * cambiaTec(W, f, 'nafta') + x * cambiaTec(W, f, 'insumos') * (f === 'tecno' ? elec(W) : f === 'gas' ? W.r.wgn / 100 : 1) * W.tc / TC0 * (1 + W.r.ara / 100) / 1.1, u = W.a[f].ud === undefined ? W.a[f].util || .85 : W.a[f].ud, K = adj(W, f) / 50, p = W.px[f], z = CO[f].prod ? 1 + (OB.includes(f) ? .15 * clamp((W.a[f].util || .8) - .8, -.8, .6) * Math.min(1, K) : 0) + .5 * K * K * Math.max(0, u - 1.05) : f === 'gas' ? 1 + 1.2 * K * K * W.gnl.cut : f === 'luz' ? 1 + .4 * W.luz.ps : 1; W.px[f] = Math.min(p + (t * z * carga(W, f) * marca(W, f) - p) * W.r.s_rem / 100, topePx(W, f)); const a = W.a[f]; a.piE += ((W.px[f] / p - 1) * 30 / 7 - a.piE) * .15; } }
 function reprice(W, f) { const a = W.a[f], k = PRICE[f](W) - 1; a.piE += (k * 30 / 7 - a.piE) * .15; } // lo que espera de los precios sale de los suyos
 function scrip(W, h, x, d) { // sueldo pagado con bonos: nace una deuda del gobierno que circula como moneda
   if (!(x > 0)) return; const a = W.a[h], g = W.a.gob; a.qb = (a.qb || 0) + x; a.cum += x; W.qb += x; g.cum -= x; const o = W.flu.gob.out, i = W.flu[h].in, k = 'Sueldo en bonos'; o[k] = (o[k] || 0) + x; i[k] = (i[k] || 0) + x; if (W.log) { const t = { d: W.day, f: 'gob', t: h, x, k, det: d }; W.tx.push(t); W.ev.push({ ...t, n: d }); }

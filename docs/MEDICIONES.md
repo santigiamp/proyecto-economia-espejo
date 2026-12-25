@@ -51,7 +51,7 @@ En la sexta, 11 de 14 dueños bajaron algo sus precios y tres no los tocaron. El
 
 Se enteraron 53 personas: 16 pasaron por la puerta, 27 lo vieron al comprar, 6 trabajan ahí y a 4 se lo contaron. Hicieron algo distinto 15, y 9 casas fueron al súper por eso. Casi todas iban a ir igual esa semana: el cartel cambió cuánto llevaban, no cuántas iban.
 
-Muchos dijeron que no porque ya tenían carne en casa, y ahí apareció un problema del motor: algunas casas guardan 20, 30 o más de 40 kilos de asado. La IA razonó bien sobre un dato que no es creíble. Está anotado en el plan.
+Muchos dijeron que no porque ya tenían carne en casa, y ahí apareció un problema del motor: algunas casas guardan 20, 30 o más de 40 kilos de asado. La IA razonó bien sobre un dato que no es creíble. Se corrigió después: una casa ya no compra más comida de la que puede comer. Esta corrida es anterior a ese arreglo.
 
 Esa corrida también encontró un error que las pruebas simuladas no habían visto: si alguien iba a comprar de más cuando la oferta ya había terminado, el juego se trababa. Está corregido y tiene su prueba.
 
@@ -66,23 +66,48 @@ Se eligieron veinte cosas que podrían pasar y se armaron a mano con las piezas 
 
 | | Cuántas |
 |---|---|
-| Se arman enteras (un paro de colectivos, un rumor sobre un banco, una ruta cortada) | 5 |
-| Se arma una parte (se rompe la heladera del súper y se pierde la carne) | 3 |
-| Solo se pueden contar: la gente se entera y opina, pero no hay con qué hacerlas (una feria, una billetera perdida, el fiado del bar) | 12 |
+| Se arman enteras (un paro de colectivos, un rumor sobre un banco, la luz solo cuatro horas por día) | 7 |
+| Se arma una parte (una película que se filma dos semanas) | 2 |
+| Solo se pueden contar: la gente se entera y opina, pero no hay con qué hacerlas (una feria, una billetera perdida, el fiado del bar) | 11 |
 
 | Pieza que falta | En cuántas |
 |---|---|
-| Cosas con dueño y lugar, que se dan, se pierden o se rompen | 6 |
+| Cosas con dueño y lugar, que se dan, se pierden o se rompen | 5 |
 | Usar el tiempo de otra manera: ir a un lugar, faltar, trabajar unos días | 5 |
 | Ponerse de acuerdo entre varios y hacer algo juntos | 4 |
 | Vender algo nuevo: un puesto, un oficio, un producto | 4 |
 | Prometer y deber entre dos personas, sin un banco | 1 |
-| Que un lugar o un servicio funcione a medias | 1 |
 | Permitir o prohibir el uso de una cosa | 1 |
+
+La primera vez se armaban enteras 5, en parte 3, y 12 solo se podían contar. La diferencia son dos piezas nuevas: un lugar que anda a medias y algo que se pierde.
 
 **Límites.** Las veinte las eligió quien hace el juego, así que la cuenta orienta y no es una estadística. Y están armadas a mano: dice qué puede el motor, no si la IA lo encuentra sola.
 
 De paso aparecieron dos cosas que el juego aceptaba sin que pasara nada: cerrar unos días un lugar que cobra una vez por mes, y un pago con un nombre que no existe. Las dos están corregidas.
+
+## Pueblos más grandes
+
+Sin IA, con las reglas del juego, en una computadora común de 6 GB. Diciembre de 2026.
+
+| Personas | El motor, por día del juego | Armar el pueblo en pantalla | Cuadros por segundo |
+|---|---|---|---|
+| 157 | 20 a 30 milésimas de segundo | sin medir | sin medir |
+| 400 | 79 | sin medir | sin medir |
+| 500 | sin medir | 5,5 segundos | 35 |
+| 1.000 | 248 | 25 segundos | 24 |
+
+Un pueblo de 1.000 ocupa unos 5 MB al guardarse. No se midió cuánto consume la IA con más de 157 personas.
+
+## Cambios técnicos
+
+Cada uno probado solo, al lado del mismo pueblo sin eso, con una semilla (`node pruebas/piezas.js 7`). Muestra que la pieza hace lo que dice, no lo que pasaría en la realidad.
+
+| Cambio | Qué se movió |
+|---|---|
+| Lámparas que gastan la mitad | Las casas pagan 50% menos de luz |
+| Paneles para el 60% de la luz | El embalse queda en 81%, contra 32% |
+| Una máquina que hace rendir más a la peluquería | Cortarse el pelo sale 32% menos |
+| La metalúrgica usa menos insumos | Compra 40% menos afuera |
 
 ## Cuánto consume
 

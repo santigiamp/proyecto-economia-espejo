@@ -10,7 +10,7 @@ const AVA = {
   trata: ['Un tratamiento médico nuevo', 'Los tratamientos necesitan cerca de 40% menos semanas.', {}],
   mater: ['Materiales de acá que reemplazan importados', 'Para producir hace falta comprar 35% menos afuera.', {}]
 };
-const av = (W, k) => (W.sci.av[k] || 0) * W.r.s_ava / 100, tec = (W, f) => { let x = 1; for (const k in W.sci.av) x += (AVA[k][2][f] || 0) * av(W, k); return x; };
+const av = (W, k) => (W.sci.av[k] || 0) * W.r.s_ava / 100, tec = (W, f) => { let x = 1; for (const k in W.sci.av) x += (AVA[k][2][f] || 0) * av(W, k); return x * cambiaTec(W, f, 'rinde'); };
 function discover(W, k) { const S = W.sci; if (!AVA[k] || S.av[k] !== undefined) return false; S.av[k] = .02; S.l.push({ k, d: W.day }); S.k = 0; S.meta = 26 * (.6 + .8 * dice(W, 'meta' + S.l.length)); if (S.foco === k) S.foco = ''; news(W, 'gob', `Avance del instituto: ${AVA[k][0].toLowerCase()}. De a poco lo van a ir usando todos.`, 'bien'); return true; }
 function science(W) {
   const S = W.sci, t = W.p.filter(p => place(p) === 'inst' && !p.sick && !p.leave && !p.vac), n = sum(t.map(p => p.k)), left = Object.keys(AVA).filter(k => S.av[k] === undefined), want = W.r.cie * W.gIdx + Math.min(S.fund, 900 * W.gIdx); let g = 0;

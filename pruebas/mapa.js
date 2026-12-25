@@ -52,7 +52,7 @@ function lector(f, mod) {
 }
 for (const f of clasicos) lector(f, false); for (const f of sueltos) lector(f, true); for (const f of modulos) lector(f, true);
 
-const NAV = new Set('window document localStorage requestAnimationFrame Image FileReader Worker self importScripts location matchMedia innerWidth innerHeight devicePixelRatio addEventListener getComputedStyle HTMLElement history alert confirm prompt screen Option DOMParser XMLSerializer ResizeObserver IntersectionObserver Path2D OffscreenCanvas arguments undefined postMessage onmessage createImageBitmap HTMLCanvasElement ImageData scrollTo claude MutationObserver WorkerGlobalScope cancelAnimationFrame requestIdleCallback Element Node visualViewport'.split(' ')); // lo que pone el navegador
+const NAV = new Set('window document localStorage indexedDB requestAnimationFrame Image FileReader Worker self importScripts location matchMedia innerWidth innerHeight devicePixelRatio addEventListener getComputedStyle HTMLElement history alert confirm prompt screen Option DOMParser XMLSerializer ResizeObserver IntersectionObserver Path2D OffscreenCanvas arguments undefined postMessage onmessage createImageBitmap HTMLCanvasElement ImageData scrollTo claude MutationObserver WorkerGlobalScope cancelAnimationFrame requestIdleCallback Element Node visualViewport'.split(' ')); // lo que pone el navegador
 
 // ───── cada uso, con lo que nombra ─────
 const libre = n => (DEF.get(n) || []).find(d => !d.mod && !d.dentro), deMod = (f, n) => (DEF.get(n) || []).find(d => d.f === f && !d.dentro), NO = new Map();
@@ -66,13 +66,19 @@ const di = s => console.log(s), donde = u => `${u.f}:${u.l}`, trozo = u => { con
 const nom = q => q ? `${q.n} (${donde(q)})` : 'suelto en el archivo';
 function pinta(l, tope = 40) { const G = junta(l); for (const g of G.slice(0, tope)) di(`  ${g.q ? nom(g.q) : 'suelto en ' + g.us[0].f}${g.us.length > 1 ? `, ${g.us.length} veces` : ''}\n      …${trozo(g.us[0])}…`); if (G.length > tope) di(`  y ${G.length - tope} más`); }
 
+function fronteras() { // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan; la copia que corre aparte abre los mismos archivos
+  const o = new Set(), motor = f => f.startsWith('motor/'), DOM = /^(document|window|localStorage|fetch|navigator|location)$/, TAG = /<\/?(p|b|div|button|form|h[1-6]|li|ul|small|span|label|input|textarea|select|dl|dt|dd|pre)\b[^>]*>/;
+  for (const u of USO) { if (motor(u.f) && u.va && !motor(u.va.f)) o.add(`${donde(u)}: el motor usa «${u.n}», que es de ${u.va.f}`); if (motor(u.f) && !u.va && !u.local && DOM.test(u.n)) o.add(`${donde(u)}: el motor usa «${u.n}», que es del navegador`); }
+  for (const f of clasicos.filter(f => f.startsWith('agentes/'))) lee(f).split('\n').forEach((l, i) => { const m = TAG.exec(l) || /\$\('|\bdocument\./.exec(l); if (m) o.add(`${f}:${i + 1}: los agentes no dibujan («${m[0].slice(0, 40)}»)`); });
+  const A = clasicos.filter(motor).join(), B = [...(/importScripts\(\.\.\.\[([^\]]+)\]/.exec(lee('pantalla/futuros.js')) || ['', ''])[1].matchAll(/'([^']+)'/g)].map(m => 'motor/' + m[1] + '.js').join(); if (A !== B) o.add('index.html y pantalla/futuros.js no abren los mismos archivos del motor, en el mismo orden'); return [...o];
+}
 const [que, hondo] = process.argv.slice(2);
 if (!que || que === '--ayuda') di(fs.readFileSync(__filename, 'utf8').split('*/')[0].slice(3));
 else if (que === '--revisa') {
   const nadie = [...DEF.values()].flat().filter(d => !d.usos.length && !d.viene && !d.exp), enVentana = new Set(CAMPO.filter(c => c.de === 'window' && c.escribe).map(c => c.n)), falta = [...NO].filter(([n]) => !NAV.has(n) && !enVentana.has(n));
   di(`Nombres repetidos entre archivos que comparten todo: ${REP.length ? '' : 'ninguno'}`); for (const r of REP) di(`  ${r.n}: ${DEF.get(r.n).filter(d => !d.mod && !d.dentro).map(donde).join(', ')}`);
   di(`\nNombres que se usan y no están en ningún lado: ${falta.length ? '' : 'ninguno'}`); for (const [n, l] of falta) di(`  ${n}: ${[...new Set(l.map(donde))].slice(0, 5).join(', ')}`);
-  di(`\nCosas que nadie usa (${nadie.length}):`); for (const d of nadie) di(`  ${d.n} (${donde(d)})`); process.exitCode = REP.length || falta.length ? 1 : 0;
+  di(`\nCosas que nadie usa (${nadie.length}):`); for (const d of nadie) di(`  ${d.n} (${donde(d)})`); const F = fronteras(); di(`\nFronteras entre las partes: ${F.length ? '' : 'todas en orden'}`); for (const x of F) di('  ' + x); process.exitCode = REP.length || falta.length || F.length ? 1 : 0;
 } else if (que[0] === '.') {
   const k = que.slice(1), l = CAMPO.filter(c => c.n === k); if (!l.length) { di(`Nadie usa «${que}».`); process.exit(1); }
   const e = l.filter(c => c.escribe), r = l.filter(c => !c.escribe); di(`${que}: se escribe ${e.length} veces y se lee ${r.length}.\n\nLo escriben:`); pinta(e); di('\nLo leen:'); pinta(r);

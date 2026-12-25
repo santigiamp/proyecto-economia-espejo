@@ -12,7 +12,7 @@ const MIRA = {
   deuda: ['cuántos meses de sus gastos debe', (W, a) => mide(W, a.id, 'deuda') / Math.max(1, a.fijo || 400), 0, 120],
   buscan: ['cuántas personas de la casa buscan trabajo', (W, a) => mide(W, a.id, 'desocupados'), 0, 6]
 };
-const tieneCri = p => p.age >= 13, deLaCasa = (W, h) => W.p.filter(p => p.h === h && tieneCri(p)); // desde los 13 opina sobre cuánto se gasta
+const tieneCri = p => p.age >= 13, deLaCasa = (W, h) => deCasa(W, h).filter(p => tieneCri(p)); // desde los 13 opina sobre cuánto se gasta
 const nro = (x, a, b) => Number.isFinite(num(x)) ? clamp(num(x), a, b) : undefined;
 function limpiaGasto(W, h, d) { // deja pasar solo lo que el motor sabe cumplir
   if (!d || typeof d !== 'object') return null; const g = nro(d.de100, 30, 130); if (g === undefined) return null; const u = nro(d.ahorros, 0, 30), c = { g, u: u === undefined ? RIGE.usa : u, si: [] };

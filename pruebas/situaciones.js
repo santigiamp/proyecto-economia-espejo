@@ -8,7 +8,6 @@ const FALTA = { // las piezas generales que faltan
   juntarse: 'Ponerse de acuerdo entre varios y hacer algo juntos',
   tiempo: 'Usar el tiempo de otra manera: ir a un lugar, faltar, trabajar unos días',
   promesa: 'Prometer y deber entre dos personas, sin un banco',
-  capacidad: 'Que un lugar o un servicio funcione a medias',
   uso: 'Permitir o prohibir el uso de una cosa'
 };
 // [qué pasa, quién se entera, días, piezas de hoy, qué falta]. Sin piezas ni faltantes: es solo algo que se sabe, y alcanza
@@ -18,7 +17,7 @@ const S = [
   ['Una casa cobra una herencia de un pariente de afuera: 20 millones de pesos.', 'les', 5, [{ v: 'pago', de: ['ext'], a: ['h1'], u: '$', x: 20e6, n: 'vez' }], []],
   ['Por dos meses, la clínica les devuelve a las casas con jubilados la mitad de la prepaga.', 'todos', 60, [{ v: 'pago', de: ['clin'], a: ['hogares'], u: '%', x: 50, m: 'paga:Prepaga', s: 'cobra', si: [{ m: 'mayores', o: '>', x: 0 }] }], []],
   ['Un derrumbe corta la ruta y por diez días no entra mercadería de afuera.', 'todos', 10, [{ v: 'palanca', id: 'aut', x: 0 }], []],
-  ['Se rompe la heladera del súper: se pierde toda la carne y por cuatro días no se vende.', 'todos', 4, [{ v: 'prod', g: [12, 13], c: 'prohibe' }], ['cosas']],
+  ['Se rompe la heladera del súper: se pierde toda la carne y por cuatro días no se vende.', 'todos', 4, [{ v: 'pierde', a: ['super'], g: [12, 13], x: 100 }, { v: 'prod', g: [12, 13], c: 'prohibe' }], []],
   ['Quienes trabajan en la metalúrgica se ponen de acuerdo y no van por dos días.', 'todos', 2, [{ v: 'cierra', a: ['fab'], d: TODA }], ['juntarse', 'tiempo']],
   ['Se filma una película por dos semanas y les pagan 300 mil pesos a las casas de la villa.', 'todos', 14, [{ v: 'pago', de: ['ext'], a: ['villa'], u: '$', x: 300000, n: 'vez' }], ['tiempo']],
   ['Un chico se pierde una tarde y piden ayuda para buscarlo.', 'todos', 1, [], ['tiempo', 'juntarse']],
@@ -31,7 +30,7 @@ const S = [
   ['Un vecino da clases de guitarra en su casa a cambio de verduras.', 'les', 30, [], ['negocio', 'cosas']],
   ['El bar deja pagar a fin de mes a quien conoce.', 'bar', 30, [], ['promesa']],
   ['A una casa se le vuela el techo y los vecinos se juntan a arreglarlo.', 'todos', 5, [], ['juntarse', 'cosas', 'tiempo']],
-  ['La represa se descompone y por diez días hay luz solo cuatro horas.', 'todos', 10, [], ['capacidad']],
+  ['La represa se descompone y por diez días hay luz solo cuatro horas.', 'todos', 10, [{ v: 'capacidad', a: ['luz'], x: 17 }], []],
   ['Los domingos no se puede andar en auto por el centro.', 'todos', 30, [], ['uso']]
 ];
 const foto = W => JSON.stringify([M.live(W).map(h => Math.round(W.a[h].dep)), Object.keys(W.a).filter(k => !/^h\d/.test(k)).map(k => Math.round(W.a[k].dep || 0))]), corre = (W, n) => { for (let i = 0; i < n; i++) { M.step(W); W.ev = []; } return W; }, C = { entera: 0, parte: 0, no: 0 }, F = {};

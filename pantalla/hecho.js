@@ -24,16 +24,19 @@ cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries
 
 // ───── correrlo ─────
 async function correrHecho() { // día por día: a quien se entera, o a quien se lo cuentan, se le pregunta ese mismo día
-  const x = ui.x, r = BR.antes; Object.assign(x, { d0: A.day, d1: A.he.d1 + 2, seco: '', q: '', vi: 'este', corto: 0, paso: 'corre' }); frena(); ui.panel = 'exps'; playing(false); render(true); let mal = 0;
-  while (A.day < x.d1) {
-    await new Promise(ok => adelantar(1, ok)); if (BR.antes !== r) return; if (x.corto) break;
-    for (let i = 0; i < 3 && x.ia && mal < 2 && M.hechoHoy(A) && !x.corto; i++) { const Q = M.recienVen(A); if (!Q.length) break; mal = await decidenHecho(Q) ? 0 : mal + 1; if (BR.antes !== r) return; render(); }
+  const x = ui.x, r = BR.antes; Object.assign(x, { d0: A.day, d1: A.he.d1 + 2, seco: '', q: '', vi: 'este', corto: 0, paso: 'corre' }); apunta(x.ia ? 'ia' : 'reglas'); frena(); ui.panel = 'exps'; playing(false); render(true); if (await pasaHecho(r, x.d1)) { finX(); guardar(true); }
+}
+async function pasaHecho(r, lim) {
+  const x = ui.x; let mal = 0;
+  while (A.day < lim) {
+    await new Promise(ok => adelantar(1, ok)); if (BR.antes !== r) return false; if (x.corto) break;
+    for (let i = 0; i < 3 && x.ia && mal < 2 && M.hechoHoy(A) && !x.corto; i++) { const Q = M.recienVen(A); if (!Q.length) break; mal = await decidenHecho(Q) ? 0 : mal + 1; if (BR.antes !== r) return false; render(); }
   }
-  finX(); guardar(true);
+  const c = corridaR(); if (c) c.iaf = [x.d1, A.day]; return true;
 }
 async function decidenHecho(Q) {
   const r = BR.antes, n = Q.length, t = n > 1 ? `Lo piensan ${n} personas que se enteraron` : 'Lo piensa una persona que se enteró'; let D = null; IA.he = 1; IA.est = t; IA.err = ''; IA.ctl = new AbortController(); render();
-  try { D = await piensan(null, t, new Set(Q.map(p => 'p' + p.id))); } catch (e) { IA.err = FALLA[e && e.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.'; if (!e || !e.code) console.error(e); }
+  try { D = await responden(t, new Set(Q.map(p => 'p' + p.id))); } catch (e) { IA.err = FALLA[e && e.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.'; if (!e || !e.code) console.error(e); }
   if (D) { for (const p of Q) A.he.v[p.id].q = A.day; const z = aplica(D, null); (r.ia = r.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2] }); }
   IA.he = 0; IA.est = ''; IA.ctl = null; return !!D;
 }

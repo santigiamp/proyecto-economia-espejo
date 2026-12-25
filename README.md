@@ -2,11 +2,13 @@
 
 ### El juego de la micro y la macro
 
-**Un pueblo de unas 160 personas donde cada una puede ser una IA.** Escribís con tus palabras qué pasa, y ves qué hace cada uno, al lado del mismo pueblo donde eso no pasó.
+**Un pueblo de entre 157 y 1.000 personas donde cada una puede ser una IA.** Escribís con tus palabras qué pasa, y ves qué hace cada uno, al lado del mismo pueblo donde eso no pasó.
 
 ![El pueblo de día, visto desde arriba](docs/capturas/pueblo.jpg)
 
 El motor pone el mundo material: la plata, las cosas y de quién son, el tiempo, las distancias, el clima, las leyes. Adentro, cada persona tiene su historia, su carácter, su familia y su bolsillo, y decide sola con lo que conoce de cerca. Nadie le dice qué hacer ni qué opciones tiene. Lo que solemos llamar «la macro» (precios, producto, desempleo, reservas) sale de sumar todas esas decisiones chicas.
+
+> **Jugar con IA sale caro.** Está pensado para quien ya gasta en IA, digamos alguien con un plan Max de US$ 100 por mes o más. Un cartel de cinco días en el súper costó US$ 0,69, y un año del pueblo de 157 personas usa entre 185 y 282 mil tokens, a veces hasta 500 mil. Con más gente cuesta más. Se cobra por la API del proveedor, que va aparte del plan. **Sin IA, con las reglas del juego, es gratis.** Más abajo está [cómo se paga](#conectar-la-ia).
 
 **Hoy no predice nada.** Es una sociedad inventada, para hacerse preguntas y ver por qué camino viaja un cambio. Es un proyecto en desarrollo: abajo dice qué falta.
 
@@ -34,7 +36,7 @@ cp .env.ejemplo .env
 
 Los pasos para cada caso están en [Conectar una IA](docs/CONECTAR.md). En el juego, **Menú → Conexión con la IA** dice si anda, cuánto va gastado y cuál es el tope.
 
-> **Las consultas se pagan** con tu cuenta del proveedor, salvo que uses un modelo propio. Un año del pueblo usó entre 185 y 282 mil tokens, y puede llegar a 500 mil. El tope empieza en US$ 10, y se consulta solo cuando apretás un botón que lo dice.
+> **Las consultas se pagan** con tu cuenta de la API del proveedor, salvo que uses un modelo propio. Los planes Max de Claude traen créditos de API por mes, que se activan en claude.ai; no medimos cuánto cubren. El juego frena en US$ 10 hasta que cambies ese tope, y consulta solo cuando apretás un botón que lo dice.
 
 ## Cómo se juega
 
@@ -42,11 +44,15 @@ Los pasos para cada caso están en [Conectar una IA](docs/CONECTAR.md). En el ju
 
 ![Elegir el punto de partida](docs/capturas/partida.jpg)
 
+También podés contar con tus palabras cómo es el lugar: «500 personas que viven del campo, casi sin industria, donde nadie tiene mucho más que otro». De ahí sale cada persona, con su casa, su familia y su trabajo. Se empieza en el día de hoy, con la técnica de hoy.
+
 **2. Escribís qué querés que pase.** Una ley, una regla o cualquier hecho:
 
 - «El súper pone en la puerta un cartel con 30% menos en asado, por cinco días»
 - «Corre el rumor de que va a faltar aceite»
 - «Se perdonan todas las deudas»
+- «Llega una máquina que hace rendir el doble el trabajo en la metalúrgica, y tarda un año en usarse»
+- «Nadie menor de 16 puede tener celular»
 
 La IA lo arma con las piezas del motor y te muestra qué entendió antes de empezar. Si no dijiste cuánto, te lo pide. Si algo no se puede hacer, lo dice.
 
@@ -55,6 +61,8 @@ La IA lo arma con las piezas del motor y te muestra qué entendió antes de empe
 **3. Cada uno decide.** Quien se entera, porque lo vio o porque se lo contaron, contesta desde su lugar. Puede cambiar su día, gastar distinto, contárselo a alguien, no cumplir una ley o no hacer nada. También deciden los negocios, los bancos y quien dirige el Banco Central.
 
 **4. Mirás qué se separó.** El pueblo se copia el día del cambio: uno sigue con eso y el otro sin eso. El informe compara las cuentas de los dos, y repite el cambio en diez copias con otra suerte para separar el efecto de la casualidad.
+
+Después lo podés repetir con lo que ya decidió cada uno, sin decisiones o preguntándoles de nuevo, y ver todas las corridas juntas. Se guarda en un archivo que otra persona puede abrir y volver a correr.
 
 ![Informe de un experimento](docs/capturas/informe.jpg)
 
@@ -72,7 +80,7 @@ Cada persona sale con su propia ficha: de dónde viene, qué le gusta, qué pien
 |---|---|
 | ![La ficha de una persona](docs/capturas/ficha.jpg) | ![Una familia cenando](docs/capturas/casa.jpg) |
 
-Alrededor hay 27 empresas, dos bancos, Banco Central, Gobierno, Congreso, escuela, hospital, iglesia, campo, puerto y represa. **Lo que se ve es lo que pasa en las cuentas:** si alguien va al súper, baja su plata, baja la góndola y sube su despensa.
+Casi todos los mayores de 13 tienen celular. Alrededor hay 27 empresas, dos bancos, Banco Central, Gobierno, Congreso, escuela, hospital, iglesia, campo, puerto y represa. **Lo que se ve es lo que pasa en las cuentas:** si alguien va al súper, baja su plata, baja la góndola y sube su despensa.
 
 | El pueblo de noche | El Congreso |
 |---|---|
@@ -94,8 +102,9 @@ Con agentes reales se probaron dos cambios, sacar el IVA y un impuesto a la riqu
 
 ## Lo que todavía no hace bien
 
-- La conexión con cada proveedor se probó con servidores simulados. Falta usarla con cuentas reales.
-- Los hechos escritos con palabras se probaron solo con una IA simulada.
+- Con una cuenta real se probaron solo Claude y un hecho, el cartel del súper. Los demás proveedores, y describir el lugar con palabras, se probaron con respuestas simuladas.
+- Un pueblo de 1.000 personas tarda unos 25 segundos en armarse y anda menos fluido.
+- Todos tienen casa: todavía no se puede empezar con gente en la calle.
 - Los agentes suenan parecidos entre sí y tienden a respuestas intermedias.
 - El desempleo reacciona poco a los cambios.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa, cuando decide una regla, es un supuesto y no una medición.
@@ -109,6 +118,7 @@ A una simulación donde nadie tenga que programar de antemano lo que hace la gen
 
 - [El plan](docs/PLAN.md): las etapas, qué necesita cada una y cuándo está lista.
 - [El rumbo](docs/RUMBO.md): las ideas y el porqué.
+- [Cómo funciona el motor](docs/MOTOR.md): las fórmulas, los supuestos y cómo revisar las cuentas, para economistas e investigadores.
 - [De pueblo a ciudad](docs/CIUDAD.md): cómo llegar a 50.000 habitantes.
 
 ## Sumarse

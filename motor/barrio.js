@@ -42,7 +42,7 @@ function barrioMes(W) { // una vez por mes: obras en marcha, reclamos y quién s
   hijos(W, J);
 }
 function hijos(W) { // los padres le hacen una casa chica al hijo que ya trabaja, con lo ahorrado y, si hace falta, un crédito
-  const C = {}; for (const p of sinCasa(W)) if (!C[p.h] || p.age > C[p.h].age) C[p.h] = p; for (const h in C) { const l = lots(W)[0]; if (!l || free(W).length) return; if (h === 'h19' || HH.some(k => W.a[k].obr && W.a[k].obr.who === h) || dice(W, 'casita' + h) > .1) continue; casaHijo(W, h, C[h], l); }
+  const C = {}; for (const p of sinCasa(W)) if (!C[p.h] || p.age > C[p.h].age) C[p.h] = p; for (const h in C) { const l = lots(W)[0]; if (!l || free(W).length) return; if (h === 'h19' || hogares(W).some(k => W.a[k].obr && W.a[k].obr.who === h) || dice(W, 'casita' + h) > .1) continue; casaHijo(W, h, C[h], l); }
 }
 function casaHijo(W, h, p, l) {
   const a = W.a[h], x = plote(W, W.a[l]) + CHICA * cost(W), miss = x + 2 * (a.fijo || 400) - a.dep; if (miss > 0 && (miss > .8 * x || !mortgage(W, h, miss))) return false; return startHome(W, l, h, 0, p.id);

@@ -17,19 +17,59 @@ La idea es que lo que falta lo sume quien lo necesite, con su propia IA si quier
 
 Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el pueblo no está en ningún país: no se nombran lugares reales.
 
-## Un ejemplo de punta a punta: la rebaja del súper
+## Cómo está dividido
 
-La pieza se llama `oferta`. Permite escribir «30% menos en asado por cinco días» y vive en cinco lugares:
-
-| Paso | Dónde | Qué hace |
+| Parte | Qué hace | Qué no puede hacer |
 |---|---|---|
-| Se le cuenta a la IA que existe | `pedidoProbar`, en `agentes/probar.js` | Un renglón: `{"v":"oferta","g":[productos],"x":%}` y qué significa |
-| Se comprueba lo que armó la IA | `revisa`, en `motor/libre.js` | Deja pasar solo productos que existen y un porcentaje posible. Si algo está mal, devuelve el motivo en palabras |
-| Se aplica | la góndola del súper, en `motor/libre.js` | Baja el precio de esos productos. La diferencia la pone el súper |
-| Se explica en pantalla | `leeRegla`, en `agentes/ia.js` | «El súper vende con 30% de descuento: asado.» |
-| Se prueba | `pruebas/hecho.js` | Corre el hecho en el pueblo y comprueba qué cambió y que la plata cierre |
+| `motor/` | La economía: qué hay, de quién es, qué pasa cada día | No sabe que existen la IA ni la pantalla |
+| `agentes/` | Le pregunta a la IA y pasa la respuesta a algo que el motor entiende | No mueve plata ni cambia el pueblo por su cuenta |
+| `pantalla/`, `pueblo/`, `tres/` | Lo que se ve | No decide nada de la economía |
 
-En ningún paso dice que alguien vaya a comprar de más. Eso sale de lo que decide cada persona al enterarse.
+`node pruebas/mapa.js --revisa` avisa si una parte usa algo que no le corresponde. Se puede cambiar de IA, o jugar sin ninguna, sin tocar el motor.
+
+## Qué querés agregar
+
+| Querés… | Dónde va | Ejemplo para copiar |
+|---|---|---|
+| Algo que puede pasar o una ley nueva | Un archivo en `motor/piezas/` | `capacidad.js`: un lugar que anda a medias |
+| Un cambio técnico: algo que rinde más o gasta menos | Nada: ya se escribe con palabras (pieza `tecnica`). Si cambia algo que no está en la lista, una línea en `TECN` | `motor/piezas/tecnica.js` |
+| Una cosa que la gente lleva encima | Nada: ya se escribe con palabras (pieza `tiene`). Para que venga de entrada, una línea en `COSAS0` | `motor/cosas.js` |
+| Una votación o un sorteo | Un archivo en `motor/piezas/` | La votación de prueba, en `pruebas/piezas.js` |
+| Otra manera de generar la población | Una función que devuelva la misma lista de casas y gente que `censo0` | `motor/poblacion.js` |
+| Otro oficio o de qué vive el lugar | `RUBROS`, en `motor/poblacion.js`, y los puestos, en `motor/datos.js` | |
+| Otro punto de partida | `PARTIDAS` y `CONDS`, en `motor/partida.js` | «Falta trabajo» |
+| Otro proveedor de IA | Un archivo en `servidor/` | `otro.mjs` |
+
+**Lo que todavía no se puede sumar como pieza suelta:** un negocio o una institución nueva, con su propia caja, mientras se juega; un grupo que decide en conjunto; alguien sin casa. Las tres están en [el plan](PLAN.md) y necesitan cambiar el motor. Si te interesa una, abrí un issue antes de empezar.
+
+## Un ejemplo de punta a punta: un lugar que anda a medias
+
+La pieza se llama `capacidad`. Permite escribir «se rompió una máquina y la metalúrgica trabaja a la mitad» y es un solo archivo, [`motor/piezas/capacidad.js`](../motor/piezas/capacidad.js):
+
+```js
+pieza('capacidad', {
+  ia: '{"v":"capacidad","a":[lugares que trabajan],"x":%}: mientras dura, ese lugar puede hacer solo esa parte…',
+  falta: 'qué parte puede seguir haciendo',
+  lugares: 1,
+  limpia: (W, r, o, x) => x >= 0 && x < 100 ? { ...o, x } : 'no se sabe qué parte puede hacer',
+  dice: (r, T) => `${T.Q}: puede hacer ${T.nf(r.x)}% de lo que hace siempre.`,
+  anda: (W, r, l, f) => quien(W, r.a, r.si).includes(f) ? r.x / 100 : 1
+});
+```
+
+| Campo | Para qué |
+|---|---|
+| `ia` | Cómo se pide. Es lo único que lee la IA, y con eso ya la sabe usar |
+| `limpia` | Comprueba que se pueda. Si no, dice por qué, en palabras |
+| `falta` | Qué hay que preguntarle a quien juega si no dijo cuánto |
+| `dice` | Cómo se cuenta en pantalla |
+| `anda` | Qué cambia en la economía. Es uno de los enchufes: hay para lo que rinde el trabajo, los días que cierra, los precios, lo que se encuentra en el súper y otros |
+
+Todos los campos y enchufes están explicados al comienzo de [`motor/catalogo.js`](../motor/catalogo.js).
+
+Para que el juego la cargue, el archivo se agrega en dos listas, en el mismo orden: `index.html` y la primera línea de `pantalla/futuros.js`. Y su prueba va en `pruebas/piezas.js`. Nada más: ni la IA, ni la pantalla, ni el resto del motor se tocan.
+
+En ningún lado dice qué va a hacer la gente. Eso sale de lo que decide cada uno al enterarse.
 
 ## Cómo trabajar
 
@@ -44,7 +84,7 @@ npm start
 Para saber dónde está algo y quién lo usa:
 
 ```bash
-node pruebas/mapa.js revisa
+node pruebas/mapa.js capacidad
 ```
 
 Antes de proponer el cambio, todas las pruebas tienen que dar bien:
@@ -57,7 +97,7 @@ Las pruebas usan una IA simulada y no gastan nada. Necesitan Node 22 y Chrome.
 
 ## Si encontrás un error en la economía
 
-Contá qué esperabas, qué pasó, con qué cambio y cuánto tiempo dejaste correr. Si sabés de dónde sale un número mejor que el que usa el juego, poné el enlace a la fuente. En el juego, **Supuestos y fuentes** dice cuáles tienen fuente y cuáles son estimados.
+Las fórmulas y los supuestos están en [Cómo funciona el motor](MOTOR.md). Si es sobre un experimento, adjuntá el archivo de **Repetirlo o compartirlo**: así cualquiera lo puede volver a correr. Contá qué esperabas, qué pasó, con qué cambio y cuánto tiempo dejaste correr. Si sabés de dónde sale un número mejor que el que usa el juego, poné el enlace a la fuente. En el juego, **Supuestos y fuentes** dice cuáles tienen fuente y cuáles son estimados.
 
 ## Qué no subir
 

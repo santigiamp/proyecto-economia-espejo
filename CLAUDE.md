@@ -62,6 +62,9 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 | Archivo | Qué hace |
 |---|---|
 | `motor/` | La economía. `datos.js` (quiénes y precios), `cuentas.js` (cada pago pasa por `pay`), `dia.js` y `mes.js` (el paso del tiempo), `leyes.js`, `libre.js` (leyes escritas a mano, carácter, decisiones y proyectos de cada persona), `criterio.js` (criterio propio de gasto y de tomar gente), `ratos.js` (lo que hace cada uno en su casa y las plantas), `ficha.js` (genera cada persona, su ficha, su ánimo pasajero y la cultura), `ordenes.js` (lo que pide quien juega), `fiestas.js` (calendario), `barrio.js` (terrenos, calle y casas para los hijos), `comunidad.js`, `golpes.js` (lo que exporta `Motor`), `partida.js` (con qué problema arranca el pueblo), `rutina.js` (qué día y a qué hora sale cada casa), `hecho.js` (algo que pasa, quién se entera y cómo corre la voz) |
+| `motor/catalogo.js`, `motor/piezas/` | Todo lo que puede cambiar por una ley o un hecho. Una pieza es un archivo y trae todo lo suyo; los campos y enchufes están explicados arriba de `catalogo.js`. Lo que queda para siempre va a `W.queda`, y `rigen(W)` junta lo que vale hoy |
+| `motor/poblacion.js` | La ficha del lugar y cómo se genera la gente que se suma, de 157 a 1.000. `hogares(W)` da las casas de ese pueblo: no usar `HH`, que es solo la lista del comienzo |
+| `motor/cosas.js` | Qué cosas lleva encima la gente (el celular) |
 | `pueblo/pueblo.js` | El mapa sin dibujo: dónde está cada lugar, las calles, quién va adónde y por dónde. Expone `Pueblo` |
 | `pueblo/figuras.js` | Qué aspecto tiene cada persona (`aspecto`) |
 | `pueblo/interior.js` | Casas y edificios por dentro: la planta, por dónde camina cada uno y qué hace. Expone `Interior` |
@@ -71,14 +74,17 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 | `pantalla/paneles.js`, `pantalla/oficina.js`, `pantalla/experimento.js` | Paneles, libros contables, experimento e informe |
 | `pantalla/partida.js` | Elegir el punto de partida y seguir cómo va ese problema |
 | `pantalla/hecho.js` | Corre un hecho día por día, le pregunta a quien se entera y cuenta qué pasó |
+| `pantalla/repetir.js` | Repetir un experimento y guardarlo en un archivo. `apunta` saca la foto justo antes de que corra, `responden` anota lo que decidió la gente (o lo vuelve a usar), `igualR` comprueba que dé lo mismo. Todo cambio al mundo durante un experimento tiene que pasar por ahí o por `cambio`, o deja de poder repetirse. Un archivo ajeno pasa siempre por `limpiaR` |
 | `pantalla/mundos.js` | Varios mundos del mismo día, con cuatro suertes cada uno. No toca `A` ni `B` |
-| `agentes/ia.js` | Los agentes de IA: qué se le pregunta a cada uno, qué se hace con la respuesta y cómo se muestra |
+| `agentes/preguntas.js`, `agentes/ia.js` | Qué se le pregunta a cada uno, y qué se hace con la respuesta |
+| `agentes/lugar.js` | Pasa a la ficha del lugar lo que se contó con palabras |
+| `pantalla/ia.js` | Cómo se muestra todo lo de la IA |
 | `agentes/conexion.js` | La conexión con el servidor local, cuánto va gastado y el panel «Conexión con la IA» |
 | `servidor/` | El servidor local: sirve el juego y habla con el proveedor de IA. `servidor.mjs`, `claude.mjs` y `otro.mjs` |
 | `agentes/pasa.js` | Del dicho al hecho: copia lo que cada uno dijo que hace, comprueba que esté en sus palabras, pregunta «¿cuánto?» y arma la decisión para el motor |
 | `agentes/probar.js` | Lee lo que se quiere probar, escrito con palabras, y lo arma con las piezas del motor |
 | `agentes/hacer.js` | «Qué hacer»: la caja, el pedido a la IA, la comprobación y hacerlo |
-| `agentes/quienes.js` | La solapa «Cómo es», su edición y el panel «Cultura» |
+| `pantalla/quienes.js` | La solapa «Cómo es», su edición y el panel «Cultura» |
 | `pantalla/futuros.js` | Worker que corre las diez copias y los varios mundos |
 | `pantalla/app.js` | Reloj, menú, fichas y guardado |
 | `tres/` | El pueblo en 3D (ver abajo) |
@@ -96,14 +102,16 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
-- La partida nueva empieza un año después de hoy: `Motor.arranque` da la época (`W.ep`) y el día. Al cargar una partida, primero `ponFecha(W.ep)` y `completa(W, A)` (con `A` para que las copias tengan las mismas fichas), que agrega lo que esa partida no tenía, y recién después `audit`.
+- La partida nueva empieza hoy, con el año anterior ya vivido: `Motor.arranque` da la época (`W.ep`) y el día. Al cargar una partida, primero `ponFecha(W.ep)` y `completa(W, A)` (con `A` para que las copias tengan las mismas fichas), que agrega lo que esa partida no tenía, y recién después `audit`.
+- **Fronteras:** el motor no sabe que existen la IA ni la pantalla, y `agentes/` no toca la pantalla. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`).
+- Un archivo nuevo del motor va en `index.html` y en la lista de `pantalla/futuros.js`, en el mismo orden.
 - El azar sale de `dice` y `noise`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
 - La plata no aparece ni desaparece: `Motor.audit(W)` tiene que dar casi cero después de cualquier cambio.
 
 ## Cómo se edita y se prueba
 - Hay líneas muy largas: no poner `//` en el medio de una. Editar con reemplazos que comprueben que el texto aparece una sola vez.
 - **Antes de tocar algo, preguntarle al mapa del código:** `node pruebas/mapa.js nombre` dice dónde está y quién lo usa; con un número al final, hasta dónde llega el cambio; `.dato` dice quién lo lee y quién lo escribe; con un archivo, qué toma de otros y quién lo usa.
-- **Después de editar: `node pruebas/todas.js`** (unos dos minutos). Lee cada archivo, busca nombres repetidos o que no existen, corre un año del motor con dos semillas, cada punto de partida, las rutinas, un hecho cualquiera, un día de calle, un día dentro de cada casa, el servidor local con proveedores simulados y el juego abierto en Chrome con una IA simulada. Ojo con las funciones: dos `function` con el mismo nombre no dan error, la segunda pisa a la primera; `mapa.js --revisa` lo avisa. `pantalla.js --hecho`, `--juego` o `--hacer` corre solo esa parte. `situaciones.js` arma veinte situaciones con las piezas de `revisa` y dice cuál falta: al sumar una pieza general, actualizar ahí las que ahora se arman. Una conducta nueva suma su prueba en `pruebas/`.
+- **Después de editar: `node pruebas/todas.js`** (unos dos minutos). Lee cada archivo, busca nombres repetidos o que no existen, corre un año del motor con dos semillas, cada punto de partida, las rutinas, un hecho cualquiera, un día de calle, un día dentro de cada casa, el servidor local con proveedores simulados y el juego abierto en Chrome con una IA simulada. Ojo con las funciones: dos `function` con el mismo nombre no dan error, la segunda pisa a la primera; `mapa.js --revisa` lo avisa. `pantalla.js --hecho`, `--juego`, `--hacer` o `--repite` corre solo esa parte. `situaciones.js` arma veinte situaciones con las piezas de `revisa` y dice cuál falta: al sumar una pieza general, actualizar ahí las que ahora se arman. Una conducta nueva suma su prueba en `pruebas/`, y si cambia una fórmula o un supuesto principal, se actualiza `docs/MOTOR.md`. `libro.js` muestra qué cobró y pagó alguien, para seguir la plata.
 - Un cambio del motor se mide con varias semillas y por lo menos un año, mirando `audit`, reservas y precios.
 - Lo visual se mira en pantalla, de día y de noche, en computadora y celular.
 - En pruebas, no borrar la partida guardada del usuario.
