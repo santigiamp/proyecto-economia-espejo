@@ -60,6 +60,7 @@ function comer(W) { // cada día se gasta un poco de lo que hay en la casa; lo q
   for (const h of HH) { const a = W.a[h]; if (!a.np || !a.al) continue; const k = falta(W, h); a.al = a.al.map((x, i) => Math.max(0, x - a.rit[i] * k)); }
 }
 const diasDe = (a, i) => a.rit && a.rit[i] > 1e-6 ? a.al[i] / a.rit[i] : 0; // para cuántos días alcanza lo que hay de ese producto
+const vencida = (W, G, i) => !!W.he && W.he.g.includes(i) && !(G && G.d && G.d[i]); // pensaba llevar de más por una oferta que ya no está
 // ───────── decisiones diarias ─────────
 function shop(W, id) {
   const out = W.p.filter(p => p.h === id && p.away).length; if (out && out === W.a[id].np) return; // no hay nadie en casa
@@ -73,7 +74,7 @@ function shop(W, id) {
   const G = gondola(W, id), ratio = clamp(m / Math.max(.01, seen(a) * wk), .2, 6), q = GOODS.map((g, i) => need(a, i) * wk * Math.pow(ratio, g.el) * Math.pow((G ? G.p[i] : W.ps[i]) / g.p / dear(a), -.4)); if (G) q.forEach((x, i) => { if (!G.mx[i]) q[i] = 0; }); const vg = vigilia(W, a); if (vg) { for (const i of CARNES) q[i] *= 1 - vg; q[PEZ] *= 1 + 6 * vg; q[10] *= 1 + vg; q[11] *= 1 + vg; }
   const sc = m / Math.max(.01, sum(q.map((x, i) => x * (G ? G.p[i] : W.ps[i])))), det = [], O = hechoHoy(W), J = W.ojo && W.day <= W.ojo.d1 ? W.ojo : null; let sob = Math.max(0, a.dep * .95 - m); if (O) enGondola(W, id); let tot = 0, cov = 0, wt = 0, ti = 0, su = 0;
   q.forEach((x, i) => {
-    x *= sc; if (G) x = Math.min(x, G.mx[i]); const hay = a.al[i], pl = x / (a.aco > 30 ? 1.7 : 1); if (!(a.aco > 30)) x = Math.max(0, x - hay); /* lo que sobró en casa no se vuelve a comprar */ const pz = W.ps[i] * (G && G.d ? 1 - G.d[i] : 1); if (a.ll && a.ll[i]) { const e = Math.min(a.ll[i], sob / (G.p[i] || 1)); x += e; sob -= e * G.p[i]; } W.dayDem[i] += x; const y = Math.min(x, S.st[i]); if (y < x * .8) W.miss[i]++;
+    x *= sc; if (G) x = Math.min(x, G.mx[i]); const hay = a.al[i], pl = x / (a.aco > 30 ? 1.7 : 1); if (!(a.aco > 30)) x = Math.max(0, x - hay); /* lo que sobró en casa no se vuelve a comprar */ const pz = W.ps[i] * (G && G.d ? 1 - G.d[i] : 1); if (a.ll && a.ll[i] && !vencida(W, G, i)) { const pv = G ? G.p[i] : W.ps[i], e = Math.min(a.ll[i], sob / (pv || 1)); x += e; sob -= e * pv; } W.dayDem[i] += x; const y = Math.min(x, S.st[i]); if (y < x * .8) W.miss[i]++;
     S.st[i] -= y; W.sale[i] += y; tot += y * pz; if (G) { ti += y * pz * G.t[i]; su += y * pz * G.s[i]; } if (J && J.g.includes(i)) J.q[J.g.indexOf(i)] += y; a.al[i] = hay + y; a.rit[i] = pl / 7 / falta(W, id); if (y > .005) det.push([i, +y.toFixed(2), +pz.toFixed(2)]);
     const nd = need(a, i); if (nd) { const w = nd * GOODS[i].p; wt += w; cov += w * Math.min(1, a.al[i] / (nd * wk * .85)); }
   });

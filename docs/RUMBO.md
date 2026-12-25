@@ -118,7 +118,13 @@ Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente.
 - **Sindicato, huelga y convenio.** Hoy cada sueldo se arregla entre dos.
 - **Distintos grados de Estado, hasta casi ninguno.** Faltan árbitros, seguros y vigilancia por abono (`CIUDAD.md`, punto 10).
 - **Ideas, arte y costumbres** que cambian la conducta sin ser una compra.
-- **Cosas nuevas escritas con palabras.** Una ficha dice qué es, de quién, dónde está, cuánto cuesta y qué permite, entre unos pocos efectos generales: herir, amenazar, romper, abrir, trasladar, proteger. El motor conoce los efectos, no cada objeto. Prueba: sumar armas sin escribir nada especial. Los gestos en 3D sí hay que animarlos antes.
+- **Cosas nuevas escritas con palabras.** Una ficha dice qué es, de quién, dónde está, cuánto cuesta y qué permite, entre unos pocos efectos generales: herir, amenazar, romper, abrir, trasladar, proteger. El motor conoce los efectos, no cada objeto.
+  - *También se dibujan solas.* La IA escribe la forma como una receta de piezas, y el juego la arma en 3D mientras se juega. Hoy los muebles sin modelo propio ya se arman con piezas simples.
+  - *Un cambio cultural no pone objetos.* Si una costumbre lleva a que la gente se arme, se ve armado solo a quien decidió tener un arma, la consiguió y la pagó.
+  - *La IA devuelve datos, nunca código que se ejecute.* La receta tiene límites de tamaño y de cantidad de piezas, y el juego la comprueba antes de dibujarla. En un proyecto público es una condición, no un detalle.
+  - *Lo difícil son los movimientos.* Un objeto quieto o en la mano se puede generar. Para los gestos hacen falta unos pocos movimientos generales, animados antes: sostener, señalar, golpear, dar.
+  - *Por qué no un modelo que invente la imagen cuadro por cuadro.* Lo que se ve tiene que coincidir con las cuentas, y una imagen inventada no tiene dueño, precio ni memoria.
+  - *Pruebas:* un puesto de flores en la plaza; después, armas, sin escribir nada especial para ninguno.
 - **Abrir el repositorio** y, más lejos, una ciudad real con datos reales. Que cada uno conecte la IA que quiera ya está hecho ([CONECTAR.md](CONECTAR.md)); falta probarlo con cuentas reales.
 - **Detalles de movimiento por pulir.** Un auto que muy de vez en cuando espera un minuto en una esquina, quien tarda en pasar entre dos estacionados, los cruces apretados a la salida de misa y una prueba en un celular de verdad.
 

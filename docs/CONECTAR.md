@@ -73,7 +73,7 @@ No lleva clave ni precio. Tarda más, y un modelo chico puede no poder: tiene qu
 
 ## Qué está probado
 
-El servidor se prueba con proveedores simulados (`node pruebas/servidor.js`): respuestas, errores, tope y costos. **Todavía no se usó con la cuenta real de ningún proveedor.** Los experimentos con agentes reales que figuran en [MEDICIONES.md](MEDICIONES.md) se hicieron con Claude, por otra conexión.
+El servidor se prueba con proveedores simulados (`node pruebas/servidor.js`): respuestas, errores, tope y costos. Con una cuenta real se usó con Claude: un hecho de cinco días, 18 consultas, US$ 0,69. **Con otros proveedores todavía no se probó de verdad.** Los demás experimentos con agentes reales que figuran en [MEDICIONES.md](MEDICIONES.md) se hicieron con Claude, por otra conexión.
 
 ## Sumar un proveedor con formato propio
 

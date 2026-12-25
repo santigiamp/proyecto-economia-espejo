@@ -37,16 +37,18 @@ El tamaño es una estimación, para comparar una etapa con otra.
 - Lo que se quiere probar se escribe con palabras: una regla, una ley o cualquier hecho.
 - Se elige con qué problema arranca el pueblo y se sigue cómo va.
 - Se conecta cualquier proveedor de IA, con contador y tope de gasto.
+- La conexión anda con una cuenta real: un cartel de cinco días costó US$ 0,69 ([qué dio](MEDICIONES.md)).
 
 **Falta**
-1. Usar la conexión nueva con una cuenta real: primero un hecho corto, después una ley y recién después un año. Anotar cuánto costó cada uno.
+1. Con la cuenta real, seguir con una ley y después con un año. Anotar cuánto costó cada uno.
 2. Medir lo mismo «De a una», con el modelo liviano, y con otro proveedor.
 3. Repetir lo del IVA con las preguntas actuales y probar perdonar las deudas, varias veces cada uno.
 4. Que las personas no suenen parecidas ni se repitan a sí mismas.
 5. Que el desempleo reaccione cuando tiene que reaccionar.
 6. Que la aseguradora y la de electro y autos no pierdan plata si nada cambió.
 7. Guardar en el repositorio los guiones con los que se mide, y volver a medir la tabla.
-8. Contar al final qué cambió en el conjunto, corto y en palabras comunes; y al tocar a una persona, qué habría hecho sin el cambio.
+8. Que nadie guarde 40 kilos de asado. Hoy todo lo que le queda del presupuesto a una casa va al súper: una pareja de ingresos altos gasta ahí cerca del 40% de lo que gana y se lleva unos 350 kilos de comida por persona y por mes. Lo que pasa de lo que se puede comer tiene que ir a otras compras o al ahorro. Mueve las ventas, el empleo y los precios, así que después hay que volver a medir.
+9. Contar al final qué cambió en el conjunto, corto y en palabras comunes; y al tocar a una persona, qué habría hecho sin el cambio.
 
 **Está listo cuando** el mismo cambio, repetido, da resultados parecidos o se sabe por qué no; se sabe cuánto cuesta; y alguien que no conoce el juego lo usa quince minutos sin ayuda y cuenta con sus palabras qué pasó y por qué.
 
@@ -65,20 +67,20 @@ El tamaño es una estimación, para comparar una etapa con otra.
 
 ## 3. Jugar hablando
 
-**Hecho:** en «Qué hacer», cada persona y cada lugar tiene una caja para escribir qué querés que pase, en vez de una lista de opciones (`agentes/hacer.js`).
+**Hecho:** en «Qué hacer», cada persona y cada lugar tiene una caja para escribir qué querés que pase, en vez de una lista de opciones (`agentes/hacer.js`). Y la prueba de las veinte situaciones, armadas a mano: 5 enteras, 3 en parte y 12 que solo se pueden contar ([cuáles y qué falta](MEDICIONES.md)).
 
 **Falta**
 1. Describir en un solo lugar todas las acciones y consultas del juego. Las acciones de cada ficha ya están juntas en `acciones.js`; faltan las leyes, los experimentos y las consultas.
 2. Mover un número que hoy se mueve con un deslizador, también con palabras y desde cualquier lado.
 3. Un chat general que use esa lista: «frená las obras y mostrame quién se quedó sin trabajo». Los números de la respuesta salen del motor, nunca de la IA.
 4. Ofrecer la misma lista como servidor MCP, para manejar el pueblo desde otro programa.
-5. **La prueba de las veinte situaciones.** Se escriben veinte cosas que nadie previó y se cuenta cuántas se arman con lo que hay. Las que no, dicen qué pieza falta.
+5. Pasarle las mismas veinte a la IA, para ver si encuentra sola lo que se armó a mano y si avisa lo que no se puede. Después, veinte escritas por otra persona.
 
 **Está listo cuando** todo lo que se puede hacer con un botón se puede pedir con palabras, y se conoce el resultado de las veinte.
 
 ## 4. Hechos, dueños y testigos
 
-1. Cada cosa que importa tiene dueño y lugar: autos, plata en casa, mercadería, llaves. Una parte ya está.
+1. Cada cosa que importa tiene dueño y lugar: autos, plata en casa, mercadería, llaves. Se da, se pierde, se rompe y se encuentra. Una parte ya está. **Es la pieza que más falta: aparece en 6 de las veinte situaciones.**
 2. Un registro de hechos: qué pasó, quién fue, a quién le tocó, quién lo vio. La base es `motor/hecho.js`, que hoy lleva un hecho por vez.
 3. Lo que cada uno sabe sale solo de lo que vio o le contaron.
 4. Lo que alguien quiso y no encontró también queda anotado: qué era, por qué no pudo y cuánto habría pagado (`CIUDAD.md`, punto 3). De ahí van a salir los negocios nuevos.
@@ -89,7 +91,12 @@ El tamaño es una estimación, para comparar una etapa con otra.
 
 1. Un juego chico de acciones: ir, tomar, dar, usar, decir, prometer, romper, trabajar, juntarse, comprar, vender, contratar, prestar. Cada una dice qué hace falta y qué deja.
 2. Que un agente encadene varias, y que otros le contesten.
-3. Cosas nuevas escritas con palabras: qué es, de quién, dónde está, cuánto cuesta y qué permite.
+3. **Cosas nuevas, creadas mientras se juega.** Alguien quiere algo que no existe en el pueblo, y la IA escribe dos cosas:
+   - una **ficha**: qué es, cuánto cuesta, de dónde viene y qué permite hacer;
+   - una **forma**: una receta de piezas, medidas, colores y dónde va (en el suelo, en la mano, sobre una mesa). El juego la dibuja en 3D en el momento.
+
+   El motor revisa que se pueda, cobra y anota de quién es. Se ve solo donde está y solo en quien la tiene. Se genera una vez y queda guardada, así no se paga de nuevo.
+   **Primera prueba:** «alguien abre un puesto de flores en la plaza». Tiene que aparecer con dueño, costo y ventas, sin programar nada especial para flores. Esta parte se puede adelantar: no necesita el resto de la etapa.
 
 **Está listo cuando** los dos casos de prueba de `RUMBO.md` (un robo; una sociedad con vínculos muy sueltos) se pueden correr sin escribir ninguna rutina para ellos, y la plata cierra igual.
 
@@ -140,9 +147,12 @@ El detalle está en [CIUDAD.md](CIUDAD.md).
 
 ## Por dónde seguir
 
-1. **Primera prueba con una cuenta real**, corta (etapa 1, punto 1). Todo lo demás depende de saber que anda y cuánto cuesta.
-2. **La prueba de las veinte situaciones** (etapa 3, punto 5). No necesita nada nuevo y dice qué piezas faltan de verdad, en vez de adivinarlo.
-3. **La lista única de acciones** (etapa 3, punto 1). La usan el chat, los agentes y quien colabore.
-4. **El registro de hechos** (etapa 4). Es el cimiento de todo lo que sigue.
+La primera prueba con una cuenta real y las veinte situaciones ya están hechas. El orden que sigue sale de lo que mostraron:
+
+1. **La despensa de las casas** (etapa 1, punto 8). Es chico, y hoy tuerce lo que la gente decide.
+2. **Cosas con dueño y lugar** (etapa 4, punto 1). La pieza que más falta, y la base de las otras.
+3. **El puesto de flores** (etapa 5, punto 3). Prueba a la vez vender algo nuevo y dibujarlo mientras se juega.
+4. **La lista única de acciones** (etapa 3, punto 1). La usan el chat, los agentes y quien colabore.
+5. **Usar el tiempo y juntarse** (etapa 5, puntos 1 y 2). Aparecen en 5 y en 4 de las veinte.
 
 La licencia se puede elegir en cualquier momento.

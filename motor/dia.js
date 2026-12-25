@@ -27,7 +27,7 @@ function step(W) {
   if (W.day % 5 === 0) supply(W);
   FIRMS.forEach((f, i) => { if (W.day % 7 === i % 7) traslado(W, f); });
   { const f = { 1: 'hidro', 2: 'coop', 4: 'dist', 6: 'super' }[W.day % 7]; if (f) reprice(W, f); else if (W.day % 7 === 5) services(W); else if (W.day % 7 === 3) kitchen(W); }
-  normasDia(W, due); if (due(12)) proyectos(W); comer(W); for (const h of HH) if (W.a[h].np && vaAlSuper(W, h)) shop(W, h);
+  normasDia(W, due); anotaCierre(W); if (due(12)) proyectos(W); comer(W); for (const h of HH) if (W.a[h].np && vaAlSuper(W, h)) shop(W, h);
   // demanda suavizada (cada hogar compra una vez por semana)
   W.dem = W.dem.map((x, i) => x + (W.dayDem[i] - x) * .035);
 

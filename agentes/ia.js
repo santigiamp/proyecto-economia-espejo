@@ -34,7 +34,7 @@ function piezasTxt() { // las piezas del motor que se pueden combinar, para una 
 - {"v":"palanca","id":palanca,"x":valor,"a":[a quiénes, solo si la palanca lo permite; vacío es para todos]}.
 Cualquier regla con "a" puede llevar "si":[{"m":medida,"o":">" o "<" o "=","x":número}] para que alcance solo a quienes cumplen esa condición.
 
-MEDIDAS: ${Object.entries(M.MIDE).map(([k, x]) => `${k} (${x[0]}${x[2] ? ', en pesos' : ''})`).join(', ')}. También "paga:texto" o "cobra:texto": lo que pagó o cobró el mes pasado por conceptos que contienen ese texto (por ejemplo "cobra:Alquiler", "paga:Bar", "cobra:Exportación", "cobra:Sueldo").
+MEDIDAS: ${Object.entries(M.MIDE).map(([k, x]) => `${k} (${x[0]}${x[2] ? ', en pesos' : ''})`).join(', ')}. También "paga:texto" o "cobra:texto": lo que pagó o cobró el mes pasado por conceptos que contienen ese texto (por ejemplo "cobra:Alquiler", "paga:Bar", "cobra:Exportación", "cobra:Sueldo"). El texto tiene que ser parte de un nombre que exista. Lo que pagan las casas: ${M.conceptos(A, 'out').join(', ') || 'todavía nada'}. Lo que cobran las casas: ${M.conceptos(A, 'in').join(', ') || 'todavía nada'}.
 
 QUIÉNES:
 ${quienesTxt()}

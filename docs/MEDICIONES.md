@@ -41,10 +41,48 @@ En la sexta, 11 de 14 dueños bajaron algo sus precios y tres no los tocaron. El
 
 **Un impuesto a la riqueza, tres veces.** Juntó entre 40 y 45 millones de los 77 que habría juntado si todos pagaran.
 
+**Un cartel en el súper: 30% menos en asado, por cinco días.** Diciembre de 2026, la primera corrida con la conexión propia del juego y una cuenta real, con Opus 5.6. Una sola vez, así que muestra que anda, no un resultado firme.
+
+| Mientras duró | Con el cartel | Sin el cartel |
+|---|---|---|
+| Casas que fueron al súper | 33 | 32 |
+| Asado y otros cortes, en kg | 432 | 323 |
+| Lo que vendió el súper | $ 19 M | $ 18 M |
+
+Se enteraron 53 personas: 16 pasaron por la puerta, 27 lo vieron al comprar, 6 trabajan ahí y a 4 se lo contaron. Hicieron algo distinto 15, y 9 casas fueron al súper por eso. Casi todas iban a ir igual esa semana: el cartel cambió cuánto llevaban, no cuántas iban.
+
+Muchos dijeron que no porque ya tenían carne en casa, y ahí apareció un problema del motor: algunas casas guardan 20, 30 o más de 40 kilos de asado. La IA razonó bien sobre un dato que no es creíble. Está anotado en el plan.
+
+Esa corrida también encontró un error que las pruebas simuladas no habían visto: si alguien iba a comprar de más cuando la oferta ya había terminado, el juego se trababa. Está corregido y tiene su prueba.
+
 **Lo que se aprendió sobre cómo contestan los agentes.**
 - Suenan parecidos. En la última corrida casi no hubo frases repetidas entre personas (8 de 334), pero muchas se repetían a sí mismas de una vez a la otra.
 - Tienden al medio. Ante la baja del IVA, muchos negocios contestaron «paso la mitad».
 - Se pegan a cualquier número que ya figure en la pregunta. Por eso nunca se les muestra el que saldría de una regla.
+
+## Veinte situaciones que nadie previó
+
+Se eligieron veinte cosas que podrían pasar y se armaron a mano con las piezas de hoy (`node pruebas/situaciones.js`). El motor las corre un mes, al lado del mismo pueblo sin eso.
+
+| | Cuántas |
+|---|---|
+| Se arman enteras (un paro de colectivos, un rumor sobre un banco, una ruta cortada) | 5 |
+| Se arma una parte (se rompe la heladera del súper y se pierde la carne) | 3 |
+| Solo se pueden contar: la gente se entera y opina, pero no hay con qué hacerlas (una feria, una billetera perdida, el fiado del bar) | 12 |
+
+| Pieza que falta | En cuántas |
+|---|---|
+| Cosas con dueño y lugar, que se dan, se pierden o se rompen | 6 |
+| Usar el tiempo de otra manera: ir a un lugar, faltar, trabajar unos días | 5 |
+| Ponerse de acuerdo entre varios y hacer algo juntos | 4 |
+| Vender algo nuevo: un puesto, un oficio, un producto | 4 |
+| Prometer y deber entre dos personas, sin un banco | 1 |
+| Que un lugar o un servicio funcione a medias | 1 |
+| Permitir o prohibir el uso de una cosa | 1 |
+
+**Límites.** Las veinte las eligió quien hace el juego, así que la cuenta orienta y no es una estadística. Y están armadas a mano: dice qué puede el motor, no si la IA lo encuentra sola.
+
+De paso aparecieron dos cosas que el juego aceptaba sin que pasara nada: cerrar unos días un lugar que cobra una vez por mes, y un pago con un nombre que no existe. Las dos están corregidas.
 
 ## Cuánto consume
 
@@ -52,6 +90,7 @@ En la sexta, 11 de 14 dueños bajaron algo sus precios y tres no los tocaron. El
 |---|---|---|
 | Preguntarle una vez a todo el pueblo, en grupos | unas 6, más otras 6 para pasarlo al juego | sin medir por separado |
 | Preguntarle una vez a todo el pueblo, de a una persona | unas 180 | unas seis veces más texto que en grupos |
+| Un cartel de cinco días, en grupos, con Opus 5.6 | 18 | 102 mil: US$ 0,69 |
 | Un experimento de un año, en grupos | entre 27 y 54 | entre 185 y 282 mil; puede llegar a 500 mil |
 
 Se midió con Claude. Con otro proveedor puede variar.
