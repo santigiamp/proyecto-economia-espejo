@@ -1,0 +1,57 @@
+# Qué dio al probar algunos cambios
+
+Lo que se midió hasta ahora, con sus fallas a la vista. No es una predicción: es lo que pasó en este pueblo inventado, con estos supuestos.
+
+Dos avisos antes de leer:
+- La tabla de «Con las reglas del juego» se midió con versiones anteriores del motor y todavía no se volvió a medir.
+- Los guiones con los que se midió no están en el repositorio. Sumarlos es parte de la etapa 1 del [plan](PLAN.md).
+
+## Con las reglas del juego, sin IA
+
+| Cambio | Resultado en el pueblo |
+|---|---|
+| Sacar el IVA, un año, 9 semillas de azar | Precios −4 a −6%, producto +10 a +17%, recaudación −26 a −41% |
+| Empresas en manos del Estado, dos años, 3 semillas | Producto +1 a +2% si rinden igual; −6 a −7% si rinden 15% menos |
+| Encaje bancario del 100%, dos años, 3 semillas | Préstamos −70 a −79%, producto −11 a −13% |
+| $150 mil por mes por chico, un año, 1 semilla | Precios +3%, reservas −20%, producto casi igual |
+| Salario mínimo de $2,1 millones, más que el sueldo del medio, un año, 10 semillas | Sueldo real +23 a +26% el primer mes; al año, precios +194 a +241% y desempleo +4 a +9 puntos |
+
+Todo lo de la tabla se midió con el dólar fijo, como arrancaba antes. También esto: si se saca el IVA y ningún dueño baja sus precios, en dos de tres semillas las reservas de dólares se agotan cerca del final del año, el Banco Central devalúa y los precios terminan más altos que con IVA. Con las reglas de siempre, que pasan la baja a los precios, no se llegó a devaluar.
+
+También lo comparamos con una crisis real, con depósitos retenidos, bonos y devaluación. **Se parece solo en parte:** el producto, el sueldo real y las importaciones caen, pero menos que en la realidad, y la inversión sube cuando en la realidad cayó fuerte.
+
+## Con agentes de IA
+
+**Sacar el IVA, un año, con agentes reales.** Seis corridas del mismo pueblo; la tabla muestra las cuatro primeras. Entre una y otra se corrigieron las preguntas, así que no son tres repeticiones iguales. Después de la tercera se sacó todo lo que sugería qué hacer, y en la cuarta cada uno contestó lo que quiso:
+
+| | Con IVA | Sin IVA, reglas solas | 1.ª corrida | 2.ª corrida | 3.ª corrida | 4.ª corrida |
+|---|---|---|---|---|---|---|
+| Índice de precios al final | 116 | 103 | 101 | 97 | 103 | 103 |
+| Lo que se lleva la gente del súper, por mes | $94 M | $119 M | $118 M | $118 M | $109 M | $112 M |
+| Recaudación, por mes | $95 M | $67 M | $66 M | $65 M | $61 M | $64 M |
+| Producto sin inflación, por mes | $301 M | $339 M | $348 M | $343 M | $320 M | $320 M |
+
+Los valores por mes son el promedio de los últimos tres. En la tercera, 62 personas cambiaron algo con su plata y el súper vendió menos que con las reglas solas: se sumaron muchos recortes chicos, cambios de trabajo y alguien que se fue del pueblo.
+
+En la cuarta, el día del cambio 12 de 14 negocios dijeron que no tocaban los precios, y una regla del juego se los bajó igual. Por eso las cuatro bajas de precios no muestran lo que habrían hecho los dueños. Esa regla ya no actúa cuando deciden ellos.
+
+En la quinta, 9 de 14 dueños bajaron algo sus precios. El pueblo estuvo unos diez meses con precios más bajos que con IVA, después se agotaron los dólares, el juego devaluó por una regla fija y el índice terminó en 121, contra 116. Esa corrida mostró dos fallas: en 33 de 45 casos el juego le cambió el gasto a alguien que no lo había dicho, y la devaluación no la decidió nadie. Las dos se corrigieron, y ahora el dólar arranca flotando.
+
+En la sexta, 11 de 14 dueños bajaron algo sus precios y tres no los tocaron. El de hidrocarburos dijo «si todos bajan, bajo yo», vio bajar a los demás y cuatro meses después contestó que nadie más vende lo suyo. Los precios estuvieron casi todo el año por debajo de los que habría con IVA. Después las compras afuera gastaron los dólares, el dólar pasó de unos $1.600 a más de $2.100 y el índice terminó en 114, contra 112,5 con IVA. Quien dirige el Banco Central vio caer las reservas seis veces y decidió no tocar nada. En las casas casi nadie cambió su gasto: compraron más porque los precios bajaron, con la regla de siempre.
+
+**Un impuesto a la riqueza, tres veces.** Juntó entre 40 y 45 millones de los 77 que habría juntado si todos pagaran.
+
+**Lo que se aprendió sobre cómo contestan los agentes.**
+- Suenan parecidos. En la última corrida casi no hubo frases repetidas entre personas (8 de 334), pero muchas se repetían a sí mismas de una vez a la otra.
+- Tienden al medio. Ante la baja del IVA, muchos negocios contestaron «paso la mitad».
+- Se pegan a cualquier número que ya figure en la pregunta. Por eso nunca se les muestra el que saldría de una regla.
+
+## Cuánto consume
+
+| Qué | Consultas | Tokens |
+|---|---|---|
+| Preguntarle una vez a todo el pueblo, en grupos | unas 6, más otras 6 para pasarlo al juego | sin medir por separado |
+| Preguntarle una vez a todo el pueblo, de a una persona | unas 180 | unas seis veces más texto que en grupos |
+| Un experimento de un año, en grupos | entre 27 y 54 | entre 185 y 282 mil; puede llegar a 500 mil |
+
+Se midió con Claude. Con otro proveedor puede variar.

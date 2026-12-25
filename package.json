@@ -1,0 +1,17 @@
+{
+  "name": "economia-espejo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Un pueblo inventado con su economía funcionando, donde cada persona puede ser un agente de IA.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node servidor/servidor.mjs",
+    "test": "node pruebas/todas.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}

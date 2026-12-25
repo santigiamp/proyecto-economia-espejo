@@ -31,8 +31,8 @@ function level(W, all) { // all: además de la plata y las deudas, se reparten l
 const SHOCKS = {
   sequia: ['Sequía', 'El campo rinde 60% menos durante 3 meses', W => { W.shock.sequia = 90; news(W, 'coop', 'Sequía: el campo rinde 60% menos por tres meses.', 'mal'); }],
   granizo: ['Granizo', SKY.granizo[1], W => weather(W, 'granizo')], helada: ['Helada', SKY.helada[1], W => weather(W, 'helada')], inundacion: ['Inundación', SKY.inundacion[1], W => weather(W, 'inundacion')], tormenta: ['Tormenta fuerte', SKY.tormenta[1], W => weather(W, 'tormenta')],
-  deva: ['Devaluar 40%', 'El dólar salta de un día para el otro', W => { setTC(W, W.tc * 1.4); delete W.fl; news(W, 'bc', 'El Central devaluó 40%.', 'mal'); }],
-  bono: ['Bono de $500', 'El Estado deposita $500 a cada hogar', W => { for (const h of live(W)) gpay(W, h, 500 * W.gIdx, 'Bono extraordinario'); news(W, 'gob', 'El Gobierno repartió un bono a todos los hogares.', 'bien'); }],
+  deva: ['Devaluar 40%', 'El dólar salta de un día para el otro', (W, x = 40) => { setTC(W, W.tc * (1 + x / 100)); delete W.fl; news(W, 'bc', `El Central devaluó ${String(x).replace('.', ',')}%.`, 'mal'); }],
+  bono: ['Bono de $500', 'El Estado deposita $500 a cada hogar', (W, x = 500 * W.gIdx) => { for (const h of live(W)) gpay(W, h, x, 'Bono extraordinario'); news(W, 'gob', `El Gobierno repartió un bono de ${$n(x)} a cada hogar.`, 'bien'); }],
   bebes: ['Nacen ocho bebés', 'Más bocas hoy, más trabajadores dentro de 18 años', W => { const l = W.p.filter(p => p.par !== undefined && p.age >= 20 && p.age < 46 && p.id < p.par).slice(0, 8); if (!l.length) return false; l.forEach(p => birth(W, p.h, p)); news(W, 'gob', `Nacieron ${l.length} bebés.`, 'bien'); }],
   viejo: ['El pueblo envejece 10 años', 'Todos cumplen diez años de golpe', W => { for (const p of W.p) p.mm += 120; news(W, 'gob', 'Pasaron diez años en un día: todos envejecieron.', 'regla'); }],
   joven: ['Llegan familias jóvenes', 'Una por cada casa vacía', W => { const l = paraQuien(W); if (!l.length) return false; const f = []; f.force = 1; l.forEach((h, i) => { W.seed += 17; arrive(W, h, f); W.seed -= 17; }); }],
@@ -41,7 +41,7 @@ const SHOCKS = {
   cierras: ['Cierra el Banco Sur', 'Lo que supera la garantía queda congelado un año', W => closeBank(W, 'bs')],
   petro: ['Se desploma el petróleo', 'El precio internacional cae a la mitad', W => { W.r.wex = Math.max(20, W.r.wex * .5); news(W, 'hidro', 'El precio internacional del petróleo cayó a la mitad.', 'mal'); }]
 };
-function shock(W, k) { return SHOCKS[k][2](W) !== false; }
+function shock(W, k, x) { return SHOCKS[k][2](W, x) !== false; } // x: cuánto, en los que lo llevan
 
 // ───────── un guion: medidas que llegan en orden ─────────
 // Una crisis en etapas, inspirada en un caso real. Los días cuentan desde que empieza.

@@ -1,6 +1,6 @@
 # Hacia dónde va
 
-Lo que se hace ahora está en `PLAN.md`. Acá queda lo que viene después.
+Acá están las ideas y el porqué. El orden en que se hacen, de qué depende cada una y cómo se sabe que está lista está en [PLAN.md](PLAN.md).
 
 Que lo que pasa en el pueblo salga de lo que decide cada uno desde su lugar: con la plata y las cosas que tiene, lo que sabe, lo que recuerda y a quién escucha. No de una fórmula que ya trae el resultado.
 
@@ -12,7 +12,7 @@ De ahí salen tres reglas para lo nuevo:
 - **Se cuenta el hecho, no la conducta.** Quien juega escribe con sus palabras qué pasa, y la IA lo arma con las piezas del motor (`agentes/probar.js`, `motor/hecho.js`). La primera prueba fue un cartel de descuento en la puerta del súper: está escrito que el cartel existe, a qué precio y quién lo vio. Que alguien cambie su día, lleve de más o se lo cuente a otro no está escrito en ningún lado.
 - **Si para que pase algo hay que escribir qué hace la gente, falta una pieza del mundo**, no una regla de conducta.
 
-**Las piezas que faltan las suma quien quiera.** La idea es que el proyecto sea público y gratuito. Cuando alguien pide algo que ninguna combinación de piezas puede hacer, el juego lo dice: ese aviso marca qué falta. Otra persona interesada la puede programar, con su propia IA y su propio consumo. Una pieza nueva tiene que ser general (sirve para muchos casos, no para uno), respetar que la plata no aparece ni desaparece y traer su prueba en `pruebas/`. Antes de abrir el repositorio hace falta una guía corta para colaborar, con un ejemplo de pieza de punta a punta, y elegir la licencia.
+**Las piezas que faltan las suma quien quiera.** La idea es que el proyecto sea público y gratuito. Cuando alguien pide algo que ninguna combinación de piezas puede hacer, el juego lo dice: ese aviso marca qué falta. Otra persona interesada la puede programar, con su propia IA y su propio consumo. Una pieza nueva tiene que ser general (sirve para muchos casos, no para uno), respetar que la plata no aparece ni desaparece y traer su prueba en `pruebas/`. La [guía para colaborar](CONTRIBUTING.md) muestra una pieza de punta a punta. Antes de abrir el repositorio falta elegir la licencia.
 
 ## Se juega con IA
 El juego se piensa para jugarse siempre conectado a una IA. El mundo es acotado (un pueblo, con sus cosas, su plata y sus reglas), pero lo que se puede hacer adentro queda abierto: no se programa cada acción posible. Lo nuevo se diseña para que lo decida un agente, no para que lo resuelva una regla escrita.
@@ -88,7 +88,7 @@ El Gobierno solo hace lo que le pide quien juega. En un experimento, quien dirig
 ## Cómo pasarlas sin gastar de más
 Consultar a cada agente todos los días sería carísimo. Por eso, cuando se le pregunta, cada uno no contesta un número suelto sino **su criterio**, por ejemplo «si me sobra más de un sueldo, guardo la mitad» o «tomo a alguien solo si llevo tres meses sin dar abasto». El motor cumple ese criterio, que es de cada uno, hasta que le pase algo que lo haga pensar de nuevo: perder el trabajo, un salto de precios, un hijo, algo que le contaron. Se pregunta solo a quienes les pasó algo.
 
-Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente. En el experimento de un año ya no hay fechas fijas: cada uno decide cuando le pasa algo, y si no le pasa nada no se le pregunta. Después siguen los precios, el ahorro y los varios mundos, que hoy corren sin agentes. Cada paso se prueba al lado de la regla vieja, con la misma semilla, para ver qué cambia. Sin conexión con Claude, el juego sigue con las reglas de siempre.
+Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente. En el experimento de un año ya no hay fechas fijas: cada uno decide cuando le pasa algo, y si no le pasa nada no se le pregunta. Después siguen los precios, el ahorro y los varios mundos, que hoy corren sin agentes. Cada paso se prueba al lado de la regla vieja, con la misma semilla, para ver qué cambia. Sin una IA conectada, el juego sigue con las reglas de siempre.
 
 ## Para más adelante
 - **Una sociedad más generosa o más individualista.** Que ser generoso, servicial o humilde sea un rasgo de cada persona, que se vive desde el lugar de cada una (con sus empleados, con el vecino, con el tiempo propio cuando no hay plata). Se podría mover ese rasgo en todo el pueblo y compararlo con la copia sin el cambio, en el conjunto y persona por persona. El juego muestra qué pasó; no decide de antemano que dar sale bien.
@@ -119,9 +119,9 @@ Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente.
 - **Distintos grados de Estado, hasta casi ninguno.** Faltan árbitros, seguros y vigilancia por abono (`CIUDAD.md`, punto 10).
 - **Ideas, arte y costumbres** que cambian la conducta sin ser una compra.
 - **Cosas nuevas escritas con palabras.** Una ficha dice qué es, de quién, dónde está, cuánto cuesta y qué permite, entre unos pocos efectos generales: herir, amenazar, romper, abrir, trasladar, proteger. El motor conoce los efectos, no cada objeto. Prueba: sumar armas sin escribir nada especial. Los gestos en 3D sí hay que animarlos antes.
-- **Que cada uno conecte su propia IA**, abrir el repositorio y, más lejos, una ciudad real con datos reales.
+- **Abrir el repositorio** y, más lejos, una ciudad real con datos reales. Que cada uno conecte la IA que quiera ya está hecho ([CONECTAR.md](CONECTAR.md)); falta probarlo con cuentas reales.
 - **Detalles de movimiento por pulir.** Un auto que muy de vez en cuando espera un minuto en una esquina, quien tarda en pasar entre dos estacionados, los cruces apretados a la salida de misa y una prueba en un celular de verdad.
 
-**En qué orden, después del mínimo de `PLAN.md`:** hechos, dueños y testigos; acciones libres; quién hace cumplir y quién se organiza; armar la sociedad y vivirla; quién manda; crecer.
+**En qué orden:** las diez etapas de [PLAN.md](PLAN.md).
 
 Estas son pruebas que se quieren hacer, no pedidos de programación. El resultado no se escribe de antemano: tiene que salir de lo que decida cada uno frente a esas reglas.

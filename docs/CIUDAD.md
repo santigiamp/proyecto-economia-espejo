@@ -247,6 +247,8 @@ Dos cuidados. **El juego no opina:** muestra las mismas cuentas en todos los mun
 
 ## 11. Por dónde empezar
 
+Estos pasos están repartidos en las etapas 4, 6, 7 y 10 de [PLAN.md](PLAN.md).
+
 1. **La huella de lo que falta** y cómo se cuenta de boca en boca.
 2. **La ficha de agente**, con la peluquería como prueba y la carpintería como primer caso nuevo.
 3. **Abrir un negocio:** que una persona del pueblo lo decida, consiga la plata y contrate.
