@@ -116,6 +116,7 @@ Cada uno probado solo, al lado del mismo pueblo sin eso, con una semilla (`node 
 | Preguntarle una vez a todo el pueblo, en grupos | unas 6, más otras 6 para pasarlo al juego | sin medir por separado |
 | Preguntarle una vez a todo el pueblo, de a una persona | unas 180 | unas seis veces más texto que en grupos |
 | Un cartel de cinco días, en grupos, con Opus 5.6 | 18 | 102 mil: US$ 0,69 |
+| Otro cartel de cinco días, en un pueblo donde falta trabajo, con las dos lecturas del texto | 19 | 113 mil: US$ 0,79 |
 | Un experimento de un año, en grupos | entre 27 y 54 | entre 185 y 282 mil; puede llegar a 500 mil |
 
 Se midió con Claude. Con otro proveedor puede variar.

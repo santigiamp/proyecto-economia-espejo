@@ -45,5 +45,5 @@ const leeHacer = (id, txt) => conCalma('Leyendo lo que querés que pase…', asy
 function hazlo(id) { // lo hace en orden; cada acción la busca de nuevo, porque la anterior pudo cambiar lo que se puede
   const H = HZ[id], hizo = [], mal = []; if (!H || !H.hace.length || H.falta.length) return;
   for (const q of H.hace) { const a = q.r ? null : tipo(q.de) && ACTS(q.de).find(a => a.id === q.a), r = !q.r && !a ? false : cambio(q.r || q.de === 'plaza' || q.de === 'calle' ? q.que : `${a.l}: ${NAME(q.de)}`, tipo(q.de || id) ? q.de || id : 'plaza', 'h' + id + (q.r || q.a), () => q.r ? (M.setRule(A, q.r, q.x), true) : a.go(q.v)); if (r === false) mal.push(`${q.que}: ${a && a.no || 'ahora no se puede.'}`); else hizo.push(r); }
-  HZ[id] = { txt: '', hizo, mal }; if (/^p\d/.test(id) && !persona(id)) ui.sel = null; else if (/^vaca/.test(id)) { ui.sel = 'lote' + loteDe(id); if (hizo.length) aviso(hizo[0]); } if (!ui.sel && hizo.length) aviso(hizo[0]); render(); guardar(true);
+  HZ[id] = { txt: '', hizo, mal }; if (/^p\d/.test(id) && !persona(id)) ui.sel = null; else if (/^vaca/.test(id)) { ui.sel = 'lote' + loteDe(id); if (hizo.length) aviso(hizo[0]); } if (!ui.sel && hizo.length) aviso(hizo[0]); render();
 }

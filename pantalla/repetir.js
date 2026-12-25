@@ -10,8 +10,19 @@ function apunta(como) { // justo antes de que empiece a correr: la foto de los d
   const r = BR.antes; if (!r || r.lib || A.day !== r.d || EXR === r || !X.antes) return; const { ia, iaf, ...r0 } = r;
   EX = { juego: 'Economía Espejo', v: EXV, n: r.n, clave: claveR(r), r: clone(r0), con: copia(A), sin: copia(X.antes), base: null, va: 0, corridas: [{ como: como || 'reglas', dij: [], iaf: null }] }; EXR = r; EXM = '';
 }
-const guardaEX = () => { if (EX) grande(EX, 'ex').catch(() => {}); };
-const traeEX = () => grande(undefined, 'ex').then(o => { if (!EX && o && o.v === EXV && BR.antes && o.clave === claveR(BR.antes)) { EX = o; EXR = BR.antes; render(); } }).catch(() => {});
+let LEX = []; // la lista de experimentos guardados en este navegador; cada uno está aparte, en 'x' + su número
+const fallaEX = () => aviso('El navegador no dejó guardar el experimento. Guardalo en un archivo.', 8), renEX = () => { if (ui.panel === 'exps' || ui.panel === 'partida') render(); };
+function guardaEX() { // se guarda solo, cada vez que termina una corrida
+  if (!EX || !EX.corridas.some(c => c.fin)) return; if (!EX.id) { EX.id = Date.now(); EX.hoy = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  const c = EX.corridas.find(c => c.fin), z = { id: EX.id, hoy: EX.hoy, n: EX.n, p: EX.con.p.length, dias: c.fin - EX.r.d, k: EX.corridas.length }, i = LEX.findIndex(q => q.id === z.id); if (i < 0) LEX.unshift(z); else LEX[i] = z; grande(EX, 'x' + z.id).then(() => grande(LEX, 'lista')).catch(fallaEX);
+}
+const traeEX = () => grande(undefined, 'lista').then(l => { const ya = LEX.map(q => q.id); LEX = [...LEX, ...(l || []).filter(q => !ya.includes(q.id))]; renEX(); }).catch(() => {});
+const htmlGuardados = () => `${LEX.length ? det('exg', `Experimentos guardados: ${LEX.length}`, `<ul class="rows">${LEX.map(q => `<li><span><b>${esc(q.n)}</b><br><small class="mut">${esc(q.hoy)}. ${nn(q.p)} personas, ${lapso(q.dias)}${q.k > 1 ? `, ${q.k} corridas` : ''}</small></span><span><button data-xg="${q.id}">Abrir</button> <button class="lk" data-xb="${q.id}">Borrar</button></span></li>`).join('')}</ul>`) : ''}<div class="act"><button class="lk" data-xabre>Abrir un experimento desde un archivo</button></div>`;
+function muestraEX(o) { if (ui.ini) comienza(); if (ui.modo === 'libre') modo('exp'); EX = o; EXR = null; EXM = ''; IA.err = ''; ui.sel = null; ui.panel = 'exps'; ui.x.paso = 'repe'; playing(false); render(true); }
+function vuelveR() { // probar otra cosa empieza en el mismo día y con el mismo pueblo, sin el cambio anterior
+  const r = BR.antes; if (!r || EXR !== r || A.day <= r.d) return; const W = clone(EX.sin), mk = A.marks.filter(m => m.d < r.d); M.ponFecha(W.ep); M.completa(W, W); limpiaMapa(); A = W; A.log = true; A.marks = mk; W.a.ext.n = M.BORDERS[W.border][4]; X = { antes: null, nunca: null }; BR = { antes: null, nunca: null }; EXR = null; B = null; Pb.world = A; Interior.world = A; Pb.whole(); graba(A);
+}
+const limpiaMapa = () => { Interior.salir(); clearQueue(); frena(); Pb.sigue = null; Pb.sel = null; NACE = null; NACIDOS.clear(); GR.clear(); };
 
 // ───── lo que decidió cada uno: se anota al contestar y se puede volver a usar ─────
 async function responden(que, S) { // la respuesta de la gente: de la IA o, si se repite, la que ya dieron ese día
@@ -38,7 +49,7 @@ function igualR(a, b) { // si dos corridas dieron lo mismo: cada cuenta y cada m
 // ───── correrlo otra vez ─────
 function reponeR(o) { // el juego vuelve al día del cambio, con los dos pueblos como estaban
   const ep = A.ep; M.ponFecha(o.con.ep); const W = clone(o.con), V = clone(o.sin); try { for (const w of [W, V]) M.completa(w, W); if (!(Math.abs(M.audit(W)) < 1)) throw 0; } catch (e) { M.ponFecha(ep); return false; }
-  Interior.salir(); clearQueue(); frena(); Pb.sigue = null; Pb.sel = null; NACE = null; NACIDOS.clear(); GR.clear(); A = W; A.log = true; for (const w of [W, V]) w.a.ext.n = M.BORDERS[w.border][4]; const r = clone(o.r); A.marks = [{ m: mon(A.day), d: A.day, key: r.key, t: r.n }];
+  limpiaMapa(); A = W; A.log = true; for (const w of [W, V]) w.a.ext.n = M.BORDERS[w.border][4]; const r = clone(o.r); A.marks = [{ m: mon(A.day), d: A.day, key: r.key, t: r.n }];
   X = { antes: V, nunca: V }; BR = { antes: r, nunca: { d: r.d, z: r.z, lib: 0 } }; EXR = r; Object.assign(ui, { sel: null, vs: 'antes', modo: 'exp', ini: 0, panel: 'exps' }); B = elOtro(); Pb.world = A; Interior.world = A; alInicio(); Pb.whole(); graba(A); graba(V); return true;
 }
 async function otraVez(como, de, veces) { // como: 'dichas' (lo que decidieron en la corrida `de`), 'reglas' o 'ia'
@@ -50,7 +61,7 @@ async function otraVez(como, de, veces) { // como: 'dichas' (lo que decidieron e
     const lim = (como === 'dichas' && src.iaf || c0.iaf || [0, c0.fin])[1], fin = como === 'dichas' ? src.fin : c0.fin; let ok = true; if (o.r.hc) ok = await pasaHecho(r, lim); else if (x.ia) ok = await pasaIA(r, lim); if (IA.rep) IA.err = ''; IA.rep = null; if (!ok) return;
     x.d1 = fin; while (A.day < fin && !x.corto) { await new Promise(f => adelantar(Math.min(7, fin - A.day), f)); if (BR.antes !== r) return; } await new Promise(finX); const corto = x.corto || A.day < fin;
     if (como !== 'ia') { const otra = como === 'dichas' ? src : o.corridas.find(z => z !== c && z.como === 'reglas' && z.fin); if (corto) EXM = 'La frenaste antes de que terminara.'; else if (otra) { if (igualR(otra, c)) { EXM = 'Dio lo mismo que la vez anterior: cada cuenta y cada mes.'; o.corridas.splice(o.va, 1); o.va = o.corridas.indexOf(otra); } else EXM = 'No dio lo mismo que la vez anterior. Puede ser que el juego haya cambiado desde entonces, o que otro navegador redondee distinto.'; } }
-    else if (!c.dij.some(z => z.D)) { EXM = 'La IA no contestó, así que esa corrida no se cuenta.'; o.corridas.splice(o.va, 1); o.va = 0; EXR = null; } x.paso = 'repe'; guardaEX(); guardar(true); render(true); if (corto || c.dij.some(z => !z.D)) break;
+    else if (!c.dij.some(z => z.D)) { EXM = 'La IA no contestó, así que esa corrida no se cuenta.'; o.corridas.splice(o.va, 1); o.va = 0; EXR = null; } x.paso = 'repe'; guardaEX(); render(true); if (corto || c.dij.some(z => !z.D)) break;
   }
 }
 
@@ -87,9 +98,10 @@ function leeR(t) { // devuelve el experimento, o por qué no se puede
   try { o = limpiaR(o); } catch (e) { return 'El archivo trae algo que no debería, así que no se abrió.'; } const bien = W => W.a && Array.isArray(W.p) && W.p.length <= 1200 && Array.isArray(W.hist) && Array.isArray(W.sem) && W.border === 'pais' && Number.isFinite(W.ep) && Number.isFinite(W.day);
   return bien(o.con) && bien(o.sin) && o.con.day === o.r.d && o.corridas.length && o.corridas.every(c => COMOR[c.como] && Array.isArray(c.dij) && (!c.fin || Number.isFinite(c.fin) && c.fin - o.r.d <= 3700 && Array.isArray(c.m) && c.cta)) && o.corridas[0].fin ? o : 'Al archivo le falta una parte.';
 }
-async function abreR(f) { if (!f || IA.est || faltan) return; const o = f.size > 9e7 ? 'El archivo es demasiado grande.' : leeR(await f.text()); if (typeof o === 'string') { aviso(o, 8); return; } EX = o; EXR = null; EXM = ''; IA.err = ''; ui.modo = 'exp'; ui.panel = 'exps'; ui.x.paso = 'repe'; playing(false); render(true); }
+async function abreR(f) { if (!f || IA.est || faltan) return; const o = f.size > 9e7 ? 'El archivo es demasiado grande.' : leeR(await f.text()); if (typeof o === 'string') { aviso(o, 8); return; } delete o.id; delete o.hoy; muestraEX(o); guardaEX(); }
 const bajaR = () => { cierraR(); baja(`experimento-${nomArchivo(EX.n)}.json`, JSON.stringify(EX), 'application/json', 'Experimento guardado.'); };
 function tocaRepe(d) { // botones de repetir; devuelve true si era uno de estos
   if ('xrepe' in d) { cierraR(); EXM = ''; IA.err = ''; ui.x.paso = 'repe'; playing(false); render(true); } else if ('xabre' in d) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => abreR(i.files[0]); i.click(); }
+  else if (d.xg) { if (IA.est || faltan) return true; grande(undefined, 'x' + d.xg).then(o => { if (o) muestraEX(o); else aviso('No se encontró ese experimento.'); }).catch(() => aviso('No se pudo abrir ese experimento.')); } else if (d.xb) { const b = $('ficha').querySelector(`[data-xb="${d.xb}"]`); ask(b.closest('li'), 'Se borra de este navegador y no se puede recuperar.', 'Borrar', () => { LEX = LEX.filter(q => q.id !== +d.xb); if (EX && EX.id === +d.xb) delete EX.id; grande(null, 'x' + d.xb).then(() => grande(LEX, 'lista')).catch(() => {}); }); }
   else if (d.repe === 'baja') bajaR(); else if (d.repe) otraVez(d.repe, +($('rde') || {}).value || 0, +($('rve') || {}).value || 1); else return false; return true;
 }

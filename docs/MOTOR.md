@@ -194,7 +194,7 @@ El azar parte de una semilla: la misma semilla y las mismas reglas dan siempre l
 
 ### Repetir el experimento de otra persona
 
-Al terminar un experimento, **Repetirlo o compartirlo** guarda un archivo con el pueblo del día del cambio, qué cambió, qué decidió cada uno y los resultados. Quien lo reciba lo abre con **Abrir un experimento guardado** y lo puede correr de tres maneras:
+Al terminar un experimento, **Repetirlo o compartirlo** guarda un archivo con el pueblo del día del cambio, qué cambió, qué decidió cada uno y los resultados. Quien lo reciba lo abre con **Abrir un experimento desde un archivo** y lo puede correr de tres maneras:
 
 | | Qué muestra |
 |---|---|

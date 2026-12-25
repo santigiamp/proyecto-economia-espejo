@@ -37,7 +37,7 @@ Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el
 | Una votación o un sorteo | Un archivo en `motor/piezas/` | La votación de prueba, en `pruebas/piezas.js` |
 | Otra manera de generar la población | Una función que devuelva la misma lista de casas y gente que `censo0` | `motor/poblacion.js` |
 | Otro oficio o de qué vive el lugar | `RUBROS`, en `motor/poblacion.js`, y los puestos, en `motor/datos.js` | |
-| Otro punto de partida | `PARTIDAS` y `CONDS`, en `motor/partida.js` | «Falta trabajo» |
+| Otro problema para el comienzo | `CONDS`, en `motor/partida.js` | «Falta trabajo» |
 | Otro proveedor de IA | Un archivo en `servidor/` | `otro.mjs` |
 
 **Lo que todavía no se puede sumar como pieza suelta:** un negocio o una institución nueva, con su propia caja, mientras se juega; un grupo que decide en conjunto; alguien sin casa. Las tres están en [el plan](PLAN.md) y necesitan cambiar el motor. Si te interesa una, abrí un issue antes de empezar.
@@ -101,4 +101,4 @@ Las fórmulas y los supuestos están en [Cómo funciona el motor](MOTOR.md). Si 
 
 ## Qué no subir
 
-Claves, el archivo `.env`, datos de personas reales ni partidas guardadas.
+Claves, el archivo `.env`, ni datos de personas reales.

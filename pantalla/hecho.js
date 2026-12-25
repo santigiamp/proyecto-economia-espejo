@@ -24,7 +24,7 @@ cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries
 
 // ───── correrlo ─────
 async function correrHecho() { // día por día: a quien se entera, o a quien se lo cuentan, se le pregunta ese mismo día
-  const x = ui.x, r = BR.antes; Object.assign(x, { d0: A.day, d1: A.he.d1 + 2, seco: '', q: '', vi: 'este', corto: 0, paso: 'corre' }); apunta(x.ia ? 'ia' : 'reglas'); frena(); ui.panel = 'exps'; playing(false); render(true); if (await pasaHecho(r, x.d1)) { finX(); guardar(true); }
+  const x = ui.x, r = BR.antes; Object.assign(x, { d0: A.day, d1: A.he.d1 + 2, seco: '', q: '', vi: 'este', corto: 0, paso: 'corre' }); apunta(x.ia ? 'ia' : 'reglas'); frena(); ui.panel = 'exps'; playing(false); render(true); if (await pasaHecho(r, x.d1)) { finX(); }
 }
 async function pasaHecho(r, lim) {
   const x = ui.x; let mal = 0;

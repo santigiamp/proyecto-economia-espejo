@@ -40,11 +40,11 @@ Los pasos para cada caso están en [Conectar una IA](docs/CONECTAR.md). En el ju
 
 ## Cómo se juega
 
-**1. Elegís cómo arranca el pueblo.** Uno que anda, o uno con un problema: falta trabajo, los precios suben, casi no hay dólares, un Estado que debe, o todo junto. El problema no es un número puesto a mano: algo pasó en los meses de antes, y el juego lo cuenta.
+**1. Contás cómo es el pueblo.** Con tus palabras: «500 personas que viven del campo, casi sin industria», «falta mucho trabajo», «los precios suben rápido y casi no quedan dólares». Si no escribís nada, arranca un pueblo que anda. Un problema no es un número puesto a mano: algo pasó en los meses de antes, y el juego lo cuenta.
 
 ![Elegir el punto de partida](docs/capturas/partida.jpg)
 
-También podés contar con tus palabras cómo es el lugar: «500 personas que viven del campo, casi sin industria, donde nadie tiene mucho más que otro». De ahí sale cada persona, con su casa, su familia y su trabajo. Se empieza en el día de hoy, con la técnica de hoy.
+De lo que contás sale cada persona, con su casa, su familia y su trabajo. Se empieza en el día de hoy, con la técnica de hoy.
 
 **2. Escribís qué querés que pase.** Una ley, una regla o cualquier hecho:
 
@@ -62,7 +62,7 @@ La IA lo arma con las piezas del motor y te muestra qué entendió antes de empe
 
 **4. Mirás qué se separó.** El pueblo se copia el día del cambio: uno sigue con eso y el otro sin eso. El informe compara las cuentas de los dos, y repite el cambio en diez copias con otra suerte para separar el efecto de la casualidad.
 
-Después lo podés repetir con lo que ya decidió cada uno, sin decisiones o preguntándoles de nuevo, y ver todas las corridas juntas. Se guarda en un archivo que otra persona puede abrir y volver a correr.
+Después lo podés repetir con lo que ya decidió cada uno, sin decisiones o preguntándoles de nuevo, y ver todas las corridas juntas. Los experimentos quedan guardados en tu navegador, y cada uno se puede bajar en un archivo que otra persona abre y vuelve a correr. El pueblo no se guarda: cada vez que abrís el juego empieza uno nuevo, en el día de hoy.
 
 ![Informe de un experimento](docs/capturas/informe.jpg)
 

@@ -1,4 +1,4 @@
-/* Economía Espejo · El punto de partida en pantalla: se elige cómo arranca el pueblo, se cambia cada condición, y después se sigue cómo va contra el mismo pueblo si no se tocaba nada. */
+/* Economía Espejo · El punto de partida en pantalla: se cuenta con palabras cómo es y cómo arranca el pueblo, y después se sigue cómo va contra el mismo pueblo si no se tocaba nada. */
 'use strict';
 
 // ───── hacer nacer un pueblo ─────
@@ -16,7 +16,7 @@ function armaP(n) { // arma el pueblo con esas condiciones, o trae el que ya est
   const k = cualP(n), L = ui.lug, c = claveN(n, L); ui.pp = { ...n }; NACE = null; if (A.par && claveN(A.par.n, A.lug) === c) { render(); return; } const listo = W => { NACIDOS.set(c, W); if (NACIDOS.size > 4) NACIDOS.delete([...NACIDOS.keys()].find(x => x !== c)); ponPueblo(W); render(); };
   if (NACIDOS.has(c)) listo(NACIDOS.get(c)); else { render(); setTimeout(() => { nacer(n, k, listo, null, L); render(); }, 30); }
 }
-const ponLugar = L => { ui.lug = L && (L.gente > M.GENTE0 || (L.cosas || []).length) ? M.lugar(L) : null; armaP(ui.pp || {}); };
+const ponLugar = (L, n) => { ui.lug = L && (L.gente > M.GENTE0 || (L.cosas || []).length) ? M.lugar(L) : null; armaP(n); };
 function eligeP() { ui.pp = { ...(A.par ? A.par.n : {}) }; ui.lug = A.lug || null; if (A.par) NACIDOS.set(claveN(A.par.n, A.lug), A); ui.panel = 'partida'; ui.sel = null; Interior.salir(); render(true); $('ficha').focus({ preventScroll: true }); }
 
 // ───── lo que se cuenta de cada condición ─────
@@ -52,8 +52,7 @@ function retoP(chico) { // el problema con el que empezó y cómo va
 
 // ───── el panel: antes de empezar se elige; después se mira cómo va ─────
 PANEL.partida = { t: 'Punto de partida', html: () => {
-  if (ui.ini) { const n = ui.pp || {}, k = cualP(n), p = M.PARTIDAS.find(x => x[0] === k); return `<p class="mut">Elegí cómo es y cómo arranca el pueblo. Después lo cambiás vos.</p>${htmlLugar()}<h3>Cómo arranca</h3><div class="elige" role="group" aria-label="Situaciones">${M.PARTIDAS.map(([q, t]) => `<button data-pp="${q}" aria-pressed="${q === k}">${t}</button>`).join('')}</div><p>${p ? p[2] : 'Una mezcla armada por vos.'}</p>
-    <h3>Condiciones</h3><ul class="conds">${Object.entries(M.CONDS).map(([c, [t, N]]) => `<li><label for="pc_${c}">${t}</label><select id="pc_${c}" data-pc="${c}">${N.map((x, i) => `<option value="${i}"${i === (n[c] || 0) ? ' selected' : ''}>${x}</option>`).join('')}</select><span class="mut" data-d="h_${c}"></span></li>`).join('')}</ul>${D('previa')}<div class="pie"><button class="pri ancho" data-pgo${NACE ? ' disabled' : ''}>${NACE ? 'Armando el pueblo…' : 'Empezar con este pueblo'}</button></div>`; }
+  if (ui.ini) { const n = ui.pp || {}; return `${htmlLugar()}<h3>Así empieza</h3><p>${nn(M.lugar(ui.lug).gente)} personas. Cada una es única: el juego le da familia, casa, trabajo y forma de ser.</p><ul class="conds">${Object.entries(M.CONDS).map(([c, [t, N]]) => `<li><b>${t}</b><b>${N[n[c] || 0]}</b><span class="mut" data-d="h_${c}"></span></li>`).join('')}</ul>${LEX.length ? htmlGuardados() : ''}${D('previa')}<div class="pie"><button class="pri ancho" data-pgo${NACE ? ' disabled' : ''}>${NACE ? 'Armando el pueblo…' : 'Empezar con este pueblo'}</button></div>`; }
   if (!A.par) return '<p>Esta partida empezó antes de que se pudiera elegir el punto de partida.</p>'; const L = conProblema(), R = Object.keys(M.CONDS).filter(k => !L.includes(k));
   return `<p class="xn"><b>${nombreP(A.par.k)}</b></p>${D('reto')}${D('resto')}${M.quePaso(A.par.n).length ? det('pp_antes', 'Qué había pasado antes', antesP(A.par.n)) : ''}${A.marks.length ? `<h3>Lo que fuiste cambiando</h3><ul class="rows">${A.marks.slice(-10).reverse().map(m => `<li><span>${m.t}</span><span class="mut">${dd(m.d)}</span></li>`).join('')}</ul>` : ''}<div class="act"><button class="pri" data-modo="exp">Hacer un experimento</button></div>`;
 }, din: Object.assign({
@@ -61,7 +60,6 @@ PANEL.partida = { t: 'Punto de partida', html: () => {
   reto: () => retoP(), resto: () => { const L = conProblema(), R = Object.keys(M.CONDS).filter(k => !L.includes(k)); return `<h3>${L.length ? 'El resto del pueblo' : 'Cómo empezó y cómo está'}</h3>${tablaP(R)}`; }
 }, Object.fromEntries(Object.keys(HECHO).map(c => ['h_' + c, () => NACE ? '…' : HECHO[c](A.par ? A.par.e : M.situacion(A))]))) };
 const antesP = n => `<ul class="rows">${M.quePaso(n).map(([d, t]) => `<li><span>${t}</span><span class="mut">${!d ? 'anoche' : d < 45 ? `${d} días antes` : `${Math.round(d / 30)} meses antes`}</span></li>`).join('')}</ul>`;
-function tocaP(d) { // botones del punto de partida; devuelve true si era uno de estos
-  if (d.pp) { armaP(M.PARTIDAS.find(p => p[0] === d.pp)[3]); const n = $('ficha').querySelector(`[data-pp="${d.pp}"]`); if (n) n.focus({ preventScroll: true }); } else if ('pgo' in d) { if (!NACE) comienza(); } else return false; return true;
+function tocaP(d) { // el botón del punto de partida; devuelve true si era ese
+  if ('pgo' in d) { if (!NACE) comienza(); } else return false; return true;
 }
-$('ficha').addEventListener('change', e => { if (e.target.id === 'plgen') { const g = Math.round(+e.target.value) || M.GENTE0; ui.lee = null; ponLugar({ ...(ui.lug || {}), gente: g }); return; } const c = e.target.dataset.pc; if (!c) return; armaP({ ...(ui.pp || {}), [c]: +e.target.value }); $('pc_' + c).focus({ preventScroll: true }); });
