@@ -4,10 +4,32 @@ Lo que se hace ahora está en `PLAN.md`. Acá queda lo que viene después.
 
 Que lo que pasa en el pueblo salga de lo que decide cada uno desde su lugar: con la plata y las cosas que tiene, lo que sabe, lo que recuerda y a quién escucha. No de una fórmula que ya trae el resultado.
 
+## El rumbo principal: un mundo material donde la IA encarna a cada persona
+Más que un juego con reglas, una simulación. El motor pone el mundo: la plata, las cosas y de quién son, el tiempo, las distancias, el clima, lo que se rompe, las leyes. Adentro de eso, cada persona es una IA que encarna una personalidad y se las arregla como puede y como quiere, con sus contradicciones. El juego es la forma de mirarlo y de tocarlo.
+
+De ahí salen tres reglas para lo nuevo:
+- **Lo material tiene que estar completo y ser parejo para todos.** Lo que alguien no tiene, no lo puede usar; lo que no vio ni le contaron, no lo sabe; donde no llega, no está.
+- **Se cuenta el hecho, no la conducta.** Quien juega escribe con sus palabras qué pasa, y la IA lo arma con las piezas del motor (`agentes/probar.js`, `motor/hecho.js`). La primera prueba fue un cartel de descuento en la puerta del súper: está escrito que el cartel existe, a qué precio y quién lo vio. Que alguien cambie su día, lleve de más o se lo cuente a otro no está escrito en ningún lado.
+- **Si para que pase algo hay que escribir qué hace la gente, falta una pieza del mundo**, no una regla de conducta.
+
+**Las piezas que faltan las suma quien quiera.** La idea es que el proyecto sea público y gratuito. Cuando alguien pide algo que ninguna combinación de piezas puede hacer, el juego lo dice: ese aviso marca qué falta. Otra persona interesada la puede programar, con su propia IA y su propio consumo. Una pieza nueva tiene que ser general (sirve para muchos casos, no para uno), respetar que la plata no aparece ni desaparece y traer su prueba en `pruebas/`. Antes de abrir el repositorio hace falta una guía corta para colaborar, con un ejemplo de pieza de punta a punta, y elegir la licencia.
+
 ## Se juega con IA
 El juego se piensa para jugarse siempre conectado a una IA. El mundo es acotado (un pueblo, con sus cosas, su plata y sus reglas), pero lo que se puede hacer adentro queda abierto: no se programa cada acción posible. Lo nuevo se diseña para que lo decida un agente, no para que lo resuelva una regla escrita.
 
 Hoy el juego también anda sin conexión, con las reglas de siempre. Eso queda como respaldo y para comparar, no como la forma de jugarlo.
+
+## Qué se programa y qué no
+El juego nace para funcionar con IA. No se programa cada situación que podría pasar: se programan las piezas con las que se arma cualquiera.
+
+- **Se programa lo que nadie puede elegir.** Las pantallas y el motor: la plata que tiene que cerrar, lo material (dónde está cada cosa, de quién es, cuánto queda), el tiempo y cómo se aplica una regla.
+- **Se programa un juego chico de acciones básicas.** Comprar, vender, contratar, despedir, prestar, dar, prometer, prohibir, cobrar, cambiar un precio. Cada una dice qué hace falta para hacerla y qué deja.
+- **No se programan las situaciones.** Qué hace cada persona, y a qué combinación de acciones equivale algo nuevo («una feria los sábados», «un bono atado a la cosecha»), lo resuelve la IA. El motor revisa que se pueda y hace las cuentas.
+- **Cuándo se programa algo más.** Solo si aparece algo que ninguna combinación puede expresar. Entonces falta una pieza general, y se agrega esa pieza, no el caso.
+
+**Se juega hablando.** Un chat como puerta de entrada al juego: se le escribe con palabras propias («frená las obras y mostrame quién se quedó sin trabajo») y la IA lo resuelve con las acciones del motor como herramientas, igual que con un servidor MCP. Sin lista de órdenes preestablecidas. Sirve para preguntar, cambiar, comparar y pedir que se muestre algo en el mapa. El motor revisa que se pueda y hace las cuentas; si algo no se puede, el juego lo dice. Los números de la respuesta salen del motor, nunca de la IA. Lo que ya existe y sirve de base: «Hablarle» en cada ficha, las leyes escritas a mano y las acciones de `ordenes.js`. Falta describir todas las acciones y consultas en un solo lugar, para que las usen tanto el chat como los botones.
+
+Para saber si la división está bien puesta: se escriben veinte situaciones que nadie previó y se cuenta cuántas se arman con lo que hay.
 
 ## Conducta emergente: la dirección
 Que nadie tenga que programar de antemano lo que la gente hace. Si alguien cae en el delito, que no exista una rutina «robar un auto», sino que esa persona decida tomar algo que no es suyo y el pueblo cargue con lo que sigue.
@@ -48,7 +70,7 @@ De las que más mueven al pueblo a las que menos, según lo que hace cada una en
 |---|---|---|---|
 | Cuánto gasta cada casa | Una parte de lo que entra, corregida por la tasa y el ánimo, **o el criterio propio de esa casa** | Fijar su criterio: qué parte gasta, cuánto guarda de reserva y en qué | `budget`, `criterio.js` |
 | Cuándo una empresa toma o despide | Si trabaja cerca del tope dos meses, busca; si le sobra lugar tres meses, despide, **o el criterio propio de esa empresa** | Fijar su criterio, sumar o recortar puestos y despedir a alguien en particular | `mes.js`, `criterio.js` |
-| A qué precio vende cada uno | Sigue sus costos y cuánto se vende | Subir o bajar sus precios | `empresas.js` |
+| A qué precio vende cada uno | Sigue sus costos y cuánto se vende | Subir o bajar sus precios, en el porcentaje que diga | `empresas.js` |
 | Qué hace una empresa con lo que gana | Invierte si está cerca del tope; si no, reparte | Qué parte reparte | `meet` |
 | Sueldos | Se arreglan entre dos, según el carácter y el momento de la empresa | Pedir, dar o negar un aumento | `trato` |
 | En qué ahorra cada casa | Compara el banco con lo que espera que suban los precios o el dólar | Cuánto va a dólares o a efectivo | `hoard` |
@@ -61,7 +83,7 @@ De las que más mueven al pueblo a las que menos, según lo que hace cada una en
 | Tener hijos, mudarse, irse, viajar | Por azar, según edad, plata y ánimo | Ponérselo como proyecto | `personas.js` |
 | Sumarse a una corrida | Si ve que otros corren | Nada | `multitudes.js` |
 
-El Gobierno y el Banco Central solo hacen lo que les pide quien juega.
+El Gobierno solo hace lo que le pide quien juega. En un experimento, quien dirige el Banco Central decide sobre el dólar y las reservas.
 
 ## Cómo pasarlas sin gastar de más
 Consultar a cada agente todos los días sería carísimo. Por eso, cuando se le pregunta, cada uno no contesta un número suelto sino **su criterio**, por ejemplo «si me sobra más de un sueldo, guardo la mitad» o «tomo a alguien solo si llevo tres meses sin dar abasto». El motor cumple ese criterio, que es de cada uno, hasta que le pase algo que lo haga pensar de nuevo: perder el trabajo, un salto de precios, un hijo, algo que le contaron. Se pregunta solo a quienes les pasó algo.
@@ -74,6 +96,16 @@ Ya está hecho para el gasto de las casas y para cuándo una empresa toma gente.
 - **La idea de progreso y el trabajo que agota.** Empresarios con distintos valores: algunos pagan tarde, tienen gente en negro o la hacen trabajar de más. Y una cultura que mide la vida por lo que se produce y se tiene. Eso repercute en la salud, el descanso, el ánimo y la familia de cada trabajador, así que puede haber un pueblo próspero en plata con gente agotada. Se muestra con hechos (horas, enfermedades, renuncias, tiempo en casa) y con lo que cada uno dice de su propia vida, sin puntaje de bienestar.
 - **El punto de partida cultural.** Arrancar con el territorio vacío y una iglesia, dicho abiertamente como la raíz cultural desde la que empieza el juego. Una sociedad sin esos valores no se inventa de cero: se saca o se afloja de a uno (el perdón, el domingo, la ayuda a quien no es de la familia) y se mira qué cambia contra la copia.
 - **Cambios culturales que llegan de afuera.** Una institución, una costumbre o una religión nueva que viene del exterior: quién la trae, quién se suma, quién la rechaza y qué cambia contra la copia donde no llegó.
+- **Más puntos de partida.** Ya se puede elegir con qué problema arranca el pueblo (`motor/partida.js`). Falta: un pueblo chico que recién empieza, uno donde casi nadie tiene nada, elegir cuánta gente vive, y contar con palabras propias qué pasó antes para que la IA lo arme. La regla sigue igual: cada condición sale de algo que pasó, y los hechos se cuentan sin clasificar a nadie.
+- **Modelar otros lugares con el mismo motor.** Un pueblo con otra producción, otro tamaño, o un asentamiento de cien familias sobre tierra del Estado, donde uno es cartonero y otra cose en su casa. La idea es no empezar de cero cada vez.
+  - *Sirve tal cual:* las cuentas de la plata (`cuentas.js`, `Motor.audit`), el almanaque, las leyes, cada persona con su ficha y su rutina, los agentes de IA, la copia sin el cambio, los varios mundos, los gráficos y el 3D como forma de dibujar.
+  - *Es de este pueblo:* quiénes viven, sus oficios, las empresas y qué produce cada una, los precios, el mapa y los edificios.
+  - *Hoy está mezclado:* las empresas figuran con nombre propio adentro de la economía. Contadas el 25 de diciembre de 2026, son 88 menciones en `dia.js`, 53 en `mes.js`, 51 en `servicios.js` y 44 en `empresas.js`.
+  - *Cómo separarlo:* una ficha del lugar, que diga quiénes viven, qué hay, qué se hace y con qué, y dónde queda cada cosa. En vez de «la fábrica compra máquinas», un oficio o una empresa con lo que usa, lo que deja y a quién le vende. Los tres moldes de `CIUDAD.md` (punto 8) son el comienzo.
+  - *Los gobiernos de afuera:* las reglas de un municipio, una provincia o un país le llegan al lugar por capas, cada una con lo que puede decidir, lo que cobra y lo que manda.
+  - *Lo que un asentamiento necesita y hoy falta:* trabajo por cuenta propia y sin registrar, cobrar por día, casas sin título, servicios enganchados o compartidos, y ayuda entre vecinos con un comedor.
+  - *La prueba:* armar un segundo lugar bien distinto solo con su ficha. Lo que haya que tocar en el motor es lo que falta separar.
+- **Auditoría para economistas.** Cuando el repositorio sea público, una parte pensada para que economistas de verdad revisen cómo se calcula todo: cada fórmula en palabras y en símbolos, de dónde sale cada número (con fuente o marcado como estimado), qué se supone y qué queda afuera, y cómo repetir cada prueba con la misma semilla. Que se pueda seguir un peso de punta a punta, ver qué decidió una regla y qué decidió la IA, y mover un supuesto para ver cuánto depende de él el resultado. Que quien encuentre un error sepa dónde anotarlo. **A dónde apunta:** usarlo algún día como espejo de una economía con datos reales; antes hay que comprobar que reproduce algo que ya pasó. Parte de la base existe: `Motor.audit`, el panel de supuestos y fuentes, y los libros de cada empresa.
 - **Armar la sociedad antes de empezar.** Un formulario al comenzar cada partida: cuánta gente, desde qué punto de partida (territorio vacío o pueblo andando), qué instituciones, qué valores compartidos y qué tan parejo arranca cada uno. La base ya existe: el generador de personas (`Ficha.puebla`), la cultura compartida (palancas `cu_`) y las leyes. Falta que el mapa y las empresas se armen a la medida de esa gente.
 - **Quién tiene la fuerza: ejército regular o vecinos armados.** Quién puede tener armas, quién las guarda y quién convoca es una ley; si la gente las ve como un deber, un peligro o una costumbre es cultura. Se compara el mismo pueblo con ejército regular y con una milicia de vecinos organizada por barrios, donde la última palabra queda en ellos: qué hace cada uno ante un robo, una pelea o un abuso de poder. Necesita antes el registro de hechos con testigos.
 - **Quién gobierna y desde dónde.** Un gobierno mundial que decide desde afuera, contra uno propio; una dictadura o un régimen totalitario, contra una república. Qué cambia es quién puede dictar reglas, quién las puede frenar y qué le pasa a quien no cumple.

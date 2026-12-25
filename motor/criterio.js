@@ -62,15 +62,18 @@ function novedad(W, x) { // qué cambió; vacío si nada, null si nunca lo pens�
 // V es la copia sin el cambio: lo que también pasa ahí, como el aguinaldo o las vacaciones, no es novedad
 const brecha = (W, V, h) => { const a = W.a[h], b = V.a[h]; return b && a.k === 'hogar' ? (a.y - b.y * W.cpi / V.cpi) / Math.max(1, b.y) : 0; }; // cuánto más o menos le rinde lo que entra
 const brechaF = (W, V, f) => { const a = W.a[f], b = V.a[f]; return b && b.rev > 0 ? (a.rev || 0) / W.cpi / (b.rev / V.cpi) - 1 : 0; };
-const vistazo = (W, V, x) => typeof x === 'string' ? { d: W.day, g: brechaF(W, V, x), j: (j => j ? j.id : -1)(jefe(W, x)), v: tocaIVA(W, x) ? W.r.iva : -1 } : { d: W.day, g: brecha(W, V, x.h), j: x.job || '', n: W.a[x.h].np, h: x.h };
+const vistazo = (W, V, x) => x === 'bc' ? { d: W.day, g: (W.a.bc.usd - V.a.bc.usd) / W.usd0, u: W.a.bc.usd / W.usd0, j: (j => j ? j.id : -1)(jefe(W, x)), v: -1, t: W.tc / V.tc, tc: W.tc } : typeof x === 'string' ? { d: W.day, g: brechaF(W, V, x), j: (j => j ? j.id : -1)(jefe(W, x)), v: tocaIVA(W, x) ? W.r.iva : -1, t: W.tc / V.tc, tc: W.tc } : { d: W.day, g: brecha(W, V, x.h), j: x.job || '', n: W.a[x.h].np, h: x.h, t: W.tc / V.tc, tc: W.tc };
 const quejas = (W, f, d) => (W.a[f].qj || []).filter(q => q.d >= d); // lo que le reclamaron desde ese día
 const comoEstan = (W, V, f, a) => { const c = W => f === 'super' ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1))) : f === 'hidro' ? W.pf : W.px[f]; return c(W) / c(V) - 1; }; // cuánto más caro o más barato vende un lugar, comparado con cómo vendería sin el cambio
-const PIENSA = { casa: .05, lugar: .12, calma: 90 }; // desde qué diferencia se da cuenta, y cuántos días pasan hasta que vuelve a hacer cuentas
+const enPesos = tc => Math.round(tc / TC0 * DOLAR);
+const PIENSA = { casa: .05, lugar: .12, calma: 90, dolar: .1, reservas: .15, poco: .25 }; // desde qué diferencia se da cuenta, y cuántos días pasan hasta que vuelve a hacer cuentas
 function lePaso(W, V, x, s) { // qué le pasó desde la última vez que lo pensó: [motivo, contado]
-  const f = typeof x === 'string', h = vistazo(W, V, x), r = [], v = (f ? W.a[x] : x).vol; if (v && W.day >= v.d) r.push(['cita', `${f ? '' : x.n + ' '}había dicho que para esta fecha volvía a mirarlo: «${v.x}»`]); if (!s) return r;
+  const f = typeof x === 'string', h = vistazo(W, V, x), r = [], v = (f ? W.a[x] : x).vol; if (v && W.day >= v.d) r.push(['cita', `${f ? '' : x.n + ' '}había dicho ${v.si ? '' : 'que para esta fecha volvía a mirarlo: '}«${v.x}»`]); if (!s) return r;
   if (f) { if (h.v !== s.v && h.v >= 0) r.push(['iva', 'cambió el IVA de lo que vende']); if (h.j !== s.j) r.push(['jefe', 'cambió quien está a cargo']); if (quejas(W, x, s.d).length > 2) r.push(['queja', 'clientes le reclamaron']); }
   else { if (h.j !== s.j) r.push(['trabajo', !h.j ? `${x.n} dejó de tener trabajo` : s.j ? `${x.n} cambió de trabajo` : `${x.n} consiguió trabajo`]); if (h.h !== s.h) r.push(['casa', `${x.n} se mudó`]); else if (h.n !== s.n) r.push(['casa', h.n > s.n ? 'hay más gente en la casa' : 'hay menos gente en la casa']); }
   if (!f && s.d0 && W.day - s.d >= 28 && W.r.iva !== V.r.iva) r.push(['precios', 'ya hizo un mes de compras desde que cambió el IVA']);
+  if (s.t && Math.abs(h.t / s.t - 1) > PIENSA.dolar) r.push(['dolar', `el dólar pasó de $ ${enPesos(s.tc)} a $ ${enPesos(h.tc)}`]); // lo sabe todo el mundo
+  if (x === 'bc') { if (Math.abs(h.g - s.g) > PIENSA.reservas) r.push(['reservas', 'cambió cuántos dólares hay en reservas, comparado con los que habría sin el cambio']); else if (h.u < PIENSA.poco && W.day - s.d >= 28) r.push(['reservas', 'quedan pocos dólares: ya no alcanza para todo lo que se quiere importar']); return r; }
   const c = h.g - s.g; if (W.day - s.d >= PIENSA.calma || s.d0) if (Math.abs(c) > (f ? PIENSA.lugar : PIENSA.casa)) r.push(['plata', f ? 'cambió lo que vende, comparado con lo que vendería sin el cambio' : 'cambió lo que le rinde la plata, comparado con cómo sería sin el cambio']);
   return r;
 }

@@ -43,8 +43,8 @@ const LEVERS = [
   ['tie', 'gob', 'Prohibir vender tierra a extranjeros', 0, 1, 1, 'on', 0, 'Los lotes que ya son de afuera siguen siéndolo.'],
   ['cue', 'bc', 'Ganancias que las empresas pueden girar afuera', 0, 100, 5, '%', 100, 'En 0, los dueños de afuera no se pueden llevar nada y la plata queda en la empresa.', 'firm'],
   ['aut', 'bc', 'Importaciones autorizadas', 0, 100, 5, '%', 100, 'Qué parte de lo que se quiere importar consigue dólares.'],
-  ['cra', 'bc', 'Devaluación mensual', 0, 20, .5, '%', 0, 'Suba programada del dólar cuando el tipo de cambio no flota.'],
-  ['flo', 'bc', 'Dejar flotar el dólar', 0, 1, 1, 'on', 0, 'El precio sube cuando salen más dólares de los que entran, y baja cuando entran más de los que salen.'],
+  ['cra', 'bc', 'Suba programada del dólar', 0, 20, .5, '% por mes', 0, 'Con más de 0, el dólar deja de flotar y sube ese porcentaje cada mes.'],
+  ['flo', 'bc', 'Dólar flotante', 0, 1, 1, 'on', 1, 'El precio sube cuando faltan dólares y baja cuando sobran. Sin esto, el Banco Central lo deja fijo y paga con sus reservas.'],
   ['tli', 'bancos', 'Límite de la tarjeta de crédito', 0, 6, .5, 'ingresos', 1.5, 'En ingresos mensuales de cada hogar. En 0 no hay tarjetas.', 'bank'],
   ['tta', 'bancos', 'Recargo de la tarjeta', 0, 200, 5, 'pts', 40, 'Lo que cobra por financiar el saldo, por encima de un préstamo común. Quien paga todo el resumen no paga interés.', 'bank'],
   ['spr', 'bancos', 'Margen sobre la tasa', 0, 60, 1, 'pts', 14, 'Diferencia entre lo que cobra el banco por prestar y la tasa del Central.', 'bank'],
@@ -186,8 +186,8 @@ const FIJOS = [ // tema, [clave, valor, nombre, cómo se lee, por qué o qué ha
   ['Precios y dólar', [
     ['cAli', .76, 'Peso de alimentos y artículos del hogar en el índice de precios', '76%', 'Sigue la canasta del juego, no una oficial.'],
     ['cNaf', .03, 'Peso de la nafta en el índice', '3%', ''], ['cSer', .09, 'Peso de los servicios en el índice', '9%', ''], ['cAlq', .12, 'Peso del alquiler en el índice', '12%', ''],
-    ['dFlo', .05, 'Cuánto reacciona el dólar libre', '1,5% por día', 'Es lo que sube si las reservas están 30% por debajo de lo que venía habiendo. Nunca sube más de 2% ni baja más de 0,4% en un día.'],
-    ['dMem', 45, 'Contra qué se comparan las reservas', '45 días', 'El dólar libre mira si vienen entrando o saliendo dólares, no cuántos había al principio.'],
+    ['dFlo', .3, 'Cuánto se mueve el dólar flotante', '23% si quedan la mitad de los dólares', 'Se compara con los que había cuando empezó a flotar. Sube y baja con la misma fuerza, y nunca más de 2% en un día.'],
+    ['dMem', 60, 'Qué dólares se miran', 'los de los últimos 60 días', 'Un barco que sale o una cosecha que entra no mueven el precio de un día para el otro.'],
     ['dPis', .12, 'Cuándo se devalúa con dólar fijo', '12% de las reservas iniciales', 'Por debajo de eso el Central ya no puede sostener el precio.'], ['dSal', 1.35, 'Cuánto salta esa devaluación', '35%', '']]],
   ['Empresas y bancos', [
     ['cub', .75, 'Trabajo que cubren los compañeros cuando alguien falta', '75%', 'Vale para enfermedad, licencia y vacaciones, hasta la mitad del trabajo de quienes quedan.'],

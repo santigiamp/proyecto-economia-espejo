@@ -71,13 +71,14 @@ function shop(W, id) {
   m = Math.min(m, Math.min(a.dep * 1.9, a.dep + (a.qb || 0) * W.qv) * .9); if (m < 1) { a.cov = a.cov * .7; return; }
   look(W, id); // llega con un plan hecho a precios viejos y recién ahí ve los nuevos
   const G = gondola(W, id), ratio = clamp(m / Math.max(.01, seen(a) * wk), .2, 6), q = GOODS.map((g, i) => need(a, i) * wk * Math.pow(ratio, g.el) * Math.pow((G ? G.p[i] : W.ps[i]) / g.p / dear(a), -.4)); if (G) q.forEach((x, i) => { if (!G.mx[i]) q[i] = 0; }); const vg = vigilia(W, a); if (vg) { for (const i of CARNES) q[i] *= 1 - vg; q[PEZ] *= 1 + 6 * vg; q[10] *= 1 + vg; q[11] *= 1 + vg; }
-  const sc = m / Math.max(.01, sum(q.map((x, i) => x * (G ? G.p[i] : W.ps[i])))), det = []; let tot = 0, cov = 0, wt = 0, ti = 0, su = 0;
+  const sc = m / Math.max(.01, sum(q.map((x, i) => x * (G ? G.p[i] : W.ps[i])))), det = [], O = hechoHoy(W), J = W.ojo && W.day <= W.ojo.d1 ? W.ojo : null; let sob = Math.max(0, a.dep * .95 - m); if (O) enGondola(W, id); let tot = 0, cov = 0, wt = 0, ti = 0, su = 0;
   q.forEach((x, i) => {
-    x *= sc; if (G) x = Math.min(x, G.mx[i]); const hay = a.al[i], pl = x / (a.aco > 30 ? 1.7 : 1); if (!(a.aco > 30)) x = Math.max(0, x - hay); /* lo que sobró en casa no se vuelve a comprar */ W.dayDem[i] += x; const y = Math.min(x, S.st[i]); if (y < x * .8) W.miss[i]++;
-    S.st[i] -= y; W.sale[i] += y; tot += y * W.ps[i]; if (G) { ti += y * W.ps[i] * G.t[i]; su += y * W.ps[i] * G.s[i]; } a.al[i] = hay + y; a.rit[i] = pl / 7 / falta(W, id); if (y > .005) det.push([i, +y.toFixed(2), +W.ps[i].toFixed(2)]);
+    x *= sc; if (G) x = Math.min(x, G.mx[i]); const hay = a.al[i], pl = x / (a.aco > 30 ? 1.7 : 1); if (!(a.aco > 30)) x = Math.max(0, x - hay); /* lo que sobró en casa no se vuelve a comprar */ const pz = W.ps[i] * (G && G.d ? 1 - G.d[i] : 1); if (a.ll && a.ll[i]) { const e = Math.min(a.ll[i], sob / (G.p[i] || 1)); x += e; sob -= e * G.p[i]; } W.dayDem[i] += x; const y = Math.min(x, S.st[i]); if (y < x * .8) W.miss[i]++;
+    S.st[i] -= y; W.sale[i] += y; tot += y * pz; if (G) { ti += y * pz * G.t[i]; su += y * pz * G.s[i]; } if (J && J.g.includes(i)) J.q[J.g.indexOf(i)] += y; a.al[i] = hay + y; a.rit[i] = pl / 7 / falta(W, id); if (y > .005) det.push([i, +y.toFixed(2), +pz.toFixed(2)]);
     const nd = need(a, i); if (nd) { const w = nd * GOODS[i].p; wt += w; cov += w * Math.min(1, a.al[i] / (nd * wk * .85)); }
   });
   pay(W, id, 'super', tot - su, 'Compra en el súper', det); if (su) gpay(W, 'super', su, 'Subsidio a los productos'); if (ti) pay(W, id, 'gob', ti, 'Impuesto a los productos'); S.iva += tot * W.r.iva / (100 + W.r.iva); W.cons += tot; W.conS = (W.conS || 0) + tot; W.volS += sum(det.map(d => d[1] * GOODS[d[0]].p));
+  if (J) { J.x += tot; J.h[id] = (J.h[id] || 0) + 1; } if (O) O.van.push([W.day, id, +tot.toFixed(2), a.fu ? 1 : 0]); delete a.fu; delete a.ll;
   a.cov = a.cov * .5 + Math.max(cov / wt, Math.min(1, cov / wt + cl / Math.max(1, min))) * .5;
 }
 // Club de trueque: lo que sabe hacer cada uno

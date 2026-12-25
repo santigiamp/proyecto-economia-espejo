@@ -1,8 +1,8 @@
-# Economía Espejo
+# Proyecto Economía Espejo
 
 ### El juego de la micro y la macro
 
-El proyecto Economía Espejo es un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
+Economía Espejo es un pueblo inventado, visto desde arriba, con su economía funcionando. Cambiás una regla, dejás pasar el tiempo y mirás qué le pasa al conjunto.
 
 ![El pueblo de día](docs/capturas/pueblo.jpg)
 
@@ -29,6 +29,7 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 - **El calendario pesa.** Navidad, Reyes, Pascua y otras fiestas cambian lo que se compra, a quién se visita y cuánto se junta en la parroquia. La fiesta es una costumbre: cada casa decide cuánto festeja. El feriado es una norma: lo pone o lo saca el Gobierno. Los domingos a las once, los fieles van a misa.
 - **El pueblo crece y alguien lo construye.** Cuando los hijos crecen y faltan terrenos, el barrio nuevo lo puede abrir el Gobierno, por licitación, o varios vecinos y empresas que se asocian. Nace con calle de tierra. Los vecinos reclaman el asfalto y, si nadie lo hace, pueden juntarse para pagarlo en cuotas, si les alcanza. Los padres le pueden encargar una casa chica a un hijo.
+- **Cada casa tiene su rutina.** El día de compras sale de quién trabaja, cuándo y qué días le quedan libres, y a cada una le toca su hora. Con tormenta se quedan, y después va cada una cuando puede, no todas juntas.
 - **La partida empieza un año adelante** de la fecha real.
 
 | De noche | El Congreso por dentro |
@@ -37,7 +38,9 @@ Lo que se ve es lo que pasa en las cuentas: si alguien va al súper, baja su pla
 
 ## Cómo se juega
 
-1. **Elegí un cambio.** Puede ser una regla (sacar el IVA, subir jubilaciones, cambiar el encaje), una situación (sequía, corrida bancaria, trueque) o algo puntual sobre una persona, una casa o una empresa.
+Al tocar «Comenzar» se elige el punto de partida: un pueblo que anda, o uno con un problema (falta trabajo, los precios suben, casi no hay dólares, un Estado que debe, o todo junto). También se cambia cada condición por separado. El problema no es un número puesto a mano: algo pasó en los meses de antes, y el juego lo cuenta. Después se prueban cambios y se mira cómo va, contra ese mismo pueblo sin tocar nada.
+
+1. **Escribí con tus palabras qué querés que pase.** Por ejemplo: «el súper pone en la puerta un cartel con 30% menos en asado por cinco días», «corre el rumor de que va a faltar aceite» o «la peluquería cierra una semana». Claude lo arma combinando las piezas del motor y te muestra qué entendió antes de empezar. Si no dijiste cuánto, te lo pide; si algo no se puede hacer, lo dice. También podés elegir de una lista: una regla (sacar el IVA, subir jubilaciones, cambiar el encaje), una situación (sequía, corrida bancaria, trueque) o algo puntual sobre una persona, una casa o una empresa.
 2. **Dejá pasar el tiempo**, en tiempo real, un mes o un año.
 3. **Elegí quién decide:** las reglas del juego, o cada persona con IA.
 4. **Compará varios mundos**, si querés: hasta cuatro, que salen del mismo día, cada uno con sus cambios, y otro sin tocar como referencia. Por ejemplo, distintos grados de Estado, de más grande a casi ninguno. Cada mundo se repite con cuatro suertes para separar el efecto de la casualidad.
@@ -58,6 +61,8 @@ También deciden las empresas y los bancos. El Estado hace solo lo que le pone q
 
 Si cambia el IVA, los precios no se mueven solos: cada dueño decide si toca los suyos y cuánto. Sabe lo que sabría su dueño: si alguien más vende lo mismo, cuánta plata le deja y cuánto le cuesta bajar un precio. Del otro lado, cada casa ve cómo quedaron los precios donde compra y hace lo que quiere: seguir igual, comprar más o menos ahí, reclamarle al dueño. Si alguien dice «lo veo en enero», en enero se le vuelve a preguntar.
 
+**Un hecho cualquiera.** El juego pone lo material (el precio, la plata, el lugar) y quién se entera: quien pasa por ahí, todo el pueblo o solo a quienes les toca. El resto se entera si alguien se lo cuenta. A cada uno se le pregunta el día que se entera, y él decide: ir al súper un día que no tenía pensado, llevar de más, contárselo a sus amistades o nada. Al final se ve quién lo supo, por quién y qué hizo, al lado del mismo pueblo donde eso no pasó.
+
 Lo que cuentan también se ve. Quien toca la guitarra, teje, baila, cocina, riega sus plantas o duerme la siesta lo hace en su casa, y si compra una planta, la paga y le queda.
 
 **Sacar el IVA, un año, con agentes reales.** Tres corridas del mismo pueblo. Entre una y otra se corrigieron las preguntas, así que no son tres repeticiones iguales. Después de la tercera se sacó todo lo que sugería qué hacer, y en la cuarta cada uno contestó lo que quiso:
@@ -71,7 +76,11 @@ Lo que cuentan también se ve. Quien toca la guitarra, teje, baila, cocina, rieg
 
 Los valores por mes son el promedio de los últimos tres. En la tercera, 62 personas cambiaron algo con su plata y el súper vendió menos que con las reglas solas: se sumaron muchos recortes chicos, cambios de trabajo y alguien que se fue del pueblo.
 
-En la cuarta, el día del cambio 12 de 14 negocios dijeron que no tocaban los precios, y una regla del juego se los bajó igual. Por eso las cuatro bajas de precios no muestran lo que habrían hecho los dueños. Esa regla ya no actúa cuando deciden ellos, y falta repetir el año así.
+En la cuarta, el día del cambio 12 de 14 negocios dijeron que no tocaban los precios, y una regla del juego se los bajó igual. Por eso las cuatro bajas de precios no muestran lo que habrían hecho los dueños. Esa regla ya no actúa cuando deciden ellos.
+
+En la quinta, 9 de 14 dueños bajaron algo sus precios. El pueblo estuvo unos diez meses con precios más bajos que con IVA, después se agotaron los dólares, el juego devaluó por una regla fija y el índice terminó en 121, contra 116. Esa corrida mostró dos fallas: en 33 de 45 casos el juego le cambió el gasto a alguien que no lo había dicho, y la devaluación no la decidió nadie. Las dos se corrigieron, y ahora el dólar arranca flotando.
+
+En la sexta, 11 de 14 dueños bajaron algo sus precios y tres no los tocaron. El de hidrocarburos dijo «si todos bajan, bajo yo», vio bajar a los demás y cuatro meses después contestó que nadie más vende lo suyo. Los precios estuvieron casi todo el año por debajo de los que habría con IVA. Después las compras afuera gastaron los dólares, el dólar pasó de unos $1.600 a más de $2.100 y el índice terminó en 114, contra 112,5 con IVA. Quien dirige el Banco Central vio caer las reservas seis veces y decidió no tocar nada. En las casas casi nadie cambió su gasto: compraron más porque los precios bajaron, con la regla de siempre.
 
 ## Cada persona es única
 
@@ -85,6 +94,10 @@ Todo se puede cambiar, en tres lugares distintos:
 
 El generador puede crear 50.000 personas distintas en unos dos segundos, pero el mapa y la economía siguen siendo los de un pueblo de unas 160.
 
+## El dólar
+
+Arranca flotando: sube cuando faltan dólares y baja cuando sobran. Desde el Gobierno o el Banco Central se lo puede dejar flotar, fijarle un precio (y pagarlo con reservas) o hacerlo subir de a poco. En un experimento con agentes, eso lo decide quien dirige el Banco Central, y si el dólar se mueve mucho se entera todo el pueblo.
+
 ## Leyes escritas con tus palabras
 
 En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la traduce a reglas que el motor puede hacer cumplir y avisa qué parte queda afuera.
@@ -92,13 +105,13 @@ En el Congreso se puede escribir cualquier ley en lenguaje común. Claude la tra
 Al sancionarla, cada persona responde desde su lugar, según su carácter, su casa, lo que recuerda, lo que le contaron y su proyecto de vida. **A nadie se le dice qué hacer ni qué opciones tiene:** recibe la ley y su propia situación, y contesta lo que quiere. Es libre de no cumplir. También deciden las empresas, los bancos y el Estado, y a cada uno se le puede pedir algo con palabras.
 
 - Se elige cómo se les pregunta: **en grupos** de unas treinta personas, o **de a una**, en una consulta aparte que no ve lo que piensa nadie más. De a una manda unas seis veces más texto.
-- Recién después, en otra consulta, se pasa lo que dijo a lo que el juego sabe hacer. Lo que el juego no sabe hacer queda dicho igual, a la vista. Si alguien no dijo cuánto, el número lo elige esa segunda consulta según sus palabras. Si no dijo que no cumple la ley, se toma que la cumple.
+- Recién después, en otra consulta, se pasa lo que dijo a lo que el juego sabe hacer. Lo que el juego no sabe hacer queda dicho igual, a la vista. **El juego no elige ningún número:** se aplica solo lo que está en sus palabras, y si no dijo cuánto, se le pregunta a esa misma persona. Si no dijo que no cumple la ley, se toma que la cumple.
 - La IA propone y el motor dispone: solo pasa lo que el motor puede hacer, y la plata no aparece ni desaparece.
 - Cada casa puede fijar su propio criterio de gasto, y cada empresa, cuándo toma o despide gente. El motor los cumple hasta que les pase algo que los haga pensar de nuevo.
 - Quien juega también puede intervenir: pedirle a una casa que ahorre o saque un crédito, a una empresa que amplíe. La orden se cumple solo si las leyes, la plata y el banco lo permiten.
 - Se pregunta solo cuando quien juega aprieta un botón: unas trece consultas por ley y, en un experimento de un año, cerca de cincuenta si el cambio toca a casi todos.
 - Las diez copias que muestran «Qué puede pasar» y los varios mundos reaccionan solo con las reglas: no llevan decisiones de la IA.
-- **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Ya se probaron con esa conexión: una ley, tres veces, y un año completo, otras tres. Un impuesto a la riqueza juntó entre 40 y 45 millones de los 77 que habría juntado si todos pagaran.
+- **Los agentes solo funcionan abriendo el juego como artifact en claude.ai**, con la cuenta de quien juega. Ya se probaron con esa conexión: una ley, tres veces, y un año completo, otras seis. Un impuesto a la riqueza juntó entre 40 y 45 millones de los 77 que habría juntado si todos pagaran.
 - Sin conexión, el resto del juego anda igual.
 
 ## Cómo abrirlo
@@ -121,7 +134,7 @@ Después abrí <http://localhost:8765>. Abrir `index.html` con doble clic no alc
 | $150 mil por mes por chico, un año, 1 semilla | Precios +3%, reservas −20%, producto casi igual |
 | Salario mínimo de $2,1 millones, más que el sueldo del medio, un año, 10 semillas | Sueldo real +23 a +26% el primer mes; al año, precios +194 a +241% y desempleo +4 a +9 puntos |
 
-Si se saca el IVA y ningún dueño baja sus precios, en dos de tres semillas las reservas de dólares se agotan cerca del final del año, el Banco Central devalúa y los precios terminan más altos que con IVA. Con las reglas de siempre, que pasan la baja a los precios, no se llegó a devaluar.
+Todo lo de la tabla se midió con el dólar fijo, como arrancaba antes. También esto: si se saca el IVA y ningún dueño baja sus precios, en dos de tres semillas las reservas de dólares se agotan cerca del final del año, el Banco Central devalúa y los precios terminan más altos que con IVA. Con las reglas de siempre, que pasan la baja a los precios, no se llegó a devaluar.
 
 También lo comparamos con una crisis real, con depósitos retenidos, bonos y devaluación. **Se parece solo en parte:** el producto, el sueldo real y las importaciones caen, pero menos que en la realidad, y la inversión sube cuando en la realidad cayó fuerte.
 
@@ -130,10 +143,11 @@ También lo comparamos con una crisis real, con depósitos retenidos, bonos y de
 - La tabla de arriba se midió con versiones anteriores del motor y no se volvió a medir después de sumar los criterios propios, el calendario y el barrio nuevo.
 - En los experimentos con menos Estado no hay justicia, seguridad ni contratos privados que lo reemplacen, así que muestran solo una parte.
 - El barrio nuevo tiene lugar para doce casas. Después, el pueblo vuelve a quedarse sin terrenos.
-- El desempleo casi no reacciona a ningún cambio.
+- El desempleo reacciona poco a los cambios. Si se empieza con «Falta trabajo», baja solo durante el primer año (de 24 personas a 2, con 10 habitantes menos), así que conviene mirar cuántos trabajan y no solo cuántos buscan.
 - Cuánto reacciona cada uno a un precio, un sueldo o una tasa es un supuesto, no una medición.
 - Dos empresas, la aseguradora y la de electro y autos, pierden plata si todo sigue igual.
-- El año sin IVA en el que ningún precio baja solo se ensayó con una IA simulada y todavía no con agentes reales.
+- Cuando le suben los costos, cada negocio los pasa a sus precios con una regla escrita. Quien lo dirige puede corregirlo, pero no se le pregunta cada vez.
+- Los hechos escritos con palabras se probaron solo con una IA simulada: todavía no se vio qué hace la gente con agentes reales.
 - Las decisiones de la IA se probaron en dos cambios, sacar el IVA y un impuesto a la riqueza, y con una sola semilla.
 - Los agentes todavía suenan parecidos: en la última corrida casi no hubo frases repetidas entre personas (8 de 334), pero muchas se repetían a sí mismas de una vez a la otra. También tienden al medio: ante la baja del IVA, muchos negocios contestaron «paso la mitad».
 - Los guiones con los que se midieron estos resultados no están en el repositorio.
@@ -157,7 +171,7 @@ El juego arranca en `index.html`, que carga todo en orden.
 
 Para probarlo hace falta Node 22, sin instalar nada más:
 
-- `node pruebas/todas.js` corre todo en cerca de un minuto: un año de economía con dos semillas, un día de calle, un día dentro de cada casa y el juego abierto en Chrome, con una IA simulada que no gasta nada.
+- `node pruebas/todas.js` corre todo en unos dos minutos: un año de economía con dos semillas, los puntos de partida con otras dos, las rutinas, un hecho cualquiera, un día de calle, un día dentro de cada casa y el juego abierto en Chrome, con una IA simulada que no gasta nada.
 - `node pruebas/mapa.js pasoIVA` dice dónde está algo, quién lo usa y qué usa.
 
 Para leer más:

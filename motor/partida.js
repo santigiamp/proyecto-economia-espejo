@@ -1,0 +1,40 @@
+/* Economía Espejo · El punto de partida. Un problema no se pone a mano: pasa algo en los meses de antes, el pueblo lo vive con las reglas de siempre y se empieza a jugar con lo que quedó. */
+'use strict';
+
+const CONDS = { // cada condición: [nombre, [niveles], [cómo se mide], qué pasó en cada nivel: [días antes de empezar, qué se cuenta, qué se hace]]
+  tra: ['Trabajo', ['Hay', 'Falta', 'Falta mucho'], [
+    [[180, 'El Estado frenó la mitad de sus obras y dejó cargos sin cubrir.', W => { setRule(W, 'obp', 1300); setRule(W, 'car', 14); }], [150, 'La fábrica, la aceitera, el campo y la distribuidora achicaron su planta.', W => recorta(W, { fab: 2, acei: 2, estan: 1, dist: 2 })]],
+    [[210, 'El Estado frenó casi todas sus obras y dejó cargos sin cubrir.', W => { setRule(W, 'obp', 300); setRule(W, 'car', 10); }], [180, 'La fábrica, la aceitera, el campo, la distribuidora y el súper achicaron su planta.', W => recorta(W, { fab: 3, acei: 2, estan: 2, dist: 2, super: 2 })], [150, 'Muchas casas empezaron a gastar menos, por las dudas.', W => stir(W, 'gasto', '', 30)], [60, 'Llegaron seis personas a buscar trabajo.', W => workers(W, 'Albañil', 6)]]]],
+  pre: ['Precios', ['Quietos', 'Suben', 'Suben rápido'], [
+    [[210, 'El Estado subió las jubilaciones y las pagó en parte con plata nueva.', W => { setRule(W, 'jub', 240); setRule(W, 'emi', 80); }], [150, 'El Banco Central hizo subir el dólar 3% por mes.', W => setRule(W, 'cra', 3)]],
+    [[210, 'El Estado duplicó las jubilaciones y las pagó con plata nueva.', W => { setRule(W, 'jub', 300); setRule(W, 'emi', 100); setRule(W, 'tasa', 5); }], [180, 'El Banco Central hizo subir el dólar 5% por mes.', W => setRule(W, 'cra', 5)]]]],
+  dol: ['Dólares', ['Alcanzan', 'Quedan pocos', 'Casi no quedan'], [
+    [[180, 'El petróleo que se vende afuera bajó un tercio.', W => setRule(W, 'wex', Math.round(ru(W, 'wex') * .67))], [120, 'Parte de la gente empezó a guardar sus ahorros en dólares.', W => setRule(W, 'dol', 20)]],
+    [[210, 'El petróleo que se vende afuera bajó a la mitad.', W => shock(W, 'petro')], [150, 'Una sequía de tres meses arruinó la cosecha.', W => shock(W, 'sequia')], [120, 'Mucha gente empezó a guardar sus ahorros en dólares.', W => setRule(W, 'dol', 45)]]]],
+  est: ['Cuentas del Estado', ['En orden', 'Debe', 'Debe mucho'], [
+    [[300, 'El Estado bajó los impuestos sin gastar menos y pidió prestado lo que faltaba.', W => { setRule(W, 'iva', 11); setRule(W, 'soc', 12); setRule(W, 'emi', 0); }]],
+    [[330, 'El Estado bajó mucho los impuestos, gastó más en obras y pidió prestado lo que faltaba.', W => { setRule(W, 'iva', 10); setRule(W, 'soc', 8); setRule(W, 'obp', 4500); setRule(W, 'emi', 0); }]]]],
+  cas: ['Ahorros de las casas', ['Tienen', 'Tienen pocos', 'Casi no tienen'], [
+    [[300, 'Durante meses las casas gastaron casi todo lo que les entraba.', W => setRule(W, 'mpc', 97)], [1, '', W => setRule(W, 'mpc', 80)]],
+    [[330, 'Durante un año las casas gastaron más de lo que les entraba y compraron en cuotas.', W => { setRule(W, 'mpc', 110); setRule(W, 'cre', 200); setRule(W, 'tli', 3); }], [1, '', W => { setRule(W, 'mpc', 80); setRule(W, 'cre', 100); setRule(W, 'tli', 1.5); }]]]],
+  mat: ['Cosas de las casas y calles', ['Bien', 'Con daños', 'Muy dañados'], [
+    [[0, 'Un temporal rompió heladeras, computadoras y autos en una de cada tres casas.', W => temporal(W, .35)]],
+    [[0, 'Un temporal muy fuerte rompió las heladeras, las computadoras y los autos de la mayoría de las casas, y dejó las calles con pozos.', W => { temporal(W, .7); W.infra = .8; }]]]]
+};
+function temporal(W, q) { /* va la noche antes de empezar: cada casa hace una compra grande por mes, y así se ve cómo repone */ for (const h of live(W)) { const a = W.a[h]; for (const k in DUR) { if (!a.dur[k] || fija(W, 'mat' + k + h) > q || (h === FIJA && k === 'compu')) continue; delete a.dur[k]; if (k === 'compu') a.net = false; if (k === 'auto') a.da = 0; } } }
+function recorta(W, q) { for (const f in q) setRule(W, 'pla', clamp(ru(W, 'pla', f) - q[f], -8, 8), f); }
+const PARTIDAS = [ // [clave, nombre, de qué se trata, condiciones]
+  ['anda', 'Un pueblo que anda', 'Casi todos trabajan y las cuentas cierran.', {}],
+  ['trabajo', 'Falta trabajo', 'Varias empresas achicaron su planta y el Estado frenó las obras.', { tra: 2 }],
+  ['precios', 'Los precios suben', 'El Estado gasta con plata nueva y el dólar sube todos los meses.', { pre: 2 }],
+  ['dolares', 'Casi no hay dólares', 'Se vende menos afuera y la gente ahorra en dólares.', { dol: 2 }],
+  ['deuda', 'Un Estado que debe', 'Cobra menos de lo que gasta y pide prestado.', { est: 2 }],
+  ['junto', 'Todo junto', 'Falta trabajo, suben los precios y las casas gastaron sus ahorros.', { tra: 1, pre: 1, cas: 2 }]
+];
+function previa(W, n, d1) { for (const k in CONDS) for (const [d, , f] of (CONDS[k][2][(n[k] || 0) - 1] || [])) if (W.day === d1 - d) f(W); } // lo que pasa ese día, si toca; d1 es el día en que se empieza a jugar
+const quePaso = n => Object.keys(CONDS).flatMap(k => (CONDS[k][2][(n[k] || 0) - 1] || []).filter(x => x[1]).map(x => [x[0], x[1], k])).sort((a, b) => b[0] - a[0]);
+function situacion(W) { // cómo está el pueblo hoy, en hechos que se cuentan
+  const H = live(W), act = W.p.filter(p => p.t === 'activo'), h = W.hist.at(-1), v = W.hist.at(-4), con = k => H.filter(x => W.a[x].dur[k]).length;
+  return { un: act.filter(p => !p.job).length, act: act.length, tr: act.filter(p => p.job).length, pers: W.p.length, casas: H.length, sube: v ? (h.cpi / v.cpi - 1) * 100 : 0, usd: W.a.bc.usd, tc: W.tc, deuda: h.deuda, res: h.res, aho: h.aho, wr: h.wr, hela: con('hela'), compu: con('compu'), auto: con('auto'), red: H.filter(x => !W.a[x].sin).length, prop: H.filter(x => !W.a[x].alq).length };
+}
+Object.assign(Motor, { hechoHoy, deUna, leyesHoy, valeQ, contar, ocurre, recienVen, ACUENTA, noche, horaSalida, malTiempo, diaSuper, CONDS, PARTIDAS, previa, quePaso, situacion });
