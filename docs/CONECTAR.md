@@ -68,12 +68,13 @@ No lleva clave ni precio. Tarda más, y un modelo chico puede no poder: tiene qu
 - El juego lleva la cuenta y tiene un **tope**, que empieza en US$ 10. Se ve y se cambia en **Menú → Conexión con la IA**.
 - Al llegar al tope no salen consultas nuevas. Las que ya salieron terminan, así que puede pasarse por poco.
 - Se consulta solo cuando apretás un botón que lo dice.
-- Un año del pueblo, en grupos, usó entre 185 y 282 mil tokens, y puede llegar a 500 mil. Con Opus sería, a ojo, entre 1 y 6 dólares.
+- Un año del pueblo de 157 personas, en grupos, usó entre 185 y 282 mil tokens, y puede llegar a 500 mil. Con Opus sería, a ojo, entre 1 y 6 dólares.
+- Un año del pueblo de 1.000 personas, en grupos, usó unos 3 millones de tokens: US$ 0,76 con Haiku 5.5. Con Opus 5.6, esa cantidad de texto serían cerca de US$ 30; no se probó.
 - La cuenta exacta la lleva tu proveedor. Conviene poner un límite de gasto también ahí.
 
 ## Qué está probado
 
-El servidor se prueba con proveedores simulados (`node pruebas/servidor.js`): respuestas, errores, tope y costos. Con una cuenta real se usó con Claude: un hecho de cinco días, 18 consultas, US$ 0,69. **Con otros proveedores todavía no se probó de verdad.** Los demás experimentos con agentes reales que figuran en [MEDICIONES.md](MEDICIONES.md) se hicieron con Claude, por otra conexión.
+El servidor se prueba con proveedores simulados (`node pruebas/servidor.js`): respuestas, errores, tope y costos. Con una cuenta real se usó con Claude: un hecho de cinco días con Opus 5.6 (18 consultas, US$ 0,69) y dos experimentos de un año en un pueblo de 1.000 habitantes con Haiku 5.5 (unas 200 consultas y US$ 0,70 cada uno). **Con otros proveedores todavía no se probó de verdad.** Los experimentos anteriores con agentes reales que figuran en [MEDICIONES.md](MEDICIONES.md) se hicieron con Claude, por otra conexión.
 
 ## Sumar un proveedor con formato propio
 

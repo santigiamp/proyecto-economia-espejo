@@ -55,6 +55,25 @@ Muchos dijeron que no porque ya tenían carne en casa, y ahí apareció un probl
 
 Esa corrida también encontró un error que las pruebas simuladas no habían visto: si alguien iba a comprar de más cuando la oferta ya había terminado, el juego se trababa. Está corregido y tiene su prueba.
 
+**Sacar el IVA, un año, en un pueblo de 1.000 habitantes.** Diciembre de 2026, dos corridas con una cuenta real, en grupos y con el modelo más liviano (Haiku 5.5). Entre una y otra cambió el trazado del pueblo, así que no son dos repeticiones iguales: muestran que anda con esa cantidad de gente, no un resultado firme. Cada dato compara, al cabo del año, con el mismo pueblo sin el cambio.
+
+| | 1.ª corrida | 2.ª corrida |
+|---|---|---|
+| Deuda del Estado en pesos | +$ 1.036 M | +$ 980 M |
+| Ganancia de las empresas, sin inflación | +$ 329 M | +$ 326 M |
+| Lo que recauda el Estado | −21% | −21% |
+| Producto del mes, sin inflación | +8,2% | +10% |
+| Dólares guardados por los hogares | +71% | +78% |
+| Reservas en dólares | −24% | −22% |
+| Precio del dólar | +9,0% | +7,9% |
+| Desempleo | de 2,6% a 0,8% | de 2,6% a 0,4% |
+| Índice de precios | +2,2% | +1,7% |
+| Veces que se frenó el tiempo para preguntar | 24 | 27 |
+| Respuestas | 1.622 | 1.749 de 1.750 pedidas |
+| Personas que cambiaron algo con su plata | 36 | 34 |
+
+En las dos, el índice de precios terminó apenas por encima del pueblo con IVA, con el dólar más caro. Qué parte fue por el cambio y qué parte por lo que decidió cada uno no se separó acá: está en el informe de cada corrida.
+
 **Lo que se aprendió sobre cómo contestan los agentes.**
 - Suenan parecidos. En la última corrida casi no hubo frases repetidas entre personas (8 de 334), pero muchas se repetían a sí mismas de una vez a la otra.
 - Tienden al medio. Ante la baja del IVA, muchos negocios contestaron «paso la mitad».
@@ -96,9 +115,11 @@ Sin IA, con las reglas del juego, en una computadora común de 6 GB. Diciembre d
 | 500 | sin medir | 5,5 segundos | 35 |
 | 1.000 | 248 | 25 segundos | 24 |
 
-Un pueblo de 1.000 ocupa unos 5 MB al guardarse. No se midió cuánto consume la IA con más de 157 personas.
+Un pueblo de 1.000 ocupa unos 5 MB al guardarse. Cuánto consume la IA con esa gente está al final, en «Cuánto consume».
 
 **La calle.** Cada persona y cada auto mira solo lo que tiene cerca, así que el costo crece con la gente que anda y no con el tamaño del pueblo. Con 1.000 personas, de 7 a 10 de la mañana (hasta 249 caminando a la vez), calcular la calle pasó de 12 a 6 milésimas de segundo por cuadro, y el pueblo se mueve exactamente igual que antes del cambio. Un día entero con 1.000 personas y la semilla 7: nadie se toca, ningún viaje se corta (`node pruebas/calles.js 7 1 1000`, unos cinco minutos). El pueblo de 157 pasa lo mismo con las semillas 3, 5, 7, 11 y 23.
+
+La prueba del día entero con 1.000 personas se repitió con el trazado de manzanas grandes y dio bien. Los tiempos de la tabla y los de la calle son anteriores a ese trazado y no se volvieron a medir.
 
 ## Cambios técnicos
 
@@ -134,5 +155,9 @@ Cada uno probado solo, al lado del mismo pueblo sin eso, con una semilla (`node 
 | Un cartel de cinco días, en grupos, con Opus 5.6 | 18 | 102 mil: US$ 0,69 |
 | Otro cartel de cinco días, en un pueblo donde falta trabajo, con las dos lecturas del texto | 19 | 113 mil: US$ 0,79 |
 | Un experimento de un año, en grupos | entre 27 y 54 | entre 185 y 282 mil; puede llegar a 500 mil |
+| Un año sin IVA en un pueblo de 1.000 personas, en grupos, con Haiku 5.5 | 193 | 2,7 millones: US$ 0,68 |
+| Lo mismo, otra vez, con el trazado de hoy | 212 | 3,0 millones: US$ 0,76 |
+
+Las cinco primeras filas son del pueblo de 157 personas. En las dos del pueblo de 1.000 se cuenta toda la corrida: leer el punto de partida y el cambio, y el año. Casi cuatro de cada diez de esos tokens los escribió la IA, que es lo más caro. A los precios de Opus 5.6, esa misma cantidad de texto serían entre US$ 27 y 30; no se probó.
 
 Se midió con Claude. Con otro proveedor puede variar.

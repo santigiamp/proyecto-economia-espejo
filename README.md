@@ -113,7 +113,7 @@ Dónde está escrito:
 
 ## Qué se vio hasta ahora
 
-Con agentes reales se probaron dos cambios, sacar el IVA y un impuesto a la riqueza. En [Mediciones](docs/MEDICIONES.md) está qué dio cada corrida, con las fallas que mostró.
+Con agentes reales se probaron tres cosas: sacar el IVA (también en un pueblo de 1.000 habitantes), un impuesto a la riqueza y un cartel de oferta en el súper. En [Mediciones](docs/MEDICIONES.md) está qué dio cada corrida, con las fallas que mostró.
 
 ## Lo que todavía no hace bien
 
@@ -190,4 +190,4 @@ Qué sé yo. Por ahora es un juego.
 
 ---
 
-**Un aviso sobre el costo.** Sin IA, con las reglas del juego, es gratis. Con IA, las consultas se pagan con tu cuenta de la API del proveedor, que va aparte de cualquier plan mensual, salvo que uses un modelo en tu propia computadora. Un cartel de cinco días en el súper costó US$ 0,69, y un año del pueblo de 157 personas usa entre 185 y 282 mil tokens, a veces hasta 500 mil; con más gente o con un modelo más grande cuesta más. Los planes Max de Claude traen créditos de API por mes, que se activan en claude.ai; no medimos cuánto cubren. El juego frena en US$ 10 hasta que cambies ese tope, y consulta solo cuando apretás un botón que lo dice.
+**Un aviso sobre el costo.** Sin IA, con las reglas del juego, es gratis. Con IA, las consultas se pagan con tu cuenta de la API del proveedor, que va aparte de cualquier plan mensual, salvo que uses un modelo en tu propia computadora. Un cartel de cinco días en el súper costó US$ 0,69, y un año del pueblo de 157 personas usa entre 185 y 282 mil tokens, a veces hasta 500 mil. Con 1.000 personas, un año usó unos 3 millones: US$ 0,76 con el modelo más liviano, y con uno más grande sería muchas veces más. Los planes Max de Claude traen créditos de API por mes, que se activan en claude.ai; no medimos cuánto cubren. El juego frena en US$ 10 hasta que cambies ese tope, y consulta solo cuando apretás un botón que lo dice.

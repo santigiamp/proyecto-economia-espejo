@@ -38,10 +38,11 @@ El tamaño es una estimación, para comparar una etapa con otra.
 - Se elige con qué problema arranca el pueblo y se sigue cómo va.
 - Se conecta cualquier proveedor de IA, con contador y tope de gasto.
 - La conexión anda con una cuenta real: un cartel de cinco días costó US$ 0,69 ([qué dio](MEDICIONES.md)).
+- Con esa conexión, una ley durante un año en un pueblo de 1.000 habitantes, dos veces, en grupos y con el modelo más liviano: unos US$ 0,70 cada una ([qué dio](MEDICIONES.md)).
 
 **Falta**
-1. Con la cuenta real, seguir con una ley y después con un año. Anotar cuánto costó cada uno.
-2. Medir lo mismo «De a una», con el modelo liviano, y con otro proveedor.
+1. Con la cuenta real, repetir el año con el modelo más capaz, para comparar cuánto cuesta y qué contestan.
+2. Medir lo mismo «De a una» y con otro proveedor.
 3. Repetir lo del IVA con las preguntas actuales y probar perdonar las deudas, varias veces cada uno.
 4. Que las personas no suenen parecidas ni se repitan a sí mismas.
 5. Que el desempleo reaccione cuando tiene que reaccionar.
@@ -128,7 +129,7 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 
 1. Una **ficha del lugar**: quiénes viven, qué hay, qué se hace, con qué y dónde queda. Hoy las empresas figuran con nombre propio adentro de la economía.
 2. Los tres moldes de `CIUDAD.md` (agente, conducta, regla). Primero se pasa la peluquería, que ya existe, y el pueblo tiene que dar los mismos números. Después la carpintería, que no existe.
-3. Que una persona del pueblo pueda abrir un negocio: lo decide, consigue la plata y contrata. **De esto dependen los que no estaban al empezar**: un remis, viajes pedidos por celular, una casa de comida, el reparto en moto. No se programa cada uno: se combinan piezas sueltas.
+3. Que una persona del pueblo pueda abrir un negocio: lo decide, consigue la plata y contrata. Una parte ya está: en un pueblo más grande, una casa abre o cierra un bar, una peluquería, un taller, una tienda o una farmacia de barrio. Falta cualquier otro rubro. **De esto dependen los que no estaban al empezar**: un remis, viajes pedidos por celular, una casa de comida, el reparto en moto. No se programa cada uno: se combinan piezas sueltas.
    - el vehículo, que tiene dueño, gasta nafta y se rompe;
    - el oficio de quien maneja o reparte, por su cuenta o para otro;
    - quien cobra: una empresa, una cooperativa o la misma persona;
@@ -159,7 +160,7 @@ Quién puede dictar reglas, quién las frena y qué le pasa a quien no cumple. C
 
 **Hecho:** hasta 1.000 personas, cada una distinta, con su casa, su trabajo y sus cuentas ([cuánto tarda](MEDICIONES.md)). Los barrios nuevos se generan solos, en manzanas, del centro hacia afuera, y en la calle cada uno mira solo lo que tiene cerca: sumar gente no cambia las reglas.
 
-1. Medir cuánto consume la IA con 400 y con 1.000 personas.
+1. Medir cuánto consume la IA con 400 personas y con el modelo más capaz. Con 1.000 y el modelo más liviano ya se midió: unos 3 millones de tokens por año ([cuánto consume](MEDICIONES.md)).
 2. Comparar preguntarles a todos con preguntarle a una muestra, en el pueblo de hoy.
 3. Guardar los datos de forma más compacta y calcular por barrios, para ir hacia 50.000.
 4. Pasar el cálculo a un servidor para las poblaciones grandes. Hasta 1.000 corre en el navegador; decenas de miles no entran ahí.

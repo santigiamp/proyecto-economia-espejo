@@ -2,7 +2,7 @@
 
 Cómo hacer crecer Economía Espejo sin inventar nada: cada cosa que aparece la pidió alguien, la pagó alguien y la hizo alguien, o vino de afuera y costó dólares.
 
-**Cómo leer los números.** Los que dicen «medido» salen del juego: un año, tres pueblos con distinta suerte, con el pueblo de hoy. Los que dicen «estimado» son órdenes de magnitud míos, sin fuente, para tener por dónde empezar. Hay que reemplazarlos.
+**Cómo leer los números.** Los que dicen «medido» salen del juego: un año, tres pueblos con distinta suerte, con el pueblo del comienzo. Salvo donde se aclara, no se volvieron a medir con el motor de hoy. Los que dicen «estimado» son órdenes de magnitud míos, sin fuente, para tener por dónde empezar. Hay que reemplazarlos.
 
 ## 1. Las cuatro reglas del crecimiento
 
@@ -113,8 +113,8 @@ Cada etapa se abre cuando la anterior cierra: la plata cuadra, hay trabajo y hay
 
 | Etapa | Gente | Qué aparece | Qué sigue viniendo de afuera |
 |---|---:|---|---|
-| **Pueblo** (hoy) | 160 | Lo del inventario | Más de la mitad de lo que se importa son materiales y repuestos para trabajar acá |
-| **Pueblo grande** | 1.000 | Carpintería, costura, panadería, plomería, electricista, jardín, dentista, veterinaria, secundaria, club, radio | Maquinaria, remedios, ropa en cantidad |
+| **Pueblo** (el del comienzo) | 157 | Lo del inventario | Más de la mitad de lo que se importa son materiales y repuestos para trabajar acá |
+| **Pueblo grande** (hasta acá llega hoy, con negocios de barrio) | 1.000 | Carpintería, costura, panadería, plomería, electricista, jardín, dentista, veterinaria, secundaria, club, radio | Maquinaria, remedios, ropa en cantidad |
 | **Ciudad chica** | 5.000 | Barrios con centro propio, varias empresas por rubro que compiten, juzgado, bomberos, cooperativa de vivienda, embotelladora, fiambres, imprenta, recolección de residuos y reciclado, sindicatos, diario | Autos, electrónica, cemento |
 | **Ciudad mediana** | 20.000 | Hospital con especialidades, instituto técnico, parque industrial, transporte por líneas, mercado mayorista, edificios de varios pisos, asociaciones civiles, partidos | Equipos médicos, combustibles si se agota el pozo |
 | **Ciudad** | 50.000 | Universidad, tribunales, puerto con contenedores, industria que exporta, teatro, barrios con historia propia | Lo que ninguna ciudad de ese tamaño hace |
@@ -154,7 +154,7 @@ Unos 17.500 hogares y 24.000 personas con trabajo.
 
 ## 8. Los tres moldes: cómo sumar algo nuevo sin tocar el motor
 
-Hoy, agregar un oficio obliga a tocar varios archivos. La propuesta es que cada cosa nueva sea **una ficha**, un texto corto que el motor lee. Se puede escribir a mano o pedírsela a Claude con palabras.
+Las leyes, los hechos y los cambios técnicos ya se suman como piezas sueltas (`motor/piezas/`). Un oficio o una empresa todavía no: agregarlo obliga a tocar varios archivos. La propuesta es que cada cosa nueva sea **una ficha**, un texto corto que el motor lee. Se puede escribir a mano o pedírsela a la IA con palabras.
 
 ### Ficha de agente
 
@@ -217,7 +217,7 @@ Se corre sola, sin que nadie mire, y si falla la ficha no entra:
 
 ## 9. Cincuenta mil personas sin cincuenta mil consultas
 
-**Lo que cuesta calcular (medido).** Un día del pueblo de 160 personas tarda 4,7 milésimas de segundo, y un año, menos de 2 segundos. Si creciera en proporción, 50.000 personas tardarían un segundo y medio por día y unos 9 minutos por año. Con diez copias, es demasiado. Hay que guardar los datos en forma más compacta y repartir la ciudad en barrios que se calculen a la vez. Hasta 1.000 o 2.000 personas alcanza con lo de hoy.
+**Lo que cuesta calcular (medido).** Un día del pueblo de 157 personas tarda entre 20 y 30 milésimas de segundo, y el de 1.000, unas 250 ([Mediciones](MEDICIONES.md)). Si creciera en proporción, 50.000 personas tardarían unos 12 segundos por día y más de una hora por año. Con diez copias, es demasiado. Hay que guardar los datos en forma más compacta y repartir la ciudad en barrios que se calculen a la vez. Hasta 1.000 personas alcanza con lo de hoy.
 
 **Lo que cuesta decidir.** Un agente de IA por persona, todo el tiempo, es imposible. Tres maneras de decidir, según lo cerca que se mire:
 
@@ -227,7 +227,7 @@ Se corre sola, sin que nadie mire, y si falla la ficha no entra:
 | **Con criterio propio** | Todos los demás | Cada uno tiene **su** criterio guardado, con sus condiciones, y el motor lo cumple hasta que le pase algo |
 | **De dónde sale ese criterio** | Una muestra de cada barrio | Cuando a muchos parecidos les pasa lo mismo, se le pregunta a unos cuantos, y cada uno de los otros **elige** entre esas respuestas según su carácter y su situación |
 
-Todos siguen siendo personas distintas, con sus cuentas, su familia y su memoria. Se pierde algo: en el tercer nivel nadie dice algo que ningún parecido haya dicho. **Hay que medir cuánto importa:** en el pueblo de 160, comparar preguntarles a todos con preguntarle a una muestra. Si el pueblo termina casi igual, el método sirve. Si no, se agranda la muestra.
+Todos siguen siendo personas distintas, con sus cuentas, su familia y su memoria. Se pierde algo: en el tercer nivel nadie dice algo que ningún parecido haya dicho. **Hay que medir cuánto importa:** en el pueblo de 157, comparar preguntarles a todos con preguntarle a una muestra. Si el pueblo termina casi igual, el método sirve. Si no, se agranda la muestra.
 
 ## 10. Más Estado, menos Estado, casi ninguno
 
@@ -251,8 +251,8 @@ Estos pasos están repartidos en las etapas 4, 6, 7 y 10 de [PLAN.md](PLAN.md).
 
 1. **La huella de lo que falta** y cómo se cuenta de boca en boca.
 2. **La ficha de agente**, con la peluquería como prueba y la carpintería como primer caso nuevo.
-3. **Abrir un negocio:** que una persona del pueblo lo decida, consiga la plata y contrate.
+3. **Abrir un negocio:** que una persona del pueblo lo decida, consiga la plata y contrate. Ya se puede con cinco rubros de barrio; falta cualquier otro.
 4. **La ficha de origen** en todo lo que se construye.
-5. **Llegar a 1.000 personas** y medir otra vez.
+5. **Llegar a 1.000 personas** y medir otra vez. Hecho ([Mediciones](MEDICIONES.md)); el paso siguiente es 5.000.
 6. **Árbitros, seguros y vigilancia por abono**, para completar los grados de Estado.
 7. Recién después, cambiar cómo se guardan los datos para ir hacia 50.000.

@@ -170,8 +170,8 @@ Está en `cierraMes`, en [`mes.js`](../motor/mes.js).
 | Las 157 personas y las 27 empresas del comienzo | Inventadas |
 | Lugares de barrio en un pueblo más grande: uno cada doce casas nuevas, y cada casa compra en el que tiene más cerca | Supuesto. Bares, peluquerías, talleres, tiendas y farmacias de barrio son negocios aparte: cada uno con su dueño (quien más ganaba entre los que trabajan ahí), su caja y su precio, y compiten con el del centro por cercanía. Al armar el pueblo, lo que había para el rubro se reparte según la gente de cada uno. Almacenes, consultorios, estudios y casas de electrodomésticos son locales de la empresa del centro, con una sola caja y un solo precio. Escuelas, salitas y comisarías de barrio son del Estado. Lo que le compran a un rubro las empresas, el Estado y los turistas va al del centro (`DEFUERA`, estimado). Quienes trabajan en el mismo lugar se cuentan como compañeros al armar amistades |
 | Abrir y cerrar un negocio de barrio | Supuesto. Se abre con dos meses de gastos de un negocio de dos personas, que pone la casa dueña. Sin IA: abre uno por mes como mucho, si hay un local libre, un rubro vende más de lo que puede atender y una casa cercana tiene esa plata y a alguien que lo atienda; cierra tras seis meses perdiendo plata con poca caja, o tres sin nadie que atienda. Al cerrar paga lo que debe, el resto vuelve al dueño y su gente queda buscando trabajo |
-| Lo que dura una hora en un pueblo más grande | Supuesto. Se alarga según cuánto más lejos queda el trabajo que en el pueblo del comienzo (con 1.000 habitantes, casi el doble), para que ir a pie no se lleve el día |
-| Cuánto reacciona cada uno: 44 supuestos que se pueden mover y 39 fijos | Estimados. Los 83 están a la vista en **Supuestos y fuentes** |
+| Lo que dura una hora en un pueblo más grande | Supuesto. Se alarga según cuánto más lejos queda el trabajo que en el pueblo del comienzo, hasta dos veces y media, para que ir a pie no se lleve el día |
+| Cuánto reacciona cada uno: 47 supuestos que se pueden mover y 39 fijos | Estimados. Los 86 están a la vista en **Supuestos y fuentes** |
 
 ## Qué no se puede concluir
 

@@ -40,7 +40,7 @@ Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el
 | Otro problema para el comienzo | `CONDS`, en `motor/partida.js` | «Falta trabajo» |
 | Otro proveedor de IA | Un archivo en `servidor/` | `otro.mjs` |
 
-**Lo que todavía no se puede sumar como pieza suelta:** un negocio o una institución nueva, con su propia caja, mientras se juega; un grupo que decide en conjunto; alguien sin casa. Las tres están en [el plan](PLAN.md) y necesitan cambiar el motor. Si te interesa una, abrí un issue antes de empezar.
+**Lo que todavía no se puede sumar como pieza suelta:** un negocio fuera de los cinco rubros de barrio (bar, peluquería, taller, tienda, farmacia) o una institución nueva, con su propia caja, mientras se juega; un grupo que decide en conjunto; alguien sin casa. Las tres están en [el plan](PLAN.md) y necesitan cambiar el motor. Si te interesa una, abrí un issue antes de empezar.
 
 ## Un ejemplo de punta a punta: un lugar que anda a medias
 
