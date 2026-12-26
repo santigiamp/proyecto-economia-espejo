@@ -12,6 +12,7 @@ function move(W, id, x) { // x>0 acredita, x<0 debita
 }
 function pay(W, f, t, x, k, det) {
   if (!(x > .005)) return 0;
+  if (W.a[t].shut && W.a[t].k === 'empresa') return 0; // a un lugar que cerró o que nunca abrió nadie le paga: lo que no se le compra queda en manos de quien iba a pagar
   const A = W.a[f], T = W.a[t]; vendeLocal(W, f, t, x); let y = 0; // parte en bonos, si el que paga tiene y el otro los toma
   if (A.qb > .5 && W.qb && ((t === 'gob' && f !== 'gob') || (priv(T) && /^Compra (en|may)|IVA|Alquiler|Remedios|Bar|Peluq|Ropa|Combust/.test(k)))) { const v = t === 'gob' ? 1 : W.qv; y = Math.min(x * (t === 'gob' ? .8 : .5), A.qb * v); const z = y / v; A.qb -= z; A.cum -= z; if (t === 'gob') W.qb -= z; else T.qb = (T.qb || 0) + z; T.cum += z; }
   move(W, f, y - x); move(W, t, x - y);

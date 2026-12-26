@@ -9,6 +9,7 @@ const CASAS = [ // cómo vive cada nivel: [qué casa busca primero, cuánto guar
   [['bajo', 'medio', 'alto'], 120, ['h', 'h', 'hc'], 45], [['medio', 'bajo', 'alto'], 900, ['h', 'hc', 'hc', 'hca'], 40], [['medio', 'alto', 'bajo'], 2800, ['hc', 'hca', 'hcap'], 25], [['alto', 'medio', 'bajo'], 14000, ['hcap'], 0]
 ];
 // La ficha del lugar: todo lo que hay que decir para armarlo. Nadie dice a qué se dedica cada persona: sale de acá
+//   sin: qué papeles no cumple nadie (['taller', 'seguros']). Ese lugar no abre nunca: para el motor es una empresa cerrada, igual que una que cerró jugando.
 //   gente: cuántas personas viven. vive: de qué vive el lugar, cada rubro con cuántas veces lo común pesa (campo: 3 es el triple; 0, nada). parejo: qué tan parecido arranca cada uno, de 0 a 100; 50 es como el pueblo del comienzo
 const LOTES = 368, LOTE = k => ['bajo', 'medio', 'medio', 'alto', 'medio', 'bajo', 'medio', 'medio', 'bajo', 'medio'][k % 10]; // cuántas casas más entran en el mapa y de qué tipo es cada una, de la más cercana a la más lejana. Dónde queda cada lote lo sabe el mapa (pueblo.js)
 const HOGARES = [['pareja', 2], ['hijos', 4.6], ['uno', 1.4], ['solo', 1.6], ['abuelos', 1.4], ['mayores', 2.4]]; // qué casas hay, para que las edades se parezcan a las del mundo de hoy: cerca de 25% de chicos y 10% de mayores de 65
@@ -16,7 +17,8 @@ const PAREJO = [[5, 2.5, 1, 1.5], [2, 4, 3, 1], [.3, 5, 4.5, .2]]; // cuántas f
 function lugar(L) { // completa y revisa una ficha: acepta solo un número, y nunca deja algo fuera de lo que el motor aguanta
   const z = typeof L === 'number' || !L ? { gente: L || 0 } : L, vive = {}; for (const k in RUBROS) { const x = num((z.vive || {})[k]); vive[k] = Number.isFinite(x) ? clamp(x, 0, 10) : 1; } if (!Object.values(vive).some(x => x > 0)) for (const k in vive) vive[k] = 1;
   const cos = lis(z.cosas).map(limpiaCosa).filter(c => typeof c === 'object').slice(0, 12).map(c => ({ ...c, a: ['hogares'] })); // qué cosas tiene la gente al empezar, además de lo de siempre
-  return { gente: clamp(Math.round(num(z.gente) || GENTE0), GENTE0, 1000), vive, parejo: Number.isFinite(num(z.parejo)) ? clamp(num(z.parejo), 0, 100) : 50, ...(cos.length ? { cosas: cos } : {}) };
+  const sin = [...new Set(lis(z.sin).filter(k => typeof k === 'string' && Object.hasOwn(PAPEL, k)))]; // qué papeles no cumple nadie en este lugar (los nombres están en PAPEL, datos.js)
+  return { gente: clamp(Math.round(num(z.gente) || GENTE0), GENTE0, 1000), vive, parejo: Number.isFinite(num(z.parejo)) ? clamp(num(z.parejo), 0, 100) : 50, ...(cos.length ? { cosas: cos } : {}), ...(sin.length ? { sin } : {}) };
 }
 function vecinosNuevos(n, s, L) { // n personas más, en familias
   const az = Ficha.az, R = [], sorteo = (q, l) => { let u = az(s, q) * l.reduce((t, x) => t + x[1], 0); for (const x of l) if ((u -= x[1]) < 0) return x[0]; return l.at(-1)[0]; }, rubro = e => Object.keys(RUBROS).find(k => RUBROS[k].includes(e)), OF = OFICIOS.map(o => [o, L.vive[rubro(o[0])] === undefined ? 1 : L.vive[rubro(o[0])]]);
@@ -31,5 +33,7 @@ function vecinosNuevos(n, s, L) { // n personas más, en familias
   }
   return R;
 }
-const censo0 = (L, s) => L.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(L.gente - GENTE0, s, L)] : FAMILIES; // la lista de casas de ese lugar
+const faltan = L => new Set((L.sin || []).map(k => PAPEL[k])); // los lugares que no hay, por su nombre de cuenta
+const sinEllos = (l, F) => !F.size ? l : l.map(([id, n, b, o, pp]) => [id, n, b, o, pp.map(p => p[2] && F.has(p[2]) ? [p[0], p[1], null, 0, undefined, ...p.slice(5)] : p)]); // quien trabajaba en un lugar que no hay empieza buscando trabajo
+const censo0 = (L, s) => sinEllos(L.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(L.gente - GENTE0, s, L)] : FAMILIES, faltan(L)); // la lista de casas de ese lugar
 const talla = W => W.esc || 1; // cuántas veces más grande que el pueblo del comienzo
