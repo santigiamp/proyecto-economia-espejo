@@ -61,12 +61,13 @@ El tamaño es una estimación, para comparar una etapa con otra.
 - Un experimento se guarda en un archivo y otra persona lo puede repetir: con lo que ya decidió cada uno, sin decisiones, o preguntándoles de nuevo a la IA.
 - Las piezas del motor separadas de la IA: cada una es un archivo en `motor/piezas/`, y una prueba (`mapa.js --revisa`) avisa si una parte usa algo que no le corresponde.
 - La licencia: MIT, en el archivo `LICENSE`. Cualquiera puede usarlo, cambiarlo y compartirlo dejando el aviso de autoría.
+- [De dónde sale cada modelo 3D, textura, tipografía y biblioteca](CREDITOS.md), y con qué permiso.
+- Una [lista corta de piezas que faltan](PIEZAS.md), para quien quiera empezar.
 
 **Falta**
-1. Anotar de dónde sale cada modelo 3D, textura y tipografía, y con qué permiso.
+1. Confirmar en la página del paquete de peinados y pieles que su permiso es el mismo que el del resto ([Créditos y permisos](CREDITOS.md)).
 2. Volver a revisar, justo antes de abrirlo, que en el historial de cambios no haya claves ni datos personales. La revisión del 26 de diciembre de 2026 no encontró nada.
 3. Completar la [explicación del motor](MOTOR.md) con las fórmulas que faltan (están listadas al final) y medir cuánto cambia cada resultado al mover cada supuesto.
-4. Una lista corta de piezas que faltan, para quien quiera empezar.
 
 **Está listo cuando** alguien baja el repositorio, conecta su IA y prueba algo suyo sin preguntar nada. Hacerlo público es el último paso y es una decisión aparte.
 

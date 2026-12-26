@@ -108,7 +108,8 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
 - La partida nueva empieza hoy, con el año anterior ya vivido: `Motor.arranque` da la época (`W.ep`) y el día. Al abrir un experimento guardado, primero `ponFecha(W.ep)` y `completa(W, A)` (con `A` para que las copias tengan las mismas fichas), que agrega lo que ese pueblo no tenía, y recién después `audit`.
-- **Fronteras:** el motor no sabe que existen la IA ni la pantalla, y `agentes/` no toca la pantalla. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`).
+- **Fronteras:** el motor no sabe que existen la IA ni la pantalla, y `agentes/` no toca la pantalla. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`). Las que faltan están en `docs/PIEZAS.md`: al sumar una, se saca de ahí.
+- **Lo ajeno se anota.** Un modelo, una imagen, una tipografía o una biblioteca que no se hizo acá va con su origen y su permiso en `docs/CREDITOS.md`, en el mismo cambio.
 - Un archivo nuevo del motor va en `index.html` y en la lista de `pantalla/futuros.js`, en el mismo orden.
 - El azar sale de `dice` y `noise`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
 - La plata no aparece ni desaparece: `Motor.audit(W)` tiene que dar casi cero después de cualquier cambio.

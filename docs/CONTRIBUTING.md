@@ -4,6 +4,7 @@ La idea es que lo que falta lo sume quien lo necesite, con su propia IA si quier
 
 ## Antes de empezar
 
+- [Piezas que faltan](PIEZAS.md) es una lista corta para elegir por dónde empezar.
 - [El plan](PLAN.md) dice qué se hace ahora y en qué orden.
 - [El rumbo](RUMBO.md) explica por qué.
 - [Las reglas del proyecto](../CLAUDE.md) dicen cómo se escribe, se edita y se prueba. Si usás un asistente de IA, dáselas a leer primero.
@@ -101,7 +102,7 @@ Las fórmulas y los supuestos están en [Cómo funciona el motor](MOTOR.md). Si 
 
 ## Con qué licencia
 
-El proyecto tiene [licencia MIT](../LICENSE). Lo que sumes queda con esa misma licencia.
+El proyecto tiene [licencia MIT](../LICENSE). Lo que sumes queda con esa misma licencia. Si traés algo que no hiciste vos (un modelo, una imagen, una tipografía, una biblioteca), tiene que tener un permiso que deje compartirlo, y se anota en [Créditos y permisos](CREDITOS.md).
 
 ## Qué no subir
 

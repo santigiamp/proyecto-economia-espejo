@@ -70,7 +70,7 @@ Si el juego te dice que algo todavía no lo puede hacer, encontraste algo que fa
 
 Si trabajás en economía, educación, tecnología o políticas públicas, interesa tu mirada: ¿qué probarías primero?
 
-Para leer más: [el plan](docs/PLAN.md), con las etapas que faltan; [el rumbo](docs/RUMBO.md), con las ideas y el porqué; [de pueblo a ciudad](docs/CIUDAD.md); [cómo funciona el motor](docs/MOTOR.md), con las fórmulas y los supuestos, para economistas e investigadores; y [mediciones](docs/MEDICIONES.md), con lo que dio cada prueba y sus fallas.
+Para leer más: [el plan](docs/PLAN.md), con las etapas que faltan; [el rumbo](docs/RUMBO.md), con las ideas y el porqué; [de pueblo a ciudad](docs/CIUDAD.md); [cómo funciona el motor](docs/MOTOR.md), con las fórmulas y los supuestos, para economistas e investigadores; [mediciones](docs/MEDICIONES.md), con lo que dio cada prueba y sus fallas; [piezas que faltan](docs/PIEZAS.md), para quien quiera sumar algo; y [créditos y permisos](docs/CREDITOS.md), con de dónde sale lo que el proyecto usa y no hizo.
 
 ## Cómo está hecho
 
