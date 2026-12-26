@@ -95,14 +95,6 @@ Programado con [Claude Code](https://claude.com/claude-code).
 
 Es de uso libre, con [licencia MIT](LICENSE): se puede usar, copiar, cambiar y compartir, también con fines comerciales, dejando el aviso de autoría. Se entrega como está, sin garantías.
 
-## Y una pregunta para el final
-
-En muchos países, el censo nacional pasa casa por casa más o menos cada diez años. Entre uno y otro hay encuestas, pero le preguntan a una muestra.
-
-¿Y si algún día cada persona tuviera un agente propio que la representara, y se le pudiera consultar seguido, de forma anónima y solo si quiere? Quizás una sociedad podría probar una regla en un modelo antes de vivirla, y organizarse un poco mejor. También habría que resolver quién cuida esos datos, quién hace las preguntas y quién decide qué es «mejor».
-
-Qué sé yo. Por ahora es un juego.
-
 ---
 
 **Un aviso sobre el costo.** Sin IA, con las reglas del juego, es gratis. Con IA, las consultas se pagan con tu cuenta de la API del proveedor, que va aparte de cualquier plan mensual, salvo que uses un modelo en tu propia computadora. Un cartel de cinco días en el súper costó US$ 0,69, y un año del pueblo de 157 personas usa entre 185 y 282 mil tokens (la unidad con que se cobra el texto), a veces hasta 500 mil. Con 1.000 personas, un año usó unos 3 millones: US$ 0,76 con el modelo más liviano, y con uno más grande sería muchas veces más. Los planes Max de Claude traen créditos de API por mes, que se activan en claude.ai; no medimos cuánto cubren. El juego frena en US$ 10 hasta que cambies ese tope, y consulta solo cuando apretás un botón que lo dice.
