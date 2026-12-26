@@ -30,7 +30,7 @@ function gastoDe(W, a) { // lo que hace la casa sale de lo que quiere cada uno d
 }
 const gastaTot = (a, z) => (z[0] * a.y + z[1] * (a.dep + (a.cash || 0))) / Math.max(1, a.y) * 100; // todo lo que gasta, también lo que saca de lo guardado, por cada $100 que entran: la misma cuenta que budget
 // ───────── cuándo toma gente un lugar ─────────
-const tomaGente = f => FIRMS.includes(f) && !STEADY.includes(f);
+const tomaGente = f => FIRMS.includes(rubro(f)) && !STEADY.includes(f);
 function limpiaPlanta(W, f, d) {
   if (!d || typeof d !== 'object' || !tomaGente(f)) return null; const j = jefe(W, f); if (!j) return null; const v = W.a[f].cri || RIGE, no = x => x === 'nunca' || x === null || x === 0;
   const T = d.toma, E = d.despide, t = no(T) ? 0 : T ? { uso: nro(T.uso, 20, 200), meses: nro(T.meses, 1, 24), caja: nro(T.caja, 0, 24) } : v.toma, e = no(E) ? 0 : E ? { uso: nro(E.uso, 0, 100), meses: nro(E.meses, 1, 24) } : v.echa, D = { toma: RIGE.toma, echa: RIGE.echa };
@@ -64,7 +64,7 @@ const brecha = (W, V, h) => { const a = W.a[h], b = V.a[h]; return b && a.k === 
 const brechaF = (W, V, f) => { const a = W.a[f], b = V.a[f]; return b && b.rev > 0 ? (a.rev || 0) / W.cpi / (b.rev / V.cpi) - 1 : 0; };
 const vistazo = (W, V, x) => x === 'bc' ? { d: W.day, g: (W.a.bc.usd - V.a.bc.usd) / W.usd0, u: W.a.bc.usd / W.usd0, j: (j => j ? j.id : -1)(jefe(W, x)), v: -1, t: W.tc / V.tc, tc: W.tc } : typeof x === 'string' ? { d: W.day, g: brechaF(W, V, x), j: (j => j ? j.id : -1)(jefe(W, x)), v: tocaIVA(W, x) ? W.r.iva : -1, t: W.tc / V.tc, tc: W.tc } : { d: W.day, g: brecha(W, V, x.h), j: x.job || '', n: W.a[x.h].np, h: x.h, t: W.tc / V.tc, tc: W.tc };
 const quejas = (W, f, d) => (W.a[f].qj || []).filter(q => q.d >= d); // lo que le reclamaron desde ese día
-const comoEstan = (W, V, f, a) => { const c = W => f === 'super' ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1))) : f === 'hidro' ? W.pf : W.px[f]; return c(W) / c(V) - 1; }; // cuánto más caro o más barato vende un lugar, comparado con cómo vendería sin el cambio
+const comoEstan = (W, V, f, a) => { const c = W => f === 'super' ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1))) : f === 'hidro' ? W.pf : W.px[f] === undefined ? W.px[rubro(f)] : W.px[f]; return c(W) / c(V) - 1; }; // cuánto más caro o más barato vende un lugar, comparado con cómo vendería sin el cambio
 const enPesos = tc => Math.round(tc / TC0 * DOLAR);
 const PIENSA = { casa: .05, lugar: .12, calma: 90, dolar: .1, reservas: .15, poco: .25 }; // desde qué diferencia se da cuenta, y cuántos días pasan hasta que vuelve a hacer cuentas
 function lePaso(W, V, x, s) { // qué le pasó desde la última vez que lo pensó: [motivo, contado]

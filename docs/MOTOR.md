@@ -168,6 +168,9 @@ Está en `cierraMes`, en [`mes.js`](../motor/mes.js).
 | Quiénes tienen celular al empezar: 95% desde los 13 años | Supuesto, cerca de un dato: en el mundo tiene celular [el 84% de las personas de 10 años o más](https://www.itu.int/itu-d/reports/statistics/2026/10/13/ff26-mobile-phone-ownership/) |
 | Edades de la gente que se suma al elegir un pueblo más grande | Supuesto, orientado por [la población mundial](https://unctad.org/node/43758): cerca de 25% de menores de 15 y 10% de mayores de 65 |
 | Las 157 personas y las 27 empresas del comienzo | Inventadas |
+| Lugares de barrio en un pueblo más grande: uno cada doce casas nuevas, y cada casa compra en el que tiene más cerca | Supuesto. Bares, peluquerías, talleres, tiendas y farmacias de barrio son negocios aparte: cada uno con su dueño (quien más ganaba entre los que trabajan ahí), su caja y su precio, y compiten con el del centro por cercanía. Al armar el pueblo, lo que había para el rubro se reparte según la gente de cada uno. Almacenes, consultorios, estudios y casas de electrodomésticos son locales de la empresa del centro, con una sola caja y un solo precio. Escuelas, salitas y comisarías de barrio son del Estado. Lo que le compran a un rubro las empresas, el Estado y los turistas va al del centro (`DEFUERA`, estimado). Quienes trabajan en el mismo lugar se cuentan como compañeros al armar amistades |
+| Abrir y cerrar un negocio de barrio | Supuesto. Se abre con dos meses de gastos de un negocio de dos personas, que pone la casa dueña. Sin IA: abre uno por mes como mucho, si hay un local libre, un rubro vende más de lo que puede atender y una casa cercana tiene esa plata y a alguien que lo atienda; cierra tras seis meses perdiendo plata con poca caja, o tres sin nadie que atienda. Al cerrar paga lo que debe, el resto vuelve al dueño y su gente queda buscando trabajo |
+| Lo que dura una hora en un pueblo más grande | Supuesto. Se alarga según cuánto más lejos queda el trabajo que en el pueblo del comienzo (con 1.000 habitantes, casi el doble), para que ir a pie no se lleve el día |
 | Cuánto reacciona cada uno: 44 supuestos que se pueden mover y 39 fijos | Estimados. Los 83 están a la vista en **Supuestos y fuentes** |
 
 ## Qué no se puede concluir
@@ -176,7 +179,7 @@ Está en `cierraMes`, en [`mes.js`](../motor/mes.js).
 - **Que un resultado chico sea efecto del cambio.** Con tan poca gente, un despido mueve el desempleo casi un punto. Por eso cada experimento se repite en diez copias con otra suerte, y el informe separa lo que se repite de lo que fue casualidad. Esas diez copias usan las reglas escritas, sin IA.
 - **Que la IA actúe como una persona.** Sus agentes suenan parecidos y tienden a respuestas intermedias ([qué se vio](MEDICIONES.md)).
 
-**Lo que todavía no está en el modelo:** trabajo sin registrar y por cuenta propia, gente sin vivienda, delito y justicia, sindicatos, empresas nuevas que abre un vecino, más de una provincia o país, y cambios de una generación a otra.
+**Lo que todavía no está en el modelo:** trabajo sin registrar y por cuenta propia, gente sin vivienda, delito y justicia, sindicatos, empresas nuevas fuera de los rubros de barrio (un vecino puede abrir un bar, una peluquería, un taller, una tienda o una farmacia), mercadería propia de cada negocio (venden lo del día: solo el supermercado lleva góndola), más de una provincia o país, y cambios de una generación a otra.
 
 **Fallas conocidas:** el desempleo reacciona poco, y la aseguradora y la empresa de electro y autos pierden plata aunque nada cambie. No se midió cuánto cambia cada resultado al mover cada supuesto.
 
@@ -189,6 +192,7 @@ El azar parte de una semilla: la misma semilla y las mismas reglas dan siempre l
 | `node pruebas/motor.js 7` | Corre un año con varios cambios (sin IVA, dólar fijo) y comprueba que la plata cierre. El 7 es la semilla |
 | `node pruebas/partida.js 7` | Lo mismo con cada punto de partida |
 | `node pruebas/poblacion.js 400 7` | Un pueblo de 400 personas |
+| `node pruebas/locales.js 600 7` | Los lugares de barrio de un pueblo de 600 personas: negocios con dueño, locales y lugares del Estado, y abrir y cerrar uno |
 | `node pruebas/piezas.js 7` | Cada cosa que se puede cambiar, por separado |
 | `node pruebas/libro.js gob 30 7` | El libro de alguien |
 
@@ -215,6 +219,7 @@ Sin abrir el juego, `node pruebas/repite.js archivo.json` repite las dos corrida
 | Cierre de mes: índices, sueldos, empleo | [`mes.js`](../motor/mes.js) |
 | Todos los supuestos, con su explicación | [`supuestos.js`](../motor/supuestos.js) |
 | Precios, familias y empresas de partida | [`datos.js`](../motor/datos.js) |
+| Lugares de barrio: negocios con dueño propio, locales y lugares del Estado; quién trabaja en cada uno, quién le compra, y abrir o cerrar un negocio | [`locales.js`](../motor/locales.js) |
 | Lo que se puede cambiar jugando, una pieza por archivo | [`piezas/`](../motor/piezas) |
 
 ## Si encontrás algo mal

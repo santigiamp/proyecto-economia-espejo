@@ -29,15 +29,15 @@ function fire(W, e, who) {
 const craftOf = (e, p) => e === 'gob' ? (p ? (PUB.find(x => x[0] === place(p)) || PUB[4])[1] : PUB[4][1]) : HIRE[e][1], ENTRY = ['Albañil', 'Vendedor/a', 'Peón rural', 'Mozo/a', 'Repositor/a', 'Limpieza y cuidado', 'Operario/a', 'Soldador/a', 'Chofer', 'Operario/a de cantera'];
 function crafts(W) { // foto del mes por oficio: n trabajan, u buscan, v vacantes, w sueldo medio, p presión sobre el sueldo (−1 sobra gente, 1 falta)
   const o = {}, g = k => o[k] || (o[k] = { n: 0, u: 0, v: 0, w: 0, p: 0 }); for (const p of W.p) { if (p.job && p.job !== 'igl') { p.of = craftOf(p.job, p); const z = g(p.of); z.n++; z.w += p.w; } else if (p.t === 'activo' && !p.job) { if (!p.of) p.of = ENTRY[Math.floor(dice(W, 'of' + p.id) * ENTRY.length * .999)]; g(p.of).u++; } }
-  for (const e of [...FIRMS, ...BANKS, 'bc', 'gob']) if (W.a[e].op && !W.a[e].shut) g(craftOf(e)).v += W.a[e].op; for (const k in o) { const z = o[k]; z.w = z.n ? z.w / z.n : 0; z.p = clamp((z.v - Math.max(0, z.u - .5)) / Math.max(2, z.n), -1, 1); } return W.tra = o;
+  for (const e of [...firmas(W), ...BANKS, 'bc', 'gob']) if (W.a[e].op && !W.a[e].shut) g(craftOf(e)).v += W.a[e].op; for (const k in o) { const z = o[k]; z.w = z.n ? z.w / z.n : 0; z.p = clamp((z.v - Math.max(0, z.u - .5)) / Math.max(2, z.n), -1, 1); } return W.tra = o;
 }
 function workers(W, t, n) { // llega gente de un oficio y para en casas del pueblo hasta conseguir trabajo
-  const es = [...FIRMS, ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut && (e === 'gob' ? PUB.some(x => x[1] === t) : HIRE[e][1] === t)); if (!es.length) return false;
+  const es = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut && (e === 'gob' ? PUB.some(x => x[1] === t) : HIRE[e][1] === t)); if (!es.length) return false;
   for (let i = 0; i < n; i++) { const h = live(W).filter(h => h !== 'h19' && h !== FIJA).sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0]; if (!h) return false; const e0 = 21 + Math.floor(dice(W, 'ed' + i) * 24), q = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0], p = person(W, h, q.n, q.ap, e0, 'activo', 'Busca trabajo', { mu: q.mu, ge: q.ge }); p.of = t; p.hu = 1; p.rw = HIRE[es[0]][0] * .97 * own(W, es[0]); }
   news(W, es[0], `Llegaron ${n} personas que buscan trabajo de ${t.toLowerCase()}. Paran en casas del pueblo.`, 'regla'); crafts(W); return true;
 }
 function wanted(W, t, n) { // los lugares que emplean ese oficio salen a buscar gente a la vez
-  const es = [...FIRMS, ...BANKS].filter(e => !W.a[e].shut && HIRE[e][1] === t); if (!es.length) return false; for (let i = 0; i < n; i++) { const e = es[i % es.length]; setRule(W, 'pla', ru(W, 'pla', e) + 1, e); } return true;
+  const es = [...firmas(W), ...BANKS].filter(e => !W.a[e].shut && HIRE[e][1] === t); if (!es.length) return false; for (let i = 0; i < n; i++) { const e = es[i % es.length]; setRule(W, 'pla', ru(W, 'pla', e) + 1, e); } return true;
 }
 function idle(W) { // de la inactividad a la búsqueda y al revés: apura no llegar a fin de mes o que falte gente; desanima buscar mucho tiempo sin suerte
   const k = W.r.s_ina / 100, tight = sum(Object.values(W.tra || {}).map(z => z.v)); if (!k) return;
@@ -46,7 +46,7 @@ function idle(W) { // de la inactividad a la búsqueda y al revés: apura no lle
 }
 function market(W) {
   crafts(W); idle(W);
-  const R = W.r, E = [...FIRMS, ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut), un = W.p.filter(p => p.t === 'activo' && !p.job), flo = p => (Math.max(R.min, ru(W, 'seg', p.h) * 1.1) * W.gIdx + Math.max(0, W.a[p.h].fcs || 0) / Math.max(1, W.a[p.h].ae) * R.s_fre / 100) * 100 / ru(W, 'p_tra', p.h), cv = {};
+  const R = W.r, E = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut), un = W.p.filter(p => p.t === 'activo' && !p.job), flo = p => (Math.max(R.min, ru(W, 'seg', p.h) * 1.1) * W.gIdx + Math.max(0, W.a[p.h].fcs || 0) / Math.max(1, W.a[p.h].ae) * R.s_fre / 100) * 100 / ru(W, 'p_tra', p.h), cv = {};
   for (const p of un) { p.un = (p.un || 0) + 1; p.rw = Math.max(flo(p), (p.rw || 330 * W.wi) * (1 - R.s_res / 100)); for (let k = 0; k < 3; k++) { const e = E[Math.floor(dice(W, 'cv' + k + p.id) * E.length * .9999)]; cv[e] = (cv[e] || 0) + 1; } } // cada mes deja tres currículums
   for (const e of E) { const a = W.a[e]; a.cv = (a.cv === undefined ? .22 : a.cv) * .75 + (cv[e] || 0) * .25; }
   for (const e of E.sort((a, b) => W.a[b].of - W.a[a].of || 0)) {

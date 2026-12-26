@@ -6,8 +6,9 @@ const leyesHoy = W => (W.nor || []).filter(l => !l.he), contar = (W, g, dias) =>
 function ocurre(W, H) { // H: { txt, tit, lu, ve, a, dias, reg, paso }. ve: 'puerta' (quien pasa por lu), 'todos' o 'les' (a quienes les toca, en a). paso: quiénes pasan por esa puerta en su camino de todos los días
   if (hechoHoy(W) || !H.txt || H.ve === 'puerta' && W.a[H.lu] && W.a[H.lu].shut) return false; const reg = lis(H.reg), n = clamp(Math.round(H.dias || 7), 1, 60), g = enOferta(reg);
   W.he = { txt: String(H.txt).slice(0, 300), lu: H.lu || '', ve: H.ve, a: lis(H.a), g, dura: reg.some(r => !deUna(r)) ? 1 : 0, d: W.day, d0: W.day + 1, d1: W.day + n, paso: lis(H.paso).slice(), v: {}, cu: [], van: [] };
-  if (reg.length) sanciona(W, { tit: H.tit, txt: H.txt, reg, he: 1, dias: W.he.dura ? n + 1 : 0 }); news(W, H.lu && W.a[H.lu] ? H.lu : 'gob', W.he.txt, 'regla'); return true;
+  if (reg.length) sanciona(W, { tit: H.tit, txt: H.txt, reg, he: 1, fo: H.fondo ? 1 : 0, dias: W.he.dura ? n + 1 : 0 }); news(W, H.lu && W.a[H.lu] ? H.lu : 'gob', W.he.txt, 'regla'); return true;
 }
+const esFondo = reg => lis(reg).some(r => r.queda) && lis(reg).every(deUna), fondos = W => (W.queda || []).filter(q => q.fo); // un cambio de fondo: algo que llega y queda, como una técnica nueva. Lo sabe todo el pueblo
 function seEntera(W, p, de) { const o = hechoHoy(W); if (!o || !p || p.age < 13 || p.away || o.v[p.id]) return false; o.v[p.id] = { d: W.day, de }; return true; }
 function hechoDia(W) { // quién se entera hoy. Lo que está en una puerta lo ve quien trabaja ahí y quien pasa caminando; si llueve fuerte, no pasa nadie
   const o = hechoHoy(W); if (!o) return; if (o.ve === 'todos') { for (const p of W.p) seEntera(W, p, 'todos'); return; } if (o.ve === 'les') { const s = new Set(quien(W, o.a)); for (const p of W.p) if (s.has(p.h) || p.job && s.has(p.job)) seEntera(W, p, 'les'); return; }

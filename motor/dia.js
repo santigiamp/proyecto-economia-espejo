@@ -14,7 +14,7 @@ function dolar(W, k, x) { // cómo se maneja el dólar: k es 'flota', 'fijo' (x:
 function step(W) {
   conRutina(W);
   W.day++; const C = calW(W, W.day), d = C.d, R = W.r, to = C.last ? 31 : C.hab ? d : 0, from = W.dn + 1, due = n => n >= from && n <= to; if (to) W.dn = to; // due(n): hoy toca lo que vencía el día n
-  if (W.he) hechoDia(W); if (W.guion) seguir(W); fridge(W); const HL = live(W), ALL = [...HL, ...FIRMS, 'igl']; for (const f of ['gob', ...BANKS]) if (d === 1) own(W, f);
+  if (W.he) hechoDia(W); if (W.guion) seguir(W); fridge(W); const HL = live(W), ALL = [...HL, ...firmas(W), 'igl']; for (const f of ['gob', ...BANKS]) if (d === 1) own(W, f);
   if (d === 1) { W.volS = 0; W.volD = 0; W.a.coop.capA = 0; W.a.coop.useA = 0; }
   W.dayDem = Array(N).fill(0);
   if (!deFlota(W)) { delete W.fl; if (R.cra) setTC(W, W.tc * Math.pow(1 + R.cra / 100, 1 / 30)); }
@@ -25,7 +25,7 @@ function step(W) {
   produce(W);
   if (W.day % 3 === 0) restock(W);
   if (W.day % 5 === 0) supply(W);
-  FIRMS.forEach((f, i) => { if (W.day % 7 === i % 7) traslado(W, f); });
+  firmas(W).forEach((f, i) => { if (W.day % 7 === i % 7) traslado(W, f); });
   { const f = { 1: 'hidro', 2: 'coop', 4: 'dist', 6: 'super' }[W.day % 7]; if (f) reprice(W, f); else if (W.day % 7 === 5) services(W); else if (W.day % 7 === 3) kitchen(W); }
   normasDia(W, due); anotaParo(W); if (due(12)) proyectos(W); comer(W); for (const h of hogares(W)) if (W.a[h].np && vaAlSuper(W, h)) shop(W, h);
   // demanda suavizada (cada hogar compra una vez por semana)
@@ -58,7 +58,7 @@ function step(W) {
       const a = W.a[h], c = teleCost(W, a), x = sell(W, h, 'tele', Math.min(c, a.dep), 'Internet y teléfono'); a.net = c > 0 && x > c * .9;
       const q = prepCost(W, a), B = budget(W, a); a.prep = a.dep > q * 2 && (a.prep ? B.extra > 0 : B.extra > q * 2.2); if (a.prep) sell(W, h, 'clin', q, 'Prepaga');
     }
-    for (const f of [...FIRMS, ...BANKS]) if (f !== 'tele' && !W.a[f].shut) { const x = 24 * W.px.tele, y = pay(W, f, 'tele', priv(W.a[f]) ? Math.min(x, W.a[f].dep) : x, 'Internet y teléfono'); W.a.tele.iva += y * R.iva / (100 + R.iva); }
+    for (const f of [...firmas(W), ...BANKS]) if (f !== 'tele' && !W.a[f].shut) { const x = 24 * W.px.tele, y = pay(W, f, 'tele', priv(W.a[f]) ? Math.min(x, W.a[f].dep) : x, 'Internet y teléfono'); W.a.tele.iva += y * R.iva / (100 + R.iva); }
     gpay(W, 'tele', 60 * W.px.tele, 'Internet y teléfono');
   }
   if (due(9)) for (const h of HL) { const a = W.a[h], g = digi(W, a); if (g) abroad(W, h, Math.min(g, a.dep * .3), 'Servicios digitales'); }
@@ -73,14 +73,14 @@ function step(W) {
     pay(W, 'ext', 'estan', e, 'Exportación de granos'); W.exp += e; W.a.acei.util = W.oil / Math.max(1, cap); W.a.estan.util = .85;
   }
   if (due(5) && W.sold > 1) { const x = pay(W, 'coop', 'estan', fund(W, 'coop', W.sold), 'Compra de hacienda'); W.sold -= x; if (W.sold > x) W.sold = x; }
-  if (due(15)) for (const f of [...FIRMS, ...BANKS]) { // honorarios de quienes dirigen
+  if (due(15)) for (const f of [...firmas(W), ...BANKS]) { // honorarios de quienes dirigen
     const a = W.a[f], n = a.dir.length; if (!n || a.pol === 'caja') continue; const x = Math.min(ru(W, 'dir', f) * W.gIdx, priv(a) ? Math.max(0, a.prof) * .25 / n : 1e9, priv(a) ? a.dep * .3 / n : 1e9); for (const [id] of a.dir) { const p = W.p.find(q => q.id === id); if (p) pay(W, f, p.h, x, 'Honorarios de directorio', p.n); }
   }
   for (const h of HL) if (saleA(W, h, 'ofi')) { const a = W.a[h], B = budget(W, a), v = (f, x, k) => sell(W, h, f, Math.min(x, a.dep * .2), k); v('tall', B.tal, 'Taller mecánico'); v('pelu', B.pel, 'Peluquería'); v('limp', B.lim + (a.niv === 'country' ? FIJO.vExp * W.px.limp : 0) + deCasa(W, h).filter(p => p.age >= 80).length * 45 * W.px.limp, 'Limpieza y cuidados');
       const un = deCasa(W, h).filter(p => p.t === 'activo' && !p.job && !p.sick).length; if (un && !W.a.fab.shut && a.dep < (a.fijo || 400) * .8) pay(W, 'fab', h, Math.min(un * FIJO.vCar * W.gIdx, Math.max(0, W.a.fab.dep) * .04), 'Compra de cartón y chatarra'); }
   if (due(11)) { // oficios y servicios de las empresas
-    for (const f of [...FIRMS, ...BANKS]) {
-      const a = W.a[f]; if (a.shut) continue; const b = priv(a) ? a.costM : 5000, buy = (t, x, k) => { if (t === f) return; const y = pay(W, f, t, priv(a) ? Math.min(x, a.dep * .2) : x, k); W.a[t].iva += y * R.iva / (100 + R.iva); };
+    for (const f of [...firmas(W), ...BANKS]) {
+      const a = W.a[f]; if (a.shut) continue; const b = priv(a) ? a.costM : 5000, buy = (r, x, k) => { if (rubro(f) === r) return; const t = negocio(W, r, sitio(W, f)); if (t !== r) x *= W.px[t] / W.px[r]; const y = pay(W, f, t, priv(a) ? Math.min(x, a.dep * .2) : x, k); W.a[t].iva += y * R.iva / (100 + R.iva); };
       buy('estu', (18 + Math.min(110, b * .01)) * W.px.estu, 'Honorarios contables'); buy('limp', Math.min(60, b * .008) * W.px.limp, 'Limpieza'); if (['dist', 'coop', 'estan', 'obra', 'obr2', 'corr', 'cant', 'hidro', 'acei'].includes(f)) buy('tall', 45 * W.px.tall, 'Reparación de vehículos'); if (f === 'trans') buy('tall', 60 * W.px.tall, 'Reparación de vehículos');
     }
     gpay(W, 'limp', 180 * W.px.limp, 'Limpieza'); gpay(W, 'tall', 50 * W.px.tall, 'Reparación de vehículos');
@@ -94,7 +94,7 @@ function step(W) {
     const re = Math.max(0, a.dep - 1.3 * austero(W)) * .6, m = !priest(W) ? [] : HL.filter(h => h !== 'h19' && h !== FIJA && known(W, h) && W.a[h].dep < 3 * (W.a[h].fijo || 400)).sort((x, y) => earn(W, x) - earn(W, y)).slice(0, 6); if (re > 10) m.forEach((h, i) => da(h, re * (6 - i) / 21, 'Ayuda de la parroquia')); // con lo que queda, a los que menos entra por persona de los que conoce
   }
   for (const h of HL) if (saleA(W, h, 'dur')) durables(W, h); vacas(W, HL, due(26));
-  if (due(24)) for (const f of FIRMS) { // mantenimiento y máquinas nuevas
+  if (due(24)) for (const f of firmas(W)) { // mantenimiento y máquinas nuevas
     const a = W.a[f], m = Math.min(.02 * a.costM, a.dep * .3); if (f !== 'fab') pay(W, f, 'fab', m, 'Mantenimiento de máquinas'); a.maq = Math.max(.8, a.maq * (f === 'fab' || m > .012 * a.costM ? .999 : FIJO.desM));
     if (a.pol === 'invertir' || (a.pol !== 'caja' && a.maq < 1.1)) { const big = a.pol === 'invertir' ? 1 : .15; const own1 = (a.dep - a.iva - a.loan - a.costM) * .5, x = Math.min(a.costM * .22 * big, own1 * big + (own1 > 0 && a.loan < .3 * a.costM && rLoan(W, a.bank) < .025 ? borrow(W, f, a.costM * .08 * big) : 0)) * mt(W); if (x > 20) { const om = law(W, 'open', 'maq'), l = f === 'fab' ? 0 : .4 * (om ? 1 - share(W, W.px.fab, om.v / 100 * W.tc / TC0 * (1 + R.ara / 100)) : 1), o = OB.includes(f) ? 0 : .2; let y = pay(W, f, 'fab', x * l, 'Compra de máquinas') + pay(W, f, winner(W), x * o, 'Obras en la empresa'); const z = pay(W, f, 'ext', fxi(W, x * (1 - l - o)), 'Importación de máquinas'); W.imp += z; y += z; a.maq *= 1 + .1 * y / (a.costM || 1); } }
   }
@@ -115,14 +115,14 @@ function step(W) {
   if (due(6)) for (const id of ALL) { if (id === 'igl') continue; const a = W.a[id]; pay(W, id, a.bank, Math.min(a.k === 'hogar' ? 26 * own(W, a.bank) : 15 * own(W, a.bank) + .024 * a.costM, a.dep), 'Comisiones bancarias'); }
   if (due(10)) {
     for (const h of HL) { const a = W.a[h], x = Math.min(a.wPrev * ru(W, 'gan', h) / 100, a.dep); tax(W, h, x, 'Impuesto a los ingresos'); }
-    for (const f of FIRMS) { tax(W, f, Math.min(Math.max(0, W.a[f].prof) * ru(W, 'soc', f) / 100, W.a[f].dep), 'Impuesto a las ganancias'); pay(W, f, 'gob', Math.min((W.a[f].rev || 0) * ru(W, 'tas', f) / 100, W.a[f].dep), 'Tasa local'); };
+    for (const f of firmas(W)) { tax(W, f, Math.min(Math.max(0, W.a[f].prof) * ru(W, 'soc', f) / 100, W.a[f].dep), 'Impuesto a las ganancias'); pay(W, f, 'gob', Math.min((W.a[f].rev || 0) * ru(W, 'tas', f) / 100, W.a[f].dep), 'Tasa local'); };
   }
   if (due(1)) for (const f of ['luz', 'agua', 'gas']) if ((W.own[f].gob || 0) > .5) { const a = W.a[f], x = sum(jobs(W, f).map(p => p.w)) * 1.15 + a.iva - a.dep; if (x > 1) gpay(W, f, x, 'Aporte a empresas públicas'); }
   if (C.wd === 1) represa(W); if (due(3)) barco(W);
   if (due(12)) { // nafta, y después luz, agua y gas
     let u = 0; const sell = (id, q) => { const x = fund(W, id, q * W.pf); pay(W, id, 'hidro', x, 'Nafta y gasoil'); u += x / W.pf; return x; };
     for (const h of HL) if (runs(W.a[h])) { const x = sell(h, 5 * Math.pow(W.pf / PF0 / dear(W.a[h]), -.3)); W.cons += x; W.a.hidro.iva += x * R.iva / (100 + R.iva); }
-    const tk = f => cambiaTec(W, f, 'nafta'); sell('dist', 20 * W.a.dist.volR * tk('dist')); sell('coop', 2.6 * jobs(W, 'coop').length * tk('coop')); sell('super', 3 * tk('super')); for (const f in CO) sell(f, CO[f].fuel * tk(f)); govFund(W, 5 * W.pf); u += pay(W, 'gob', 'hidro', 5 * W.pf, 'Nafta y gasoil') / W.pf;
+    const tk = f => cambiaTec(W, f, 'nafta'); sell('dist', 20 * W.a.dist.volR * tk('dist')); sell('coop', 2.6 * jobs(W, 'coop').length * tk('coop')); sell('super', 3 * tk('super')); for (const f of deT(W, CO)) sell(f, CO[f].fuel * tk(f)); govFund(W, 5 * W.pf); u += pay(W, 'gob', 'hidro', 5 * W.pf, 'Nafta y gasoil') / W.pf;
     W.fuelUsed = u; cuentasU(W, HL);
   }
   if (due(16)) { // exportaciones, insumos y regalías
@@ -133,17 +133,17 @@ function step(W) {
     { const o = (W.oil || 0) * 2.3 * W.tc / TC0 * R.wal / 100; pay(W, 'ext', 'acei', o, 'Exportación de aceite'); tax(W, 'acei', o * R.ret / 100, 'Retenciones'); W.exp += o; }
     { const o = lab(W, 'fab') * 1050 * .55 * clamp(W.tc / TC0 / own(W, 'fab') * 1.4 - .4, 0, 1.2) * W.tc / TC0; pay(W, 'ext', 'fab', o, 'Exportación industrial'); W.exp += o; }
     { const l = able(W, 'tele').filter(p => p.fijo), x = sum(l.map(p => p.w)) * 1.55 * W.tc / TC0 / own(W, 'tele') * (W.a.tele.shut ? 0 : 1); W.exp += pay(W, 'ext', 'tele', x, 'Exportación de software'); }
-    for (const f in INS) supplies(W, f, f === 'hidro' ? cap * PF0 * W.tc / TC0 : f === 'coop' ? W.a.coop.capA * W.tc / TC0 : W.a[f].rev || 0);
+    for (const f of deT(W, INS)) supplies(W, f, f === 'hidro' ? cap * PF0 * W.tc / TC0 : f === 'coop' ? W.a.coop.capA * W.tc / TC0 : W.a[f].rev || 0);
     { const o = lab(W, 'cant') * 560 * clamp(W.tc / TC0 / W.px.cant * 1.4 - .4, 0, 1.3) * W.tc / TC0; pay(W, 'ext', 'cant', o, 'Exportación de piedra y arena'); W.exp += o; }
     gpay(W, 'cant', R.obp * talla(W) * .1 * W.px.cant, 'Piedra y arena para las calles'); { const x = fxi(W, 80 * talla(W) * W.tc / TC0); govFund(W, x); W.imp += pay(W, 'gob', 'ext', x, 'Insumos de escuelas y oficinas'); }
-    for (const f of [...FIRMS, ...BANKS]) { const a = W.a[f]; if (a.shut) continue; const y = pay(W, f, 'ext', fxi(W, priv(a) ? Math.min(.005 * a.costM, a.dep * .2) : 30 * W.tc / TC0), 'Software y fletes'); W.imp += y; }
-    for (const f in RISK) if (f !== 'trans') { const y = pay(W, f, 'ext', fx(W, Math.min(ru(W, 'segu', f) / 100 * .03 * sum(jobs(W, f).map(p => p.w)), W.a[f].dep * .2)), 'Elementos de seguridad'); W.imp += y; }
+    for (const f of [...firmas(W), ...BANKS]) { const a = W.a[f]; if (a.shut) continue; const y = pay(W, f, 'ext', fxi(W, priv(a) ? Math.min(.005 * a.costM, a.dep * .2) : 30 * W.tc / TC0), 'Software y fletes'); W.imp += y; }
+    for (const f of deT(W, RISK)) if (f !== 'trans') { const y = pay(W, f, 'ext', fx(W, Math.min(ru(W, 'segu', f) / 100 * .03 * sum(jobs(W, f).map(p => p.w)), W.a[f].dep * .2)), 'Elementos de seguridad'); W.imp += y; }
   }
-  if (due(18)) for (const f of FIRMS) { const x = Math.min(W.a[f].iva, W.a[f].dep); W.a[f].iva -= tax(W, f, x, 'IVA'); }
+  if (due(18)) for (const f of firmas(W)) { const x = Math.min(W.a[f].iva, W.a[f].dep); W.a[f].iva -= tax(W, f, x, 'IVA'); }
   if (due(19) && !inn(W)) { pay(W, 'ext', 'gob', W.nat * R.cop / 100, 'Coparticipación'); W.nat = 0; }
   if (due(20)) {
-    for (const f of FIRMS) { const a = W.a[f], ex = Math.max(0, a.dep - a.iva - a.loan - (f === 'aseg' ? 5 : f === 'inmo' ? 1.7 : f === 'acei' ? 1.25 : .75) * a.costM - (hogares(W).some(h => W.a[h].obr && W.a[h].obr.who === f) ? cost(W) / 5 : 0)) * ru(W, 'div', f) / 100; if (ex > 5 && a.pol !== 'caja') for (const o in W.own[f]) { let x = ex * W.own[f][o]; if (o === 'ext') x = fx(W, x) * ru(W, 'cue', f) / 100; pay(W, f, o, x, 'Dividendos'); } }
-    let pot = 0; for (const f of FIRMS) if ((W.own[f].gob || 0) > .5 && (W.pro.reg !== 'priv' || !UTIL.includes(f))) pot += W.flu[f].out.Dividendos || 0;
+    for (const f of firmas(W)) { const a = W.a[f], ex = Math.max(0, a.dep - a.iva - a.loan - (f === 'aseg' ? 5 : f === 'inmo' ? 1.7 : f === 'acei' ? 1.25 : .75) * a.costM - (hogares(W).some(h => W.a[h].obr && W.a[h].obr.who === f) ? cost(W) / 5 : 0)) * ru(W, 'div', f) / 100; if (ex > 5 && a.pol !== 'caja') for (const o in W.own[f]) { let x = ex * W.own[f][o]; if (o === 'ext') x = fx(W, x) * ru(W, 'cue', f) / 100; pay(W, f, o, x, 'Dividendos'); } }
+    let pot = 0; for (const f of firmas(W)) if ((W.own[f].gob || 0) > .5 && (W.pro.reg !== 'priv' || !UTIL.includes(f))) pot += W.flu[f].out.Dividendos || 0;
     for (const b of BANKS) { const e = nfw(W, b), ex = Math.max(0, e - FIJO.bCap * (W.a[b].loans + W.a[b].bonos) - FIJO.bDep * W.a[b].deps) * .25; if (ex > 5) for (const o in W.own[b]) pay(W, b, o, ex * W.own[b][o], 'Dividendos'); if ((W.own[b].gob || 0) > .5) pot += W.flu[b].out.Dividendos || 0; }
     pot = Math.min(pot, W.flu.gob.in.Dividendos || 0) * R.gan_e / 100; if (pot > 5) { const n = sum(HL.map(h => W.a[h].np)); for (const h of HL) gpay(W, h, pot * W.a[h].np / n, 'Reparto de ganancias del Estado'); }
   }

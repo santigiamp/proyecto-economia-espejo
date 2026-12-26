@@ -29,7 +29,7 @@ function perdidos(W) { // días de trabajo que se lleva el mes por feriados
   const F = W.fer || FERIA0, k = Object.keys(F).join(), c = cal(W.day); if (k !== ferK) { ferK = k; ferM.clear(); } const q = c.y * 12 + c.m; let n = ferM.get(q); if (n !== undefined) return n; n = 0;
   for (let d = W.day - c.d + 1; cal(d).m === c.m; d++) if (cal(d).hab && feriadoDe(W, d)) n++; if (ferM.size > 400) ferM.clear(); ferM.set(q, n); return n;
 }
-const habiles = (W, e) => ABRE.has(e) ? 1 : 1 - perdidos(W) / 22; // un feriado en día de semana es un día menos de los veintidós que se trabajan
+const habiles = (W, e) => ABRE.has(rubro(e)) ? 1 : 1 - perdidos(W) / 22; // un feriado en día de semana es un día menos de los veintidós que se trabajan
 function feriado(W, k, on, n) { // lo decide el Gobierno: k es una fiesta o una fecha, «mes-día»
   const F = W.fer = { ...(W.fer || FERIA0) }, t = FIESTAS[k] ? FIESTAS[k].n : F[k] || String(n || '').slice(0, 40) || 'Feriado nuevo'; if (!!F[k] === !!on || !FIESTAS[k] && !/^\d{1,2}-\d{1,2}$/.test(k)) return false; if (on) F[k] = FIESTAS[k] ? 1 : t; else delete F[k];
   const x = on ? `${t} pasa a ser feriado` : `${t} deja de ser feriado`; W.acts.unshift({ d: W.day, on: on ? 1 : 0, x }); W.acts.length = Math.min(W.acts.length, 60); news(W, 'gob', `${x}.`, 'regla'); return true;

@@ -2,8 +2,8 @@
 'use strict';
 
 function kitchen(W) { // el bar cocina con mercadería de la distribuidora
-  const B = W.a.bar, D = W.a.dist, L = [[0, .15], [4, .1], [10, .2], [12, .4], [13, .15]], m = Math.min(.26 * (B.rev || 0) * 7 / 30, B.dep * .3), det = []; let c = 0;
-  for (const [i, s] of L) { const x = Math.min(m * s / W.pd[i], D.st[i]); D.st[i] -= x; c += x * W.pd[i]; if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); } pay(W, 'bar', 'dist', c, 'Compra mayorista', det); W.volD += sum(det.map(q => q[1] * PB[q[0]] * (1 + MD0)));
+  for (const b of delRubro(W, 'bar')) { const B = W.a[b], D = W.a.dist, L = [[0, .15], [4, .1], [10, .2], [12, .4], [13, .15]], m = Math.min(.26 * (B.rev || 0) * 7 / 30, B.dep * .3), det = []; let c = 0;
+  for (const [i, s] of L) { const x = Math.min(m * s / W.pd[i], D.st[i]); D.st[i] -= x; c += x * W.pd[i]; if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); } pay(W, b, 'dist', c, 'Compra mayorista', det); W.volD += sum(det.map(q => q[1] * PB[q[0]] * (1 + MD0))); }
 }
 function restock(W) { // el súper le compra a la distribuidora
   const S = W.a.super, D = W.a.dist, det = []; let want = W.dem.map((d, i) => {
@@ -46,20 +46,20 @@ function produce(W) {
 // Cuando cambia el IVA, el precio no se mueve solo: cada empresa decide qué parte traslada, según cómo le va, y va remarcando de a poco.
 // a.ti: el IVA que hoy tiene metido en sus precios; a.tk: hasta dónde piensa llevarlo; a.t0: el que tenía antes del cambio; a.tm: su marca ese día; a.tx: qué parte del cambio decidió pasar quien dirige.
 // Si no decidió: con a.tp (deciden los agentes) el precio queda quieto hasta que quien dirige diga otra cosa; sin eso, vale la regla.
-const EXENTAS = ['clin', 'farm', 'trans', 'obra', 'obr2'], carga = (W, f) => EXENTAS.includes(f) ? 1 : (100 + (UTIL.includes(f) || W.a[f].ti === undefined ? W.r.iva : W.a[f].ti)) / (100 + IVA0 * 100); // en luz, agua y gas la tarifa la fija el Estado y el cambio pasa entero
+const EXENTAS = ['clin', 'farm', 'trans', 'obra', 'obr2'], carga = (W, f) => EXENTAS.includes(rubro(f)) ? 1 : (100 + (UTIL.includes(f) || W.a[f].ti === undefined ? W.r.iva : W.a[f].ti)) / (100 + IVA0 * 100); // en luz, agua y gas la tarifa la fija el Estado y el cambio pasa entero
 function veIVA(W, f, mudo) { // se entera de que cambió el IVA; devuelve false si a este lugar no le toca
-  const a = W.a[f], v = W.r.iva; if (EXENTAS.includes(f) || UTIL.includes(f) || a.shut) return false; if (a.ti === undefined) a.ti = a.tk = a.tv = W.iv0 === undefined ? v : W.iv0;
+  const a = W.a[f], v = W.r.iva; if (EXENTAS.includes(rubro(f)) || UTIL.includes(f) || a.shut) return false; if (a.ti === undefined) a.ti = a.tk = a.tv = W.iv0 === undefined ? v : W.iv0;
   if (a.tv !== v) { const baja = v < a.tv, u = a.ud || a.util || .85, k = baja ? clamp(FIJO.tBaj + clamp((.85 - u) * 1.2, -.2, .35) - (a.dep < a.costM ? .2 : 0) + .2 * noise(W, 'tras' + f), .1, 1) : clamp(FIJO.tSub + .1 * noise(W, 'tras' + f), .5, 1); a.t0 = a.ti; a.tm = marca(W, f); a.tx = undefined; a.tp = 0; a.tv = v; a.tk = a.ti + (v - a.ti) * k; if (!mudo && (f === 'super' || f === 'tecno' || f === 'ropa')) news(W, f, `${a.n}: ${baja ? `le bajan el IVA y piensa pasar a los precios ${Math.round(k * 100)} de cada 100 pesos` : `le suben el IVA y piensa cargar en los precios ${Math.round(k * 100)} de cada 100 pesos`}.`, baja ? 'bien' : 'mal'); } return true;
 }
 function traslado(W, f) { // una vez por semana, cada una en su día
   if (!veIVA(W, f)) return; const a = W.a[f], v = W.r.iva;
   if (a.tx === undefined && a.tp) a.tk = a.ti; else if (a.tx === undefined) a.tk += (v - a.tk) * FIJO.tCom; else a.tk = a.t0 + (v - a.t0) * a.tx / 100; a.ti += (a.tk - a.ti) * (a.tk < a.ti ? .2 : .45); // la competencia va gastando lo que se guardó
 }
-const conIVA = f => !EXENTAS.includes(f) && !['dist', 'coop'].includes(f); // los que venden al por mayor lo cobran aparte
+const conIVA = f => !EXENTAS.includes(rubro(f)) && !['dist', 'coop'].includes(f); // los que venden al por mayor lo cobran aparte
 const tocaIVA = (W, f) => { const a = W.a[f]; return !!a && a.k === 'empresa' && ponePx(f) && conIVA(f) && a.t0 !== undefined && a.tv === W.r.iva && Math.abs(a.t0 - a.tv) > .5; }; // le cambió el IVA de lo que vende y puede elegir cuánto pasa a sus precios
 const pasoIVA = (W, f) => { const a = W.a[f], d = a.tv - a.t0; return { antes: a.t0, hoy: a.tv, todo: ((100 + a.tv) / (100 + a.t0) - 1) * 100, ya: (a.ti - a.t0) / d * 100, va: (a.tk - a.t0) / d * 100, movio: ((100 + a.ti) / (100 + a.t0) * marca(W, f) / (a.tm || marca(W, f)) - 1) * 100, queda: (a.rev || 0) * (1 - (100 + a.tv) * (a.tm || marca(W, f)) / ((100 + a.ti) * marca(W, f))) }; }; // cuánto pasó ya, hasta dónde piensa llegar y cuánto movió su precio por decisión suya y cuánta plata por mes le deja (o le saca) lo que no pasó
-const avisaIVA = W => FIRMS.filter(f => veIVA(W, f, 1) && tocaIVA(W, f) && W.a[f].tx === undefined && Math.abs(W.a[f].ti - W.a[f].t0) < 1e-9); // el día del cambio: a quiénes les toca decidir antes de que se mueva un precio
-const esperan = W => { for (const f of FIRMS) if (tocaIVA(W, f)) { const a = W.a[f]; a.tp = 1; if (a.tx === undefined) a.tk = a.ti; } }; // desde ahora el precio de cada lugar lo mueve solo quien lo dirige
+const avisaIVA = W => firmas(W).filter(f => veIVA(W, f, 1) && tocaIVA(W, f) && W.a[f].tx === undefined && Math.abs(W.a[f].ti - W.a[f].t0) < 1e-9); // el día del cambio: a quiénes les toca decidir antes de que se mueva un precio
+const esperan = W => { for (const f of firmas(W)) if (tocaIVA(W, f)) { const a = W.a[f]; a.tp = 1; if (a.tx === undefined) a.tk = a.ti; } }; // desde ahora el precio de cada lugar lo mueve solo quien lo dirige
 // Cada empresa remarca en su propio día y mirando solo sus facturas, sus sueldos y su depósito.
 const PRICE = {
   hidro(W) { const t = PF0 * (.35 * own(W, 'hidro') + .65 * W.tc / TC0 * W.r.wex / 100) * (1 - W.r.des / 100) * carga(W, 'hidro') * marca(W, 'hidro'), p = W.pf; W.pf += (t - p) * W.r.s_rem / 100; return W.pf / p; },
@@ -82,7 +82,7 @@ const PRICE = {
   }
 };
 const elec = W => { const l = law(W, 'open', 'elec'); return l ? l.v / 100 : 1; };
-function services(W) { for (const f of PRICED) { const [w, e, x] = CO[f].w, t = w * own(W, f) / tec(W, f) + e * W.pf / PF0 * cambiaTec(W, f, 'nafta') + x * cambiaTec(W, f, 'insumos') * (f === 'tecno' ? elec(W) : f === 'gas' ? W.r.wgn / 100 : 1) * W.tc / TC0 * (1 + W.r.ara / 100) / 1.1, u = W.a[f].ud === undefined ? W.a[f].util || .85 : W.a[f].ud, K = adj(W, f) / 50, p = W.px[f], z = CO[f].prod ? 1 + (OB.includes(f) ? .15 * clamp((W.a[f].util || .8) - .8, -.8, .6) * Math.min(1, K) : 0) + .5 * K * K * Math.max(0, u - 1.05) : f === 'gas' ? 1 + 1.2 * K * K * W.gnl.cut : f === 'luz' ? 1 + .4 * W.luz.ps : 1; W.px[f] = Math.min(p + (t * z * carga(W, f) * marca(W, f) - p) * W.r.s_rem / 100, topePx(W, f)); const a = W.a[f]; a.piE += ((W.px[f] / p - 1) * 30 / 7 - a.piE) * .15; } }
+function services(W) { for (const f of tasadas(W)) { const [w, e, x] = CO[f].w, t = w * own(W, f) / tec(W, f) + e * W.pf / PF0 * cambiaTec(W, f, 'nafta') + x * cambiaTec(W, f, 'insumos') * (f === 'tecno' ? elec(W) : f === 'gas' ? W.r.wgn / 100 : 1) * W.tc / TC0 * (1 + W.r.ara / 100) / 1.1, u = W.a[f].ud === undefined ? W.a[f].util || .85 : W.a[f].ud, K = adj(W, rubro(f)) / 50, p = W.px[f], z = CO[f].prod ? 1 + (OB.includes(f) ? .15 * clamp((W.a[f].util || .8) - .8, -.8, .6) * Math.min(1, K) : 0) + .5 * K * K * Math.max(0, u - 1.05) : f === 'gas' ? 1 + 1.2 * K * K * W.gnl.cut : f === 'luz' ? 1 + .4 * W.luz.ps : 1; W.px[f] = Math.min(p + (t * z * carga(W, f) * marca(W, f) - p) * W.r.s_rem / 100, topePx(W, f)); const a = W.a[f]; a.piE += ((W.px[f] / p - 1) * 30 / 7 - a.piE) * .15; } }
 function reprice(W, f) { const a = W.a[f], k = PRICE[f](W) - 1; a.piE += (k * 30 / 7 - a.piE) * .15; } // lo que espera de los precios sale de los suyos
 function scrip(W, h, x, d) { // sueldo pagado con bonos: nace una deuda del gobierno que circula como moneda
   if (!(x > 0)) return; const a = W.a[h], g = W.a.gob; a.qb = (a.qb || 0) + x; a.cum += x; W.qb += x; g.cum -= x; const o = W.flu.gob.out, i = W.flu[h].in, k = 'Sueldo en bonos'; o[k] = (o[k] || 0) + x; i[k] = (i[k] || 0) + x; if (W.log) { const t = { d: W.day, f: 'gob', t: h, x, k, det: d }; W.tx.push(t); W.ev.push({ ...t, n: d }); }

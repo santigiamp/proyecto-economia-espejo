@@ -1,8 +1,8 @@
 /* Economía Espejo · pruebas de la calle: corre días enteros y mide, con el lugar, el giro y el tamaño con que se dibuja cada uno, si alguien se toca o se queda trabado.
-   Uso: node pruebas/calles.js [semilla] [días] */
+   Uso: node pruebas/calles.js [semilla] [días] [cuánta gente, para probar también las manzanas que crecen] */
 'use strict';
-const { abre, pueblo, juez } = require('./carga.js'), SEM = +process.argv[2] || 7, DIAS = +process.argv[3] || 1, J = juez(`Calle, semilla ${SEM}`), DT = .05;
-const { w, M } = abre(SEM, 'pueblo/figuras.js', 'pueblo/pueblo.js'), P = w.Pueblo, W = pueblo(M, SEM); P.world = W; P.speed = 1; P.still = false; const D = P.datos3(), G = P._dbg();
+const { abre, pueblo, juez } = require('./carga.js'), SEM = +process.argv[2] || 7, DIAS = +process.argv[3] || 1, GENTE = +process.argv[4] || 0, J = juez(`Calle, semilla ${SEM}${GENTE ? ', ' + GENTE + ' personas' : ''}`), DT = .05;
+const { w, M } = abre(SEM, 'pueblo/figuras.js', 'pueblo/pueblo.js'), P = w.Pueblo, W = pueblo(M, SEM, GENTE ? { gente: GENTE } : undefined); P.world = W; P.speed = 1; P.still = false; const D = P.datos3(), G = P._dbg();
 const toca = (a, b) => { const d = [b.x - a.x, b.z - a.z]; if (Math.hypot(...d) > 14) return 0; let m = 9; for (const e of [a.u, a.n, b.u, b.n]) { const lado = q => q.L * Math.abs(q.u[0] * e[0] + q.u[1] * e[1]) + q.A * Math.abs(q.n[0] * e[0] + q.n[1] * e[1]); m = Math.min(m, lado(a) + lado(b) - Math.abs(d[0] * e[0] + d[1] * e[1])); if (m <= 0) return 0; } return m; }; // cuántos metros se meten uno en el otro
 const caja = b => ({ x: b.x, z: b.y, u: [b.c, b.s], n: [-b.s, b.c], L: b.L, A: b.A }), vivos = new Map(), R = {}; let trabados = 0, viajes = 0, rapido = 0, n = 0;
 for (let d = 0; d < DIAS; d++) {
@@ -19,4 +19,6 @@ for (let d = 0; d < DIAS; d++) {
     for (let i = 0; i < V.length; i++) { for (let j = i + 1; j < V.length; j++) if (V[i].t !== 'estacionado' || V[j].t !== 'estacionado') par(V[i], V[j]); if (V[i].t !== 'estacionado') for (const g of A) par(V[i], g); } for (const k of vivos.keys()) if (!ve.has(k)) vivos.delete(k);
   }
 }
+{ const z = G.zonas(), todos = []; let r = 7, igual = true; const az = () => (r = r * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 600; i++) { const o = { i, x: az() * 900 - 450, y: az() * 600 - 300 }; todos.push(o); z.pon(o, o.x, o.y); }
+  for (let i = 0; i < 300; i++) { const x = az() * 900 - 450, y = az() * 600 - 300, d = az() * 70, f = o => Math.abs(o.x - x) < d && Math.abs(o.y - y) < d; if (z.de(x, y, d).filter(f).map(o => o.i).join() !== todos.filter(f).map(o => o.i).join()) igual = false; } J.ve(igual, 'mirar solo la zona da lo mismo que mirar a todos, y en el mismo orden'); } // la base de que el pueblo pueda crecer: cada uno pregunta por lo que tiene cerca
 const l = Object.entries(R).map(([t, e]) => `${t} ×${e.length}, hasta ${Math.max(...e.map(x => x.m)).toFixed(2)} m`); J.ve(viajes > 0, `hubo ${viajes} viajes en ${DIAS} ${DIAS > 1 ? 'días' : 'día'}`); J.ve(!l.length, `nadie se toca${l.length ? ': ' + l.join('; ') : ''}`); J.ve(!trabados, `ningún viaje se corta por quedar trabado (${trabados})`); J.ve(rapido < 16, `ningún vehículo pega un salto (hasta ${rapido.toFixed(1)} m/s)`); J.fin();

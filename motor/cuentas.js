@@ -12,7 +12,7 @@ function move(W, id, x) { // x>0 acredita, x<0 debita
 }
 function pay(W, f, t, x, k, det) {
   if (!(x > .005)) return 0;
-  const A = W.a[f], T = W.a[t]; let y = 0; // parte en bonos, si el que paga tiene y el otro los toma
+  const A = W.a[f], T = W.a[t]; vendeLocal(W, f, t, x); let y = 0; // parte en bonos, si el que paga tiene y el otro los toma
   if (A.qb > .5 && W.qb && ((t === 'gob' && f !== 'gob') || (priv(T) && /^Compra (en|may)|IVA|Alquiler|Remedios|Bar|Peluq|Ropa|Combust/.test(k)))) { const v = t === 'gob' ? 1 : W.qv; y = Math.min(x * (t === 'gob' ? .8 : .5), A.qb * v); const z = y / v; A.qb -= z; A.cum -= z; if (t === 'gob') W.qb -= z; else T.qb = (T.qb || 0) + z; T.cum += z; }
   move(W, f, y - x); move(W, t, x - y);
   const o = W.flu[f].out, i = W.flu[t].in;
@@ -75,7 +75,8 @@ function asiento(W, f, k, c, x, d = W.day) { // c: [debe, haber]; suma con el as
 function anota(W, id, k, x, ent) { const L = W.lib && W.lib[id]; if (!L) return; const c = ctaDe(k, ent, W.a[id].k === 'banco'); if (c) asiento(W, id, k, ent ? ['ban', c] : [c, 'ban'], x); }
 const stockV = (W, f) => f === 'super' ? sum(W.a.super.st.map((q, i) => q * W.pd[i])) : f === 'dist' ? sum(W.a.dist.st.map((q, i) => q * W.a.dist.cost[i])) : f === 'coop' ? sum(W.a.coop.st.map((q, i) => q * W.pc[i] * .8)) + W.herd.coop * headPrice(W) : f === 'estan' ? W.herd.estan * headPrice(W) + W.silo * W.bol.gr.p : 0; // al costo
 const casasV = (W, f) => sum(hogares(W).map(h => W.a[h].prop === f && W.a[h].lot !== 1 && !W.a[h].obr ? hval(W, h) : 0)), tieV = (W, f) => W.land.o.filter(o => o === f).length * W.land.p, cajaV = a => a.k === 'banco' ? a.res : a.dep + (a.froz || 0) + (a.qb || 0);
-function abreLibros(W) { W.lib = {}; for (const f of [...FIRMS, ...BANKS]) { const a = W.a[f], b = a.k === 'banco', s = b ? { ban: a.res, pre: a.loans, bon: a.bonos, dep: -a.deps, red: -a.red, bie: 6000 } : { ban: cajaV(a), mer: stockV(W, f), bie: a.costM * (BIE[f] || 2.5), inm: casasV(W, f), tie: tieV(W, f), loa: -a.loan, iva: -a.iva }; s.cap = -sum(Object.values(s)); W.lib[f] = { s, i: { ...s }, m: [], p: null, h: [] }; } }
+function abreLibros(W) { W.lib = {}; for (const f of [...firmas(W), ...BANKS]) abreLibro(W, f); }
+function abreLibro(W, f) { { const a = W.a[f], b = a.k === 'banco', s = b ? { ban: a.res, pre: a.loans, bon: a.bonos, dep: -a.deps, red: -a.red, bie: 6000 } : { ban: cajaV(a), mer: stockV(W, f), bie: a.costM * (BIE[f] || 2.5), inm: casasV(W, f), tie: tieV(W, f), loa: -a.loan, iva: -a.iva }; s.cap = -sum(Object.values(s)); W.lib[f] = { s, i: { ...s }, m: [], p: null, h: [] }; } }
 function cierraLibros(W) { // fin de mes: ajustes, resultado y balance
   for (const f in W.lib) { const a = W.a[f], L = W.lib[f], s = L.s, bk = a.k === 'banco', d = W.day; if (a.shut) { delete W.lib[f]; continue; }
     if (bk) { const nc = a.loans - (s.pre || 0), fl = k => -(s[k] || 0), pn0 = -(s.cap || 0) - (s.acu || 0) - (s.div || 0) + sum(Object.keys(s).filter(k => /IN|GA/.test(CTA[k][1])).map(k => -s[k])) - (s.bie || 0), los = pn0 - (a.res + a.loans + a.bonos - a.deps - a.red);

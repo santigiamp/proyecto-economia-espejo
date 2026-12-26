@@ -157,7 +157,7 @@ const SCOPES = { hh: HH, // las casas del pueblo del comienzo; para saber si alg
   bank: BANKS, firm: FIRMS, emp: [...FIRMS, 'gob', ...BANKS] };
 const GROUPS = {
   inquilinos: ['Hogares que alquilan', (W, a) => !!W.a[a].alq],
-  duenos: ['Hogares dueños de empresas', (W, a) => [...FIRMS, ...BANKS].some(f => W.own[f][a] > .2)], country: ['Hogares del country', (W, a) => W.a[a].niv === 'country'], villa: ['Hogares de la villa', (W, a) => W.a[a].niv === 'villa'], rurales: ['Hogares del campo', (W, a) => W.a[a].niv === 'campo'], mayores: ['Hogares con jubilados', (W, a) => deCasa(W, a).some(p => p.t === 'jubilado')],
+  duenos: ['Hogares dueños de empresas', (W, a) => [...firmas(W), ...BANKS].some(f => W.own[f][a] > .2)], country: ['Hogares del country', (W, a) => W.a[a].niv === 'country'], villa: ['Hogares de la villa', (W, a) => W.a[a].niv === 'villa'], rurales: ['Hogares del campo', (W, a) => W.a[a].niv === 'campo'], mayores: ['Hogares con jubilados', (W, a) => deCasa(W, a).some(p => p.t === 'jubilado')],
   hijos: ['Hogares con menores', (W, a) => deCasa(W, a).some(p => p.t === 'menor')], desoc: ['Hogares con desocupados', (W, a) => deCasa(W, a).some(p => p.t === 'activo' && !p.job)]
 };
 // valor de una regla para un actor: primero la suya, después la de su grupo, después la general

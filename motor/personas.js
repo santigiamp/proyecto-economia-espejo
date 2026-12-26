@@ -98,7 +98,7 @@ function succession(W, h) { // el hogar se quedó sin adultos: pasa todo a los p
 function settle(W, v, n, s, kin) { const a = W.a[v]; a.al = null; Object.assign(a, { n, s, kin, mem: W.ps.slice(), mem1: null, cov: 1, piE: 0, piW: 0, alq: a.prop === kin ? null : a.prop, cat: W.com === 'todos' ? 1 : 0, fc: 0, fcs: 0, am: a.pub ? .5 : a.niv === 'bajo' ? .6 : 1, y: 0 }); if (a.prop === v || a.sin) a.alq = null; }
 function moves(W) { // casas vacías: se mudan los jóvenes con trabajo; si no hay, llega gente de afuera
   const v = paraQuien(W)[0] || (!W.a.h19.np && 'h19'); if (!v || dice(W, 'mudanza') > .4) return;
-  const vac = sum([...FIRMS, ...BANKS].map(e => W.a[e].op || 0)), un = W.p.filter(p => p.t === 'activo' && !p.job).length; if (vac > 1 && un < 3 && W.r.lle) return arrive(W, v, []); // faltan brazos: corre la voz y vienen de afuera
+  const vac = sum([...firmas(W), ...BANKS].map(e => W.a[e].op || 0)), un = W.p.filter(p => p.t === 'activo' && !p.job).length; if (vac > 1 && un < 3 && W.r.lle) return arrive(W, v, []); // faltan brazos: corre la voz y vienen de afuera
   arrive(W, v, W.p.filter(p => p.age >= 22 && p.age <= 40 && p.job && p.job !== 'igl' && p.par === undefined && deCasa(W, p.h).filter(q => q.age >= 18).length >= 3).sort((x, y) => W.a[y.h].dep - W.a[x.h].dep));
 }
 function arrive(W, v, ready) {

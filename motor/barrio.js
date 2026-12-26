@@ -12,7 +12,7 @@ const campoB = W => .1 * W.land.p; // la tierra pelada para cuatro terrenos y su
 const rindeLoteo = W => 4 * .3 * W.hp / (valeLoteo(W) + campoB(W));
 const parteB = W => (campoB(W) + valeLoteo(W)) / 4;
 function sociosB(W) { // quiénes podrían abrir un barrio con su plata: cada uno pone una parte y se queda con un terreno para vender. Puede ser uno solo o hasta cuatro
-  const x = parteB(W) * 1.1, C = [...FIRMS.filter(f => !W.a[f].shut && !W.pro.wk[f]).map(f => [f, W.a[f].dep - .5 * (W.a[f].costM || 0)]), ...live(W).filter(h => h !== 'h19' && h !== FIJA && ru(W, 'expe', h) > -40).map(h => [h, W.a[h].dep - 4 * (W.a[h].fijo || 400)])], L = [];
+  const x = parteB(W) * 1.1, C = [...firmas(W).filter(f => !W.a[f].shut && !W.pro.wk[f]).map(f => [f, W.a[f].dep - .5 * (W.a[f].costM || 0)]), ...live(W).filter(h => h !== 'h19' && h !== FIJA && ru(W, 'expe', h) > -40).map(h => [h, W.a[h].dep - 4 * (W.a[h].fijo || 400)])], L = [];
   for (let k = 0; k < 4; k++) { const c = C.sort((p, q) => q[1] - p[1])[0]; if (!c || c[1] < x) return null; c[1] -= x; L.push(c[0]); } return L;
 }
 const gana2 = W => { const l = bids(W); return l[1] ? `Se presentaron las dos constructoras y ganó ${W.a[l[0][0]].n}, que pidió ${Math.max(1, Math.round((l[1][1] / l[0][1] - 1) * 100))}% menos.` : l[0] ? `Se presentó solo ${W.a[l[0][0]].n}.` : ''; };

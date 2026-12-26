@@ -21,11 +21,11 @@ guarda: cuántos pesos por mes dejan de gastar para guardarlos.
 paga: cuántos pesos de lo que deben cancelan hoy.
 pide: aumento que le pide a quien dirige su trabajo, en %.
 compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${M.ELIGE.filter(alive).map(f => `${f} (${A.a[f].n})`).join(', ')}.
-reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${M.FIRMS.filter(f => alive(f) && !M.ELIGE.includes(f)).map(f => `${f} (${A.a[f].n})`).join(', ')}.
+reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${M.firmas(A).filter(f => alive(f) && !M.ELIGE.includes(f)).map(f => `${f} (${A.a[f].n})`).join(', ')}.
 rato:CUÁL: a qué le dedica el rato en su casa. Sin número. ${Object.entries(M.RATOS).map(([k, x]) => `${k} (${x[0]})`).join(', ')}.
 plantas: cuántas plantas en maceta compra hoy, de 1 a 3.
 ${IA.he ? sabeHecho() : ''}${sabePlan()}`;
-const sabePlan = () => `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${Object.entries(M.PLANES).map(([k, x]) => `${k} (${x[0]})`).join(', ')}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${[...M.FIRMS, ...M.BANKS, 'bc', 'gob'].filter(alive).map(e => `${e} (${A.a[e].n})`).join(', ')}.`;
+const sabePlan = () => `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${Object.entries(M.PLANES).map(([k, x]) => `${k} (${x[0]})`).join(', ')}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${[...M.firmas(A), ...M.BANKS, 'bc', 'gob'].filter(alive).map(e => `${e} (${A.a[e].n})`).join(', ')}.`;
 const sabeLugar = ids => { const f = ids.filter(id => M.ponePx(id)), t = ids.filter(id => M.tomaGente(id)); return [f.length && 'precio: en qué % cambia sus precios; negativo es bajarlos. Solo quien los fija.', f.some(id => M.tocaIVA(A, id)) && 'iva: qué parte del cambio del IVA queda pasada a sus precios, de 0 a 100. Solo si habló de pasar o quedarse con una parte del IVA; si habló de cuánto cambian sus precios, va en "precio".',
   'empleo: cuántos puestos suma ahora; negativo es recortar. Tomar a alguien es 1.', t.length && 'toma: con cuánto trabajo toma gente de ahí en más, en % de lo que el lugar puede hacer, o "nunca".\ndespide: con cuánto trabajo empieza a despedir de ahí en más, en %, o "nunca".',
   'sueldo:NÚMERO: en qué % le cambia el sueldo a esa persona de su gente.\necha:NÚMERO: despide a esa persona. Sin número.\nencarga:NÚMERO: la deja a cargo del lugar. Sin número.', ids.includes('bc') && 'dolar: a cuántos pesos deja hoy el dólar.'].filter(Boolean).join('\n'); };
@@ -73,7 +73,7 @@ function copiado(d, t, id, t2) { // deja pasar solo lo que está en sus palabras
   return { hace: r, mal };
 }
 const SABE = new Set(['super', 'lleva', 'gasto', 'guarda', 'paga', 'pide', 'compra', 'plantas', 'cumple', 'vuelve', 'precio', 'iva', 'empleo', 'toma', 'despide', 'sueldo', 'dolar']);
-const DONDE = { super: () => !!IA.he, lleva: a => !!IA.he && !!M.GOODS[+a], cuenta: a => !!IA.he && a in M.ACUENTA, compra: a => M.ELIGE.includes(a), reclamo: a => M.FIRMS.includes(a), rato: a => a in M.RATOS, plan: a => a === 'nada' || a in M.PLANES, sueldo: a => !!persona('p' + a), echa: a => !!persona('p' + a), encarga: a => !!persona('p' + a) }; // a qué o a quién: si no existe, el juego no lo sabe hacer
+const DONDE = { super: () => !!IA.he, lleva: a => !!IA.he && !!M.GOODS[+a], cuenta: a => !!IA.he && a in M.ACUENTA, compra: a => M.ELIGE.includes(a), reclamo: a => M.firmas(A).includes(a), rato: a => a in M.RATOS, plan: a => a === 'nada' || a in M.PLANES, sueldo: a => !!persona('p' + a), echa: a => !!persona('p' + a), encarga: a => !!persona('p' + a) }; // a qué o a quién: si no existe, el juego no lo sabe hacer
 const signo = z => { const s = llana(z.cita); if (['precio', 'sueldo'].includes(z.k) && Number.isFinite(z.x)) { if (z.x > 0 && / (baj|rebaj|descuent|recort)/.test(s) && !/ (sub|aument)/.test(s)) z.x = -z.x; else if (z.x < 0 && / (sub|aument)/.test(s) && !/ (baj|rebaj|descuent|recort)/.test(s)) z.x = -z.x; } return z; }; // «bajo 5» es −5, lo escriba como lo escriba
 const sinNum = d => (d && d.hace || []).filter(z => z.x === '?'); // lo que dijo que hace, sin decir cuánto
 // ───────── «¿cuánto?»: se le pregunta a quien lo dijo, y a nadie más ─────────

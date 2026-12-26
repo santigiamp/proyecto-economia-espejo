@@ -22,7 +22,7 @@ function privatize(W, f) { // vende la parte del Estado a quien pueda pagarla
 function freeCrew(W, f) { if (!W.pro.wk[f] || W.pro.reg !== 'priv') return false; delete W.pro.wk[f]; news(W, f, `${W.a[f].n} vuelve a tener acciones que se pueden vender: quedan para quienes trabajan hoy.`, 'regla'); return true; }
 const landlords = W => hogares(W).filter(h => h !== 'h19' && !W.a[h].obr && !W.a[h].lot); // casas terminadas para vivir
 function regime(W, r, pc, how) { // cambia la regla de propiedad para todo el pueblo
-  const P = W.pro; if (r === P.reg || !REG[r]) return false; pc = pc || 0; const ALLF = [...FIRMS, ...BANKS].filter(f => !W.a[f].shut);
+  const P = W.pro; if (r === P.reg || !REG[r]) return false; pc = pc || 0; const ALLF = [...firmas(W), ...BANKS].filter(f => !W.a[f].shut);
   if (P.reg === 'priv') P.pre = JSON.parse(JSON.stringify({ own: W.own, land: W.land.o, on: W.bol.on, wk: P.wk, prop: Object.fromEntries(hogares(W).map(h => [h, W.a[h].prop])) }));
   if (r === 'priv') { const old = P.pre, ok = o => W.a[o] && (W.a[o].k !== 'hogar' || W.a[o].np); P.reg = r; P.wk = {};
     if (how === 'todos') { const l = live(W), n = sum(l.map(h => W.a[h].np)); for (const f of ALLF) W.own[f] = Object.fromEntries(l.map(h => [h, W.a[h].np / n])); W.land.o = PLOTS.slice(); for (const h of landlords(W)) { const c = W.a[h]; c.prop = c.np ? h : 'inmo'; c.alq = null; c.owe = 0; } }
@@ -38,7 +38,7 @@ function regime(W, r, pc, how) { // cambia la regla de propiedad para todo el pu
 }
 function tenure(W) { // una vez por mes: quién es dueño, según la regla que rige
   const P = W.pro, r = P.reg; for (const f in P.wk) if (W.a[f].shut) delete P.wk[f]; else W.own[f] = crew(W, f); if (r === 'priv') return;
-  if (r !== 'trab') for (const f of [...FIRMS, ...BANKS]) if (!W.a[f].shut) W.own[f] = { gob: 1 }; else W.land.o.forEach((o, k) => { if (r !== 'trab') W.land.o[k] = 'gob'; });
+  if (r !== 'trab') for (const f of [...firmas(W), ...BANKS]) if (!W.a[f].shut) W.own[f] = { gob: 1 }; else W.land.o.forEach((o, k) => { if (r !== 'trab') W.land.o[k] = 'gob'; });
   for (const h of hogares(W)) { const c = W.a[h]; if (h === 'h19' || c.lot === 1 || c.obr) continue; if (r === 'nada') { c.prop = 'gob'; c.alq = null; c.owe = 0; } else if (!c.np && c.lot !== 2 && W.a[c.prop].k === 'hogar') c.prop = 'gob'; }
 }
 const zeal = (W, f) => (W.pro.wk[f] ? W.r.ren_t / 100 : W.own[f] && (W.own[f].gob || 0) > .5 ? W.r.ren_e / 100 : 1) * jornada(W, f); // cuánto rinde el trabajo según de quién es el lugar

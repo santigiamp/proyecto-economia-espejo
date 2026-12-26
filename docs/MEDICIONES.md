@@ -98,6 +98,8 @@ Sin IA, con las reglas del juego, en una computadora común de 6 GB. Diciembre d
 
 Un pueblo de 1.000 ocupa unos 5 MB al guardarse. No se midió cuánto consume la IA con más de 157 personas.
 
+**La calle.** Cada persona y cada auto mira solo lo que tiene cerca, así que el costo crece con la gente que anda y no con el tamaño del pueblo. Con 1.000 personas, de 7 a 10 de la mañana (hasta 249 caminando a la vez), calcular la calle pasó de 12 a 6 milésimas de segundo por cuadro, y el pueblo se mueve exactamente igual que antes del cambio. Un día entero con 1.000 personas y la semilla 7: nadie se toca, ningún viaje se corta (`node pruebas/calles.js 7 1 1000`, unos cinco minutos). El pueblo de 157 pasa lo mismo con las semillas 3, 5, 7, 11 y 23.
+
 ## Cambios técnicos
 
 Cada uno probado solo, al lado del mismo pueblo sin eso, con una semilla (`node pruebas/piezas.js 7`). Muestra que la pieza hace lo que dice, no lo que pasaría en la realidad.
@@ -108,6 +110,20 @@ Cada uno probado solo, al lado del mismo pueblo sin eso, con una semilla (`node 
 | Paneles para el 60% de la luz | El embalse queda en 81%, contra 32% |
 | Una máquina que hace rendir más a la peluquería | Cortarse el pelo sale 32% menos |
 | La metalúrgica usa menos insumos | Compra 40% menos afuera |
+
+## La automatización, un año
+
+«Con la misma gente, cada empresa produce 30% más», y se llega de a poco en 12 meses. Solo con las reglas del juego, sin decisiones, contra el mismo pueblo sin el cambio. Tres semillas, a los 12 meses.
+
+| | Semilla 7 | Semilla 11 | Semilla 23 |
+|---|---|---|---|
+| Producto del mes, sin inflación | +29% | +27% | +21% |
+| Índice de precios | −20% | −16% | −20% |
+| Sueldo promedio, sin inflación | +11% | +11% | +9% |
+| Lo que se lleva la gente del súper | +7% | +7% | +9% |
+| Desempleo | igual | igual | igual |
+
+**Límite.** Que nadie pierda el trabajo lo dicen las reglas de este modelo, no la realidad: una empresa despide si trabaja muy por debajo de lo que puede o si pierde plata varios meses. Con IA, eso lo decide quien dirige cada una.
 
 ## Cuánto consume
 

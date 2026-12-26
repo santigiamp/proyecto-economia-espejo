@@ -1,4 +1,4 @@
-/* Economía Espejo · Con qué se conectan los agentes. En la computadora de quien juega, con el servidor local (servidor/servidor.mjs), que habla con el proveedor que cada uno elija. Dentro de claude.ai, con la cuenta de Claude. */
+/* Economía Espejo · Con qué se conectan los agentes. En la computadora de quien juega, con el servidor local (servidor/servidor.mjs), que habla con el proveedor que cada uno elija. Si la página que lo muestra ya trae su propia IA, con esa. En los textos no se nombra ninguna marca: los detalles de cada proveedor están en docs/CONECTAR.md. */
 'use strict';
 const CX = { e: null, va: null, mal: '' }; // e: lo que dice el servidor local (credencial, modelo, gasto y tope)
 const enLocal = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname), uss = x => 'US$ ' + nf(x, x && x < .1 ? 3 : 2);
@@ -13,4 +13,4 @@ const porLocal = { async json(t, o) {
 async function conLocal() { const e = CX.e && CX.e.clave === 'ok' ? CX.e : await miraCX(); if (!e) return null; if (e.clave !== 'ok') throw { code: e.clave }; return porLocal; }
 const CORTAN = ['rate_limited', 'cancelled', 'not_granted', 'sampling_disabled', 'session_expired', 'sin', 'sin_clave', 'clave_mala', 'sin_saldo', 'muchas', 'tope', 'sin_servidor', 'sin_red', 'sin_precio', 'sin_https', 'modelo_cerrado', 'api']; // con esto no tiene sentido seguir preguntando
 const gratisCX = () => CX.e.modelos.every(m => m.p && !m.p[0] && !m.p[1]), precioCX = x => nf(x, x % 1 ? 2 : 0);
-const conQue = () => CX.e ? CX.e.clave === 'ok' ? gratisCX() ? 'Contesta el modelo de tu computadora: no se paga.' : `Se paga con tu cuenta de ${esc(CX.e.nombre)}: van ${uss(CX.e.usd)} de un tope de ${uss(CX.e.tope)}.` : 'Falta conectar una IA: está en el menú, en «Conexión con la IA».' : enLocal() ? 'Necesita una IA: está en el menú, en «Conexión con la IA».' : 'Usa tu cuenta de Claude: la primera vez te pide permiso.';
+const conQue = () => CX.e ? CX.e.clave === 'ok' ? gratisCX() ? 'Contesta el modelo de tu computadora: no se paga.' : `Las consultas se pagan con tu cuenta de IA: van ${uss(CX.e.usd)} de un tope de ${uss(CX.e.tope)}.` : 'Falta conectar una IA: está en el menú, en «Conexión con la IA».' : enLocal() ? 'Necesita una IA: está en el menú, en «Conexión con la IA».' : 'Usa tu cuenta de IA: la primera vez te pide permiso.';

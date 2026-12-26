@@ -157,7 +157,7 @@ Quién puede dictar reglas, quién las frena y qué le pasa a quien no cumple. C
 
 ## 10. Crecer
 
-**Hecho:** hasta 1.000 personas, cada una distinta, con su casa, su trabajo y sus cuentas ([cuánto tarda](MEDICIONES.md)).
+**Hecho:** hasta 1.000 personas, cada una distinta, con su casa, su trabajo y sus cuentas ([cuánto tarda](MEDICIONES.md)). Los barrios nuevos se generan solos, en manzanas, del centro hacia afuera, y en la calle cada uno mira solo lo que tiene cerca: sumar gente no cambia las reglas.
 
 1. Medir cuánto consume la IA con 400 y con 1.000 personas.
 2. Comparar preguntarles a todos con preguntarle a una muestra, en el pueblo de hoy.
