@@ -213,7 +213,17 @@ const HAZ = [[/super|dist|bar/, 'viandas'], [/coop|estan/, 'verdura y huevos'], 
 const LIVE = [['Nafta', ['Nafta y gasoil'], 'hidro'], ['Luz', ['Electricidad'], 'luz'], ['Agua', ['Agua y cloacas'], 'agua'], ['Gas', ['Gas'], 'gas'], ['Seguros', ['Seguros del hogar y del auto'], 'aseg'], ['Ropa y cosas para la casa', ['Ropa y cosas para la casa', 'Plantas y macetas', 'Compras por impulso'], 'ropa'], ['Electro, celulares y autos', ['Celulares y electro', ...Object.values(DUR).map(d => 'Compra de ' + d[0].toLowerCase())], 'tecno'], ['Internet y teléfono', ['Internet y teléfono'], 'tele'], ['Remedios', ['Remedios y cuidados'], 'farm'], ['Prepaga y tratamientos', ['Prepaga', 'Tratamiento médico'], 'clin'], ['Colectivo', ['Boletos de colectivo'], 'trans'], ['Bar y salidas', ['Bar y salidas', 'Bebida'], 'bar'], ['Arreglos de la casa', ['Arreglos de la casa'], 'obra'], ['Materiales para la casa', ['Materiales para la casa'], 'corr'], ['Taller mecánico', ['Taller mecánico'], 'tall'], ['Peluquería', ['Peluquería'], 'pelu'], ['Limpieza y cuidados', ['Limpieza y cuidados'], 'limp'], ['Series, música y aplicaciones', ['Servicios digitales'], 'ext'], ['Seguros', ['Pólizas de seguro'], 'ext'], ['Viajes', ['Pasajes', 'Gastos de viaje'], 'ext'], ['Compras fuera del pueblo', ['Compras fuera del pueblo'], 'ext']];
 // Los oficios a los que cada casa va una vez por mes: [quién lo hace, qué parte de su presupuesto, cómo se anota]
 const OFIMES = [['tall', 'tal', 'Taller mecánico'], ['pelu', 'pel', 'Peluquería']];
-// Los lugares con vehículos propios, que pagan taller todos los meses
-const FLOTA = ['dist', 'coop', 'estan', 'obra', 'obr2', 'corr', 'cant', 'hidro', 'acei'];
+// Los lugares con vehículos propios: cuánto taller pagan por mes
+const FLOTA = { dist: 45, coop: 45, estan: 45, obra: 45, obr2: 45, corr: 45, cant: 45, hidro: 45, acei: 45, trans: 60 };
 // Los que anotan la energía como un costo aparte en sus libros
 const CONENE = ['gas', 'hidro', 'acei', 'fab', 'cant', 'trans', 'obra', 'obr2', 'coop', 'estan'];
+// Lo que puede descubrir el instituto: [nombre, qué cambia, cuánto más rinde cada lugar]
+const AVA = {
+  semilla: ['Semillas que rinden más y aguantan la sequía', 'El campo produce 15% más con el mismo trabajo y pierde menos si no llueve.', { coop: .15, estan: .15 }],
+  maquina: ['Máquinas que hacen más con el mismo trabajo', 'La industria, la cantera y las constructoras rinden 12% más.', { fab: .12, acei: .12, hidro: .12, cant: .12, obra: .12, obr2: .12 }],
+  prog: ['Programas que ordenan el trabajo', 'Comercios y servicios rinden 10% más.', { luz: .05, agua: .05, super: .1, dist: .1, tecno: .1, tele: .1, ropa: .1, farm: .1, clin: .1, trans: .1, tall: .1, estu: .1, aseg: .1, corr: .1, inmo: .1 }],
+  trata: ['Un tratamiento médico nuevo', 'Los tratamientos necesitan cerca de 40% menos semanas.', {}],
+  mater: ['Materiales de acá que reemplazan importados', 'Para producir hace falta comprar 35% menos afuera.', {}]
+};
+// Quién cumple cada papel en este pueblo. El motor pregunta por el papel, no por el nombre: otro pueblo pone acá a los suyos
+const PAPEL = { contable: 'estu', limpieza: 'limp', taller: 'tall' };

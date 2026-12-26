@@ -3,13 +3,6 @@
 
 // ───────── ciencia: un instituto público que a veces descubre algo ─────────
 // Lo que se investiga se acumula todos los meses según cuánta gente trabaja y con qué equipos. Cuándo llega un avance no se sabe de antemano. Después tarda en llegar a todos.
-const AVA = {
-  semilla: ['Semillas que rinden más y aguantan la sequía', 'El campo produce 15% más con el mismo trabajo y pierde menos si no llueve.', { coop: .15, estan: .15 }],
-  maquina: ['Máquinas que hacen más con el mismo trabajo', 'La industria, la cantera y las constructoras rinden 12% más.', { fab: .12, acei: .12, hidro: .12, cant: .12, obra: .12, obr2: .12 }],
-  prog: ['Programas que ordenan el trabajo', 'Comercios y servicios rinden 10% más.', { luz: .05, agua: .05, super: .1, dist: .1, tecno: .1, tele: .1, ropa: .1, farm: .1, clin: .1, trans: .1, tall: .1, estu: .1, aseg: .1, corr: .1, inmo: .1 }],
-  trata: ['Un tratamiento médico nuevo', 'Los tratamientos necesitan cerca de 40% menos semanas.', {}],
-  mater: ['Materiales de acá que reemplazan importados', 'Para producir hace falta comprar 35% menos afuera.', {}]
-};
 const av = (W, k) => (W.sci.av[k] || 0) * W.r.s_ava / 100, tec = (W, f) => { let x = 1; for (const k in W.sci.av) x += (AVA[k][2][f] || 0) * av(W, k); return x * cambiaTec(W, f, 'rinde'); };
 function discover(W, k) { const S = W.sci; if (!AVA[k] || S.av[k] !== undefined) return false; S.av[k] = .02; S.l.push({ k, d: W.day }); S.k = 0; S.meta = 26 * (.6 + .8 * dice(W, 'meta' + S.l.length)); if (S.foco === k) S.foco = ''; news(W, 'gob', `Avance del instituto: ${AVA[k][0].toLowerCase()}. De a poco lo van a ir usando todos.`, 'bien'); return true; }
 function science(W) {
