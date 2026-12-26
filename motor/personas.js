@@ -19,7 +19,7 @@ function setBasket(W, p, i, k) { // cuánto consume una persona de un producto, 
 function setDiet(W, l, x) { for (const p of l) if (p.fijo) continue; else if (x === 'nor') delete p.diet; else p.diet = x; for (const h of new Set(l.map(p => p.h))) size(W, h); }
 const need = (a, i) => GOODS[i].q * (a.bk ? a.bk[i] : a.ae) * (a.ah || 1); // consumo mensual del hogar: la suma de las canastas de quienes viven ahí
 const basket = (W, a) => sum(GOODS.map((g, i) => need(a, i) * W.ps[i]));
-const care = (W, id) => sum(deCasa(W, id).slice().map(p => (p.sick ? 75 : 0) + 6 + (p.age >= 80 ? 90 : p.age >= 65 ? 28 : 0))) * W.px.farm; // enfermedad y vejez
+const care = (W, id) => sum(deCasa(W, id).slice().map(p => (p.sick ? 75 : 0) + 6 + (p.age >= 80 ? 90 : p.age >= 65 ? 28 : 0))) * W.px[PAPEL.remedios]; // enfermedad y vejez
 const size = (W, id) => { W.a[id].np = deCasa(W, id).slice().length; const l = deCasa(W, id).slice(); W.a[id].ae = sum(l.map(p => adult(p.age))); W.a[id].bk = GOODS.map((g, i) => +sum(l.map(p => wants(p, i))).toFixed(4)); };
 function destinos(W, who) { // '' todos · grupo · hogar · 'p3' persona
   if (/^p\d+$/.test(who)) { const p = W.p.find(q => q.id === +who.slice(1)); return p ? { hh: [p.h], pp: [p] } : { hh: [], pp: [] }; }
@@ -46,7 +46,7 @@ function life(W, type, who, x) {
   } else if (type === 'loto') {
     if (hh.length !== 1) return false; pay(W, 'ext', hh[0], x, 'Premio del loto', pp.length === 1 ? pp[0].n : ''); news(W, hh[0], `${pp.length === 1 ? pp[0].n + ' ' + pp[0].ap : name} ganó $${N$(Math.round(x))} en el loto.`, 'bien');
   } else if (type === 'compu') { // la paga el Estado
-    let k = 0; for (const h of hh) if (!W.a[h].dur.compu) { const c = durP(W, 'compu'); gpay(W, 'tecno', c, 'Entrega de computadoras', W.a[h].n); W.a.tecno.iva += c * W.r.iva / (100 + W.r.iva); equip(W, c); W.a[h].dur.compu = DUR.compu[2]; W.a[h].net = true; k++; }
+    let k = 0; for (const h of hh) if (!W.a[h].dur.compu) { const c = durP(W, 'compu'); gpay(W, PAPEL.electro, c, 'Entrega de computadoras', W.a[h].n); W.a[PAPEL.electro].iva += c * W.r.iva / (100 + W.r.iva); equip(W, c); W.a[h].dur.compu = DUR.compu[2]; W.a[h].net = true; k++; }
     if (!k) return false; news(W, 'gob', `El Gobierno entregó ${k === 1 ? 'una computadora' : k + ' computadoras'} con internet.`, 'bien');
   }
   else if (type === 'choque') return hh.length === 1 && crash(W, hh[0], x || .5); else if (type === 'robo') return hh.length === 1 && stolen(W, hh[0]); else if (type === 'vendeauto') return hh.length === 1 && sellCar(W, hh[0]); else if (type === 'incendio') { if (hh.length !== 1) return false; const c = cost(W) * (x || .15); hurtHome(W, hh[0], c); news(W, hh[0], `Se incendió la casa de ${name}: arreglarla cuesta $${N$(Math.round(c))}.`, 'mal'); }
@@ -118,7 +118,7 @@ function leave(W, p) { // se va del pueblo: solo, o toda la casa si no queda otr
   if (rest.length) { pay(W, h, 'ext', p.hu ? 0 : Math.min(a.dep * .2, 600 * W.gIdx), 'Ahorros que se llevan', p.n); go([p]); size(W, h); news(W, h, `${p.n} ${p.ap} se fue del pueblo.`, 'mal'); return true; }
   if (Object.keys(W.own).some(f => W.own[f][h] && !W.pro.wk[f] && !(listed(W, f) && W.own[f][h] <= .1)) || hogares(W).some(k => k !== h && W.a[k].prop === h) || W.land.o.includes(h) || h === 'h19' || p.fijo) return false; // quien tiene empresa o casas para alquilar se queda
   sellOut(W, h);
-  if (a.prop === h) { a.prop = 'inmo'; pay(W, 'inmo', h, Math.min(W.a.inmo.dep * .5, .5 * hval(W, h)), 'Compra de casa'); } stash(W, h, -(a.cash || 0)); a.dep += a.froz || 0; a.froz = a.cz = 0; if (a.qb) { const q = a.qb; a.qb = 0; W.qb -= q; a.cum -= q; W.a.gob.cum += q; } if (a.usd > 0) trade(W, h, -a.usd * W.tc); a.usd = 0;
+  if (a.prop === h) { a.prop = PAPEL.inmobiliaria; pay(W, PAPEL.inmobiliaria, h, Math.min(W.a[PAPEL.inmobiliaria].dep * .5, .5 * hval(W, h)), 'Compra de casa'); } stash(W, h, -(a.cash || 0)); a.dep += a.froz || 0; a.froz = a.cz = 0; if (a.qb) { const q = a.qb; a.qb = 0; W.qb -= q; a.cum -= q; W.a.gob.cum += q; } if (a.usd > 0) trade(W, h, -a.usd * W.tc); a.usd = 0;
   for (const k of ['card', 'loan', 'hipo']) repay(W, h, a[k], k); writeOff(W, h); unlend(W, h); pay(W, h, 'ext', a.dep, 'Ahorros que se llevan'); W.trips = W.trips.filter(t => t.h !== h); const n = a.n; go(al); vacate(W, h); news(W, h, `${n} se fue del pueblo.`, 'mal'); return true;
 }
 function vacate(W, h) { W.a[h].vaca = W.a[h].tuvo = 0; for (const id in W.ov) setRule(W, id, null, h); size(W, h); Object.assign(W.a[h], { n: 'Casa vacía', s: '', y: 0, wPrev: 0, alq: null, dur: {}, prep: false, net: false, owe: 0, late: 0, kin: null, fc: 0, fcs: 0, aco: 0, fre: 0, da: 0, dc: 0, cb: null, ch: null, ran: 0, piE: 0 }); }
@@ -137,7 +137,7 @@ function clinicWeek(W) { // turnos de la semana: atiende el que tiene lugar; qui
   for (const p of W.p.filter(p => p.tx && !p.away).sort((x, y) => y.tx.w - x.tx.w)) {
     const a = W.a[p.h], t = p.tx, c = 130 * W.px.clin, was = t.at; t.at = null;
     if (a.prep && clin) { clin--; t.at = 'clin'; sell(W, p.h, 'clin', Math.min(c * .2, a.dep), 'Tratamiento médico', p.n); }
-    else if (hosp) { hosp--; t.at = 'hosp'; gpay(W, 'farm', 45 * W.px.farm, 'Insumos del hospital'); }
+    else if (hosp) { hosp--; t.at = 'hosp'; gpay(W, PAPEL.remedios, 45 * W.px[PAPEL.remedios], 'Insumos del hospital'); }
     else if (clin && (a.dep > c * 1.5 || pideAyuda(W, p.h, c * 1.2, 'pagar un tratamiento') >= c)) { clin--; t.at = 'clin'; sell(W, p.h, 'clin', c, 'Tratamiento médico', p.n); }
     if (!t.at) { t.w++; if (t.w === 1 || was) news(W, p.h, `${p.n} ${p.ap} no consiguió turno para su tratamiento y sigue esperando.`, 'mal'); }
     else if ((t.n -= 1 + .7 * av(W, 'trata')) <= 0) { delete p.tx; p.sick = 10; news(W, p.h, `${p.n} ${p.ap} terminó su tratamiento ${t.at === 'hosp' ? 'en el hospital' : 'en la clínica'}.`, 'bien'); continue; }

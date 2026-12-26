@@ -174,7 +174,7 @@ const BIE = { hidro: 9, luz: 14, agua: 8, gas: 4, acei: 7, fab: 6, cant: 6, tran
 const NEED = { tecno: .9, ropa: .8, farm: .7, fab: .6, tall: .5, corr: .7, clin: .4, tele: .4, hidro: .4, coop: .35, estan: .35, obra: .3, obr2: .3, cant: .15, trans: .3, acei: .25, bar: .15, pelu: .15, limp: .05, estu: .05, aseg: .05 };
 // Dónde puede cada casa decidir comprar más o menos
 const ELIGE = ['super', 'bar', 'ropa', 'tecno', 'tall', 'pelu', 'limp', 'corr', 'obra', 'obr2', 'hidro'];
-// Las constructoras, que compiten por cada obra
+// Las constructoras, que compiten por cada obra. Si ninguna puede, va la primera
 const OB = ['obra', 'obr2'];
 // Lo que usa cada empresa por mes: [luz, agua, gas]
 const USA = {
@@ -226,4 +226,16 @@ const AVA = {
   mater: ['Materiales de acá que reemplazan importados', 'Para producir hace falta comprar 35% menos afuera.', {}]
 };
 // Quién cumple cada papel en este pueblo. El motor pregunta por el papel, no por el nombre: otro pueblo pone acá a los suyos
-const PAPEL = { contable: 'estu', limpieza: 'limp', taller: 'tall' };
+const PAPEL = { contable: 'estu', limpieza: 'limp', taller: 'tall', materiales: 'corr', piedra: 'cant', remedios: 'farm', ropa: 'ropa', electro: 'tecno', inmobiliaria: 'inmo' };
+// Lo que una casa compra sin IVA
+const SINIVA = ['clin', 'farm', 'trans'];
+// Cuántos meses de costos guarda cada empresa antes de repartir ganancias; las demás, tres cuartos de mes
+const RESERVA = { aseg: 5, inmo: 1.7, acei: 1.25 };
+// Los comercios que avisan cuando les cambia el IVA
+const AVISAN = ['super', 'tecno', 'ropa'];
+// A quiénes les rompe cosas el granizo
+const GRANIZA = ['tecno', 'fab', 'trans'];
+// Adónde se va la plata de cada tentación
+const TENTA = { bebida: 'bar', juego: 'ext', compras: 'ropa' };
+// Los lugares de trabajo que quedan lejos: tener auto pesa más para entrar
+const ENAUTO = ['hidro', 'estan', 'coop', 'acei', 'fab', 'cant', 'corr'];

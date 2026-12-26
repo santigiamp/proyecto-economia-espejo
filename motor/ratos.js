@@ -14,7 +14,7 @@ function ratosDe(W, p) { // [qué hace, cómo se lo ve]: lo que dijo hace poco v
 const deFabrica = (W, h) => { const k = W.a[h].niv; return k === 'villa' ? 0 : k === 'country' ? 2 : 1; }, macetas = (W, h) => deFabrica(W, h) + (W.a[h].mac || 0), MACMAX = 4; // con cuántas plantas se arma cada casa, más las que compraron
 const PLANTA = 4.3; // una planta en maceta, unos $15.000: estimado
 function compraPlanta(W, h, n) { // la paga en Ropa y hogar; devuelve cuántas pudo comprar
-  const a = W.a[h], f = a && a.np ? negocio(W, 'ropa', h) : 'ropa'; if (!a || !a.np || W.a[f].shut) return 0; const c = PLANTA * W.px[f], t = Math.min(Math.round(n), MACMAX - macetas(W, h), Math.floor(a.dep * .2 / c)); if (!(t > 0)) return 0;
+  const a = W.a[h], f = a && a.np ? negocio(W, PAPEL.ropa, h) : PAPEL.ropa; if (!a || !a.np || W.a[f].shut) return 0; const c = PLANTA * W.px[f], t = Math.min(Math.round(n), MACMAX - macetas(W, h), Math.floor(a.dep * .2 / c)); if (!(t > 0)) return 0;
   const y = pay(W, h, f, t * c, 'Plantas y macetas'); if (y < t * c * .99) return 0; W.cons += y; W.a[f].iva += y * W.r.iva / (100 + W.r.iva); a.mac = (a.mac || 0) + t; return t;
 }
 function suRato(W, p, d) { // lo que dijo que hace en su casa; devuelve lo que compró

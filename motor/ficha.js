@@ -146,7 +146,7 @@ const Ficha = (() => {
     if (f.s === 'estudiar' && !p.pl && !p.fijo && a.dep > (a.fijo || 400) * .8 && dice(W, 'est' + p.id) < .02 + f.r.tenaz / 1400) { planea(W, p, { k: 'estudiar', x: '' }); if (p.pl) anota(W, p, 'Se puso a estudiar'); } else if (p.pl && p.pl.k === 'estudiar' && p.pl.x === '' && p.an.v < -30 && dice(W, 'larga' + p.id) < .16 - f.r.tenaz / 800) { delete p.pl; anota(W, p, 'Dejó de estudiar'); }
   }
   // lo que se va por ahí cada mes: [cuánto, a quién se le paga, con qué nombre]
-  const tapa = (W, h) => { const o = [], a = W.a[h]; for (const p of W.p) if (p.h === h && p.an && p.an.be) { const x = Math.min(Math.max(a.y, 0) * .1, (a.fijo || 400) * .3) * p.an.be; if (x > .5) o.push([x, { bebida: 'bar', juego: 'ext', compras: 'ropa' }[p.fi.d], { bebida: 'Bebida', juego: 'Apuestas y vicios', compras: 'Compras por impulso' }[p.fi.d]]); } return o; };
+  const tapa = (W, h) => { const o = [], a = W.a[h]; for (const p of W.p) if (p.h === h && p.an && p.an.be) { const x = Math.min(Math.max(a.y, 0) * .1, (a.fijo || 400) * .3) * p.an.be; if (x > .5) o.push([x, TENTA[p.fi.d], { bebida: 'Bebida', juego: 'Apuestas y vicios', compras: 'Compras por impulso' }[p.fi.d]]); } return o; };
   const seLeVa = (W, h) => { let t = 0; for (const q of tapa(W, h)) t += q[0]; return t; };
   const brio = (W, p) => { const z = p.an; if (!z || !p.fi) return 1; const v = z.v; return cl(1 + (v < 0 ? v * (p.fi.d === 'horas' ? .0005 : .0013) : v * .0006) - (p.fi.d === 'compras' ? 0 : (z.be || 0) * .07) + .035 * cul(W, 'cu_tra') * toma(p), .75, 1.1); }; // con cuántas ganas trabaja hoy
   const ganas = p => p.an && p.an.v < -30 ? p.fi && p.fi.d === 'encierro' ? .55 : .75 : 1; // quien está mal se entera de menos búsquedas

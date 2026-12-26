@@ -61,7 +61,7 @@ function cierraMes(W) {
     if (a.prof < 0 && a.dep < a.costM * .5) a.bad++; else a.bad = Math.max(0, a.bad - 1);
   }
   const C = W.a.coop, S = W.a.super, D = W.a.dist; C.util = C.useA / Math.max(1, C.capA);
-  S.util = W.volS / (Math.max(.6, lab(W, 'super')) * FIJO.capSup); D.util = W.volD / (Math.max(.6, lab(W, 'dist')) * FIJO.capDis); D.volR = clamp(W.volD / (13000 * talla(W)), .3, 2); W.a.hidro.util = R.ext / 100 * .85; W.a.inmo.util = .8;
+  S.util = W.volS / (Math.max(.6, lab(W, 'super')) * FIJO.capSup); D.util = W.volD / (Math.max(.6, lab(W, 'dist')) * FIJO.capDis); D.volR = clamp(W.volD / (13000 * talla(W)), .3, 2); W.a.hidro.util = R.ext / 100 * .85; W.a[PAPEL.inmobiliaria].util = .8;
   for (const f of deT(W, CO)) if (CO[f].prod) W.a[f].util = W.a[f].rev / (Math.max(.6, lab(W, f)) * CO[f].prod * W.px[f]); else if (f === 'tele' || f === 'trans') W.a[f].util = .85;
   W.a.luz.util = W.luz.gen ? W.luz.gen / (2500 * talla(W)) : .8; W.a.agua.util = clamp(.8 / Math.max(.3, 1 - corte(W, 'agua')), 0, 1.5); W.a.gas.util = .8;
   for (const f of deT(W, CO)) if (CO[f].prod) { const a = W.a[f], D = W.dmd[f] || [0, 0], c = Math.max(.6, lab(W, f)) * CO[f].prod * W.px[f]; a.ud = (a.rev + D[0] - D[1]) / c; W.falS[f] = D[0] > 1 ? 1 - D[1] / D[0] : 0; const q = Math.min(1, 1.1 / Math.max(.01, a.ud)), k = adj(W, rubro(f)) / 100; W.rat[f] = k >= 1 ? 1 : k <= 0 ? q : 1 - (1 - q) * (1 - k); } W.dmd = {};

@@ -65,7 +65,7 @@ function take(W, e, p, w) {
   news(W, e, old ? `${p.n} ${p.ap} deja ${W.a[old].n} por ${W.a[e].n}: pasa de $${N$(Math.round(w0))} a $${N$(Math.round(w))}.` : `${W.a[e].n} contrató a ${p.n} ${p.ap} por $${N$(Math.round(w))}.`, 'bien');
 }
 // para elegir a quién tomar pesan lo que sabe, tener computadora con internet y, si el trabajo queda lejos, el auto
-const score = (W, p, e) => { const a = W.a[p.h]; return p.edu * .6 + (a.dur.compu && a.net ? W.r.s_com : 0) + (a.dur.auto ? (['hidro', 'estan', 'coop', 'acei', 'fab', 'cant', 'corr'].includes(e) ? 1 : .3) * W.r.s_aut : 0) + 22 * dice(W, 'cv' + e + p.id); };
+const score = (W, p, e) => { const a = W.a[p.h]; return p.edu * .6 + (a.dur.compu && a.net ? W.r.s_com : 0) + (a.dur.auto ? (ENAUTO.includes(e) ? 1 : .3) * W.r.s_aut : 0) + 22 * dice(W, 'cv' + e + p.id); };
 function hire(W, e) { // la parroquia recibe al que manda el obispado
   if (e === 'igl') { const v = 'h19', own = !W.a[v].np; if (own) settle(W, v, 'Casa parroquial', 'Casa parroquial', null); if (own) W.a[v].alq = null; const p = person(W, v, ['José', 'Andrés', 'Pedro', 'Luis'][Math.floor(dice(W, 'cura') * 3.99)], '', 44, 'activo', 'Párroco', { mu: 0 }); p.job = 'igl'; p.b = 0; p.w = 0; p.edu = 60; news(W, 'igl', `Llegó ${p.n}, el nuevo párroco.`, 'bien'); return true; }
   return false;

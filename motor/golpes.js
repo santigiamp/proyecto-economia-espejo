@@ -18,7 +18,7 @@ function level(W, all) { // all: además de la plata y las deudas, se reparten l
   const l = live(W), ppl = sum(l.map(h => W.a[h].np)); if (!ppl) return false;
   if (all) {
     for (const f in W.own) { const o = W.own[f], t = sum(hogares(W).map(h => o[h] || 0)); if (!t) continue; for (const h of hogares(W)) delete o[h]; for (const h of l) o[h] = t * W.a[h].np / ppl; }
-    for (const h of hogares(W)) { const c = W.a[h]; if (h === 'h19') continue; if (c.np) { c.prop = h; c.alq = null; c.owe = 0; } else if (W.a[c.prop] && W.a[c.prop].k === 'hogar' && !c.obr) c.prop = 'inmo'; }
+    for (const h of hogares(W)) { const c = W.a[h]; if (h === 'h19') continue; if (c.np) { c.prop = h; c.alq = null; c.owe = 0; } else if (W.a[c.prop] && W.a[c.prop].k === 'hogar' && !c.obr) c.prop = PAPEL.inmobiliaria; }
     W.land.o.forEach((o, k) => { if (W.a[o] && W.a[o].k === 'hogar') W.land.o[k] = 'coop'; });
   }
   const fix = h => { const a = W.a[h]; return (a.usd || 0) * W.tc + (a.cash || 0) + (a.froz || 0) + (a.qb || 0) - a.loan - a.hipo - (a.card || 0) + sum(W.lent.map(z => z.f === h ? z.x : z.t === h ? -z.x : 0)) + (all && h !== 'h19' ? hval(W, h) : 0); };

@@ -1,11 +1,11 @@
 /* Economía Espejo · Cómo gasta un hogar: presupuesto, súper, compras grandes y trueque. */
 'use strict';
 
-const durP = (W, k) => DUR[k][1] * W.px.tecno; // precio de hoy en la vidriera
-function equip(W, x) { const e = elec(W), c = x / (1 + W.r.iva / 100) * .6 * e / (.3 + .7 * e), y = pay(W, 'tecno', 'ext', fxi(W, Math.min(c, W.a.tecno.dep)), 'Importación de equipos'); W.imp += y; tax(W, 'tecno', Math.min(y * W.r.ara / 100, W.a.tecno.dep), 'Arancel'); } // el local repone lo que vendió
+const durP = (W, k) => DUR[k][1] * W.px[PAPEL.electro]; // precio de hoy en la vidriera
+function equip(W, x) { const e = elec(W), c = x / (1 + W.r.iva / 100) * .6 * e / (.3 + .7 * e), y = pay(W, PAPEL.electro, 'ext', fxi(W, Math.min(c, W.a[PAPEL.electro].dep)), 'Importación de equipos'); W.imp += y; tax(W, PAPEL.electro, Math.min(y * W.r.ara / 100, W.a[PAPEL.electro].dep), 'Arancel'); } // el local repone lo que vendió
 function buyDur(W, h, k) { // compra a mano: con lo que tiene y, si no le alcanza, en cuotas
   const a = W.a[h]; if (!a || !a.np || a.dur[k]) return false; const p = durP(W, k); if (a.dep - p < a.y * .4 && (cardMax(W, a) >= p ? charge(W, h, p) : borrow(W, h, p)) < p * .95 && a.dep < p) return false;
-  const x = sell(W, h, 'tecno', Math.min(p, a.dep), 'Compra de ' + DUR[k][0].toLowerCase()); equip(W, x); a.dur[k] = DUR[k][2]; if (k === 'auto') a.da = 0; news(W, h, `${a.n} compró ${k === 'auto' ? 'un auto' : k === 'hela' ? 'una heladera nueva' : 'una computadora con internet'}.`, 'bien'); return true;
+  const x = sell(W, h, PAPEL.electro, Math.min(p, a.dep), 'Compra de ' + DUR[k][0].toLowerCase()); equip(W, x); a.dur[k] = DUR[k][2]; if (k === 'auto') a.da = 0; news(W, h, `${a.n} compró ${k === 'auto' ? 'un auto' : k === 'hela' ? 'una heladera nueva' : 'una computadora con internet'}.`, 'bien'); return true;
 }
 const quierePc = (W, h) => h === FIJA || !conectan(W, h) || fija(W, 'pc' + h) < FIJO.pcs;
 function durables(W, h) { // una compra grande por mes, si la puede pagar
@@ -15,7 +15,7 @@ function durables(W, h) { // una compra grande por mes, si la puede pagar
     if (a.dur[k]) continue; if (k === 'compu' && (!quierePc(W, h) || !deCasa(W, h).some(p => p.t !== 'jubilado'))) continue;
     const p = durP(W, k), rich = a.y > line * (k === 'auto' ? 3.2 : k === 'compu' ? 1.8 : 1.5);
     if (a.dep - p < a.y * (k === 'auto' ? 1.6 : .8)) { if (!rich || ru(W, 'expe', h) < -40 || a.loan > a.y * .5 || p > a.y * 1.7 || (cardMax(W, a) >= p ? charge(W, h, p) : borrow(W, h, p)) < p * .95) continue; } // si no le alcanza, en cuotas
-    const x = sell(W, h, 'tecno', Math.min(p, a.dep), 'Compra de ' + DUR[k][0].toLowerCase()); equip(W, x); a.dur[k] = DUR[k][2]; if (k !== 'hela') news(W, h, `${a.n} compró ${k === 'auto' ? 'un auto' : 'una computadora con internet'}.`, 'bien'); return;
+    const x = sell(W, h, PAPEL.electro, Math.min(p, a.dep), 'Compra de ' + DUR[k][0].toLowerCase()); equip(W, x); a.dur[k] = DUR[k][2]; if (k !== 'hela') news(W, h, `${a.n} compró ${k === 'auto' ? 'un auto' : 'una computadora con internet'}.`, 'bien'); return;
   }
 }
 // Información local: cada actor decide con lo que ve. Los promedios (W.cpi, W.wi) son solo estadística
@@ -43,7 +43,7 @@ function budget(W, a) { // plan mensual de gasto del hogar
   const total = (mpc * a.y + usa * (a.dep + (a.cash || 0))) * (a.fre ? .72 : 1), fix = rentOf(W, a) + facturas(W, a) + (runs(a) ? 5 : 0) * W.pf + teleCost(W, a) + (a.prep ? prepCost(W, a) : 0) + digi(W, a) + poliza(W, a) + riders(W, a.id) * 26 * W.px.trans * (1 - W.r.bol / 100) + a.y * ru(W, 'vic', a.id) / 100 + Ficha.seLeVa(W, a.id) + care(W, a.id);
   const bas = seen(a), disc = total - fix, extra = Math.max(0, disc - bas);
   const tcr = (W.tc / TC0) * (1 + W.r.ara / 100) / 1.1 / dear(a);
-  const far = Math.pow(tcr, -.8), ext = extra * clamp(.03 * far, .005, .2), sc = 1 / Math.max(1, (.085 * like(W, a, 'tec') + .12 * like(W, a, 'rop') + .14 * like(W, a, 'bar') + .09 * like(W, a, 'obr')) / .62), tec = extra * clamp(.051 * far, .01, .3) * like(W, a, 'tec') * sc, rop = (Math.min(24 * a.ae * W.px.ropa, extra * .45) + extra * .05) * like(W, a, 'rop') * sc, bar = extra * .14 * like(W, a, 'bar') * sc, obr = extra * .09 * like(W, a, 'obr') * sc, pel = Math.min(bas * .12, extra * .1), lim = extra * (extra > bas * .8 ? .09 : 0), tal = a.dur.auto ? 10 * W.px[PAPEL.taller] : 0, out = ext + tec + rop + bar + obr + pel + lim + tal;
+  const far = Math.pow(tcr, -.8), ext = extra * clamp(.03 * far, .005, .2), sc = 1 / Math.max(1, (.085 * like(W, a, 'tec') + .12 * like(W, a, 'rop') + .14 * like(W, a, 'bar') + .09 * like(W, a, 'obr')) / .62), tec = extra * clamp(.051 * far, .01, .3) * like(W, a, 'tec') * sc, rop = (Math.min(24 * a.ae * W.px[PAPEL.ropa], extra * .45) + extra * .05) * like(W, a, 'rop') * sc, bar = extra * .14 * like(W, a, 'bar') * sc, obr = extra * .09 * like(W, a, 'obr') * sc, pel = Math.min(bas * .12, extra * .1), lim = extra * (extra > bas * .8 ? .09 : 0), tal = a.dur.auto ? 10 * W.px[PAPEL.taller] : 0, out = ext + tec + rop + bar + obr + pel + lim + tal;
   const quiere = Math.max(disc - out, Math.min(bas, a.y * .95 - fix + a.dep * .5), 0), food = lleno(quiere, bas), sobra = quiere - food, g = ext + tec + rop + bar + obr, k = g ? 1 + sobra * FIJO.otr / g : 1; // en la mesa entra hasta un punto: de lo que sobra, una parte se va en otras cosas y el resto queda guardado
   return { total, bas, out: out + g * (k - 1), ext: ext * k, tec: tec * k, rop: rop * k, bar: bar * k, obr: obr * k, pel, lim, tal, extra, food, queda: sobra - g * (k - 1) };
 }

@@ -8,7 +8,7 @@ function discover(W, k) { const S = W.sci; if (!AVA[k] || S.av[k] !== undefined)
 function science(W) {
   const S = W.sci, t = W.p.filter(p => place(p) === 'inst' && !p.sick && !p.leave && !p.vac), n = sum(t.map(p => p.k)), left = Object.keys(AVA).filter(k => S.av[k] === undefined), want = W.r.cie * W.gIdx + Math.min(S.fund, 900 * W.gIdx); let g = 0;
   for (const k in S.av) S.av[k] = Math.min(1, S.av[k] + (.03 + .16 * S.av[k]) * W.r.s_dif / 100);
-  if (n > 0 && left.length && want > 1) { const c = want * .4; govFund(W, want); const a = gpay(W, 'tecno', c, 'Equipos de investigación'); W.a.tecno.iva += a * W.r.iva / (100 + W.r.iva); equip(W, a); const b = gpay(W, 'ext', fxi(W, want - c), 'Equipos de laboratorio'); W.imp += b; g = a + b; S.fund = Math.max(0, S.fund - Math.max(0, g - W.r.cie * W.gIdx)); }
+  if (n > 0 && left.length && want > 1) { const c = want * .4; govFund(W, want); const a = gpay(W, PAPEL.electro, c, 'Equipos de investigación'); W.a[PAPEL.electro].iva += a * W.r.iva / (100 + W.r.iva); equip(W, a); const b = gpay(W, 'ext', fxi(W, want - c), 'Equipos de laboratorio'); W.imp += b; g = a + b; S.fund = Math.max(0, S.fund - Math.max(0, g - W.r.cie * W.gIdx)); }
   S.g = g; if (!left.length) return; S.k += n * (.35 + .65 * Math.sqrt(Math.min(4, g / (400 * W.gIdx)))); if (S.k >= S.meta) discover(W, S.foco || left[Math.floor(dice(W, 'hallazgo') * left.length)]);
 }
 function sponsor(W, f, x, k) { const y = pay(W, f, 'gob', Math.min(x, Math.max(0, W.a[f].dep * .8)), 'Aporte a la investigación', W.a[f].n); if (y < 1) return false; W.sci.fund += y; if (k && W.sci.av[k] === undefined) W.sci.foco = k; news(W, f, `${W.a[f].n} puso $${N$(Math.round(y))} para investigar.`, 'bien'); return true; }

@@ -8,11 +8,11 @@ const cp = require('child_process'), fs = require('fs'), path = require('path');
 if (!process.execArgv.includes('--expose-internals')) process.exit(cp.spawnSync(process.execPath, ['--expose-internals', '--no-warnings', __filename, ...process.argv.slice(2)], { stdio: 'inherit' }).status);
 let acorn, walk; try { acorn = require('internal/deps/acorn/acorn/dist/acorn'); walk = require('internal/deps/acorn/acorn-walk/dist/walk'); } catch (e) { console.log('no se probó: esta versión de Node no trae el lector de JavaScript'); process.exit(3); }
 const { RAIZ, juez } = require('./carga.js'), J = juez('Lugar'), PIDE = process.argv.slice(2).find(a => !a.startsWith('--')), TODO = process.argv.includes('--todo');
-const TOPE = 561; // las menciones que había el 26 de diciembre de 2026. Cuando baja, se baja este número; no tiene que subir
-const LIMPIOS = ['pelu', 'estu', 'limp', 'tall']; // lugares que el motor ya no nombra por su cuenta: todo lo suyo está en datos.js
+const TOPE = 433; // las menciones que había el 26 de diciembre de 2026. Cuando baja, se baja este número; no tiene que subir
+const LIMPIOS = ['pelu', 'estu', 'limp', 'tall', 'corr', 'cant', 'obr2', 'farm', 'ropa', 'tecno', 'inmo']; // lugares que el motor ya no nombra por su cuenta: todo lo suyo está en datos.js
 const DEL_PUEBLO = ['datos.js', 'supuestos.js']; // lo que es de este pueblo y puede nombrar a quien quiera
 const ctx = {}; require('vm').runInNewContext(fs.readFileSync(path.join(RAIZ, 'motor/datos.js'), 'utf8') + '\n;this.N = NODES; this.P = PUB;', ctx);
-const ESTADO = new Set(['gob', 'bc', 'ext']), IDS = new Set([...Object.keys(ctx.N).filter(k => !ESTADO.has(k)), ...ctx.P.map(p => p[0]).filter(k => !ESTADO.has(k))]); // el Estado, el Banco Central y el exterior son parte del motor
+const ESTADO = new Set(['gob', 'bc', 'ext', 'igl']), IDS = new Set([...Object.keys(ctx.N).filter(k => !ESTADO.has(k)), ...ctx.P.map(p => p[0]).filter(k => !ESTADO.has(k))]); // el Estado, el Banco Central, el exterior y la iglesia son parte del motor: la iglesia es lo único fijo del juego
 const archivos = d => fs.readdirSync(path.join(RAIZ, d)).filter(f => f.endsWith('.js') && !DEL_PUEBLO.includes(f)).map(f => d + '/' + f), F = [...archivos('motor'), ...archivos('motor/piezas')];
 const nombra = x => x.type === 'Literal' && typeof x.value === 'string' ? x.value : x.type === 'Property' && !x.computed && x.key.type === 'Identifier' ? x.key.name : x.type === 'MemberExpression' && !x.computed && x.object.type === 'MemberExpression' && !x.object.computed && POR.has(x.object.property.name) ? x.property.name : null, POR = new Set(['a', 'px', 'herd', 'yl', 'own', 'flu']); // 'bar', { bar: 1 }, W.a.bar, W.px.bar
 const T = { tablas: 0, codigo: 0 }, por = {}, quien = {}, donde = [];

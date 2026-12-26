@@ -18,7 +18,7 @@ function mortgage(W, h, x) { // el banco crea la plata y la deuda queda atada a 
 function buyHome(W, id, who) { // compra de una casa: la que alquila, o una vacía para alquilarla
   const c = W.a[id], a = W.a[who], P = hval(W, id), o = c.prop; if (W.pro.reg === 'nada' || (W.pro.reg !== 'priv' && id !== who) || !c || !a || c.lot || o === who || a.k !== 'hogar' || !a.np || (c.np && c.prop === id)) return false;
   const keep = .8 * (a.fijo || 400), miss = P * 1.03 + keep - a.dep; if (miss > 0 && (id !== who || miss > .8 * P || !mortgage(W, who, miss))) return false;
-  pay(W, who, o, P, 'Compra de casa'); pay(W, who, 'inmo', Math.min(P * .03, a.dep), 'Comisión inmobiliaria'); c.prop = who; if (c.np) c.alq = id === who ? null : who; if (id === who) { c.owe = 0; c.dueno = 1; } W.hs++;
+  pay(W, who, o, P, 'Compra de casa'); pay(W, who, PAPEL.inmobiliaria, Math.min(P * .03, a.dep), 'Comisión inmobiliaria'); c.prop = who; if (c.np) c.alq = id === who ? null : who; if (id === who) { c.owe = 0; c.dueno = 1; } W.hs++;
   news(W, who, `${a.n} compró ${id === who ? 'la casa que alquilaba' : c.np ? 'la casa donde vive ' + c.n : 'una casa para alquilar'} por $${N$(Math.round(P))}.`, 'bien'); return true;
 }
 function startHome(W, id, who, fin, para) { // empieza una obra en un terreno libre
@@ -37,7 +37,7 @@ function housing(W) { // una vez por mes: precio, compras y obras nuevas
   const HL = live(W).filter(h => h !== 'h19');
   for (const h of HL) if (W.a[h].alq && W.a[W.a[h].prop].k !== 'gob' && dice(W, 'casa' + h) < .12 && (W.a[W.a[h].prop].k !== 'hogar' || dice(W, 'vende' + h) < .3)) buyHome(W, h, h);
   const y = yieldH(W), R0 = rDep(W) * 12, rich = HL.filter(h => W.a[h].dep > 1.6 * W.hp && ru(W, 'expe', h) > -40).sort((p, q) => W.a[q].dep - W.a[p].dep)[0];
-  if (rich && y > (R0 + .04) * .385) { const v = free(W).filter(h => W.a[h].prop === 'inmo'); if (v.length && dice(W, 'inversor') < .15) buyHome(W, v[0], rich); else if (em <= 2 && hogares(W).filter(h => W.a[h].obr).length < 1 + Math.min(2, Math.floor(sinCasa(W).length / 8)) && W.hp > cost(W) * 1.02 && dice(W, 'obra') < .2) { const l = lots(W)[0]; if (l) startHome(W, l, rich); } }
+  if (rich && y > (R0 + .04) * .385) { const v = free(W).filter(h => W.a[h].prop === PAPEL.inmobiliaria); if (v.length && dice(W, 'inversor') < .15) buyHome(W, v[0], rich); else if (em <= 2 && hogares(W).filter(h => W.a[h].obr).length < 1 + Math.min(2, Math.floor(sinCasa(W).length / 8)) && W.hp > cost(W) * 1.02 && dice(W, 'obra') < .2) { const l = lots(W)[0]; if (l) startHome(W, l, rich); } }
   const fs = HL.find(h => W.a[h].dep > .7 * cost(W) + .15 * W.hp + 2.5 * (W.a[h].fijo || 400) && ru(W, 'expe', h) > -20 && !hogares(W).some(k => W.a[k].prop === h && (W.a[k].lot === 2 || W.a[k].obr)) && dice(W, 'finde' + h) < W.r.s_fin / 100 * .05); if (fs) { const l = lots(W).pop(); if (l) startHome(W, l, fs, 1); }
   for (const h of hogares(W)) { const c = W.a[h], a = W.a[c.prop]; if (c.lot === 2 && a && a.k === 'hogar' && a.np) { const f = contractor(W, h); W.cons += pay(W, c.prop, f, Math.min(.0015 * W.hp, a.dep * .1), 'Arreglos de la casa'); } }
   W.vv = (W.vv || 0) + W.r.viv / 12; if (W.vv >= 1) { const l = lots(W).find(h => W.a[h].prop === 'gob') || lots(W)[0]; if (l) startHome(W, l, 'gob'); W.vv -= 1; }
