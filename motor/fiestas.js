@@ -23,7 +23,6 @@ const feriadoDe = (W, day) => { const F = W.fer || FERIA0, k = fiestaDe(day).fin
 const calW = (W, day) => { const c = cal(day), fer = feriadoDe(W, day); return fer ? { ...c, fer, hab: false } : c; }; // el almanaque con los feriados que rigen en ese pueblo
 const cuandoEs = (day, k) => { for (let d = day; d < day + 370; d++) if (FIESTAS[k] ? fiestaDe(d).includes(k) : `${cal(d).m + 1}-${cal(d).d}` === k) return d; return 0; }; // la próxima vez que cae
 // ───────── lo que cierra un feriado ─────────
-const ABRE = new Set(['luz', 'agua', 'gas', 'clin', 'farm', 'bar', 'trans', 'coop', 'estan', 'super']); // no paran: energía, salud, transporte, comida y los animales del campo
 let ferK = '', ferM = new Map();
 function perdidos(W) { // días de trabajo que se lleva el mes por feriados
   const F = W.fer || FERIA0, k = Object.keys(F).join(), c = cal(W.day); if (k !== ferK) { ferK = k; ferM.clear(); } const q = c.y * 12 + c.m; let n = ferM.get(q); if (n !== undefined) return n; n = 0;

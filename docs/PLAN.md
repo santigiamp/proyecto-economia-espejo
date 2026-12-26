@@ -128,6 +128,17 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 
 ## 7. Separar el pueblo del motor
 
+**Hecho**
+- Se contó cuánto del pueblo está mezclado en el motor, y una prueba lo vigila (`node pruebas/lugar.js`): el 26 de diciembre de 2026 el motor nombraba a empresas y lugares de este pueblo 870 veces fuera de `motor/datos.js`. No tiene que subir.
+- Las tablas de datos que estaban repartidas por 16 archivos del motor (de qué rubro es cada empresa, qué consume, con qué banco trabaja, dónde compra cada casa) están juntas al final de `datos.js`. Quedan 559 menciones, y el pueblo da exactamente los mismos números que antes.
+- La peluquería es el primer lugar que el motor ya no nombra: todo lo suyo está en `datos.js`.
+
+**Falta**, en este orden:
+- Sacar del código a los demás lugares chicos, de a uno, con la misma prueba: taller, limpieza, estudio contable, corralón, cantera, las dos constructoras. En vez del nombre, el código pregunta por lo que ese lugar es o hace («los que tienen vehículos», «a quién va cada casa una vez por mes»).
+- Después, los que sostienen la cadena: súper, distribuidora, cooperativa, estancia, hidrocarburos, y la luz, el agua y el gas. Ahí el nombre propio está en la conducta misma (quién le compra a quién), y hay que cambiarlo por un papel: quien vende al público, quien reparte, quien produce.
+- La iglesia es la más nombrada (63 veces). Es una decisión aparte: es lo único fijo del juego.
+- Recién entonces, juntar lo de cada lugar en una sola ficha, en vez de una línea en cada tabla.
+
 1. Una **ficha del lugar**: quiénes viven, qué hay, qué se hace, con qué y dónde queda. Hoy las empresas figuran con nombre propio adentro de la economía.
 2. Los tres moldes de `CIUDAD.md` (agente, conducta, regla). Primero se pasa la peluquería, que ya existe, y el pueblo tiene que dar los mismos números. Después la carpintería, que no existe.
 3. Que una persona del pueblo pueda abrir un negocio: lo decide, consigue la plata y contrata. Una parte ya está: en un pueblo más grande, una casa abre o cierra un bar, una peluquería, un taller, una tienda o una farmacia de barrio. Falta cualquier otro rubro. **De esto dependen los que no estaban al empezar**: un remis, viajes pedidos por celular, una casa de comida, el reparto en moto. No se programa cada uno: se combinan piezas sueltas.

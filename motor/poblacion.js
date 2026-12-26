@@ -10,7 +10,6 @@ const CASAS = [ // cómo vive cada nivel: [qué casa busca primero, cuánto guar
 ];
 // La ficha del lugar: todo lo que hay que decir para armarlo. Nadie dice a qué se dedica cada persona: sale de acá
 //   gente: cuántas personas viven. vive: de qué vive el lugar, cada rubro con cuántas veces lo común pesa (campo: 3 es el triple; 0, nada). parejo: qué tan parecido arranca cada uno, de 0 a 100; 50 es como el pueblo del comienzo
-const RUBROS = { campo: ['coop', 'estan'], industria: ['fab', 'acei', 'cant'], energia: ['hidro', 'luz', 'gas', 'agua'], construccion: ['obra', 'obr2', 'corr'], comercio: ['super', 'dist', 'ropa', 'tecno', 'farm', 'bar', 'pelu', 'tall'], servicios: ['tele', 'clin', 'estu', 'limp', 'inmo', 'aseg', 'trans', 'bn', 'bs'], estado: ['gob', 'bc'] };
 const LOTES = 368, LOTE = k => ['bajo', 'medio', 'medio', 'alto', 'medio', 'bajo', 'medio', 'medio', 'bajo', 'medio'][k % 10]; // cuántas casas más entran en el mapa y de qué tipo es cada una, de la más cercana a la más lejana. Dónde queda cada lote lo sabe el mapa (pueblo.js)
 const HOGARES = [['pareja', 2], ['hijos', 4.6], ['uno', 1.4], ['solo', 1.6], ['abuelos', 1.4], ['mayores', 2.4]]; // qué casas hay, para que las edades se parezcan a las del mundo de hoy: cerca de 25% de chicos y 10% de mayores de 65
 const PAREJO = [[5, 2.5, 1, 1.5], [2, 4, 3, 1], [.3, 5, 4.5, .2]]; // cuántas familias hay de cada nivel si arranca muy desparejo, como el comienzo o muy parejo

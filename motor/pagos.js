@@ -51,7 +51,7 @@ function govFund(W, x) {
 const gpay = (W, t, x, k, det) => { govFund(W, x); return pay(W, 'gob', t, x, k, det); };
 // impuestos nacionales: quedan adentro si sos gobierno nacional; si no, se van y vuelve una parte
 function tax(W, f, x, k) { if (inn(W)) return pay(W, f, 'gob', x, k); const y = pay(W, f, 'ext', x, k); W.nat += y; return y; }
-const ELIGE = ['super', 'bar', 'ropa', 'tecno', 'tall', 'pelu', 'limp', 'corr', 'obra', 'obr2', 'hidro'], va = (W, h, f) => { const a = W.a[h]; return a && a.va && a.va[f] !== undefined ? a.va[f] : 1; }; // dónde puede cada casa comprar más o menos, y cuánto decidió: 1 es como siempre
+const va = (W, h, f) => { const a = W.a[h]; return a && a.va && a.va[f] !== undefined ? a.va[f] : 1; }; // dónde puede cada casa comprar más o menos, y cuánto decidió: 1 es como siempre
 function sell(W, h, r, x, k) { const f = negocio(W, r, h); if (f !== r) x *= W.px[f] / W.px[r]; x *= mt(W, h) * inputs(W, f) * vende(W, f, k) * (ELIGE.includes(r) && !/^Compra de /.test(k) ? va(W, h, r) : 1); if (CO[f] && CO[f].prod) { const D = W.dmd[f] = W.dmd[f] || [0, 0], g = W.rat[f] === undefined ? 1 : W.rat[f]; D[0] += x; x *= g; D[1] += x; } const y = pay(W, h, f, x, k); W.cons += y; if (r !== 'clin' && r !== 'farm' && r !== 'trans') W.a[f].iva += y * W.r.iva / (100 + W.r.iva); return y; } // venta de un servicio a un hogar. `r` es el rubro: le compra al negocio de ese rubro que le queda más cerca (`negocio`), al precio de ese negocio
 const social = (W, t, x, k, det) => inn(W) ? gpay(W, t, x, k, det) : pay(W, 'ext', t, x, k, det);
 const quota = (W, h, x) => { const a = W.a[h], q = ru(W, 'cup', h) >= 1000 ? 1e12 : a.cq === undefined ? 1e12 : a.cq * W.tc; return Math.min(fx(W, x), q / (1 + 0)); };
@@ -59,10 +59,8 @@ function abroad(W, h, x, k, det) { // gasto en dólares de un hogar: descuenta d
   const a = W.a[h], y = pay(W, h, 'ext', Math.min(quota(W, h, x), a.dep / (1 + W.r.rec / 100)), k, det); if (a.cq !== undefined) a.cq = Math.max(0, a.cq - y / W.tc); W.imp += y; W.cons += y; if (W.r.rec) tax(W, h, Math.min(y * W.r.rec / 100, a.dep), 'Recargo al dólar'); return y;
 }
 // qué parte de su actividad necesita insumos o mercadería de afuera
-const NEED = { tecno: .9, ropa: .8, farm: .7, fab: .6, tall: .5, corr: .7, clin: .4, tele: .4, hidro: .4, coop: .35, estan: .35, obra: .3, obr2: .3, cant: .15, trans: .3, acei: .25, bar: .15, pelu: .15, limp: .05, estu: .05, aseg: .05 };
 const inputs = (W, f) => 1 - (NEED[f] || 0) * W.r.s_ins / 100 * (1 - (W.ins === undefined ? 1 : W.ins));
 // Las dos constructoras compiten: a igual calidad gana la que pide menos, y la que tiene poco trabajo baja el precio
-const OB = ['obra', 'obr2'];
 const bids = W => OB.filter(f => !W.a[f].shut && able(W, f).length).map(f => [f, W.px[f] * (1 + .04 * noise(W, 'oferta' + f)) * (1 + .1 * clamp((W.a[f].util || .8) - 1, 0, 1))]).sort((x, y) => x[1] - y[1]);
 const winner = W => (bids(W)[0] || ['obra'])[0];
 const contractor = (W, h) => { const l = bids(W); return !l[1] ? winner(W) : dice(W, 'presu' + h) < 1 / (1 + Math.pow(l[0][1] / l[1][1], 5)) ? l[0][0] : l[1][0]; }; // un hogar pide dos presupuestos y casi siempre elige el más barato

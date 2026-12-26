@@ -2,7 +2,6 @@
 'use strict';
 
 // ───────── crédito internacional, inversión extranjera y tierras ─────────
-const PLOTS = [...Array(8).fill('estan'), ...Array(6).fill('coop')]; // quién trabaja cada lote
 const FMI = 'Préstamo del organismo internacional', FMIC = 'Devolución del préstamo internacional';
 function credit(W, usd) { // pide dólares para el Estado: llegan en cuatro cuotas trimestrales, si se cumple la meta fiscal
   if (!inn(W) || !(usd > 0) || W.fmi.bad) return false; W.fmi.left += usd; W.fmi.step = W.fmi.left / 4; W.fmi.wait = 0; news(W, 'gob', `Acuerdo por US$ ${Math.round(usd * USDK).toLocaleString('es-AR')} con el organismo de crédito internacional, en cuatro desembolsos.`, 'regla'); tranche(W, true); return true;

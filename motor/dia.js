@@ -76,12 +76,12 @@ function step(W) {
   if (due(15)) for (const f of [...firmas(W), ...BANKS]) { // honorarios de quienes dirigen
     const a = W.a[f], n = a.dir.length; if (!n || a.pol === 'caja') continue; const x = Math.min(ru(W, 'dir', f) * W.gIdx, priv(a) ? Math.max(0, a.prof) * .25 / n : 1e9, priv(a) ? a.dep * .3 / n : 1e9); for (const [id] of a.dir) { const p = W.p.find(q => q.id === id); if (p) pay(W, f, p.h, x, 'Honorarios de directorio', p.n); }
   }
-  for (const h of HL) if (saleA(W, h, 'ofi')) { const a = W.a[h], B = budget(W, a), v = (f, x, k) => sell(W, h, f, Math.min(x, a.dep * .2), k); v('tall', B.tal, 'Taller mecánico'); v('pelu', B.pel, 'Peluquería'); v('limp', B.lim + (a.niv === 'country' ? FIJO.vExp * W.px.limp : 0) + deCasa(W, h).filter(p => p.age >= 80).length * 45 * W.px.limp, 'Limpieza y cuidados');
+  for (const h of HL) if (saleA(W, h, 'ofi')) { const a = W.a[h], B = budget(W, a), v = (f, x, k) => sell(W, h, f, Math.min(x, a.dep * .2), k); for (const [f, b, k] of OFIMES) v(f, B[b], k); v('limp', B.lim + (a.niv === 'country' ? FIJO.vExp * W.px.limp : 0) + deCasa(W, h).filter(p => p.age >= 80).length * 45 * W.px.limp, 'Limpieza y cuidados');
       const un = deCasa(W, h).filter(p => p.t === 'activo' && !p.job && !p.sick).length; if (un && !W.a.fab.shut && a.dep < (a.fijo || 400) * .8) pay(W, 'fab', h, Math.min(un * FIJO.vCar * W.gIdx, Math.max(0, W.a.fab.dep) * .04), 'Compra de cartón y chatarra'); }
   if (due(11)) { // oficios y servicios de las empresas
     for (const f of [...firmas(W), ...BANKS]) {
       const a = W.a[f]; if (a.shut) continue; const b = priv(a) ? a.costM : 5000, buy = (r, x, k) => { if (rubro(f) === r) return; const t = negocio(W, r, sitio(W, f)); if (t !== r) x *= W.px[t] / W.px[r]; const y = pay(W, f, t, priv(a) ? Math.min(x, a.dep * .2) : x, k); W.a[t].iva += y * R.iva / (100 + R.iva); };
-      buy('estu', (18 + Math.min(110, b * .01)) * W.px.estu, 'Honorarios contables'); buy('limp', Math.min(60, b * .008) * W.px.limp, 'Limpieza'); if (['dist', 'coop', 'estan', 'obra', 'obr2', 'corr', 'cant', 'hidro', 'acei'].includes(f)) buy('tall', 45 * W.px.tall, 'Reparación de vehículos'); if (f === 'trans') buy('tall', 60 * W.px.tall, 'Reparación de vehículos');
+      buy('estu', (18 + Math.min(110, b * .01)) * W.px.estu, 'Honorarios contables'); buy('limp', Math.min(60, b * .008) * W.px.limp, 'Limpieza'); if (FLOTA.includes(f)) buy('tall', 45 * W.px.tall, 'Reparación de vehículos'); if (f === 'trans') buy('tall', 60 * W.px.tall, 'Reparación de vehículos');
     }
     gpay(W, 'limp', 180 * W.px.limp, 'Limpieza'); gpay(W, 'tall', 50 * W.px.tall, 'Reparación de vehículos');
   }

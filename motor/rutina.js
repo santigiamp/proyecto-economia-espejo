@@ -1,7 +1,6 @@
 /* Economía Espejo · La rutina de cada casa: qué día sale a cada cosa. Depende de si todos trabajan, de la plata que queda y de sus costumbres. Si llueve fuerte o está cerrado, lo deja para otro día, cada una el que le quede bien. */
 'use strict';
 
-const SALIDAS = { com: [6, 26, 'ropa'], ofi: [5, 27, 'pelu'], rem: [4, 26, 'farm'], dur: [7, 27, 'tecno'], don: [1, 21, ''] }; // lo que se hace una vez por mes: entre qué días cae la costumbre de cada casa y qué lugar tiene que estar abierto
 const quedan = (W, h) => deCasa(W, h).filter(p => !p.away), trabajanTodos = (W, h) => { const l = quedan(W, h).filter(p => p.age >= 18); return l.length > 0 && l.every(p => p.job); };
 const malTiempo = W => { const s = W.sky; return !!s && !s.one && s.k !== 'sequia' && s.k !== 'helada' && W.day - s.d <= (s.k === 'inundacion' ? 2 : 1) && W.day >= s.d; }; // ese día y el siguiente nadie sale a hacer mandados
 const elige = (W, k, l) => { let x = fija(W, k); for (const [d, q] of l) if ((x -= q) < 0) return d; return l[0][0]; }; // siempre lo mismo para la misma casa

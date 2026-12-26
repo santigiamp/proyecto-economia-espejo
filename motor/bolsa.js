@@ -3,7 +3,7 @@
 
 // ───────── Bolsa de Comercio: acciones y granos ─────────
 // Una rueda por semana. Cada hogar le pone su propio valor a cada empresa con lo que ve: lo que tiene, lo que gana, lo que paga su banco, si viene subiendo y su ánimo. El precio se mueve según quién aparece más: compradores o vendedores.
-const COT = ['hidro', 'acei', 'tele', 'fab', 'bs'], fundV = (W, f) => W.a[f].k === 'banco' ? Math.max(.03 * W.a[f].deps, nfw(W, f)) * 1.1 : Math.max(W.a[f].costM * .8, nfw(W, f) + 14 * Math.max(0, W.a[f].avp || 0)); // lo que tiene más 14 meses de ganancia
+const fundV = (W, f) => W.a[f].k === 'banco' ? Math.max(.03 * W.a[f].deps, nfw(W, f)) * 1.1 : Math.max(W.a[f].costM * .8, nfw(W, f) + 14 * Math.max(0, W.a[f].avp || 0)); // lo que tiene más 14 meses de ganancia
 const listed = (W, f) => !!(W.bol && W.bol.on[f] && !W.a[f].shut), firmVal = (W, f) => listed(W, f) ? W.bol.p[f] : fundV(W, f);
 const spare = a => Math.max(0, a.dep - 2 * (a.fijo || 400)), risk = W => Math.min(1, W.pro.exr * W.r.s_exp / 100); // cuánto pesa el miedo a otra expropiación
 function worth(W, h, f) { // lo que vale la empresa entera para ese hogar

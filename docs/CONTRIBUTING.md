@@ -37,7 +37,7 @@ Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el
 | Una cosa que la gente lleva encima | Nada: ya se escribe con palabras (pieza `tiene`). Para que venga de entrada, una línea en `COSAS0` | `motor/cosas.js` |
 | Una votación o un sorteo | Un archivo en `motor/piezas/` | La votación de prueba, en `pruebas/piezas.js` |
 | Otra manera de generar la población | Una función que devuelva la misma lista de casas y gente que `censo0` | `motor/poblacion.js` |
-| Otro oficio o de qué vive el lugar | `RUBROS`, en `motor/poblacion.js`, y los puestos, en `motor/datos.js` | |
+| Otro oficio o de qué vive el lugar | `RUBROS` y los puestos, en `motor/datos.js` | |
 | Otro problema para el comienzo | `CONDS`, en `motor/partida.js` | «Falta trabajo» |
 | Otro proveedor de IA | Un archivo en `servidor/` | `otro.mjs` |
 

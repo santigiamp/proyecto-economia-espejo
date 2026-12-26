@@ -12,7 +12,6 @@ const tarifa = W => W.px.aseg * W.r.tar / 100 * (W.a.aseg.tar || 1);
 const carQ = (W, a) => W.a.aseg.shut ? 0 : [0, 12, 28][cover(W, a)] * tarifa(W);
 const homeS = (W, a) => a.ch !== undefined && a.ch !== null ? !!a.ch : a.prop === a.id && !!a.np && !a.lot && (a.hipo > 1 || a.dep > (a.fijo || 400) * (1.4 + 2 * fija(W, 'cas' + a.id)));
 const homeQ = (W, a) => W.a.aseg.shut || !homeS(W, a) ? 0 : 8 * (KAS[a.niv] || 1) * tarifa(W);
-const FQ = { coop: .008, estan: .008 }; // el campo también asegura la cosecha
 function claim(W, id, x, why) { // paga lo que puede; lo que no llega a cubrir queda en espera
   const A = W.a.aseg; if (A.shut || !(x > .5)) return 0; const r = pay(W, 'ext', 'aseg', x * W.r.rea / 100, 'Reaseguro cobrado'); W.exp += r; const y = pay(W, 'aseg', id, fund(W, 'aseg', x), 'Siniestro pagado', why); A.sq = (A.sq || 0) + y - r;
   if (y < x - 1) { if (!W.pend.length) news(W, 'aseg', 'A la Aseguradora no le alcanza la plata para pagar todos los siniestros: quedan reclamos en espera.', 'mal'); W.pend.push({ h: id, x: x - y, w: why }); } return y;

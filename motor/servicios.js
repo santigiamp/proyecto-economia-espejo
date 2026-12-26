@@ -3,8 +3,6 @@
 
 // ───────── luz, agua y gas ─────────
 const UTIL = ['luz', 'agua', 'gas'], KU = { luz: 'Electricidad', agua: 'Agua y cloacas', gas: 'Gas' }, SU = { luz: 'Subsidio a la luz', agua: 'Subsidio al agua', gas: 'Subsidio al gas' };
-const USA = { // lo que usa cada empresa por mes: [luz, agua, gas]
-  super: [90, 18, 0], dist: [30, 12, 0], coop: [40, 40, 10], fab: [60, 20, 30], acei: [70, 60, 40], cant: [25, 10, 0], estan: [15, 12, 0], obra: [12, 10, 0], obr2: [12, 10, 0], bar: [30, 25, 25], clin: [35, 18, 12], tele: [36, 4, 0], hidro: [30, 10, 0], agua: [110, 0, 0], luz: [0, 4, 0], gas: [10, 4, 0], bn: [25, 6, 4], bs: [25, 6, 4], trans: [12, 10, 0], pelu: [18, 12, 4], igl: [12, 4, 4], gob: [120, 150, 25] };
 const usa0 = f => USA[f] || [18, 9, 2], usa = (W, f, i) => usa0(f)[i] * cambiaTec(W, f, UTIL[i]), invierno = W => Math.max(0, cold(W) - .8);
 const nec = (W, a, i) => [8 + 6.5 * a.ae, 4 + 4 * a.ae, (4 + 5 * a.ae) * cold(W)][i] * (a.sin ? [1, FIJO.vAgu, FIJO.vGas][i] : 1) * cambiaTec(W, a.id, UTIL[i]); // un hogar por mes
 const tarU = (W, f) => W.px[f] * (f === 'gas' ? 1 : W.r['tar_' + f] / 100), casaU = (W, f) => tarU(W, f) * (1 - W.r['sub_' + f] / 100); // tarifa entera y lo que paga una casa

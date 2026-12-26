@@ -39,7 +39,7 @@ const productos = g => lis(g).includes('todos') ? GOODS.map((_, i) => i) : [...n
 
 // ───────── un lugar que anda a medias o que cierra ─────────
 // Lo que se cobra o se produce de una vez por mes mira cuánto anduvo en el mes, no cómo está justo ese día
-const REDES = { luz: 'luz', agua: 'agua', gas: 'gnl' }, PORMES = new Set(['hidro', 'fab', 'cant', 'estan', 'acei']), ABONO = new Set(['Boletos de colectivo', 'Internet y teléfono', 'Prepaga']);
+const REDES = { luz: 'luz', agua: 'agua', gas: 'gnl' }, ABONO = new Set(['Boletos de colectivo', 'Internet y teléfono', 'Prepaga']);
 const andaHoy = (W, f) => !(W.nor || []).length ? 1 : diasCierra(W, f) >= 7 ? 0 : junta(W, 'anda', 1, f) * (f === 'agua' ? 1 - .8 * (1 - andaHoy(W, 'luz')) : 1); // qué parte de lo suyo puede hacer hoy. Las bombas del agua andan con luz
 const corte = (W, f, mes) => { const Z = W[REDES[f]]; return Z ? 1 - (1 - (Z.cut || 0)) * (mes ? 1 - paro(W, f) : andaHoy(W, f)) : 0; }; // qué parte de la luz, el agua o el gas no le llega hoy al pueblo (o no le llegó en el mes): lo que falta y lo que está parado
 const paro = (W, f) => W.cer && W.cer[f] ? Math.min(1, sum(W.cer[f].filter(z => z[0] > W.day - 30).map(z => z[1])) / 30) : 0; // qué parte del último mes no anduvo

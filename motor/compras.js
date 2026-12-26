@@ -86,7 +86,7 @@ function shop(W, id) {
   a.cov = a.cov * .5 + Math.max(cov / wt, Math.min(1, cov / wt + cl / Math.max(1, min))) * .5;
 }
 // Club de trueque: lo que sabe hacer cada uno
-const HAZ = [[/super|dist|bar/, 'viandas'], [/coop|estan/, 'verdura y huevos'], [/tall/, 'arreglos de autos'], [/obra|obr2|corr|cant|fab|acei/, 'arreglos de la casa'], [/pelu/, 'cortes de pelo'], [/limp/, 'cuidado de chicos'], [/esc|estu|bn|bs|bc/, 'clases particulares'], [/hosp|clin|farm/, 'curaciones'], [/tecno|tele|hidro/, 'arreglos eléctricos'], [/trans/, 'fletes']], HAZ0 = ['ropa arreglada', 'pan casero', 'tejidos', 'dulces', 'tortas', 'juguetes'];
+const HAZ0 = ['ropa arreglada', 'pan casero', 'tejidos', 'dulces', 'tortas', 'juguetes'];
 const skill = (W, h) => { const p = deCasa(W, h).filter(p => p.age >= 18).sort((x, y) => (y.t === 'activo') - (x.t === 'activo'))[0]; if (!p) return HAZ0[0]; const e = p.job && place(p), z = e && HAZ.find(z => z[0].test(e)); return z && noise(W, 'haz' + p.id) > -.5 ? z[1] : HAZ0[Math.floor((noise(W, 'hz' + p.id) + 1) / 2 * 5.99)]; };
 function club(W, HL) {
   const m = []; for (const h of HL) { const a = W.a[h], ad = deCasa(W, h).filter(p => p.age >= 18 && !p.sick && !p.away), un = ad.filter(p => !p.job && p.t !== 'jubilado').length; if (!ad.length || !(W.r.tru || un || a.cov < .97 || a.dep < .5 * (a.fijo || 400) || a.cr > 5)) continue; const n = lack(W, h) * 7 / 30 + .3 * (a.fijo || 400) * 7 / 30; m.push({ h, a, o: (un * 30 + (ad.length - un) * 9) * W.gIdx, n, g: 0, s: skill(W, h) }); }

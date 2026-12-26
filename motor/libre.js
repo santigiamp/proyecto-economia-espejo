@@ -2,7 +2,6 @@
    Una ley libre es una lista de reglas (W.nor[].reg) que el motor sabe hacer cumplir. Una decisión cambia solo lo que ese agente maneja. Toda la plata pasa por pay. */
 'use strict';
 
-const COMERCIOS = ['super', 'bar', 'ropa', 'tecno', 'farm', 'pelu', 'corr'];
 const JUNTO = {
   hogares: ['los hogares', W => live(W)], empresas: ['las empresas', W => firmas(W).filter(f => !W.a[f].shut)], comercios: ['los comercios', W => COMERCIOS.flatMap(f => delRubro(W, f)).filter(f => W.a[f] && !W.a[f].shut)],
   bancos: ['los bancos', W => BANKS.filter(b => !W.a[b].shut)], patrones: ['quienes dan trabajo', W => [...firmas(W), ...BANKS, 'bc', 'gob'].filter(f => !W.a[f].shut)]

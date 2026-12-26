@@ -158,3 +158,62 @@ const RISK = { tall: .003, hidro: .005, obra: .008, obr2: .008, cant: .008, esta
 // dónde trabaja cada empleado público
 const place = p => p.job !== 'gob' ? p.job : /Maestr/.test(p.pos) ? 'esc' : /Enferm|Médic/.test(p.pos) ? 'hosp' : /Polic/.test(p.pos) ? 'comi' : /Censista/.test(p.pos) ? 'censo' : /Investig/.test(p.pos) ? 'inst' : 'gob';
 const PUB = [['esc', 'Maestro/a', 3], ['hosp', 'Enfermero/a', 2.4], ['comi', 'Policía', 1.4], ['censo', 'Censista', 1], ['gob', 'Administrativo/a', 2.2], ['inst', 'Investigador/a', 1.7]];
+
+// ───────── lo que cada lugar de este pueblo es para el motor ─────────
+// Estas tablas nombran a las empresas y los lugares de este pueblo. El resto del motor las lee: no debería nombrar a ninguno por su cuenta.
+// Otro pueblo, con otras empresas, cambia este archivo y no la economía. Lo que todavía falta separar está en docs/PLAN.md, etapa 7.
+// En qué sector cuenta cada lugar, para los números del pueblo
+const SECT = { Campo: ['coop', 'estan'], Industria: ['acei', 'fab'], 'Petróleo y gas': ['hidro'], 'Luz, agua y gas': ['luz', 'agua', 'gas'], Comercio: ['super', 'dist', 'tecno', 'ropa', 'corr'], 'Construcción': ['obra', 'obr2'], Canteras: ['cant'], Servicios: ['aseg', 'inmo', 'tele', 'clin', 'farm', 'bar', 'trans', 'tall', 'pelu', 'estu', 'limp', 'igl', 'bn', 'bs'], Estado: ['gob', 'bc'] };
+// De qué vive el lugar: qué lugares de trabajo entran en cada rubro al armar un pueblo
+const RUBROS = { campo: ['coop', 'estan'], industria: ['fab', 'acei', 'cant'], energia: ['hidro', 'luz', 'gas', 'agua'], construccion: ['obra', 'obr2', 'corr'], comercio: ['super', 'dist', 'ropa', 'tecno', 'farm', 'bar', 'pelu', 'tall'], servicios: ['tele', 'clin', 'estu', 'limp', 'inmo', 'aseg', 'trans', 'bn', 'bs'], estado: ['gob', 'bc'] };
+// Cómo se llama cada cuenta en los libros de quien la lleva distinto: ban, lo que tiene en el banco; ven, lo que cobra; mer, la mercadería; bie, los bienes; cmv, lo que le cuesta lo que vende
+const CTN = { ban: { bn: 'Reservas y billetes', bs: 'Reservas y billetes' }, ven: { bn: 'Intereses y comisiones cobradas', bs: 'Intereses y comisiones cobradas', aseg: 'Pólizas cobradas', inmo: 'Alquileres y comisiones' }, mer: { coop: 'Productos y hacienda', estan: 'Hacienda y granos' }, bie: { hidro: 'Pozos e instalaciones', luz: 'Represa, turbinas y cables', agua: 'Planta, bombas y caños', gas: 'Tanques y camiones', trans: 'Colectivos', estan: 'Maquinaria agrícola', coop: 'Tambo, galpones y máquinas', bn: 'Edificio y equipos', bs: 'Edificio y equipos' }, cmv: { luz: 'Repuestos y energía comprada afuera', agua: 'Químicos y caños', gas: 'Gas traído en barco', aseg: 'Siniestros y reaseguro', bn: 'Intereses pagados', bs: 'Intereses pagados', tele: 'Materiales y servicios de afuera' } };
+// Años de ganancia que valen los bienes de cada empresa al empezar (estimado)
+const BIE = { hidro: 9, luz: 14, agua: 8, gas: 4, acei: 7, fab: 6, cant: 6, trans: 5, tele: 5, coop: 5, estan: 5, clin: 4, bar: 4 };
+// Qué parte de su actividad necesita insumos o mercadería de afuera
+const NEED = { tecno: .9, ropa: .8, farm: .7, fab: .6, tall: .5, corr: .7, clin: .4, tele: .4, hidro: .4, coop: .35, estan: .35, obra: .3, obr2: .3, cant: .15, trans: .3, acei: .25, bar: .15, pelu: .15, limp: .05, estu: .05, aseg: .05 };
+// Dónde puede cada casa decidir comprar más o menos
+const ELIGE = ['super', 'bar', 'ropa', 'tecno', 'tall', 'pelu', 'limp', 'corr', 'obra', 'obr2', 'hidro'];
+// Las constructoras, que compiten por cada obra
+const OB = ['obra', 'obr2'];
+// Lo que usa cada empresa por mes: [luz, agua, gas]
+const USA = {
+  super: [90, 18, 0], dist: [30, 12, 0], coop: [40, 40, 10], fab: [60, 20, 30], acei: [70, 60, 40], cant: [25, 10, 0], estan: [15, 12, 0], obra: [12, 10, 0], obr2: [12, 10, 0], bar: [30, 25, 25], clin: [35, 18, 12], tele: [36, 4, 0], hidro: [30, 10, 0], agua: [110, 0, 0], luz: [0, 4, 0], gas: [10, 4, 0], bn: [25, 6, 4], bs: [25, 6, 4], trans: [12, 10, 0], pelu: [18, 12, 4], igl: [12, 4, 4], gob: [120, 150, 25] };
+// Los que no paran en un feriado: energía, salud, transporte, comida y los animales del campo
+const ABRE = new Set(['luz', 'agua', 'gas', 'clin', 'farm', 'bar', 'trans', 'coop', 'estan', 'super']);
+// Los comercios, para una ley que hable de «los comercios»
+const COMERCIOS = ['super', 'bar', 'ropa', 'tecno', 'farm', 'pelu', 'corr'];
+// Qué es, en el barrio, el lugar de cada empresa
+const BARRIAL = { super: 'Almacén', farm: 'Farmacia', pelu: 'Peluquería', bar: 'Bar', tall: 'Taller mecánico', ropa: 'Tienda de ropa', clin: 'Consultorio', estu: 'Estudio contable', tecno: 'Casa de electrodomésticos' };
+// Y el de cada oficio del Estado
+const PUBLICO = { esc: 'Escuela', hosp: 'Salita', comi: 'Comisaría' };
+// Los rubros en que cada lugar de barrio es un negocio aparte, con su dueño
+const PROPIO = ['pelu', 'tall', 'ropa', 'farm', 'bar'];
+// Qué parte de lo que vende un rubro no se lo compran las casas sino las empresas, el Estado o los turistas, que van al del centro (estimado)
+const DEFUERA = { tall: .55, bar: .45, farm: .25, estu: 1, clin: .2, tecno: .2 };
+// Cuánta gente hace falta para abrir un lugar del Estado; en los demás, dos
+const MINL = { esc: 6, hosp: 5, comi: 5 };
+// Las que cotizan en la Bolsa al empezar
+const COT = ['hidro', 'acei', 'tele', 'fab', 'bs'];
+// Las que producen o cobran de una vez por mes
+const PORMES = new Set(['hidro', 'fab', 'cant', 'estan', 'acei']);
+// Las que no cobran IVA
+const EXENTAS = ['clin', 'farm', 'trans', 'obra', 'obr2'];
+// Lo que cada casa hace una vez por mes: entre qué días cae su costumbre y qué lugar tiene que estar abierto
+const SALIDAS = { com: [6, 26, 'ropa'], ofi: [5, 27, 'pelu'], rem: [4, 26, 'farm'], dur: [7, 27, 'tecno'], don: [1, 21, ''] };
+// Quién trabaja cada lote del campo
+const PLOTS = [...Array(8).fill('estan'), ...Array(6).fill('coop')];
+// El campo también asegura la cosecha: qué parte de lo que vende paga de seguro
+const FQ = { coop: .008, estan: .008 };
+// Con qué banco trabaja cada lugar y cuánta plata tiene en la cuenta al empezar
+const CAJA0 = { super: ['bs', 13000], dist: ['bn', 8600], hidro: ['bn', 4200], coop: ['bs', 5200], inmo: ['bn', 900], tecno: ['bs', 2400], tele: ['bn', 1300], luz: ['bn', 2600], agua: ['bn', 1500], gas: ['bs', 1500], clin: ['bs', 2200], farm: ['bs', 1200], ropa: ['bs', 1500], obr2: ['bs', 1700], corr: ['bn', 1900], cant: ['bs', 1500], bar: ['bs', 1500], obra: ['bn', 2300], tall: ['bn', 1100], pelu: ['bn', 700], estu: ['bs', 1300], limp: ['bn', 800], trans: ['bn', 800], acei: ['bn', 5600], estan: ['bs', 2800], fab: ['bn', 2300], igl: ['bs', 700], aseg: ['bn', 9000] };
+// Club de trueque: lo que sabe hacer quien trabaja en cada lugar
+const HAZ = [[/super|dist|bar/, 'viandas'], [/coop|estan/, 'verdura y huevos'], [/tall/, 'arreglos de autos'], [/obra|obr2|corr|cant|fab|acei/, 'arreglos de la casa'], [/pelu/, 'cortes de pelo'], [/limp/, 'cuidado de chicos'], [/esc|estu|bn|bs|bc/, 'clases particulares'], [/hosp|clin|farm/, 'curaciones'], [/tecno|tele|hidro/, 'arreglos eléctricos'], [/trans/, 'fletes']];
+// Lo que los hogares pagan fuera del súper: [nombre, conceptos, quién lo vende]
+const LIVE = [['Nafta', ['Nafta y gasoil'], 'hidro'], ['Luz', ['Electricidad'], 'luz'], ['Agua', ['Agua y cloacas'], 'agua'], ['Gas', ['Gas'], 'gas'], ['Seguros', ['Seguros del hogar y del auto'], 'aseg'], ['Ropa y cosas para la casa', ['Ropa y cosas para la casa', 'Plantas y macetas', 'Compras por impulso'], 'ropa'], ['Electro, celulares y autos', ['Celulares y electro', ...Object.values(DUR).map(d => 'Compra de ' + d[0].toLowerCase())], 'tecno'], ['Internet y teléfono', ['Internet y teléfono'], 'tele'], ['Remedios', ['Remedios y cuidados'], 'farm'], ['Prepaga y tratamientos', ['Prepaga', 'Tratamiento médico'], 'clin'], ['Colectivo', ['Boletos de colectivo'], 'trans'], ['Bar y salidas', ['Bar y salidas', 'Bebida'], 'bar'], ['Arreglos de la casa', ['Arreglos de la casa'], 'obra'], ['Materiales para la casa', ['Materiales para la casa'], 'corr'], ['Taller mecánico', ['Taller mecánico'], 'tall'], ['Peluquería', ['Peluquería'], 'pelu'], ['Limpieza y cuidados', ['Limpieza y cuidados'], 'limp'], ['Series, música y aplicaciones', ['Servicios digitales'], 'ext'], ['Seguros', ['Pólizas de seguro'], 'ext'], ['Viajes', ['Pasajes', 'Gastos de viaje'], 'ext'], ['Compras fuera del pueblo', ['Compras fuera del pueblo'], 'ext']];
+// Los oficios a los que cada casa va una vez por mes: [quién lo hace, qué parte de su presupuesto, cómo se anota]
+const OFIMES = [['tall', 'tal', 'Taller mecánico'], ['pelu', 'pel', 'Peluquería']];
+// Los lugares con vehículos propios, que pagan taller todos los meses
+const FLOTA = ['dist', 'coop', 'estan', 'obra', 'obr2', 'corr', 'cant', 'hidro', 'acei'];
+// Los que anotan la energía como un costo aparte en sus libros
+const CONENE = ['gas', 'hidro', 'acei', 'fab', 'cant', 'trans', 'obra', 'obr2', 'coop', 'estan'];
