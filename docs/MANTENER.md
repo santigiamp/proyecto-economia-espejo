@@ -43,9 +43,10 @@ Es parte del trabajo. Alcanza con agradecer y dar el motivo: «Gracias por el ti
 
 ## Una sola vez, al hacerlo público
 
-1. Elegir la licencia. Sin una, otros pueden mirar pero no usar.
-2. En **Settings → Rules**, crear una regla para `main` que pida un pull request. Evita que un cambio entre por error, también los tuyos.
-3. Abrir tres o cuatro issues con piezas que faltan. Las que dicen «solo se cuenta» en `node pruebas/situaciones.js` son buenas para empezar.
+La licencia ya está elegida: es MIT, y está en el archivo `LICENSE`. Lo que alguien aporta queda con esa misma licencia.
+
+1. En **Settings → Rules**, crear una regla para `main` que pida un pull request. Evita que un cambio entre por error, también los tuyos.
+2. Abrir tres o cuatro issues con piezas que faltan. Las que dicen «solo se cuenta» en `node pruebas/situaciones.js` son buenas para empezar.
 
 ## Cuánto tiempo lleva
 

@@ -59,13 +59,13 @@ El tamaño es una estimación, para comparar una etapa con otra.
 - La [explicación del motor](MOTOR.md) para economistas e investigadores: las fórmulas principales, de dónde sale cada número y cómo repetir las pruebas.
 - Un experimento se guarda en un archivo y otra persona lo puede repetir: con lo que ya decidió cada uno, sin decisiones, o preguntándoles de nuevo a la IA.
 - Las piezas del motor separadas de la IA: cada una es un archivo en `motor/piezas/`, y una prueba (`mapa.js --revisa`) avisa si una parte usa algo que no le corresponde.
+- La licencia: MIT, en el archivo `LICENSE`. Cualquiera puede usarlo, cambiarlo y compartirlo dejando el aviso de autoría.
 
 **Falta**
-1. **Elegir la licencia.** La decide quien es dueño del proyecto. Sin licencia, otros pueden mirar el código pero no usarlo.
-2. Anotar de dónde sale cada modelo 3D, textura y tipografía, y con qué permiso.
-3. Revisar que en todo el historial de cambios no haya claves ni datos personales.
-4. Completar la [explicación del motor](MOTOR.md) con las fórmulas que faltan (están listadas al final) y medir cuánto cambia cada resultado al mover cada supuesto.
-5. Una lista corta de piezas que faltan, para quien quiera empezar.
+1. Anotar de dónde sale cada modelo 3D, textura y tipografía, y con qué permiso.
+2. Volver a revisar, justo antes de abrirlo, que en el historial de cambios no haya claves ni datos personales. La revisión del 26 de diciembre de 2026 no encontró nada.
+3. Completar la [explicación del motor](MOTOR.md) con las fórmulas que faltan (están listadas al final) y medir cuánto cambia cada resultado al mover cada supuesto.
+4. Una lista corta de piezas que faltan, para quien quiera empezar.
 
 **Está listo cuando** alguien baja el repositorio, conecta su IA y prueba algo suyo sin preguntar nada. Hacerlo público es el último paso y es una decisión aparte.
 
@@ -186,4 +186,4 @@ La primera prueba con una cuenta real y las veinte situaciones ya están hechas.
 5. **Hogar y casa por separado** (etapa 8, punto 2), para que alguien pueda vivir en la calle.
 6. **La lista única de acciones** (etapa 3, punto 1). La usan el chat, los agentes y quien colabore.
 
-La licencia se puede elegir en cualquier momento.
+La licencia ya está elegida: MIT.

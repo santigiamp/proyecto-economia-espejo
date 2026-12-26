@@ -176,6 +176,10 @@ HTML, CSS y JavaScript, sin compilación. El 3D usa Three.js, que se baja de int
 
 Programado con [Claude Code](https://claude.com/claude-code).
 
+## Licencia
+
+Es de uso libre, con [licencia MIT](LICENSE): se puede usar, copiar, cambiar y compartir, también con fines comerciales, dejando el aviso de autoría. Se entrega como está, sin garantías.
+
 ## Y una pregunta para el final
 
 En muchos países, el censo nacional pasa casa por casa más o menos cada diez años. Entre uno y otro hay encuestas, pero le preguntan a una muestra.

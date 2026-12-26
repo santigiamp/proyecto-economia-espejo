@@ -99,6 +99,10 @@ Las pruebas usan una IA simulada y no gastan nada. Necesitan Node 22 y Chrome.
 
 Las fórmulas y los supuestos están en [Cómo funciona el motor](MOTOR.md). Si es sobre un experimento, adjuntá el archivo de **Repetirlo o compartirlo**: así cualquiera lo puede volver a correr. Contá qué esperabas, qué pasó, con qué cambio y cuánto tiempo dejaste correr. Si sabés de dónde sale un número mejor que el que usa el juego, poné el enlace a la fuente. En el juego, **Supuestos y fuentes** dice cuáles tienen fuente y cuáles son estimados.
 
+## Con qué licencia
+
+El proyecto tiene [licencia MIT](../LICENSE). Lo que sumes queda con esa misma licencia.
+
 ## Qué no subir
 
 Claves, el archivo `.env`, ni datos de personas reales.

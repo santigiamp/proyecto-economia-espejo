@@ -57,7 +57,7 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - **Ninguna prueba gasta plata.** Las pruebas usan IA simulada. Una corrida con una cuenta real se hace solo si el usuario la pide.
 
 ## Cómo está hecho
-Página estática, sin compilación. Three.js se baja de internet, y el servidor local usa el paquete oficial de Anthropic (`npm install`). Se abre con `npm start`, en el puerto 8765. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`. En la raíz quedan solo `index.html`, `README.md`, este archivo, `package.json` con su lock, `.gitignore` y `.env.ejemplo`: lo demás va en su carpeta, y un archivo nuevo también. Los textos de abajo nombran cada archivo sin la carpeta. Los `Worker` se piden desde la raíz (`pantalla/futuros.js`), pero lo que carga `futuros.js` y el `import` del 3D en `app.js` salen de su propia carpeta (`../motor/`, `../tres/`).
+Página estática, sin compilación. Three.js se baja de internet, y el servidor local usa el paquete oficial de Anthropic (`npm install`). Se abre con `npm start`, en el puerto 8765. Son scripts clásicos que **comparten el ámbito global**: un nombre repetido entre dos archivos rompe todo. El orden está en `index.html`. En la raíz quedan solo `index.html`, `README.md`, este archivo, `package.json` con su lock, `.gitignore`, `.env.ejemplo` y `LICENSE` (licencia MIT): lo demás va en su carpeta, y un archivo nuevo también. Los textos de abajo nombran cada archivo sin la carpeta. Los `Worker` se piden desde la raíz (`pantalla/futuros.js`), pero lo que carga `futuros.js` y el `import` del 3D en `app.js` salen de su propia carpeta (`../motor/`, `../tres/`).
 
 | Archivo | Qué hace |
 |---|---|

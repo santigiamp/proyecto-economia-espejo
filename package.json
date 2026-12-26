@@ -2,6 +2,7 @@
   "name": "economia-espejo",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Un pueblo inventado con su economía funcionando, donde cada persona puede ser un agente de IA.",
   "type": "commonjs",
   "engines": {
