@@ -42,13 +42,13 @@ pieza('prod', {
   falta: 'cuánto', sinQuien: 1, sinCuanto: r => r.c === 'prohibe',
   limpia(W, r, o, x) { const g = productos(r.g), si = r.c === 'prohibe'; if (!g.length || !['prohibe', 'racion', 'impuesto', 'subsidio'].includes(r.c) || (!si && !(x >= 0))) return 'no se sabe qué producto'; o.g = g; o.c = r.c; if (!si) o.x = r.c === 'subsidio' ? Math.min(98, x) : r.c === 'impuesto' ? Math.min(500, x) : x; if (!o.a.length) delete o.a; return o; },
   dice(r, T) { const x = T.n1(r.x || 0), g = T.prods(r.g, 'todos los productos del súper'); return { prohibe: `No se puede vender: ${g}`, racion: `Hasta ${x} por persona y por mes de ${g}`, impuesto: `Impuesto de ${x}% sobre ${g}`, subsidio: `El Estado paga ${x}% del precio de ${g}` }[r.c] + (r.a ? `, para ${T.q}` : '') + T.s + '.'; },
-  toca: (W, r, id) => r.a ? toca(W, r, id) : id === 'super' || W.a[id].k === 'hogar',
-  gondola(W, r, l, G, h) { if (r.c === 'prohibe' && cum(l, 'super') < .5) return; if (r.a && !toca(W, r, h)) return; for (const i of r.g) if (r.c === 'prohibe') G.mx[i] = 0; else if (r.c === 'racion') G.mx[i] = Math.min(G.mx[i], r.x * W.a[h].np * 7 / 30); else if (r.c === 'impuesto') G.t[i] += r.x / 100; else G.s[i] += r.x / 100; }
+  toca: (W, r, id) => r.a ? toca(W, r, id) : id === PAPEL.super || W.a[id].k === 'hogar',
+  gondola(W, r, l, G, h) { if (r.c === 'prohibe' && cum(l, PAPEL.super) < .5) return; if (r.a && !toca(W, r, h)) return; for (const i of r.g) if (r.c === 'prohibe') G.mx[i] = 0; else if (r.c === 'racion') G.mx[i] = Math.min(G.mx[i], r.x * W.a[h].np * 7 / 30); else if (r.c === 'impuesto') G.t[i] += r.x / 100; else G.s[i] += r.x / 100; }
 });
 pieza('oferta', {
   ia: '{"v":"oferta","g":[números de producto] o ["todos"],"x":%}: el súper vende más barato esos productos y la diferencia la pone el súper.', soloHecho: 1,
   falta: 'de cuánto es el descuento', sinQuien: 1,
-  limpia(W, r, o, x) { const g = productos(r.g); return !g.length ? 'no se sabe qué producto' : x > 0 ? { v: 'oferta', a: ['super'], g, x: Math.min(90, x) } : 'no se sabe de cuánto es el descuento'; },
+  limpia(W, r, o, x) { const g = productos(r.g); return !g.length ? 'no se sabe qué producto' : x > 0 ? { v: 'oferta', a: [PAPEL.super], g, x: Math.min(90, x) } : 'no se sabe de cuánto es el descuento'; },
   dice: (r, T) => `El súper vende con ${T.n1(r.x)}% de descuento: ${T.prods(r.g, 'todos los productos')}.`,
   rebaja: (W, r, l, g) => r.g.includes(g) ? r.x / 100 : 0
 });

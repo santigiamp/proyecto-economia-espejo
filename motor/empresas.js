@@ -2,45 +2,45 @@
 'use strict';
 
 function kitchen(W) { // el bar cocina con mercadería de la distribuidora
-  for (const b of delRubro(W, 'bar')) { const B = W.a[b], D = W.a.dist, L = [[0, .15], [4, .1], [10, .2], [12, .4], [13, .15]], m = Math.min(.26 * (B.rev || 0) * 7 / 30, B.dep * .3), det = []; let c = 0;
-  for (const [i, s] of L) { const x = Math.min(m * s / W.pd[i], D.st[i]); D.st[i] -= x; c += x * W.pd[i]; if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); } pay(W, b, 'dist', c, 'Compra mayorista', det); W.volD += sum(det.map(q => q[1] * PB[q[0]] * (1 + MD0))); }
+  for (const b of delRubro(W, PAPEL.bar)) { const B = W.a[b], D = W.a[PAPEL.mayorista], L = [[0, .15], [4, .1], [10, .2], [12, .4], [13, .15]], m = Math.min(.26 * (B.rev || 0) * 7 / 30, B.dep * .3), det = []; let c = 0;
+  for (const [i, s] of L) { const x = Math.min(m * s / W.pd[i], D.st[i]); D.st[i] -= x; c += x * W.pd[i]; if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); } pay(W, b, PAPEL.mayorista, c, 'Compra mayorista', det); W.volD += sum(det.map(q => q[1] * PB[q[0]] * (1 + MD0))); }
 }
 function restock(W) { // el súper le compra a la distribuidora
-  const S = W.a.super, D = W.a.dist, det = []; let want = W.dem.map((d, i) => {
+  const S = W.a[PAPEL.super], D = W.a[PAPEL.mayorista], det = []; let want = W.dem.map((d, i) => {
     let x = Math.max(0, d * 13 - S.st[i]); if ((W.r.tope || law(W, 'max', i)) && W.ps[i] < W.pd[i] * (1 + W.r.iva / 100) * 1.08) x *= .2; D.dem[i] += (x / 3 - D.dem[i]) * .06; S.cost[i] = W.pd[i]; return Math.min(x, D.st[i]);
   });
-  { const s = clamp(.35 + .65 * (able(W, 'dist').length / Math.max(1, jobs(W, 'dist').length) + able(W, 'super').length / Math.max(1, jobs(W, 'super').length)) / 2, .35, 1); want = want.map(x => x * s * (.4 + .6 * mt(W))); } // sin personal se reparte menos
-  const cost = sum(want.map((x, i) => x * W.pd[i])), k = cost ? Math.min(1, fund(W, 'super', cost) / cost) : 0;
+  { const s = clamp(.35 + .65 * (able(W, PAPEL.mayorista).length / Math.max(1, jobs(W, PAPEL.mayorista).length) + able(W, PAPEL.super).length / Math.max(1, jobs(W, PAPEL.super).length)) / 2, .35, 1); want = want.map(x => x * s * (.4 + .6 * mt(W))); } // sin personal se reparte menos
+  const cost = sum(want.map((x, i) => x * W.pd[i])), k = cost ? Math.min(1, fund(W, PAPEL.super, cost) / cost) : 0;
   want.forEach((x, i) => { x *= k; S.st[i] += x; D.st[i] -= x; if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); });
-  pay(W, 'super', 'dist', cost * k, 'Compra mayorista', det); W.volD += sum(want.map((x, i) => x * PB[i] * (1 + MD0)));
+  pay(W, PAPEL.super, PAPEL.mayorista, cost * k, 'Compra mayorista', det); W.volD += sum(want.map((x, i) => x * PB[i] * (1 + MD0)));
 }
 function supply(W) { // la distribuidora le compra al campo y afuera, lo que le convenga
-  const D = W.a.dist, C = W.a.coop, dl = [], dx = [], ara = 1 + W.r.ara / 100, L = GOODS.map(g => g.o === 'L');
+  const D = W.a[PAPEL.mayorista], C = W.a[PAPEL.cooperativa], dl = [], dx = [], ara = 1 + W.r.ara / 100, L = GOODS.map(g => g.o === 'L');
   const ord = D.dem.map((d, i) => Math.max(0, d * 14 - D.st[i]) * (.4 + .6 * mt(W))), op = ord.map((x, i) => L[i] && world(W, i) > 0), px = ord.map((x, i) => !L[i] ? W.pc[i] : op[i] ? world(W, i) * W.r.wal / 100 : W.r.fal ? 1.35 * PB[i] * W.tc / TC0 * W.r.wal / 100 : 0), xs = Array(N).fill(0), ls = Array(N).fill(0);
   ord.forEach((x, i) => { const fa = W.r.fal / 100, h = !L[i] ? 1 : op[i] ? share(W, W.pc[i], px[i] * ara) : px[i] ? clamp((W.pc[i] / (px[i] * ara) - 1) * 3, 0, 1) * fa : 0; ls[i] = x * (1 - h); xs[i] = x * h; if (L[i]) { C.dem[i] += (ls[i] / 5 - C.dem[i]) * .1; const q = Math.min(ls[i], C.st[i]); if (px[i]) xs[i] += (ls[i] - q) * (op[i] ? 1 : fa); ls[i] = q; } }); // si falta local y se puede importar, se completa con lo de afuera
-  const cl = sum(ls.map((x, i) => x * W.pc[i])), cx = sum(xs.map((x, i) => x * px[i])), nor = sum(xs.map((x, i) => x > 0 ? W.dem[i] * 5.3 * px[i] : 0)), aq = cx ? fxi(W, cx) / cx : 0, lim = aq < .999 && cx ? Math.min(1, aq * nor / cx) : aq, need = cl + cx * lim * ara, k = need ? Math.min(1, fund(W, 'dist', need) / need) : 0;
+  const cl = sum(ls.map((x, i) => x * W.pc[i])), cx = sum(xs.map((x, i) => x * px[i])), nor = sum(xs.map((x, i) => x > 0 ? W.dem[i] * 5.3 * px[i] : 0)), aq = cx ? fxi(W, cx) / cx : 0, lim = aq < .999 && cx ? Math.min(1, aq * nor / cx) : aq, need = cl + cx * lim * ara, k = need ? Math.min(1, fund(W, PAPEL.mayorista, need) / need) : 0;
   ord.forEach((x, i) => { const a = ls[i] * k, b = xs[i] * k * lim; D.st[i] += a + b; if (L[i]) C.st[i] -= a; W.brt[i] += b; W.brv[i] += b * px[i]; W.loc[i] += L[i] ? a : 0; if (a > .01) dl.push([i, +a.toFixed(1), +W.pc[i].toFixed(2)]); if (b > .01) dx.push([i, +b.toFixed(1), +px[i].toFixed(2)]); D.cost[i] = L[i] ? a + b > .01 && px[i] ? (a * W.pc[i] + b * px[i] * ara) / (a + b) : px[i] ? D.cost[i] : W.pc[i] : W.pc[i] * ara / 1.1; });
-  pay(W, 'dist', 'coop', cl * k, 'Compra de cosecha', dl); pay(W, 'dist', 'ext', cx * k * lim, 'Importación', dx); W.imp += cx * k * lim;
-  tax(W, 'dist', cx * k * lim * (ara - 1), 'Arancel');
+  pay(W, PAPEL.mayorista, PAPEL.cooperativa, cl * k, 'Compra de cosecha', dl); pay(W, PAPEL.mayorista, 'ext', cx * k * lim, 'Importación', dx); W.imp += cx * k * lim;
+  tax(W, PAPEL.mayorista, cx * k * lim * (ara - 1), 'Arancel');
   if (lim < .7 && cx > 1 && !W.shock.fxw) { W.shock.fxw = 30; news(W, 'bc', 'Faltan dólares: el Central raciona las importaciones y empiezan a faltar productos de afuera.', 'mal'); }
 }
-const harvest = W => W.r.pro / 100 * (W.shock.sequia ? .4 + .35 * av(W, 'semilla') : 1) * W.yl.coop;
+const harvest = W => W.r.pro / 100 * (W.shock.sequia ? .4 + .35 * av(W, 'semilla') : 1) * W.yl[PAPEL.cooperativa];
 const HEAD = 190; // kilos de carne por animal
 function ranch(W) { // la carne sale del rodeo: no se puede apurar
-  const C = W.a.coop, up = clamp((W.pc[12] / W.pcm - 1) * 6, 0, 1), tot = W.herd.estan + W.herd.coop; if (tot < 1) return;
+  const C = W.a[PAPEL.cooperativa], up = clamp((W.pc[12] / W.pcm - 1) * 6, 0, 1), tot = W.herd[PAPEL.estancia] + W.herd[PAPEL.cooperativa]; if (tot < 1) return;
   const heads = Math.min(Math.max(0, C.dem[12] * 11 - C.st[12]) / HEAD, tot * .0011 * (1 - up * W.r.s_ret / 100)); if (heads <= 0) return; C.st[12] += heads * HEAD; W.mk[12] += heads * HEAD;
-  const e = heads * W.herd.estan / tot; W.herd.estan -= e; W.herd.coop -= heads - e; W.sold = (W.sold || 0) + e * HEAD * W.pc[12] * .62; W.head = (W.head || 0) + heads;
+  const e = heads * W.herd[PAPEL.estancia] / tot; W.herd[PAPEL.estancia] -= e; W.herd[PAPEL.cooperativa] -= heads - e; W.sold = (W.sold || 0) + e * HEAD * W.pc[12] * .62; W.head = (W.head || 0) + heads;
 }
 function breed(W) { // pariciones del mes, según el campo disponible y la lluvia
-  const K = { estan: 900 * talla(W) * W.r.cam / 100, coop: 200 * talla(W) }; for (const f in K) { const n = W.herd[f]; W.herd[f] = Math.max(0, n + n * .045 * (1 - n / Math.max(1, K[f])) * (W.shock.sequia ? -.6 : 1)); }
+  const K = { [PAPEL.estancia]: 900 * talla(W) * W.r.cam / 100, [PAPEL.cooperativa]: 200 * talla(W) }; for (const f in K) { const n = W.herd[f]; W.herd[f] = Math.max(0, n + n * .045 * (1 - n / Math.max(1, K[f])) * (W.shock.sequia ? -.6 : 1)); }
   W.pcm += (W.pc[12] - W.pcm) * .15;
 }
 function produce(W) {
-  const C = W.a.coop, cap = lab(W, 'coop') * 41 * harvest(W);
+  const C = W.a[PAPEL.cooperativa], cap = lab(W, PAPEL.cooperativa) * 41 * harvest(W);
   ranch(W); const gap = C.dem.map((d, i) => GOODS[i].o === 'L' && i !== 12 ? Math.max(0, d * 11 - C.st[i]) : 0), val = sum(gap.map((g, i) => g * PB[i] / seas(W, i)));
   const k = val ? Math.min(1, cap / val) : 0; gap.forEach((g, i) => { C.st[i] += g * k; W.mk[i] += g * k; });
   const used = Math.min(cap, val); C.capA += cap; C.useA += Math.min(val, cap * 1.3);
-  const worth = W.tc / TC0 * W.r.wal / 100 * (1 - W.r.ret / 100) / own(W, 'coop');
+  const worth = W.tc / TC0 * W.r.wal / 100 * (1 - W.r.ret / 100) / own(W, PAPEL.cooperativa);
   W.expAcc += (cap - used) * clamp((worth - .55) * 1.6, 0, .8); W.made += used;
 }
 // Cuando cambia el IVA, el precio no se mueve solo: cada empresa decide qué parte traslada, según cómo le va, y va remarcando de a poco.
@@ -55,28 +55,28 @@ function traslado(W, f) { // una vez por semana, cada una en su día
   if (!veIVA(W, f)) return; const a = W.a[f], v = W.r.iva;
   if (a.tx === undefined && a.tp) a.tk = a.ti; else if (a.tx === undefined) a.tk += (v - a.tk) * FIJO.tCom; else a.tk = a.t0 + (v - a.t0) * a.tx / 100; a.ti += (a.tk - a.ti) * (a.tk < a.ti ? .2 : .45); // la competencia va gastando lo que se guardó
 }
-const conIVA = f => !EXENTAS.includes(rubro(f)) && !['dist', 'coop'].includes(f); // los que venden al por mayor lo cobran aparte
+const conIVA = f => !EXENTAS.includes(rubro(f)) && ![PAPEL.mayorista, PAPEL.cooperativa].includes(f); // los que venden al por mayor lo cobran aparte
 const tocaIVA = (W, f) => { const a = W.a[f]; return !!a && a.k === 'empresa' && ponePx(f) && conIVA(f) && a.t0 !== undefined && a.tv === W.r.iva && Math.abs(a.t0 - a.tv) > .5; }; // le cambió el IVA de lo que vende y puede elegir cuánto pasa a sus precios
 const pasoIVA = (W, f) => { const a = W.a[f], d = a.tv - a.t0; return { antes: a.t0, hoy: a.tv, todo: ((100 + a.tv) / (100 + a.t0) - 1) * 100, ya: (a.ti - a.t0) / d * 100, va: (a.tk - a.t0) / d * 100, movio: ((100 + a.ti) / (100 + a.t0) * marca(W, f) / (a.tm || marca(W, f)) - 1) * 100, queda: (a.rev || 0) * (1 - (100 + a.tv) * (a.tm || marca(W, f)) / ((100 + a.ti) * marca(W, f))) }; }; // cuánto pasó ya, hasta dónde piensa llegar y cuánto movió su precio por decisión suya y cuánta plata por mes le deja (o le saca) lo que no pasó
 const avisaIVA = W => firmas(W).filter(f => veIVA(W, f, 1) && tocaIVA(W, f) && W.a[f].tx === undefined && Math.abs(W.a[f].ti - W.a[f].t0) < 1e-9); // el día del cambio: a quiénes les toca decidir antes de que se mueva un precio
 const esperan = W => { for (const f of firmas(W)) if (tocaIVA(W, f)) { const a = W.a[f]; a.tp = 1; if (a.tx === undefined) a.tk = a.ti; } }; // desde ahora el precio de cada lugar lo mueve solo quien lo dirige
 // Cada empresa remarca en su propio día y mirando solo sus facturas, sus sueldos y su depósito.
 const PRICE = {
-  hidro(W) { const t = PF0 * (.35 * own(W, 'hidro') + .65 * W.tc / TC0 * W.r.wex / 100) * (1 - W.r.des / 100) * carga(W, 'hidro') * marca(W, 'hidro'), p = W.pf; W.pf += (t - p) * W.r.s_rem / 100; return W.pf / p; },
-  coop(W) {
-    const C = W.a.coop, wi = own(W, 'coop') / tec(W, 'coop'), fi = W.pf / PF0, out = W.tc / TC0 * W.r.wal / 100 * (1 - W.r.ret / 100) / .95; let p0 = 0, p1 = 0;
+  [PAPEL.combustible](W) { const t = PF0 * (.35 * own(W, PAPEL.combustible) + .65 * W.tc / TC0 * W.r.wex / 100) * (1 - W.r.des / 100) * carga(W, PAPEL.combustible) * marca(W, PAPEL.combustible), p = W.pf; W.pf += (t - p) * W.r.s_rem / 100; return W.pf / p; },
+  [PAPEL.cooperativa](W) {
+    const C = W.a[PAPEL.cooperativa], wi = own(W, PAPEL.cooperativa) / tec(W, PAPEL.cooperativa), fi = W.pf / PF0, out = W.tc / TC0 * W.r.wal / 100 * (1 - W.r.ret / 100) / .95; let p0 = 0, p1 = 0;
     GOODS.forEach((g, i) => {
       p0 += W.pc[i];
       if (g.o === 'X') W.pc[i] += ((world(W, i) || PB[i] * W.tc / TC0) * W.r.wal / 100 - W.pc[i]) * W.r.s_rem / 100; // precio de lista del importador
-      else { const c = C.st[i] / Math.max(.01, C.dem[i] * 11); W.scar[i] = clamp(W.scar[i] * (1 + clamp((.6 - c) * .12, 0, .06)) + (1 - W.scar[i]) * .08, .85, 3); W.pc[i] += (PB[i] * marca(W, 'coop') * (.55 * wi + .1 * fi + .35 * out) * Math.pow(W.scar[i], adj(W, 'g' + i) / 50) / seas(W, i, .6) - W.pc[i]) * W.r.s_rem / 100; const lo = law(W, 'sos', i); if (lo) W.pc[i] = Math.max(W.pc[i], lo.v); }
+      else { const c = C.st[i] / Math.max(.01, C.dem[i] * 11); W.scar[i] = clamp(W.scar[i] * (1 + clamp((.6 - c) * .12, 0, .06)) + (1 - W.scar[i]) * .08, .85, 3); W.pc[i] += (PB[i] * marca(W, PAPEL.cooperativa) * (.55 * wi + .1 * fi + .35 * out) * Math.pow(W.scar[i], adj(W, 'g' + i) / 50) / seas(W, i, .6) - W.pc[i]) * W.r.s_rem / 100; const lo = law(W, 'sos', i); if (lo) W.pc[i] = Math.max(W.pc[i], lo.v); }
       p1 += W.pc[i];
     }); return p1 / p0;
   },
-  dist(W) { const D = W.a.dist, wi = own(W, 'dist') / tec(W, 'dist'), fi = W.pf / PF0, m = ru(W, 'md', 'dist') / 100, p0 = sum(W.pd); GOODS.forEach((g, i) => { W.pd[i] += ((D.cost[i] + m * (.55 * PB[i] * wi + .15 * PB[i] * fi + .3 * D.cost[i])) * marca(W, 'dist') - W.pd[i]) * W.r.s_rem / 100; }); return sum(W.pd) / p0; },
-  super(W) {
-    const S = W.a.super, wi = own(W, 'super') / tec(W, 'super'), fi = W.pf / PF0, m = W.r.ms / 100, p0 = sum(W.ps);
+  [PAPEL.mayorista](W) { const D = W.a[PAPEL.mayorista], wi = own(W, PAPEL.mayorista) / tec(W, PAPEL.mayorista), fi = W.pf / PF0, m = ru(W, 'md', PAPEL.mayorista) / 100, p0 = sum(W.pd); GOODS.forEach((g, i) => { W.pd[i] += ((D.cost[i] + m * (.55 * PB[i] * wi + .15 * PB[i] * fi + .3 * D.cost[i])) * marca(W, PAPEL.mayorista) - W.pd[i]) * W.r.s_rem / 100; }); return sum(W.pd) / p0; },
+  [PAPEL.super](W) {
+    const S = W.a[PAPEL.super], wi = own(W, PAPEL.super) / tec(W, PAPEL.super), fi = W.pf / PF0, m = W.r.ms / 100, p0 = sum(W.ps);
     GOODS.forEach((g, i) => {
-      const b = PB[i] * (1 + MD0), empty = clamp(1 - S.st[i] / Math.max(.01, W.dem[i] * 5), 0, 1), t = (S.cost[i] + m * (.6 * b * wi + .1 * b * fi + .3 * S.cost[i])) * (1 + IVA0) * carga(W, 'super') * marca(W, 'super') * (1 + .25 * empty * adj(W, 'g' + i) / 50 * (adj(W, 'g' + i) > 50 ? 2 : 1));
+      const b = PB[i] * (1 + MD0), empty = clamp(1 - S.st[i] / Math.max(.01, W.dem[i] * 5), 0, 1), t = (S.cost[i] + m * (.6 * b * wi + .1 * b * fi + .3 * S.cost[i])) * (1 + IVA0) * carga(W, PAPEL.super) * marca(W, PAPEL.super) * (1 + .25 * empty * adj(W, 'g' + i) / 50 * (adj(W, 'g' + i) > 50 ? 2 : 1));
       const p = W.ps[i] + (t - W.ps[i]) * W.r.s_rem / 100; const hi = law(W, 'max', i), lo = law(W, 'min', i); W.ps[i] = clamp(W.r.tope ? Math.min(p, W.ps[i]) : p, lo ? lo.v : 0, hi ? hi.v : 1e12);
     }); return sum(W.ps) / p0;
   }

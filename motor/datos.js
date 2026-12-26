@@ -226,7 +226,22 @@ const AVA = {
   mater: ['Materiales de acá que reemplazan importados', 'Para producir hace falta comprar 35% menos afuera.', {}]
 };
 // Quién cumple cada papel en este pueblo. El motor pregunta por el papel, no por el nombre: otro pueblo pone acá a los suyos
-const PAPEL = { contable: 'estu', limpieza: 'limp', taller: 'tall', materiales: 'corr', piedra: 'cant', remedios: 'farm', ropa: 'ropa', electro: 'tecno', inmobiliaria: 'inmo' };
+const PAPEL = {
+  super: 'super', mayorista: 'dist', cooperativa: 'coop', estancia: 'estan', combustible: 'hidro', aceitera: 'acei', fabrica: 'fab', // la cadena: quien vende al público, quien reparte, el campo, la nafta y la industria
+  materiales: 'corr', piedra: 'cant', electro: 'tecno', ropa: 'ropa', remedios: 'farm', bar: 'bar', // comercios
+  contable: 'estu', limpieza: 'limp', taller: 'tall', inmobiliaria: 'inmo', clinica: 'clin', telefonia: 'tele', colectivo: 'trans', seguros: 'aseg', // servicios
+  escuela: 'esc', hospital: 'hosp', comisaria: 'comi', instituto: 'inst' // lugares del Estado
+};
+// El campo: los que tienen hacienda y cosecha
+const DELCAMPO = ['estan', 'coop'];
+// Qué parte de la cosecha se lleva cada clima, en cada uno
+const CLIMA = { granizo: { coop: .5, estan: .45 }, helada: { coop: .55, estan: .2 }, inundacion: { coop: .35, estan: .2 }, tormenta: { coop: .12, estan: .1 } };
+// A quiénes les entra el agua en una inundación
+const INUNDA = ['acei', 'fab'];
+// Cuánto frena a cada lugar un corte de luz, de agua o de gas. A los demás: luz 0,6; agua 0,08; gas, nada
+const CORTES = { luz: { estan: .25, coop: .25 }, agua: { bar: .3, acei: .3, clin: .3, coop: .3 }, gas: { fab: .25, acei: .25, bar: .25 } };
+// Quiénes achican su planta cuando el pueblo arranca con poco trabajo: [con algo de desempleo, con mucho]
+const RECORTE = [{ fab: 2, acei: 2, estan: 1, dist: 2 }, { fab: 3, acei: 2, estan: 2, dist: 2, super: 2 }];
 // Lo que una casa compra sin IVA
 const SINIVA = ['clin', 'farm', 'trans'];
 // Cuántos meses de costos guarda cada empresa antes de repartir ganancias; las demás, tres cuartos de mes

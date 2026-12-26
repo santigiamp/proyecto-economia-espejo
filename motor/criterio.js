@@ -64,7 +64,7 @@ const brecha = (W, V, h) => { const a = W.a[h], b = V.a[h]; return b && a.k === 
 const brechaF = (W, V, f) => { const a = W.a[f], b = V.a[f]; return b && b.rev > 0 ? (a.rev || 0) / W.cpi / (b.rev / V.cpi) - 1 : 0; };
 const vistazo = (W, V, x) => x === 'bc' ? { d: W.day, g: (W.a.bc.usd - V.a.bc.usd) / W.usd0, u: W.a.bc.usd / W.usd0, j: (j => j ? j.id : -1)(jefe(W, x)), v: -1, t: W.tc / V.tc, tc: W.tc } : typeof x === 'string' ? { d: W.day, g: brechaF(W, V, x), j: (j => j ? j.id : -1)(jefe(W, x)), v: tocaIVA(W, x) ? W.r.iva : -1, t: W.tc / V.tc, tc: W.tc } : { d: W.day, g: brecha(W, V, x.h), j: x.job || '', n: W.a[x.h].np, h: x.h, t: W.tc / V.tc, tc: W.tc };
 const quejas = (W, f, d) => (W.a[f].qj || []).filter(q => q.d >= d); // lo que le reclamaron desde ese día
-const comoEstan = (W, V, f, a) => { const c = W => f === 'super' ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1))) : f === 'hidro' ? W.pf : W.px[f] === undefined ? W.px[rubro(f)] : W.px[f]; return c(W) / c(V) - 1; }; // cuánto más caro o más barato vende un lugar, comparado con cómo vendería sin el cambio
+const comoEstan = (W, V, f, a) => { const c = W => f === PAPEL.super ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1))) : f === PAPEL.combustible ? W.pf : W.px[f] === undefined ? W.px[rubro(f)] : W.px[f]; return c(W) / c(V) - 1; }; // cuánto más caro o más barato vende un lugar, comparado con cómo vendería sin el cambio
 const enPesos = tc => Math.round(tc / TC0 * DOLAR);
 const PIENSA = { casa: .05, lugar: .12, calma: 90, dolar: .1, reservas: .15, poco: .25 }; // desde qué diferencia se da cuenta, y cuántos días pasan hasta que vuelve a hacer cuentas
 function lePaso(W, V, x, s) { // qué le pasó desde la última vez que lo pensó: [motivo, contado]

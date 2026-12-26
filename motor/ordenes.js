@@ -7,7 +7,7 @@ function consigue(W, id, x, como) { // junta la plata: de lo propio o con un cr�
   const a = W.a[id]; if (!(x > 0) || a.shut) return 0; if (como === 'cred') { const y = borrow(W, id, x); return y < 20 ? 0 : y; } if (a.k === 'hogar' && a.dep < x && a.cash) stash(W, id, a.dep - x); return Math.min(x, a.dep) < 20 ? 0 : Math.min(x, a.dep);
 }
 const deDonde = (W, id, como) => como === 'cred' ? `con un crédito del ${W.a[W.a[id].bank].n}` : 'con plata propia';
-const rinde = f => (f === 'fab' ? 0 : .3) + (OB.includes(f) ? 0 : .2) + .2; // qué parte de lo que recibe gasta «grow»
+const rinde = f => (f === PAPEL.fabrica ? 0 : .3) + (OB.includes(f) ? 0 : .2) + .2; // qué parte de lo que recibe gasta «grow»
 function amplia(W, f, x, como) { // máquinas, obras y una persona más
   const a = W.a[f]; if (a.k !== 'empresa' || a.shut) return 0; const y = consigue(W, f, x, como); if (!y) return 0; const d0 = a.dep, m0 = a.maq; grow(W, f, y / rinde(f)); const z = d0 - a.dep;
   news(W, f, `${a.n} puso ${$n(z)} para ampliarse, ${deDonde(W, f, como)}. Con sus máquinas ahora puede hacer ${Math.round((a.maq / m0 - 1) * 100)}% más, y busca a una persona.${corto(x, z)}`, 'bien'); return z;

@@ -7,8 +7,8 @@ const elige = (W, k, l) => { let x = fija(W, k); for (const [d, q] of l) if ((x 
 const diaSuper = (W, h) => elige(W, 'rsup' + h, trabajanTodos(W, h) ? [[6, .3], [5, .18], [1, .12], [2, .12], [3, .12], [4, .12], [0, .04]] : [[1, .18], [2, .18], [3, .18], [4, .18], [5, .16], [6, .12]]);
 const noche = (W, h) => elige(W, 'rbar' + h, [[6, .32], [5, .28], [4, .14], [0, .1], [3, .08], [2, .08]]); // qué noche sale cada casa
 function vaAlSuper(W, h) { // una vez por semana, su día. Si no pudo, vuelve cuando puede, y no espera a quedarse sin nada
-  const a = W.a[h]; if (a.sp !== undefined && W.day >= a.sp) { if (cerrado(W, 'super') || malTiempo(W) || !quedan(W, h).length) return false; delete a.sp; a.us = W.day; a.fu = 1; return true; } /* dijo que iba este día */
-  const n = a.us === undefined ? 5 : W.day - a.us; if (n < 4 || (cal(W.day).wd !== diaSuper(W, h) && n < 7)) return false; if (cerrado(W, 'super') || malTiempo(W) || !quedan(W, h).length) return false;
+  const a = W.a[h]; if (a.sp !== undefined && W.day >= a.sp) { if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, h).length) return false; delete a.sp; a.us = W.day; a.fu = 1; return true; } /* dijo que iba este día */
+  const n = a.us === undefined ? 5 : W.day - a.us; if (n < 4 || (cal(W.day).wd !== diaSuper(W, h) && n < 7)) return false; if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, h).length) return false;
   if (n < 9 && dice(W, 'rsup' + h) > (n > 7 ? .55 : .92)) return false; a.us = W.day; return true;
 }
 function saleA(W, h, k) { // ¿hoy esta casa sale a esto? Una vez por mes, desde el día que acostumbra

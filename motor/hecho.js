@@ -14,7 +14,7 @@ function hechoDia(W) { // quién se entera hoy. Lo que está en una puerta lo ve
   const o = hechoHoy(W); if (!o) return; if (o.ve === 'todos') { for (const p of W.p) seEntera(W, p, 'todos'); return; } if (o.ve === 'les') { const s = new Set(quien(W, o.a)); for (const p of W.p) if (s.has(p.h) || p.job && s.has(p.job)) seEntera(W, p, 'les'); return; }
   if (malTiempo(W)) return; const hab = calW(W, W.day).hab, s = new Set(o.paso); for (const p of W.p) if (!p.sick && hab && (p.job === o.lu || s.has(p.id) && (p.job || p.t === 'menor' || dice(W, 'pasa' + p.id) < .4))) seEntera(W, p, p.job === o.lu ? 'trabaja' : 'puerta');
 }
-function enGondola(W, h) { const o = hechoHoy(W); if (!o || o.ve !== 'puerta' || o.lu !== 'super') return; const l = quedan(W, h).filter(p => p.age >= 18 && !p.sick); if (l.length) seEntera(W, l[Math.floor(dice(W, 'mandado' + h) * (l.length - .01))], 'super'); } // quien fue a comprar lo ve
+function enGondola(W, h) { const o = hechoHoy(W); if (!o || o.ve !== 'puerta' || o.lu !== PAPEL.super) return; const l = quedan(W, h).filter(p => p.age >= 18 && !p.sick); if (l.length) seEntera(W, l[Math.floor(dice(W, 'mandado' + h) * (l.length - .01))], PAPEL.super); } // quien fue a comprar lo ve
 const recienVen = W => W.he ? W.p.filter(p => { const v = W.he.v[p.id]; return v && !v.q && opina(p) && !p.away; }) : [];
 function leCuenta(W, p, k) { // a quién se lo cuenta: su casa, su familia de otra casa, sus amistades o la gente del trabajo
   const t = k === 'casa' ? deCasa(W, p.h).slice() : k === 'trabajo' ? W.p.filter(q => p.job && q.job === p.job) : (s => W.p.filter(q => s.has(q.id) && q.h !== p.h))(new Set(links(W).filter(l => l[2] === (k === 'familia' ? 'fam' : 'ami') && (l[0] === p.id || l[1] === p.id)).map(l => l[0] === p.id ? l[1] : l[0])));
@@ -27,4 +27,4 @@ function porElHecho(W, p, d, F) { // lo que esta persona dijo que hace, si toca 
   for (const r of lis(d.lleva).slice(0, 4)) { const i = num(r && r.i), q = num(r && r.x); if (!GOODS[i] || !(q > 0)) continue; const y = Math.min(q, need(a, i) * 3 + 2); if (y < q) F.push(`llevar tanto de ${GOODS[i].n.toLowerCase()}: no entra en la casa`); (a.ll = a.ll || {})[i] = Math.max(a.ll[i] || 0, y); u.push(`Lleva de más: ${GOODS[i].n.toLowerCase()}`); }
   for (const k of lis(d.cuenta).slice(0, 4)) if (ACUENTA[k]) { const n = leCuenta(W, p, k); u.push(n ? `Se lo contó a ${ACUENTA[k]}` : `Se lo contó a ${ACUENTA[k]}, que ya sabían`); } return u;
 }
-function vanYa(W, H) { for (const h of H) { const a = W.a[h]; if (a.sp !== W.day || cerrado(W, 'super') || malTiempo(W) || !quedan(W, h).length) continue; delete a.sp; a.us = W.day; a.fu = 1; shop(W, h); } } // quien dijo «hoy», va hoy
+function vanYa(W, H) { for (const h of H) { const a = W.a[h]; if (a.sp !== W.day || cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, h).length) continue; delete a.sp; a.us = W.day; a.fu = 1; shop(W, h); } } // quien dijo «hoy», va hoy

@@ -23,7 +23,7 @@ function trade1(W, f) { // la rueda de una empresa: junta órdenes, cruza lo que
 }
 const parity = W => W.tc / TC0 * W.r.wal / 100 * (1 - W.r.ret / 100) / .95; // lo que queda por vender el grano afuera, después de retenciones y puerto
 function grains(W) { // la pizarra: el campo no vende por menos que exportar; la aceitera paga más cuando hay poco grano para lo que puede moler
-  const G = W.bol.gr, P = parity(W), lo = .93 * P, hi = 1.25 * P, cap = lab(W, 'acei') * 1900, w = chair(W, 'estan'), wait = clamp(w ? W.a[w.h].dE || 0 : 0, 0, .5); let a = lo, b = hi;
+  const G = W.bol.gr, P = parity(W), lo = .93 * P, hi = 1.25 * P, cap = lab(W, PAPEL.aceitera) * 1900, w = chair(W, PAPEL.estancia), wait = clamp(w ? W.a[w.h].dE || 0 : 0, 0, .5); let a = lo, b = hi;
   for (let i = 0; i < 24; i++) { const p = (a + b) / 2, dem = Math.min(cap, 3200) * clamp((hi - p) / (hi - lo) * 1.3, 0, 1), of = (W.silo + 900) * clamp((.5 + 4 * (p / P - 1)) * (1 - wait), .05, 1); if (dem > of) a = p; else b = p; } // hasta que lo pedido iguale a lo ofrecido
   G.p += ((a + b) / 2 - G.p) * .5; G.h.push(+G.p.toFixed(4)); if (G.h.length > 160) G.h.shift();
 }
@@ -45,7 +45,7 @@ function issue(W, f, pct) { // acciones nuevas: la plata entra a la empresa y lo
 }
 const fixOwn = (W, f) => { const O = W.own[f], t = sum(Object.values(O)); if (t > 0) for (const o in O) O[o] /= t; };
 function grow(W, f, x) { // usa plata nueva para máquinas, obras y gente
-  const a = W.a[f], y = pay(W, f, 'fab', f === 'fab' ? 0 : x * .3, 'Compra de máquinas') + pay(W, f, winner(W), OB.includes(f) ? 0 : x * .2, 'Obras en la empresa'), z = pay(W, f, 'ext', fxi(W, x * .2), 'Importación de máquinas'); W.imp += z; a.maq *= 1 + Math.min(.4, .1 * (y + z) / (a.costM || 1)); seek(W, f, 1, ' por la ampliación'); if (STEADY.includes(f)) a.n0++;
+  const a = W.a[f], y = pay(W, f, PAPEL.fabrica, f === PAPEL.fabrica ? 0 : x * .3, 'Compra de máquinas') + pay(W, f, winner(W), OB.includes(f) ? 0 : x * .2, 'Obras en la empresa'), z = pay(W, f, 'ext', fxi(W, x * .2), 'Importación de máquinas'); W.imp += z; a.maq *= 1 + Math.min(.4, .1 * (y + z) / (a.costM || 1)); seek(W, f, 1, ' por la ampliación'); if (STEADY.includes(f)) a.n0++;
 }
-function forward(W, n) { if (W.bol.gr.fwd || !(n > 0)) return false; W.bol.gr.fwd = { p: W.bol.gr.p, left: n, n }; news(W, 'estan', `La estancia le vendió a la aceitera la cosecha de los próximos ${n} meses al precio de hoy.`, 'regla'); return true; }
+function forward(W, n) { if (W.bol.gr.fwd || !(n > 0)) return false; W.bol.gr.fwd = { p: W.bol.gr.p, left: n, n }; news(W, PAPEL.estancia, `La estancia le vendió a la aceitera la cosecha de los próximos ${n} meses al precio de hoy.`, 'regla'); return true; }
 const ixB = W => { const l = Object.keys(W.bol.on).filter(f => listed(W, f)); return l.length ? sum(l.map(f => W.bol.p[f] / W.bol.p0[f])) / l.length * 100 : 0; };

@@ -27,7 +27,7 @@ function vecinosNuevos(n, s, L) { // n personas más, en familias
     const gente = G.map((p, j) => { const q = k + '_' + j, base = [p.n, p.edad], mas = { fi: p.f, ge: p.ge, mu: p.mu, pa: p.pa.filter(x => x < G.length) }; if (p.edad < 18 || p.edad >= 65) return [...base, undefined, 0, undefined, mas]; const u = az(s, q + 'tr'); if (u > .95) return [...base, false, 0, 'Se ocupa de la casa', mas]; if (u > .9) return [...base, null, 0, undefined, mas];
       const quiere = 330 + F.nv * 95, T = [0, 1, 2].map(z => sorteo(q + 'of' + z, OF)).sort((a, b) => Math.abs(a[1] - quiere) - Math.abs(b[1] - quiere))[0]; return [...base, T[0], Math.round(T[1] * (.9 + .2 * az(s, q + 'su')) / 10) * 10, T[2], mas]; });
     const b = G.findIndex(p => p.rol === 'b'), alq = az(s, k + 'al') * 100 < C[3]; t += G.length;
-    R.push([queda[niv].shift(), F.ap, az(s, k + 'ba') < .5 ? 'bn' : 'bs', { dep: Math.round(C[1] * (.5 + az(s, k + 'de'))), niv, dur: uno('du', C[2]), ...(alq ? { alq: PAPEL.inmobiliaria, am: F.nv ? .8 : .6 } : {}), ...(b > 0 ? { par: [0, b] } : {}) }, gente]);
+    R.push([queda[niv].shift(), F.ap, az(s, k + 'ba') < .5 ? BANKS[0] : BANKS[1], { dep: Math.round(C[1] * (.5 + az(s, k + 'de'))), niv, dur: uno('du', C[2]), ...(alq ? { alq: PAPEL.inmobiliaria, am: F.nv ? .8 : .6 } : {}), ...(b > 0 ? { par: [0, b] } : {}) }, gente]);
   }
   return R;
 }

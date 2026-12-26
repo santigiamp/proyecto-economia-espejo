@@ -129,15 +129,17 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 ## 7. Separar el pueblo del motor
 
 **Hecho**
-- Se contó cuánto del pueblo está mezclado en el motor, y una prueba lo vigila (`node pruebas/lugar.js`): el 26 de diciembre de 2026 el motor nombraba a empresas y lugares de este pueblo 847 veces fuera de `motor/datos.js`. Hoy son 433, y no tiene que subir. El pueblo da exactamente los mismos números que antes: cada paso se comprobó con la misma semilla.
+- **El motor ya no nombra a ningún lugar de este pueblo.** El 26 de diciembre de 2026 los nombraba 847 veces fuera de `motor/datos.js`; hoy, ninguna. Una prueba lo vigila (`node pruebas/lugar.js`) y falla si vuelve a pasar. El pueblo da exactamente los mismos números que antes: cada paso se comprobó con la misma semilla.
 - Las tablas de datos que estaban repartidas por 16 archivos del motor (de qué rubro es cada empresa, qué consume, con qué banco trabaja, dónde compra cada casa) están juntas al final de `datos.js`.
-- Once lugares que el motor ya no nombra: peluquería, estudio contable, limpieza, taller, corralón, cantera, la segunda constructora, farmacia, ropa, electrodomésticos e inmobiliaria. Todo lo suyo está en `datos.js`. Donde el código necesitaba a uno, ahora pregunta por su papel (`PAPEL`: quién arregla los vehículos, quién vende remedios, quién alquila).
-- **La iglesia queda fija, como parte del motor**, igual que el Estado, el Banco Central y el exterior. Es lo único fijo del juego y no se separa.
+- Donde el código necesitaba a un lugar, ahora pregunta por su papel (`PAPEL`, en `datos.js`): quién vende al público, quién reparte, quién arregla los vehículos, quién alquila. Son 25 papeles.
+- **Queda como parte del motor**, en cualquier pueblo: el Estado, el Banco Central, el exterior, la iglesia (lo único fijo del juego) y las tres redes de luz, agua y gas, que el motor simula por dentro (la represa, la planta de agua, los barcos de gas).
 
 **Falta**, en este orden:
-- Los que quedan de tamaño medio: clínica, internet y telefonía, colectivos, bar, aseguradora, metalúrgica, aceitera y los dos bancos.
-- Después, los que sostienen la cadena: súper, distribuidora, cooperativa, estancia, hidrocarburos, y la luz, el agua y el gas. Ahí el nombre propio está en la conducta misma (quién le compra a quién), y hay que cambiarlo por un papel: quien vende al público, quien reparte, quien produce.
-- Que el motor ande si en un pueblo nadie cumple un papel: hoy da por hecho que hay taller, limpieza, estudio y los demás.
+- **Papeles vacíos.** El motor da por hecho que en todo pueblo alguien cumple cada uno de los 25 papeles. Un pueblo sin taller o sin aseguradora hoy no anda. Hay que recorrer cada papel y decir qué pasa si no hay nadie: no se compra, se trae de afuera o lo hace otro.
+- **Más de uno en un papel.** Hoy cada papel lo cumple un solo lugar (salvo los negocios de barrio y las dos constructoras). Dos súper o tres estancias todavía no entran.
+- **La cadena es la de este pueblo.** Quién le compra a quién (el campo a la distribuidora, la distribuidora al súper) sigue escrito en el código, ahora con papeles en vez de nombres. Falta que salga de lo que cada lugar hace y necesita.
+- **Las redes.** Que un pueblo pueda no tener represa o gas de red, o tenerlos de otra forma.
+- **Lo que no es el motor.** La pantalla, el mapa y las preguntas a la IA todavía nombran a los lugares de este pueblo (`pantalla/`, `pueblo/`, `agentes/`), y dos piezas se los nombran a la IA en su descripción.
 - Recién entonces, juntar lo de cada lugar en una sola ficha, en vez de una línea en cada tabla.
 
 1. Una **ficha del lugar**: quiénes viven, qué hay, qué se hace, con qué y dónde queda. Hoy las empresas figuran con nombre propio adentro de la economía.

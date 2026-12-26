@@ -43,7 +43,7 @@ function tenure(W) { // una vez por mes: quién es dueño, según la regla que r
 }
 const zeal = (W, f) => (W.pro.wk[f] ? W.r.ren_t / 100 : W.own[f] && (W.own[f].gob || 0) > .5 ? W.r.ren_e / 100 : 1) * jornada(W, f); // cuánto rinde el trabajo según de quién es el lugar
 function sellOut(W, h) { for (const f in W.own) { const s = W.own[f][h]; if (s && listed(W, f) && s <= .1) { pay(W, 'ext', h, s * W.bol.p[f], 'Compra de acciones', W.a[f].n); W.own[f].ext = (W.own[f].ext || 0) + s; delete W.own[f][h]; } else if (s && W.pro.wk[f]) delete W.own[f][h]; } }
-const plotRent = (W, k) => { const e = PLOTS[k]; return (e === 'coop' ? .035 : .02) * (W.a[e].rev || 0); }; // arriendo mensual, atado a lo que factura quien lo trabaja
+const plotRent = (W, k) => { const e = PLOTS[k]; return (e === PAPEL.cooperativa ? .035 : .02) * (W.a[e].rev || 0); }; // arriendo mensual, atado a lo que factura quien lo trabaja
 const plotPrice = W => W.land.p; // sale de lo que rinde un arriendo comparado con dejar la plata en el banco
 function landMarket(W) {
   const L = W.land, rent = sum(PLOTS.map((e, k) => plotRent(W, k))) / PLOTS.length; L.r += (rent - L.r) * .15; const real = (rDep(W) - W.cpi / W.cpiP + 1) * 12, t = L.r * 12 / clamp(.06 + .5 * real, .03, .25); L.p += (t - L.p) * .12;

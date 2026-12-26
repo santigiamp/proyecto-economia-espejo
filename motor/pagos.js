@@ -5,7 +5,7 @@
 const mens = r => Math.pow(1 + r / 100, 1 / 12) - 1;
 const rLoan = (W, b) => mens(W.r.tasa + ru(W, 'spr', b));
 const inmo = (W, b) => clamp((ru(W, 'enc', b) - 10) / 90, 0, 1); // qué parte de los depósitos queda guardada sin poder prestarse, por encima del encaje habitual
-const rDep = (W, b) => mens(W.r.tasa * .6) * (1 - (b ? inmo(W, b) : (inmo(W, 'bn') + inmo(W, 'bs')) / 2)); // con encaje del 100% el banco solo guarda la plata: no paga interés
+const rDep = (W, b) => mens(W.r.tasa * .6) * (1 - (b ? inmo(W, b) : (inmo(W, BANKS[0]) + inmo(W, BANKS[1])) / 2)); // con encaje del 100% el banco solo guarda la plata: no paga interés
 const room = (W, b) => { const B = W.a[b], e = ru(W, 'enc', b) / 100; return Math.max(0, (B.res - B.red - e * B.deps) / Math.max(.01, e) + (1 - e) * B.deps); }; // cuánto puede prestar creando depósitos; con 100%, solo su plata propia
 function limit(W, a) {
   const real = rLoan(W, a.bank) - (a.piE || 0), ease = ru(W, 'cre', a.bank) / 100;
@@ -68,7 +68,7 @@ function supplies(W, f, base) { // compra lo que necesita para producir: a algui
   const a = W.a[f], L = INS[f]; if (!L || a.shut || !(base > 1)) return; const t = base * sum(L.map(l => l[1])), k = Math.min(1, a.dep * .5 / t), away = (1 + W.r.ara / 100) / 1.1 * W.tc / TC0; let ex = 0; const im = [];
   for (const [n, s, p, fl] of L) {
     const x = base * s * k * cambiaTec(W, f, 'insumos') * (p === 'ext' ? 1 - .35 * av(W, 'mater') : 1), i = MATS.findIndex(m => m[0] === n); let h = 1;
-    if (p !== 'ext' && !W.a[p].shut && jobs(W, p).length) h = share(W, W.px[p] || (p === 'dist' ? W.pd[18] / (PB[18] * (1 + MD0)) : own(W, p)), away * (fl || 1.25));
+    if (p !== 'ext' && !W.a[p].shut && jobs(W, p).length) h = share(W, W.px[p] || (p === PAPEL.mayorista ? W.pd[18] / (PB[18] * (1 + MD0)) : own(W, p)), away * (fl || 1.25));
     if (h < 1) { const y = pay(W, f, p, Math.min(x * (1 - h), a.dep), 'Insumos del pueblo', n); W.matl[i] += y; } if (h > .001) im.push([i, x * h, n]);
   }
   const want = sum(im.map(z => z[1])), q = want ? Math.min(fxi(W, want), a.dep) / want : 0; if (q > 0) { ex = pay(W, f, 'ext', want * q, 'Insumos importados', im.slice().sort((x, y) => y[1] - x[1]).slice(0, 2).map(z => z[2]).join(' y ')); W.imp += ex; for (const z of im) W.matx[z[0]] += z[1] * q; }

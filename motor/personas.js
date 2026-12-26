@@ -133,20 +133,20 @@ function accident(W, p, sev) { // sev: 0 fatal … 1 leve
 const ILL = [['una neumonía', 2], ['una operación', 3], ['un problema del corazón', 6], ['un tratamiento oncológico', 14]];
 function treatment(W, p, k, n) { const i = k === undefined ? Math.min(3, Math.floor(dice(W, 'mal' + p.id) * (p.age > 50 ? 4 : 3))) : k; p.tx = { k: i, n: n || ILL[i][1], w: 0, at: null }; p.sick = Math.max(p.sick || 0, p.tx.n * 7 + 10); news(W, p.h, `${p.n} ${p.ap} necesita atención por ${ILL[i][0]}.`, 'mal'); }
 function clinicWeek(W) { // turnos de la semana: atiende el que tiene lugar; quien no consigue turno espera sin mejorar
-  const on = f => W.p.filter(p => f(p) && !p.sick && !p.leave && !p.vac).length; let hosp = Math.floor(on(p => p.job === 'gob' && place(p) === 'hosp') * 1.5), clin = on(p => p.job === 'clin') * 2;
+  const on = f => W.p.filter(p => f(p) && !p.sick && !p.leave && !p.vac).length; let hosp = Math.floor(on(p => p.job === 'gob' && place(p) === PAPEL.hospital) * 1.5), clin = on(p => p.job === PAPEL.clinica) * 2;
   for (const p of W.p.filter(p => p.tx && !p.away).sort((x, y) => y.tx.w - x.tx.w)) {
-    const a = W.a[p.h], t = p.tx, c = 130 * W.px.clin, was = t.at; t.at = null;
-    if (a.prep && clin) { clin--; t.at = 'clin'; sell(W, p.h, 'clin', Math.min(c * .2, a.dep), 'Tratamiento médico', p.n); }
-    else if (hosp) { hosp--; t.at = 'hosp'; gpay(W, PAPEL.remedios, 45 * W.px[PAPEL.remedios], 'Insumos del hospital'); }
-    else if (clin && (a.dep > c * 1.5 || pideAyuda(W, p.h, c * 1.2, 'pagar un tratamiento') >= c)) { clin--; t.at = 'clin'; sell(W, p.h, 'clin', c, 'Tratamiento médico', p.n); }
+    const a = W.a[p.h], t = p.tx, c = 130 * W.px[PAPEL.clinica], was = t.at; t.at = null;
+    if (a.prep && clin) { clin--; t.at = PAPEL.clinica; sell(W, p.h, PAPEL.clinica, Math.min(c * .2, a.dep), 'Tratamiento médico', p.n); }
+    else if (hosp) { hosp--; t.at = PAPEL.hospital; gpay(W, PAPEL.remedios, 45 * W.px[PAPEL.remedios], 'Insumos del hospital'); }
+    else if (clin && (a.dep > c * 1.5 || pideAyuda(W, p.h, c * 1.2, 'pagar un tratamiento') >= c)) { clin--; t.at = PAPEL.clinica; sell(W, p.h, PAPEL.clinica, c, 'Tratamiento médico', p.n); }
     if (!t.at) { t.w++; if (t.w === 1 || was) news(W, p.h, `${p.n} ${p.ap} no consiguió turno para su tratamiento y sigue esperando.`, 'mal'); }
-    else if ((t.n -= 1 + .7 * av(W, 'trata')) <= 0) { delete p.tx; p.sick = 10; news(W, p.h, `${p.n} ${p.ap} terminó su tratamiento ${t.at === 'hosp' ? 'en el hospital' : 'en la clínica'}.`, 'bien'); continue; }
+    else if ((t.n -= 1 + .7 * av(W, 'trata')) <= 0) { delete p.tx; p.sick = 10; news(W, p.h, `${p.n} ${p.ap} terminó su tratamiento ${t.at === PAPEL.hospital ? 'en el hospital' : 'en la clínica'}.`, 'bien'); continue; }
     p.sick = Math.max(p.sick, Math.ceil(t.n) * 7 + 10);
   }
 }
 function health(W) { // enfermedades, accidentes, muertes y nacimientos del mes
   const at = k => W.p.filter(p => p.job === 'gob' && place(p) === k && !p.sick && !p.leave && !p.vac).length, kids = W.p.filter(p => p.t === 'menor' && p.age >= 5).length;
-  W.hosp = clamp(at('hosp') / (W.p.length / 44), .3, 1.3); W.escu = clamp(at('esc') / Math.max(1, kids / 9), .3, 1.3);
+  W.hosp = clamp(at(PAPEL.hospital) / (W.p.length / 44), .3, 1.3); W.escu = clamp(at(PAPEL.escuela) / Math.max(1, kids / 9), .3, 1.3);
   for (const p of W.p.slice()) {
     const a = W.a[p.h], rk = RISK[p.job];
     if (rk && !p.sick && !p.leave && dice(W, 'acc' + p.id) < rk * (1.6 - 1.2 * ru(W, 'segu', p.job) / 100) / Math.sqrt(W.infra) * W.r.s_acc / 100) { accident(W, p, dice(W, 'sev' + p.id)); continue; }
@@ -178,7 +178,7 @@ function travel(W) {
     if (!t.on) {
       const c = n * VIA[t.via][1] * W.tc / TC0, one = n * VIA[t.via][2] * 7 * W.tc / TC0; if (l.some(p => p.sick) || (t.via !== 'auto' && quota(W, t.h, c + one) < (c + one) * .5)) { end(l.some(p => p.sick) ? `${name} suspendió el viaje por enfermedad.` : `${name} no pudo viajar: no consiguió dólares.`); continue; }
       if (a.dep < c + one) charge(W, t.h, c + one - a.dep); if (a.dep < c) { end(`${name} suspendió el viaje: no le alcanzó la plata.`); continue; }
-      if (t.via === 'avion') abroad(W, t.h, c, 'Pasajes'); else sell(W, t.h, t.via === 'bus' ? 'trans' : 'hidro', c, t.via === 'bus' ? 'Pasajes' : 'Nafta y gasoil');
+      if (t.via === 'avion') abroad(W, t.h, c, 'Pasajes'); else sell(W, t.h, t.via === 'bus' ? PAPEL.colectivo : PAPEL.combustible, c, t.via === 'bus' ? 'Pasajes' : 'Nafta y gasoil');
       t.on = 1; a.trip = W.day; l.forEach(p => { p.away = 1; if (p.job) p.vac = 1; }); news(W, t.h, `${name} salió de viaje en ${VIA[t.via][0].toLowerCase()}.`, 'bien');
     }
     if (W.day >= t.to) { end(); news(W, t.h, `${name} volvió del viaje.`, ''); continue; }

@@ -51,7 +51,7 @@ function fiestasDia(W, HL) { // lo que pasa los días de fiesta y los anteriores
     const a = W.a[h]; if ((Math.round(suyo(h) * 1000) % 5) + 1 !== d || !festeja(W, h, x) || !deCasa(W, h).some(p => !p.away)) continue; const B = budget(W, a), g = gana(W, a), n = f === 'nav' ? 'Regalos de Navidad' : 'Regalos de Reyes';
     sell(W, h, PAPEL.ropa, Math.min(B.rop * x.reg * g, a.dep * .15), n); equip(W, sell(W, h, PAPEL.electro, Math.min(B.tec * x.reg * g, a.dep * .15), n)); } }
   for (const f of fiestaDe(W.day)) { const x = FIESTAS[f];
-    if (x.sal) for (const h of HL) { const a = W.a[h]; if (deCasa(W, h).some(p => !p.away)) sell(W, h, 'bar', Math.min(budget(W, a).bar * x.sal * gana(W, a), a.dep * .15), 'Bar y salidas'); }
+    if (x.sal) for (const h of HL) { const a = W.a[h]; if (deCasa(W, h).some(p => !p.away)) sell(W, h, PAPEL.bar, Math.min(budget(W, a).bar * x.sal * gana(W, a), a.dep * .15), 'Bar y salidas'); }
     if (x.don && priest(W)) for (const h of HL) { const a = W.a[h], y = pay(W, h, 'igl', Math.min(dona(W, h) * ru(W, 'sol', h) / 100 * a.y * x.don * gana(W, a) * (a.cov < .9 ? .3 : 1), Math.max(0, a.dep - .1 * (a.fijo || 400)) * .2), 'Donativo a la iglesia', 'colecta de ' + x.n); W.cons += y; } }
 }
 const visitas = W => { const c = cal(W.day), e = 1; let k = 0; for (let d = 1; d <= c.d + 5 && k < 1; d++) for (const f of fiestaDe(W.day - c.d + d)) if (cal(W.day - c.d + d).m === c.m) k += (FIESTAS[f].tur || 0) * W.r.fie / 100; return e + k; }; // quienes vienen de afuera ese mes
