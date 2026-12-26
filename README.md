@@ -80,6 +80,10 @@ Alrededor hay empresas, negocios de barrio con dueño propio, dos bancos, Banco 
 |---|---|
 | ![La plaza, con la iglesia enfrente](docs/capturas/plaza.jpg) | ![El pueblo de noche](docs/capturas/noche.jpg) |
 
+| La avenida, a la altura de la gente | Una mañana cualquiera |
+|---|---|
+| ![La avenida, con los comercios y la plaza](docs/capturas/calle.jpg) | ![Gente caminando por la vereda, frente a la iglesia](docs/capturas/vereda.jpg) |
+
 La cámara se maneja con W, A, S, D y el mouse; la rueda acerca y aleja.
 
 ## Las ideas que lo ordenan
