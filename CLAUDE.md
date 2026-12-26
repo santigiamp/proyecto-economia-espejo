@@ -8,6 +8,13 @@ Juego gráfico en 3D que modela la economía de un pueblo. Es tres cosas a la ve
 - Con el usuario, siempre en español rioplatense, también en los avances. En el juego, español claro, sin jerga.
 - El juego se llama «Economía Espejo» y el subtítulo va literal. El botón dice «Play» y «Pausar».
 
+## Cómo se trabaja con el usuario
+- **Pide en general.** No tiene por qué saber qué archivos, pruebas o ayudantes hacen falta: eso se resuelve sin preguntarle.
+- **Ante un pedido grande, primero investigar.** Usar al interrogador, al tester y al revisor cuando convenga, sin esperar a que los pida, y buscar una solución general en vez de ir caso por caso.
+- **Preguntarle solo lo que cambia el juego o la economía.** En palabras simples, con un ejemplo y una recomendación, todas las preguntas juntas y no de a una. Lo técnico se decide sin consultarlo.
+- **Avanzar por partes que anden**, con un commit en cada una.
+- **Al final, contarle en pocas líneas** qué cambió, qué puede probar en pantalla y qué quedó dudoso.
+
 ## Rumbo
 **El orden está en `docs/PLAN.md`**, en diez etapas, cada una con lo que falta y cuándo está lista. El centro: escribís con tus palabras qué pasa y ves qué hace cada persona, al lado del mismo pueblo donde eso no pasó. Una idea nueva que no ayude a la etapa en curso se anota en `docs/RUMBO.md` y no se programa todavía, salvo que el usuario lo pida. Lo que se mide va a `docs/MEDICIONES.md`, no al README. El repositorio va a ser público: el README se escribe para quien llega por primera vez.
 
