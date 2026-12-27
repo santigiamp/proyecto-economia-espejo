@@ -2,104 +2,136 @@
    Tu pueblo no cambia ni avanza: corren aparte. Cada mundo se repite con otras suertes para separar el efecto de la casualidad. */
 const MAXM = 4,
   SUER = 4;
-let mundosEnCurso = null; // MU: lo que está corriendo o ya terminó. En ui.x.ms, los mundos armados: una lista de cambios por mundo
+let mundosEnCurso = null; // lo que está corriendo o ya terminó. En interfaz.x.ms, los mundos armados: una lista de cambios por mundo
 const mundos = () => interfaz.x.ms || [],
-  nomC = c => {
-    if (c.k === 'num') {
-      const l = REGLA_POR_ID[c.id],
-        v0 = interfaz.x.mb ? base(c.id) : A.r[c.id];
-      return l.u === 'on' ? `${l.l}: ${iniciaEnMinuscula(val(l, c.v))}` : `${l.l}: de ${val(l, v0)} a ${val(l, c.v)}`;
+  nomC = ajuste => {
+    if (ajuste.k === 'num') {
+      const regla = REGLA_POR_ID[ajuste.id],
+        antes = interfaz.x.mb ? base(ajuste.id) : A.r[ajuste.id];
+      return regla.u === 'on'
+        ? `${regla.l}: ${iniciaEnMinuscula(val(regla, ajuste.v))}`
+        : `${regla.l}: de ${val(regla, antes)} a ${val(regla, ajuste.v)}`;
     }
-    return EXPS.flatMap(g => g[1]).find(q => q[0] === c.e)[1];
+    return EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[1];
   };
-const nomMu = m => m.map(nomC).join(' + '),
+const nomMu = ajustes => ajustes.map(nomC).join(' + '),
   actual = () => (interfaz.x.k === 'num' ? { k: 'num', id: interfaz.x.id, v: interfaz.x.v } : { k: 'sit', e: interfaz.x.e }),
-  mismoC = (a, b) => a.k === b.k && (a.k === 'num' ? a.id === b.id : a.e === b.e);
-function armarMundos(si) {
-  // debajo del cambio: sumarlo a un mundo o abrir otro
-  const L = mundos(),
-    x = interfaz.x;
-  return `<div class="mus">${L.length ? `<h3>Tus mundos</h3><ul class="rows">${L.map((m, i) => `<li><span class="mu m${i}"><b>Mundo ${i + 1}</b><br>${m.map((c, j) => `${nomC(c)} <button class="lk" data-mq="${i}.${j}" aria-label="Sacar ${nomC(c)} del mundo ${i + 1}">Sacar</button>`).join('<br>')}</span></li>`).join('')}</ul><p class="mut">Además corre uno sin tocar, para comparar.</p>` : ''}
-    ${si ? `<div class="act">${L.length < MAXM ? `<button data-mmas="n">${L.length ? 'Poner este cambio en otro mundo' : 'Comparar varios cambios a la vez'}</button>` : ''}${L.map((m, i) => `<button data-mmas="${i}">Sumarlo al mundo ${i + 1}</button>`).join('')}</div>` : L.length < MAXM ? '<p class="mut">Escribí arriba otro cambio para sumar otro mundo.</p>' : ''}
-    ${L.length ? `<h3>De dónde salen todos</h3><div class="seg" role="group"><button data-mb="0" aria-pressed="${!x.mb}">El pueblo como está</button><button data-mb="1" aria-pressed="${!!x.mb}">Con las reglas iniciales</button></div><div class="act"><button class="pri" data-mgo="365">Correr 1 año</button><button data-mgo="30">1 mes</button><button data-mgo="730">2 años</button></div><p class="mut">Todos salen del mismo día, con la misma gente y la misma suerte. Lo que cada uno decide sí puede cambiar: ahí está el efecto.</p>` : ''}</div>`;
+  mismoC = (uno, otro) => uno.k === otro.k && (uno.k === 'num' ? uno.id === otro.id : uno.e === otro.e);
+function listaDeMundos(armados) {
+  if (!armados.length) return '';
+  const renglones = armados.map((ajustes, i) => {
+    const cambios = ajustes
+      .map(
+        (ajuste, j) =>
+          `${nomC(ajuste)} <button class="lk" data-mq="${i}.${j}" aria-label="Sacar ${nomC(ajuste)} del mundo ${i + 1}">Sacar</button>`
+      )
+      .join('<br>');
+    return `<li><span class="mu m${i}"><b>Mundo ${i + 1}</b><br>${cambios}</span></li>`;
+  });
+  return `<h3>Tus mundos</h3><ul class="rows">${renglones.join('')}</ul><p class="mut">Además corre uno sin tocar, para comparar.</p>`;
 }
-function tocaMundo(d) {
+function botonesParaSumar(armados) {
+  const hayLugar = armados.length < MAXM;
+  const enOtro = hayLugar
+    ? `<button data-mmas="n">${armados.length ? 'Poner este cambio en otro mundo' : 'Comparar varios cambios a la vez'}</button>`
+    : '';
+  const enEstos = armados.map((m, i) => `<button data-mmas="${i}">Sumarlo al mundo ${i + 1}</button>`).join('');
+  return `<div class="act">${enOtro}${enEstos}</div>`;
+}
+function controlesParaCorrer(armados, x) {
+  if (!armados.length) return '';
+  return `<h3>De dónde salen todos</h3><div class="seg" role="group"><button data-mb="0" aria-pressed="${!x.mb}">El pueblo como está</button><button data-mb="1" aria-pressed="${!!x.mb}">Con las reglas iniciales</button></div><div class="act"><button class="pri" data-mgo="365">Correr 1 año</button><button data-mgo="30">1 mes</button><button data-mgo="730">2 años</button></div><p class="mut">Todos salen del mismo día, con la misma gente y la misma suerte. Lo que cada uno decide sí puede cambiar: ahí está el efecto.</p>`;
+}
+function armarMundos(puedeSumar) {
+  // debajo del cambio: sumarlo a un mundo o abrir otro
+  const armados = mundos(),
+    x = interfaz.x;
+  const sumar = puedeSumar
+    ? botonesParaSumar(armados)
+    : armados.length < MAXM
+      ? '<p class="mut">Escribí arriba otro cambio para sumar otro mundo.</p>'
+      : '';
+  return `<div class="mus">${listaDeMundos(armados)}
+    ${sumar}
+    ${controlesParaCorrer(armados, x)}</div>`;
+}
+function tocaMundo(datos) {
   const x = interfaz.x,
-    L = (x.ms = mundos());
-  if (d.mmas) {
-    const c = actual();
-    if (c.k === 'num' && c.v === (x.mb ? base(c.id) : A.r[c.id])) {
+    armados = (x.ms = mundos());
+  if (datos.mmas) {
+    const nuevo = actual();
+    if (nuevo.k === 'num' && nuevo.v === (x.mb ? base(nuevo.id) : A.r[nuevo.id])) {
       aviso('Ya es así: ese mundo sería igual al que no se toca.');
       return true;
     }
-    if (d.mmas === 'n') {
-      if (L.length < MAXM) L.push([c]);
+    if (datos.mmas === 'n') {
+      if (armados.length < MAXM) armados.push([nuevo]);
     } else {
-      const m = L[+d.mmas],
-        i = m.findIndex(q => mismoC(q, c));
-      if (i < 0) m.push(c);
-      else m[i] = c;
+      const ajustes = armados[+datos.mmas],
+        i = ajustes.findIndex(q => mismoC(q, nuevo));
+      if (i < 0) ajustes.push(nuevo);
+      else ajustes[i] = nuevo;
     }
     x.lee = null;
     x.txt = '';
     render();
-  } else if (d.mq) {
-    const [i, j] = d.mq.split('.').map(Number);
-    L[i].splice(j, 1);
-    if (!L[i].length) L.splice(i, 1);
+  } else if (datos.mq) {
+    const [i, j] = datos.mq.split('.').map(Number);
+    armados[i].splice(j, 1);
+    if (!armados[i].length) armados.splice(i, 1);
     render();
-  } else if (d.mb) {
-    x.mb = +d.mb;
+  } else if (datos.mb) {
+    x.mb = +datos.mb;
     render();
-  } else if (d.mgo) correMundos(+d.mgo);
-  else if (d.mver) {
-    x.q = d.mver;
+  } else if (datos.mgo) correMundos(+datos.mgo);
+  else if (datos.mver) {
+    x.q = datos.mver;
     partes();
-  } else if (d.mvuelve) {
+  } else if (datos.mvuelve) {
     frenaM();
     mundosEnCurso = null;
     x.paso = 'armar';
     render(true);
-  } else if (d.mmasT) {
-    sigueM(+d.mmasT);
+  } else if (datos.mmasT) {
+    sigueM(+datos.mmasT);
   } else return false;
   return true;
 }
 const frenaM = () => {
-  if (mundosEnCurso) for (const w of mundosEnCurso.W) w.terminate();
+  if (mundosEnCurso) for (const trabajador of mundosEnCurso.W) trabajador.terminate();
 };
 function correMundos(dias) {
-  const L = mundos();
-  if (!L.length) return;
+  const armados = mundos();
+  if (!armados.length) return;
   frenaM();
   frena();
   playing(false);
-  const b0 = copia(A);
-  if (interfaz.x.mb) reglas0(b0);
-  const T = [b0];
-  for (const m of L) {
-    const w = copia(b0);
-    let ok = true;
-    for (const c of m) {
-      if (c.k === 'num') Motor.setRule(w, c.id, c.v);
-      else if (EXPS.flatMap(g => g[1]).find(q => q[0] === c.e)[3](w) === false) ok = false;
+  const salida = copia(A);
+  if (interfaz.x.mb) reglas0(salida);
+  const pueblos = [salida];
+  for (const ajustes of armados) {
+    const copiado = copia(salida);
+    let posible = true;
+    for (const ajuste of ajustes) {
+      if (ajuste.k === 'num') Motor.setRule(copiado, ajuste.id, ajuste.v);
+      else if (EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[3](copiado) === false) posible = false;
     }
-    if (!ok) {
-      aviso(`Ahora no se puede: ${nomMu(m)}.`);
+    if (!posible) {
+      aviso(`Ahora no se puede: ${nomMu(ajustes)}.`);
       return;
     }
-    T.push(w);
+    pueblos.push(copiado);
   }
   const claves = [...new Set([...COMPARA.map(c => c[0]), 'exp', 'imp', 'tc'])];
   mundosEnCurso = {
     d: A.day,
-    n: L.map(nomMu),
+    n: armados.map(nomMu),
     R: {},
     W: [],
     claves,
     m0: Math.floor(mesConParte(A.day) - 0.001),
     hasta: A.day + enDias(dias),
-    T,
+    T: pueblos,
     falta: 0
   };
   interfaz.x.paso = 'mundos';
@@ -110,60 +142,60 @@ function correMundos(dias) {
 }
 function lanza() {
   // reparte las copias entre los núcleos que haya; si no se puede correr aparte, corre acá una sola suerte
-  const U = mundosEnCurso,
-    P = [];
-  for (let s = 0; s < SUER; s++) U.T.forEach((w, i) => P.push([i, s]));
-  U.falta = P.length;
-  const n = Math.max(1, Math.min(innerWidth < 760 ? 2 : 4, (navigator.hardwareConcurrency || 4) - 2)),
+  const tanda = mundosEnCurso,
+    tareas = [];
+  for (let suerte = 0; suerte < SUER; suerte++) tanda.T.forEach((w, i) => tareas.push([i, suerte]));
+  tanda.falta = tareas.length;
+  const hilos = Math.max(1, Math.min(innerWidth < 760 ? 2 : 4, (navigator.hardwareConcurrency || 4) - 2)),
     llega = z => {
-      if (mundosEnCurso !== U) return;
-      (U.R[z.i] = U.R[z.i] || {})[z.s] = z.a;
-      U.falta--;
+      if (mundosEnCurso !== tanda) return;
+      (tanda.R[z.i] = tanda.R[z.i] || {})[z.s] = z.a;
+      tanda.falta--;
       if (interfaz.panel === 'exps' && interfaz.x.paso === 'mundos') partes();
     };
-  const aca = () => {
-    U.W.forEach(w => w.terminate());
-    U.W = [];
-    U.R = {};
-    U.sola = 1;
-    U.falta = U.T.length;
-    const l = U.T.map((w, i) => ({ i, w: copia(w) }));
-    const go = () => {
-      if (mundosEnCurso !== U) return;
-      const t = performance.now();
-      while (l.length && performance.now() - t < 40) {
-        const z = l[0];
-        if (z.w.day >= U.hasta) {
-          llega({ i: z.i, s: 0, a: z.w.hist.filter(h => h.m > U.m0) });
-          l.shift();
+  const correAca = () => {
+    tanda.W.forEach(w => w.terminate());
+    tanda.W = [];
+    tanda.R = {};
+    tanda.sola = 1;
+    tanda.falta = tanda.T.length;
+    const pendientes = tanda.T.map((w, i) => ({ i, w: copia(w) }));
+    const avanza = () => {
+      if (mundosEnCurso !== tanda) return;
+      const arranque = performance.now();
+      while (pendientes.length && performance.now() - arranque < 40) {
+        const z = pendientes[0];
+        if (z.w.day >= tanda.hasta) {
+          llega({ i: z.i, s: 0, a: z.w.hist.filter(h => h.m > tanda.m0) });
+          pendientes.shift();
           continue;
         }
         Motor.step(z.w);
         z.w.ev = [];
       }
-      if (l.length) setTimeout(go);
+      if (pendientes.length) setTimeout(avanza);
     };
-    go();
+    avanza();
   };
   try {
-    for (let k = 0; k < n; k++) {
-      const w = new Worker('pantalla/futuros.js');
-      w.onmessage = e => llega(e.data.mu);
-      w.onerror = () => {
-        if (mundosEnCurso === U && !U.sola) aca();
+    for (let hilo = 0; hilo < hilos; hilo++) {
+      const trabajador = new Worker('pantalla/futuros.js');
+      trabajador.onmessage = evento => llega(evento.data.mu);
+      trabajador.onerror = () => {
+        if (mundosEnCurso === tanda && !tanda.sola) correAca();
       };
-      const mias = P.filter((_, j) => j % n === k);
-      w.postMessage({
+      const mias = tareas.filter((_, j) => j % hilos === hilo);
+      trabajador.postMessage({
         mu: mias,
-        T: U.T.map((t, i) => (mias.some(p => p[0] === i) ? t : null)),
-        claves: U.claves,
-        m0: U.m0,
-        hasta: U.hasta
+        T: tanda.T.map((t, i) => (mias.some(p => p[0] === i) ? t : null)),
+        claves: tanda.claves,
+        m0: tanda.m0,
+        hasta: tanda.hasta
       });
-      U.W.push(w);
+      tanda.W.push(trabajador);
     }
-  } catch (e) {
-    aca();
+  } catch (error) {
+    correAca();
   }
 }
 function sigueM(dias) {
@@ -175,74 +207,120 @@ function sigueM(dias) {
   lanza();
   render(true);
 } // desde el mismo día y con la misma suerte da lo mismo, más largo
-function midoM(c, i, s) {
+function midoM(indicador, i, suerte) {
   // cuánto se separa el mundo i del que no se tocó, con la suerte s, al final
-  const a = mundosEnCurso.R[i][s],
-    b = mundosEnCurso.R[0][s];
-  return separa({ a, b }, c, Math.min(a.length, b.length) - 1);
+  const conCambios = mundosEnCurso.R[i][suerte],
+    sinTocar = mundosEnCurso.R[0][suerte];
+  return separa({ a: conCambios, b: sinTocar }, indicador, Math.min(conCambios.length, sinTocar.length) - 1);
 }
-const valM = (c, i) => {
-  const l = mundosEnCurso.R[i][0],
-    n = c[5] ? Math.min(3, l.length) : 1;
-  return Motor.sum(l.slice(-n).map(h => dato(h, c[0]))) / n;
+const valM = (indicador, i) => {
+  const meses = mundosEnCurso.R[i][0],
+    cuantos = indicador[5] ? Math.min(3, meses.length) : 1;
+  return Motor.sum(meses.slice(-cuantos).map(h => dato(h, indicador[0]))) / cuantos;
 };
-function resMundos() {
-  const U = mundosEnCurso,
-    tot = U.T.length * (U.sola ? 1 : SUER),
-    k = 1 - U.falta / tot;
-  if (U.falta)
-    return `<p>Corren ${U.n.length + 1} mundos a la vez${U.sola ? '' : `, cada uno con ${SUER} suertes distintas`}. Tu pueblo te espera donde lo dejaste.</p><div class="xb" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(k * 100)}"><i style="width:${Math.round(k * 100)}%"></i></div><p class="mut">Van ${tot - U.falta} de ${tot}.</p>`;
-  const T = U.R[0][0].length;
-  if (!T) return '<p class="mut">Todavía no cerró ningún mes completo. Pasá más tiempo.</p>';
-  const S = Object.keys(U.R[0]).map(Number),
-    F = COMPARA.map(c => {
-      const m = U.n.map((_, i) => {
-        const v = S.map(s => midoM(c, i + 1, s)),
-          up = v.filter(x => x.u >= c[4]).length,
-          dn = v.filter(x => x.u <= -c[4]).length;
-        return { v, z: Math.abs(v[0].u) / c[4], fijo: Math.max(up, dn) === S.length, nada: !up && !dn };
-      });
-      return { c, m, z: Math.max(...m.map(q => (q.fijo ? q.z + 1 : q.nada ? 0 : q.z * 0.5))) };
-    });
-  const fijos = ['gdpR', 'un', 'cpi'],
-    V = [
-      ...F.filter(f => f.z >= 1)
-        .sort((a, b) => b.z - a.z)
-        .slice(0, 7),
-      ...F.filter(f => fijos.includes(f.c[0]))
-    ]
-      .filter((f, i, a) => a.indexOf(f) === i)
-      .slice(0, 9),
-    q = F.find(f => f.c[0] === interfaz.x.q) || V[0];
-  const cel = (f, i) => {
-    const m = f.m[i],
-      c = f.c,
-      t = difer(valM(c, i + 1), valM(c, 0), c[3]);
-    return `<td class="${m.fijo ? '' : 'mut'}">${m.nada ? 'casi igual' : m.fijo ? `<b>${t}</b>` : `${t}<br><small>según la suerte</small>`}</td>`;
-  };
-  return `<ol class="muls">${U.n.map((n, i) => `<li class="mu m${i}"><b>Mundo ${i + 1}</b><br>${n}</li>`).join('')}</ol>${haces(q.c)}
-    <div class="scroll"><table class="xt"><thead><tr><th></th><th>Sin tocar</th>${U.n.map((_, i) => `<th>Mundo ${i + 1}</th>`).join('')}</tr></thead><tbody>${V.map(f => `<tr${f === q ? ' class="el"' : ''}><td><button class="lk" data-mver="${f.c[0]}" aria-pressed="${f === q}">${f.c[1]}</button></td><td>${f.c[2](valM(f.c, 0))}</td>${f.m.map((_, i) => cel(f, i)).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="mut">Cada mundo se compara con el que no se tocó. ${T > 2 ? 'Lo que se produce, se vende y se cobra es el promedio de los últimos tres meses; los precios y los ahorros, a fin del último.' : ''}${U.sola ? ' Acá corrió con una sola suerte: algunas diferencias pueden ser casualidad.' : ` En negrita, lo que se repite con las ${SUER} suertes.`}</p>`;
+function htmlMundosCorriendo(tanda, total) {
+  const hecho = 1 - tanda.falta / total,
+    avance = Math.round(hecho * 100);
+  return `<p>Corren ${tanda.n.length + 1} mundos a la vez${tanda.sola ? '' : `, cada uno con ${SUER} suertes distintas`}. Tu pueblo te espera donde lo dejaste.</p><div class="xb" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${avance}"><i style="width:${avance}%"></i></div><p class="mut">Van ${total - tanda.falta} de ${total}.</p>`;
 }
-function haces(c) {
+function mideIndicadores(tanda) {
+  // cada indicador en cada mundo: si lo que se movió se repite con todas las suertes
+  const suertes = Object.keys(tanda.R[0]).map(Number);
+  return COMPARA.map(indicador => {
+    const celdas = tanda.n.map((_, i) => {
+      const valores = suertes.map(s => midoM(indicador, i + 1, s)),
+        suben = valores.filter(x => x.u >= indicador[4]).length,
+        bajan = valores.filter(x => x.u <= -indicador[4]).length;
+      return {
+        v: valores,
+        z: Math.abs(valores[0].u) / indicador[4],
+        fijo: Math.max(suben, bajan) === suertes.length,
+        nada: !suben && !bajan
+      };
+    });
+    return { c: indicador, m: celdas, z: Math.max(...celdas.map(q => (q.fijo ? q.z + 1 : q.nada ? 0 : q.z * 0.5))) };
+  });
+}
+function eligeVisibles(filas) {
+  // los que más se movieron y, siempre, producto, desempleo y precios
+  const fijos = ['gdpR', 'un', 'cpi'];
+  return [
+    ...filas
+      .filter(f => f.z >= 1)
+      .sort((a, b) => b.z - a.z)
+      .slice(0, 7),
+    ...filas.filter(f => fijos.includes(f.c[0]))
+  ]
+    .filter((f, i, a) => a.indexOf(f) === i)
+    .slice(0, 9);
+}
+function celdaDeMundo(fila, i) {
+  const celda = fila.m[i],
+    indicador = fila.c,
+    texto = difer(valM(indicador, i + 1), valM(indicador, 0), indicador[3]);
+  const dicho = celda.nada ? 'casi igual' : celda.fijo ? `<b>${texto}</b>` : `${texto}<br><small>según la suerte</small>`;
+  return `<td class="${celda.fijo ? '' : 'mut'}">${dicho}</td>`;
+}
+function tablaDeMundos(tanda, visibles, elegida) {
+  const titulos = tanda.n.map((_, i) => `<th>Mundo ${i + 1}</th>`).join('');
+  const renglones = visibles.map(fila => {
+    const celdas = fila.m.map((_, i) => celdaDeMundo(fila, i)).join('');
+    return `<tr${fila === elegida ? ' class="el"' : ''}><td><button class="lk" data-mver="${fila.c[0]}" aria-pressed="${fila === elegida}">${fila.c[1]}</button></td><td>${fila.c[2](valM(fila.c, 0))}</td>${celdas}</tr>`;
+  });
+  return `<div class="scroll"><table class="xt"><thead><tr><th></th><th>Sin tocar</th>${titulos}</tr></thead><tbody>${renglones.join('')}</tbody></table></div>`;
+}
+function resMundos() {
+  const tanda = mundosEnCurso,
+    total = tanda.T.length * (tanda.sola ? 1 : SUER);
+  if (tanda.falta) return htmlMundosCorriendo(tanda, total);
+  const meses = tanda.R[0][0].length;
+  if (!meses) return '<p class="mut">Todavía no cerró ningún mes completo. Pasá más tiempo.</p>';
+  const filas = mideIndicadores(tanda),
+    visibles = eligeVisibles(filas),
+    elegida = filas.find(f => f.c[0] === interfaz.x.q) || visibles[0];
+  const nombres = tanda.n.map((n, i) => `<li class="mu m${i}"><b>Mundo ${i + 1}</b><br>${n}</li>`).join('');
+  return `<ol class="muls">${nombres}</ol>${haces(elegida.c)}
+    ${tablaDeMundos(tanda, visibles, elegida)}
+    <p class="mut">Cada mundo se compara con el que no se tocó. ${meses > 2 ? 'Lo que se produce, se vende y se cobra es el promedio de los últimos tres meses; los precios y los ahorros, a fin del último.' : ''}${tanda.sola ? ' Acá corrió con una sola suerte: algunas diferencias pueden ser casualidad.' : ` En negrita, lo que se repite con las ${SUER} suertes.`}</p>`;
+}
+function haces(indicador) {
   // una línea por mundo, y la del que no se tocó, punteada
-  const U = mundosEnCurso,
-    w = Math.max(300, Math.min(600, $('ficha').clientWidth - 38)),
-    h = Math.round(w * 0.46),
-    S = U.T.map((_, i) => U.R[i][0].map(x => dato(x, c[0]))),
-    T = S[0].length,
-    all = S.flat();
-  let lo = Math.min(...all),
-    hi = Math.max(...all);
-  const pd = Math.max((hi - lo) * 0.1, Math.abs(hi) * 0.01, 0.5);
-  lo -= pd;
-  hi += pd;
-  const X = i => (T < 2 ? 6 : 6 + ((w - 92) * i) / (T - 1)),
-    Y = v => 10 + ((h - 34) * (hi - v)) / (hi - lo),
-    Q = S.map((s, i) => ({ i, y: Y(s.at(-1)) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < Q.length; i++) Q[i].y = Math.max(Q[i].y, Q[i - 1].y + 15);
-  const so = Q.at(-1).y - (h - 26);
-  if (so > 0) for (const z of Q) z.y -= so;
-  return `<h3>${c[1]}</h3><svg class="hac" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${c[1]}, mes a mes, en cada mundo. Los valores del final están en la tabla.">${[lo + pd, hi - pd].map((v, i) => `<line x1="6" x2="${X(T - 1)}" y1="${Y(v)}" y2="${Y(v)}"/><text class="m" x="6" y="${Y(v) + (i ? -4 : 14)}">${c[2](v)}</text>`).join('')}${S.map((s, i) => `<g class="${i ? 'm' + (i - 1) : 'b'}"><polyline points="${s.map((v, j) => `${X(j)},${Y(v)}`).join(' ')}"/>${s.map((v, j) => `<circle cx="${X(j)}" cy="${Y(v)}" r="9"><title>${i ? 'Mundo ' + i : 'Sin tocar'}, ${mesYAno(U.m0 + 1 + j)}: ${c[2](v)}</title></circle>`).join('')}</g>`).join('')}${Q.map(z => `<text x="${X(T - 1) + 8}" y="${z.y + 4}">${z.i ? 'Mundo ' + z.i : 'Sin tocar'}</text>`).join('')}<text class="m" x="6" y="${h - 4}">${mesYAno(U.m0 + 1)}</text><text class="m" x="${X(T - 1)}" y="${h - 4}" text-anchor="end">${mesYAno(U.m0 + T)}</text></svg>`;
+  const tanda = mundosEnCurso,
+    ancho = Math.max(300, Math.min(600, $('ficha').clientWidth - 38)),
+    alto = Math.round(ancho * 0.46),
+    series = tanda.T.map((_, i) => tanda.R[i][0].map(x => dato(x, indicador[0]))),
+    meses = series[0].length,
+    todos = series.flat();
+  let minimo = Math.min(...todos),
+    maximo = Math.max(...todos);
+  const margen = Math.max((maximo - minimo) * 0.1, Math.abs(maximo) * 0.01, 0.5);
+  minimo -= margen;
+  maximo += margen;
+  const posX = i => (meses < 2 ? 6 : 6 + ((ancho - 92) * i) / (meses - 1)),
+    posY = valor => 10 + ((alto - 34) * (maximo - valor)) / (maximo - minimo),
+    rotulos = series.map((s, i) => ({ i, y: posY(s.at(-1)) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < rotulos.length; i++) rotulos[i].y = Math.max(rotulos[i].y, rotulos[i - 1].y + 15);
+  const sobra = rotulos.at(-1).y - (alto - 26);
+  if (sobra > 0) for (const z of rotulos) z.y -= sobra;
+  const guias = [minimo + margen, maximo - margen]
+    .map(
+      (valor, i) =>
+        `<line x1="6" x2="${posX(meses - 1)}" y1="${posY(valor)}" y2="${posY(valor)}"/><text class="m" x="6" y="${posY(valor) + (i ? -4 : 14)}">${indicador[2](valor)}</text>`
+    )
+    .join('');
+  const lineas = series.map((serie, i) => lineaDeMundo(serie, i, indicador, posX, posY)).join('');
+  const nombres = rotulos.map(z => `<text x="${posX(meses - 1) + 8}" y="${z.y + 4}">${z.i ? 'Mundo ' + z.i : 'Sin tocar'}</text>`).join('');
+  const fechas = `<text class="m" x="6" y="${alto - 4}">${mesYAno(tanda.m0 + 1)}</text><text class="m" x="${posX(meses - 1)}" y="${alto - 4}" text-anchor="end">${mesYAno(tanda.m0 + meses)}</text>`;
+  return `<h3>${indicador[1]}</h3><svg class="hac" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="${indicador[1]}, mes a mes, en cada mundo. Los valores del final están en la tabla.">${guias}${lineas}${nombres}${fechas}</svg>`;
+}
+function lineaDeMundo(serie, i, indicador, posX, posY) {
+  const puntos = serie.map((v, j) => `${posX(j)},${posY(v)}`).join(' ');
+  const circulos = serie
+    .map(
+      (valor, j) =>
+        `<circle cx="${posX(j)}" cy="${posY(valor)}" r="9"><title>${i ? 'Mundo ' + i : 'Sin tocar'}, ${mesYAno(mundosEnCurso.m0 + 1 + j)}: ${indicador[2](valor)}</title></circle>`
+    )
+    .join('');
+  return `<g class="${i ? 'm' + (i - 1) : 'b'}"><polyline points="${puntos}"/>${circulos}</g>`;
 }
 PANEL.exps.din.mus = () => (mundosEnCurso ? resMundos() : '');

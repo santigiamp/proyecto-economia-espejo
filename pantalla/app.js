@@ -35,30 +35,35 @@ const RITMO = 0.4,
 
 // ───── cambios y trayectorias ─────
 const copia = W => {
-  const c = clone({ ...W, ev: [], tx: [], news: [], marks: [] });
-  c.log = false;
-  return c;
+  const copiaSinHistoria = clone({ ...W, ev: [], tx: [], news: [], marks: [] });
+  copiaSinHistoria.log = false;
+  return copiaSinHistoria;
 };
 const elOtro = () =>
   interfaz.modo === 'libre' || !separados[interfaz.vs] || separados[interfaz.vs].lib ? null : paralelos[interfaz.vs] || null; // en modo libre hay un solo pueblo, el de ahora: la copia sin el cambio es cosa de los experimentos
-function cambio(t, id, key, fn, antes) {
+function cambio(texto, id, clave, hace, antes) {
   // guarda cómo venía todo, hace el cambio y deja correr los dos pueblos
   if (antes) antes();
-  const ac = [A.ac, A.ac0],
-    b = separados.antes,
-    lib = interfaz.modo === 'libre' ? 1 : 0,
-    junto = !antes && b && paralelos.antes && (b.lib || 0) === lib && (A.day === b.d || (b.key === key && A.day - b.d <= 5)),
+  const acumuladoAntes = [A.ac, A.ac0],
+    separadoAntes = separados.antes,
+    enLibre = interfaz.modo === 'libre' ? 1 : 0,
+    junto =
+      !antes &&
+      separadoAntes &&
+      paralelos.antes &&
+      (separadoAntes.lib || 0) === enLibre &&
+      (A.day === separadoAntes.d || (separadoAntes.key === clave && A.day - separadoAntes.d <= 5)),
     foto = junto ? null : copia(A),
-    toco = junto && corridaEnCurso === b,
-    n0 = A.news[0];
+    toco = junto && corridaEnCurso === separadoAntes,
+    noticiaAntes = A.news[0];
   if (foto) {
     A.ac = {};
     foto.ac = {};
     A.ac0 = foto.ac0 = A.day;
   }
-  const ok = fn();
-  if (ok === false || ok === 0) {
-    [A.ac, A.ac0] = ac;
+  const logrado = hace();
+  if (logrado === false || logrado === 0) {
+    [A.ac, A.ac0] = acumuladoAntes;
     return false;
   }
   if (toco) experimentoAbierto.mov = 1;
@@ -67,57 +72,57 @@ function cambio(t, id, key, fn, antes) {
     if (!foto.sem || !foto.sem.length || foto.sem.at(-1).d !== A.day) muestra(foto);
     A.sem = clone(foto.sem);
     paralelos.antes = foto;
-    separados.antes = { d: A.day, z: ahora(), t: [], ids: [], key, lib };
+    separados.antes = { d: A.day, z: ahora(), t: [], ids: [], key: clave, lib: enLibre };
     graba(foto);
     if (!paralelos.nunca || antes || separados.nunca.lib) {
       paralelos.nunca = foto;
-      separados.nunca = { d: A.day, z: separados.antes.z, lib };
+      separados.nunca = { d: A.day, z: separados.antes.z, lib: enLibre };
     }
   }
-  const r = separados.antes;
-  r.he = hechos(A, paralelos.antes);
-  r.lle = r.lle || {};
+  const separado = separados.antes;
+  separado.he = hechos(A, paralelos.antes);
+  separado.lle = separado.lle || {};
   rastro();
-  r.key = key;
-  r.t = r.t.filter(x => x[0] !== key).concat([[key, t]]);
-  r.id = id;
-  r.n = t;
-  const mk = A.marks.at(-1);
-  if (mk && mk.key === key && A.day - mk.d <= 5) mk.t = t;
-  else A.marks.push({ m: mesConParte(A.day), d: A.day, key, t });
+  separado.key = clave;
+  separado.t = separado.t.filter(x => x[0] !== clave).concat([[clave, texto]]);
+  separado.id = id;
+  separado.n = texto;
+  const marca = A.marks.at(-1);
+  if (marca && marca.key === clave && A.day - marca.d <= 5) marca.t = texto;
+  else A.marks.push({ m: mesConParte(A.day), d: A.day, key: clave, t: texto });
   if (A.marks.length > 60) A.marks.shift();
   B = elOtro();
   if (B && interfaz.vs === 'nunca' && B.day < A.day) ponerse(B);
   interfaz.tray = true;
-  if (!b || A.day > r.d) muestra(A);
+  if (!separadoAntes || A.day > separado.d) muestra(A);
   suelta();
   bandeja();
-  const nw = A.news[0];
-  return nw && nw !== n0 ? nw.t : t;
+  const noticia = A.news[0];
+  return noticia && noticia !== noticiaAntes ? noticia.t : texto;
 }
 function ponerse(W, fin) {
   // hace correr al pueblo paralelo hasta hoy, de a poco
-  const go = () => {
-    const t = performance.now();
-    while (W.day < A.day && performance.now() - t < 30) {
+  const avanza = () => {
+    const inicioTanda = performance.now();
+    while (W.day < A.day && performance.now() - inicioTanda < 30) {
       Motor.step(W);
       W.ev = [];
       W.evh = null;
       if (toca(W.day)) muestra(W);
       if (W.day === A.day) graba(W);
     }
-    if (W.day < A.day) setTimeout(go);
+    if (W.day < A.day) setTimeout(avanza);
     else {
       rastro();
       if (fin) fin();
     }
   };
-  go();
+  avanza();
 }
-function contra(k) {
-  if (!paralelos[k]) return;
-  interfaz.vs = k;
-  const W = paralelos[k];
+function contra(cual) {
+  if (!paralelos[cual]) return;
+  interfaz.vs = cual;
+  const W = paralelos[cual];
   if (W.day < A.day) {
     aviso('Recalculando el pueblo que siguió igual…');
     ponerse(W, () => {
@@ -140,15 +145,15 @@ const vsHtml = () =>
       : `<div class="seg vs" role="group" aria-label="Contra qué comparar"><button data-vs="antes" aria-pressed="${interfaz.vs === 'antes'}">Sin el último cambio</button><button data-vs="nunca" aria-pressed="${interfaz.vs === 'nunca'}">Sin ninguno de tus cambios</button></div>`;
 function bandeja() {
   // una línea finita: qué cambiaste y hace cuánto. El gráfico está en Dos mundos
-  const e = $('tray'),
-    r = separados.antes;
-  e.hidden = !r || !B || !interfaz.tray || !!faltan || interfaz.panel === 'dos' || interfaz.panel === 'exps';
-  if (e.hidden) return;
-  const d = separados[interfaz.vs].d,
-    dias = A.day - d;
+  const bandejaHtml = $('tray'),
+    separado = separados.antes;
+  bandejaHtml.hidden = !separado || !B || !interfaz.tray || !!faltan || interfaz.panel === 'dos' || interfaz.panel === 'exps';
+  if (bandejaHtml.hidden) return;
+  const desdeDia = separados[interfaz.vs].d,
+    dias = A.day - desdeDia;
   escribeSiCambia(
     $('trt'),
-    `<b>${interfaz.vs === 'antes' ? r.n : 'Todos tus cambios'}</b> <small>${dias ? (dias < 60 ? dias + (dias > 1 ? ' días' : ' día') : cifra(dias / 30.4) + ' meses') : 'recién empieza'}</small>`
+    `<b>${interfaz.vs === 'antes' ? separado.n : 'Todos tus cambios'}</b> <small>${dias ? (dias < 60 ? dias + (dias > 1 ? ' días' : ' día') : cifra(dias / 30.4) + ' meses') : 'recién empieza'}</small>`
   );
 }
 
@@ -163,55 +168,57 @@ const clearQueue = () => {
 };
 const MANDADO = /^(Compra en el súper|Ropa|Bar y|Peluq|Remedios|Compra de (heladera|computadora|auto)|Donativo)/;
 const horas = (W, quiet) => {
-  const n = W.ev.length;
-  const v = {};
-  W.ev.forEach((e, i) => {
-    const k = MANDADO.exec(e.k),
-      c = k && W.a[e.f] && W.a[e.f].k === 'hogar';
-    if (!c) {
-      e.h = 8 + (11 * (i + 0.5)) / n;
+  const cantidad = W.ev.length;
+  const salidas = {};
+  W.ev.forEach((pago, i) => {
+    const mandado = MANDADO.exec(pago.k),
+      deCasa = mandado && W.a[pago.f] && W.a[pago.f].k === 'hogar';
+    if (!deCasa) {
+      pago.h = 8 + (11 * (i + 0.5)) / cantidad;
       return;
     }
-    const q = /^Bar/.test(k[0]) ? 'bar' : /^Don/.test(k[0]) ? 'don' : 'dia',
-      y = (v[e.f + q] = (v[e.f + q] || 0) + 1);
-    e.h = Math.min(q === 'bar' ? 22.6 : 19.8, Motor.horaSalida(W, e.f, q) + (y - 1) * 0.5);
+    const destino = /^Bar/.test(mandado[0]) ? 'bar' : /^Don/.test(mandado[0]) ? 'don' : 'dia',
+      y = (salidas[pago.f + destino] = (salidas[pago.f + destino] || 0) + 1);
+    pago.h = Math.min(destino === 'bar' ? 22.6 : 19.8, Motor.horaSalida(W, pago.f, destino) + (y - 1) * 0.5);
   });
   W.ev.sort((a, b) => a.h - b.h);
   W.evh = quiet ? null : W.ev.map(({ f, t, x, k, h }) => ({ f, t, x, k, h }));
 }; // a qué hora se ve cada pago del día: los mandados, a la hora de cada casa
-function agenda(ev) {
+function agenda(pagos) {
   // reparte lo que pasa en el día entre las 8 y las 19
-  return digest(ev);
+  return digest(pagos);
 }
-function show(e, secs) {
+function show(pago, segundos) {
   // una sola transacción, con su explicación
-  Pueblo.feed([e], false, secs);
+  Pueblo.feed([pago], false, segundos);
 }
-function digest(ev) {
+function digest(pagos) {
   // si un día hay muchas del mismo tipo, muestra ocho; los mandados, todos
-  ev.forEach((e, i) => {
+  pagos.forEach((e, i) => {
     e.i = i + 1;
-    e.de = ev.length;
+    e.de = pagos.length;
   });
-  const by = {};
-  for (const e of ev) (by[e.k + e.d] = by[e.k + e.d] || []).push(e);
-  const keep = new Set();
-  for (const l of Object.values(by)) {
-    const o = (A.day * 7) % l.length;
-    for (let i = 0; i < Math.min(MANDADO.test(l[0].k) ? 99 : 8, l.length); i++) keep.add(l[(o + i) % l.length]);
+  const porTipo = {};
+  for (const pago of pagos) (porTipo[pago.k + pago.d] = porTipo[pago.k + pago.d] || []).push(pago);
+  const elegidos = new Set();
+  for (const grupo of Object.values(porTipo)) {
+    const corrimiento = (A.day * 7) % grupo.length;
+    for (let i = 0; i < Math.min(MANDADO.test(grupo[0].k) ? 99 : 8, grupo.length); i++)
+      elegidos.add(grupo[(corrimiento + i) % grupo.length]);
   }
-  return ev.filter(e => keep.has(e));
+  return pagos.filter(e => elegidos.has(e));
 }
-const toca = d => d % 7 === 0 || (separados.antes && d - separados.antes.d <= 42 && d >= separados.antes.d); // las primeras seis semanas se miran día por día
+// las primeras seis semanas se miran día por día
+const toca = numeroDia => numeroDia % 7 === 0 || (separados.antes && numeroDia - separados.antes.d <= 42 && numeroDia >= separados.antes.d);
 function dia(quiet) {
   apunta();
   const secos = Motor.BANKS.filter(b => A.a[b].seco).join();
   if (!quiet && reloj < 99) {
-    const r = reloj;
+    const relojAntes = reloj;
     reloj = 24;
     graba(A);
     if (B && B.day === A.day) graba(B);
-    reloj = r;
+    reloj = relojAntes;
   }
   Motor.step(A);
   horas(A, quiet);
@@ -231,20 +238,20 @@ function dia(quiet) {
     if (B && B.day === A.day) graba(B);
   }
   if (!quiet) {
-    for (const e of queue) show(e, 2.6);
+    for (const pago of queue) show(pago, 2.6);
     queue = agenda(A.ev);
   } else Pueblo.feed(A.ev, quiet);
   A.ev = [];
-  const s = Motor.BANKS.find(b => A.a[b].seco && !secos.includes(b));
-  if (s && alFin) {
-    if (!interfaz.x.seco) interfaz.x.seco = `El ${A.a[s].n} se quedó sin billetes el ${fechaCompleta(A.day)} y nadie intervino.`;
-  } else if (s) {
+  const bancoSeco = Motor.BANKS.find(b => A.a[b].seco && !secos.includes(b));
+  if (bancoSeco && alFin) {
+    if (!interfaz.x.seco) interfaz.x.seco = `El ${A.a[bancoSeco].n} se quedó sin billetes el ${fechaCompleta(A.day)} y nadie intervino.`;
+  } else if (bancoSeco) {
     faltan = 0;
     playing(false);
     interfaz.tb[tipo('bc')] = 'Qué hacer';
     abrir('bc');
     aviso(
-      `El ${A.a[s].n} se quedó sin billetes. Escribí qué hace el Banco Central: puede prestarle, hacer que retengan los depósitos o cerrarlo.`,
+      `El ${A.a[bancoSeco].n} se quedó sin billetes. Escribí qué hace el Banco Central: puede prestarle, hacer que retengan los depósitos o cerrarlo.`,
       9
     );
   }
@@ -257,81 +264,82 @@ let alFin = null;
 const cortar = () => {
   if (faltan) faltan = Math.min(faltan, 1);
 };
-const enDias = n => {
-  const m = { 30: 1, 90: 3, 365: 12, 730: 24 }[n];
-  if (!m) return n;
-  const h = Motor.cal(A.day + faltan),
-    t = h.n + m;
-  let d = A.day + faltan + Math.max(1, m * 30 - 5);
-  for (; ; d++) {
-    const c = Motor.cal(d);
-    if (c.n > t || (c.n === t && (h.last ? c.last : c.d >= h.d || c.last))) return d - A.day - faltan;
+const enDias = dias => {
+  const meses = { 30: 1, 90: 3, 365: 12, 730: 24 }[dias];
+  if (!meses) return dias;
+  const hoy = Motor.cal(A.day + faltan),
+    mesFinal = hoy.n + meses;
+  let diaFinal = A.day + faltan + Math.max(1, meses * 30 - 5);
+  for (; ; diaFinal++) {
+    const fecha = Motor.cal(diaFinal);
+    if (fecha.n > mesFinal || (fecha.n === mesFinal && (hoy.last ? fecha.last : fecha.d >= hoy.d || fecha.last)))
+      return diaFinal - A.day - faltan;
   }
 }; // un mes o un año de almanaque: si hoy cierra un mes, termina cuando cierra otro
 let osc = 0; // desde cuándo está oscuro
-function oscurece(t) {
+function oscurece(instante) {
   // en un experimento el tiempo no se ve correr: el mapa se oscurece y se aclara con el tiempo ya pasado
-  const si = interfaz.x.paso === 'corre' && !!separados.antes,
-    n = $('noche');
-  if (si && !osc) {
-    osc = t;
-    n.classList.add('si');
-  } else if (!si && osc) {
+  const hayQueOscurecer = interfaz.x.paso === 'corre' && !!separados.antes,
+    noche = $('noche');
+  if (hayQueOscurecer && !osc) {
+    osc = instante;
+    noche.classList.add('si');
+  } else if (!hayQueOscurecer && osc) {
     osc = 0;
     setTimeout(() => {
-      if (!osc) n.classList.remove('si');
+      if (!osc) noche.classList.remove('si');
     }, 500);
   }
   if (osc) {
-    const b = n.firstElementChild,
+    const cartel = noche.firstElementChild,
       x = fechaConAno(A.day);
-    if (b.textContent !== x) b.textContent = x;
+    if (cartel.textContent !== x) cartel.textContent = x;
   }
-  return osc && t - osc > 1500;
+  return osc && instante - osc > 1500;
 }
-function adelantar(n, fin) {
-  n = enDias(n);
+function adelantar(dias, fin) {
+  dias = enDias(dias);
   if (fin) alFin = fin;
   if (faltan) {
-    faltan += n;
+    faltan += dias;
     return;
   }
-  faltan = n;
+  faltan = dias;
   clearQueue();
   const total = () => faltan;
-  const go = () => {
-    const t = performance.now();
-    while (faltan > 0 && performance.now() - t < 40) {
+  const avanza = () => {
+    const inicioTanda = performance.now();
+    while (faltan > 0 && performance.now() - inicioTanda < 40) {
       faltan--;
       dia(true);
     }
     $('avance').hidden = !faltan || interfaz.panel === 'exps';
     $('avance').textContent = faltan ? `Pasando el tiempo: ${fechaCorta(A.day)}` : '';
-    if (total()) setTimeout(go);
+    if (total()) setTimeout(avanza);
     else {
-      const f = alFin;
+      const avisaFin = alFin;
       alFin = null;
       refresh();
-      if (f) f();
+      if (avisaFin) avisaFin();
     }
   };
-  go();
+  avanza();
 }
-function playing(v) {
-  interfaz.play = v;
-  $('play').textContent = v ? 'Pausar' : 'Play';
+function playing(andando) {
+  interfaz.play = andando;
+  $('play').textContent = andando ? 'Pausar' : 'Play';
   document.body.classList.toggle('libre', interfaz.modo === 'libre');
   document.body.classList.toggle('tiempo', interfaz.modo === 'libre' || (!!interfaz.x && interfaz.x.paso === 'vivo'));
   document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === interfaz.modo));
-  $('play').setAttribute('aria-pressed', v);
-  Pueblo.speed = v ? RITMO : 0;
+  $('play').setAttribute('aria-pressed', andando);
+  Pueblo.speed = andando ? RITMO : 0;
 }
-function modo(m) {
+function modo(nuevoModo) {
   // experimento: el pueblo espera quieto y el tiempo pasa solo durante la prueba. Libre: anda solo y se lo va tocando
   const x = interfaz.x,
-    igual = interfaz.modo === m;
+    igual = interfaz.modo === nuevoModo;
   if (faltan) return;
-  if (m === 'exp') {
+  if (nuevoModo === 'exp') {
     if (x.paso !== 'corre' && x.paso !== 'vivo' && !(igual && B)) x.paso = 'armar';
     /* con el resultado a la vista, el botón vuelve a él */ if (igual) {
       interfaz.sel = null;
@@ -340,7 +348,7 @@ function modo(m) {
       render(true);
       return;
     }
-    interfaz.modo = m;
+    interfaz.modo = nuevoModo;
     interfaz.panel = 'exps';
     playing(false);
   } else {
@@ -348,7 +356,7 @@ function modo(m) {
       playing(!interfaz.play);
       return;
     }
-    interfaz.modo = m;
+    interfaz.modo = nuevoModo;
     if (x.paso === 'vivo') x.paso = 'ver';
     if (interfaz.panel === 'exps' || interfaz.panel === 'dos') interfaz.panel = null;
     playing(true);
@@ -359,20 +367,20 @@ function modo(m) {
 }
 
 // ───── guardar: solo los experimentos (repetir.js). El pueblo empieza siempre de nuevo, en el día de hoy ─────
-const grande = (v, k) =>
-  new Promise((ok, no) => {
-    const q = indexedDB.open('economia-espejo', 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('p');
-    q.onerror = () => no(q.error);
-    q.onsuccess = () => {
-      const t = q.result.transaction('p', v === undefined ? 'readonly' : 'readwrite'),
-        s = t.objectStore('p'),
-        r = v === null ? s.delete(k) : v ? s.put(v, k) : s.get(k);
-      t.oncomplete = () => {
-        q.result.close();
-        ok(r.result);
+const grande = (valor, clave) =>
+  new Promise((cumple, falla) => {
+    const pedido = indexedDB.open('economia-espejo', 1);
+    pedido.onupgradeneeded = () => pedido.result.createObjectStore('p');
+    pedido.onerror = () => falla(pedido.error);
+    pedido.onsuccess = () => {
+      const transaccion = pedido.result.transaction('p', valor === undefined ? 'readonly' : 'readwrite'),
+        almacen = transaccion.objectStore('p'),
+        operacion = valor === null ? almacen.delete(clave) : valor ? almacen.put(valor, clave) : almacen.get(clave);
+      transaccion.oncomplete = () => {
+        pedido.result.close();
+        cumple(operacion.result);
       };
-      t.onabort = t.onerror = () => no(t.error);
+      transaccion.onabort = transaccion.onerror = () => falla(transaccion.error);
     };
   }); // el guardado del navegador: con un valor lo guarda, con null lo borra y sin nada lo lee
 function reset() {
@@ -398,11 +406,11 @@ function reset() {
 }
 function alInicio() {
   // al empezar de cero todavía no hay pueblo: el territorio, la iglesia y quienes adoran al Santísimo. El motor espera
-  const on = !!interfaz.ini;
-  Pueblo.solo = on;
-  document.body.classList.toggle('ini', on);
-  $('inicio').hidden = !on;
-  if (on) {
+  const alComienzo = !!interfaz.ini;
+  Pueblo.solo = alComienzo;
+  document.body.classList.toggle('ini', alComienzo);
+  $('inicio').hidden = !alComienzo;
+  if (alComienzo) {
     cajon(false);
     Pueblo.hora = 9;
     if (Pueblo.vista3) Pueblo.vista3.inicio();
@@ -420,10 +428,10 @@ function comienza() {
   render(true);
 }
 function reglas0(W) {
-  for (const l of W.laws.slice()) Motor.repeal(W, l.id);
+  for (const ley of W.laws.slice()) Motor.repeal(W, ley.id);
   W.r = W.par ? { ...Motor.defaults(), ...W.par.r } : Motor.defaults();
   W.fer = { ...Motor.FERIA0 };
-  for (const k of ['tas', 'cop']) W.r[k] = base(k);
+  for (const clave of ['tas', 'cop']) W.r[clave] = base(clave);
   W.ov = W.par ? clone(W.par.ov) : {};
   W.aj = {};
   W.auto = [];
@@ -432,104 +440,131 @@ function reglas0(W) {
 const baseRules = () => reglas0(A);
 
 // ───── ficha: el tablero de lo que tocaste ─────
-const escribeSiCambia = (e, h) => {
-  if (e._h !== h) {
-    e._h = h;
-    e.innerHTML = h;
+const escribeSiCambia = (elemento, texto) => {
+  if (elemento._h !== texto) {
+    elemento._h = texto;
+    elemento.innerHTML = texto;
   }
 };
-const casilla = (id, [n, v, s, f, m, z, l], i) => {
+const casilla = (id, [nombre, valor, serie, formato, factor, z, viva], i) => {
   // en vivo hasta los dos meses; después, un punto por mes cerrado. Siempre desde que se empezó, sin nada de antes
-  const d = inicio(),
+  const desde = inicio(),
     med = enVivo(),
-    solo = v => `<div class="fg"><div class="solo"><span>${n}</span><b>${v}</b></div></div>`,
-    corto = ahora() - d <= 62;
-  if (l && corto) {
-    const g = serieViva(id, l),
-      a = g(A);
-    return a.length ? figura('k_' + i, n, { a, b: B ? g(B) : null, f, m, d0: d - 1e-6, br: B ? d : 1e9, cero: z, med }) : solo(v);
+    solo = contenido => `<div class="fg"><div class="solo"><span>${nombre}</span><b>${contenido}</b></div></div>`,
+    corto = ahora() - desde <= 62;
+  if (viva && corto) {
+    const arma = serieViva(id, viva),
+      puntosVivos = arma(A);
+    return puntosVivos.length
+      ? figura('k_' + i, nombre, {
+          a: puntosVivos,
+          b: B ? arma(B) : null,
+          f: formato,
+          m: factor,
+          d0: desde - 1e-6,
+          br: B ? desde : 1e9,
+          cero: z,
+          med
+        })
+      : solo(valor);
   }
-  const m0 = Math.floor(mesConParte(Math.max(1, d))) - 1,
-    c = W => s(W).filter(p => p[0] >= m0),
-    a = s ? c(A) : [];
-  return corto || a.length < 2
-    ? solo(v)
-    : figura('k_' + i, n, { a, b: B ? c(B) : null, f, m, d0: m0, br: B ? mesConParte(d) : 1e9, fecha: mesYAno, cero: z, med });
+  const mesInicial = Math.floor(mesConParte(Math.max(1, desde))) - 1,
+    recorta = W => serie(W).filter(p => p[0] >= mesInicial),
+    puntos = serie ? recorta(A) : [];
+  return corto || puntos.length < 2
+    ? solo(valor)
+    : figura('k_' + i, nombre, {
+        a: puntos,
+        b: B ? recorta(B) : null,
+        f: formato,
+        m: factor,
+        d0: mesInicial,
+        br: B ? mesConParte(desde) : 1e9,
+        fecha: mesYAno,
+        cero: z,
+        med
+      });
 };
-const lista = (l, f) => `<ul class="rows">${l.map(f).join('')}</ul>`,
-  desplegable = (k, t, h, on) =>
-    `<details data-o="${k}" name="det" ${on || interfaz.open.includes(k) ? 'open' : ''}><summary>${t}</summary>${h}</details>`;
+const lista = (elementos, renglon) => `<ul class="rows">${elementos.map(renglon).join('')}</ul>`,
+  desplegable = (clave, titulo, cuerpo, abierto) =>
+    `<details data-o="${clave}" name="det" ${abierto || interfaz.open.includes(clave) ? 'open' : ''}><summary>${titulo}</summary>${cuerpo}</details>`;
 const FICHA = {
   // partes que se actualizan solas
   kpi: id => {
-    const { T } = tablero(id);
-    return T.length
-      ? `${B ? `<div class="leg">${leyenda()}</div>` : ''}${T.some(t => t[2] && !t[6]) && ahora() - inicio() <= 62 ? cierre() : ''}<div class="figs">${T.map((t, i) => casilla(id, t, i)).join('')}</div>`
+    const { T: tarjetas } = tablero(id);
+    return tarjetas.length
+      ? `${B ? `<div class="leg">${leyenda()}</div>` : ''}${tarjetas.some(t => t[2] && !t[6]) && ahora() - inicio() <= 62 ? cierre() : ''}` +
+          `<div class="figs">${tarjetas.map((t, i) => casilla(id, t, i)).join('')}</div>`
       : '';
   },
   alac: id => alacena(id),
-  entra: f => {
-    const id = Interior.tiene(f) || f;
+  entra: lugar => {
+    const id = Interior.tiene(lugar) || lugar;
     return `<div class="acts arr"><button data-entra="${id}" class="pri">${Interior.casa === id ? 'Volver al mapa' : Interior.esEd(id) ? 'Ver por dentro' : 'Ver la casa por dentro'}</button></div>`;
   },
   sig: id => {
-    const n = +id.slice(1),
-      h = (persona(id) || {}).h;
-    return `<div class="acts arr">${h ? `<button data-entra="${h}">${Interior.casa === h ? 'Volver al mapa' : 'Ver su casa por dentro'}</button>` : ''}<button data-sigue="${n}" aria-pressed="${Pueblo.sigue === n}">${Pueblo.sigue === n ? 'Dejar de seguir' : 'Seguir en el mapa'}</button></div>`;
+    const numero = +id.slice(1),
+      casa = (persona(id) || {}).h;
+    return `<div class="acts arr">${casa ? `<button data-entra="${casa}">${Interior.casa === casa ? 'Volver al mapa' : 'Ver su casa por dentro'}</button>` : ''}<button data-sigue="${numero}" aria-pressed="${Pueblo.sigue === numero}">${Pueblo.sigue === numero ? 'Dejar de seguir' : 'Seguir en el mapa'}</button></div>`;
   },
   dat: id => {
-    const { K } = tablero(id);
-    return K.length ? listaDeDatos(K) : '';
+    const { K: datos } = tablero(id);
+    return datos.length ? listaDeDatos(datos) : '';
   },
   acc: id => htmlHacer(id),
   dijo: id => ultDic(id),
   quien: id => htmlQuien(id),
   gente: id => {
-    const a = A.a[id],
-      t = tipo(id),
-      h = t === 'hogar',
-      l = A.p.filter(p => (h ? p.h === id : p.job && Motor.place(p) === id));
-    return l.length
+    const cuenta = A.a[id],
+      queEs = tipo(id),
+      esCasa = queEs === 'hogar',
+      gente = A.p.filter(p => (esCasa ? p.h === id : p.job && Motor.place(p) === id));
+    return gente.length
       ? lista(
-          l,
-          p =>
-            `<li><button class="lk" data-ir="p${p.id}">${h && !p.fijo ? `${p.n}, ${p.age}` : nombreCompleto(p)}</button><span class="r"><small class="mut">${p.pos}${h && p.job ? ', ' + dondeTrabaja(p) : ''}${estado(p) ? '. ' + estado(p) : ''}</small>${p.job && p.w ? ` <b>${montoEnPesos(p.w)}</b>` : ''}</span></li>`
+          gente,
+          vecino =>
+            `<li><button class="lk" data-ir="p${vecino.id}">${esCasa && !vecino.fijo ? `${vecino.n}, ${vecino.age}` : nombreCompleto(vecino)}</button>` +
+            `<span class="r"><small class="mut">${vecino.pos}${esCasa && vecino.job ? ', ' + dondeTrabaja(vecino) : ''}${estado(vecino) ? '. ' + estado(vecino) : ''}</small>` +
+            `${vecino.job && vecino.w ? ` <b>${montoEnPesos(vecino.w)}</b>` : ''}</span></li>`
         )
-      : `<p class="mut">Nadie${a && a.shut ? ': cerró' : ''}.</p>`;
+      : `<p class="mut">Nadie${cuenta && cuenta.shut ? ': cerró' : ''}.</p>`;
   },
   entro: id => `<div class="in">${barras(Object.entries(A.prev[id].in).sort((x, y) => y[1] - x[1]))}</div>`,
   salio: id => `<div class="out">${barras(Object.entries(A.prev[id].out).sort((x, y) => y[1] - x[1]))}</div>`,
   tx: id => {
-    const l = [];
-    for (let i = A.tx.length - 1; i >= 0 && l.length < 12; i--) {
-      const t = A.tx[i];
-      if (t.f === id || t.t === id) l.push(t);
+    const ultimas = [];
+    for (let i = A.tx.length - 1; i >= 0 && ultimas.length < 12; i--) {
+      const transaccion = A.tx[i];
+      if (transaccion.f === id || transaccion.t === id) ultimas.push(transaccion);
     }
-    return l.length
-      ? lista(l, t => {
-          const i = t.t === id,
-            d = Array.isArray(t.det)
-              ? t.det
+    return ultimas.length
+      ? lista(ultimas, transaccion => {
+          const i = transaccion.t === id,
+            detalle = Array.isArray(transaccion.det)
+              ? transaccion.det
                   .slice(0, 40)
                   .map(d => `${Motor.GOODS[d[0]].n} ${cifra(d[1], 1)}`)
                   .join(', ')
-              : t.det || '';
-          return `<li><span>${t.k}<br><small class="mut">${fechaCorta(t.d)}, ${i ? 'de' : 'a'} ${A.a[i ? t.f : t.t].n}${d ? '. ' + d : ''}</small></span><b class="${i ? 'pos' : 'neg'}">${i ? '+' : '−'}${montoEnPesos(t.x)}</b></li>`;
+              : transaccion.det || '';
+          return (
+            `<li><span>${transaccion.k}<br><small class="mut">${fechaCorta(transaccion.d)}, ${i ? 'de' : 'a'} ${A.a[i ? transaccion.f : transaccion.t].n}${detalle ? '. ' + detalle : ''}</small></span>` +
+            `<b class="${i ? 'pos' : 'neg'}">${i ? '+' : '−'}${montoEnPesos(transaccion.x)}</b></li>`
+          );
         })
       : '<p class="mut">Todavía no hizo ninguna.</p>';
   },
   conq: id => {
-    const l = Pueblo.tratos(A, id === 'puerto' ? 'ext' : id);
-    return l.length
+    const tratos = Pueblo.tratos(A, id === 'puerto' ? 'ext' : id);
+    return tratos.length
       ? `<p class="mut">El mes pasado.</p>` +
-          lista(l, g => {
-            const i = g.t === id || (id === 'puerto' && g.t === 'ext'),
-              o = i ? g.f : g.t,
-              p = i ? g.a : g.b;
-            return `<li><span><button class="lk" data-ir="${p}">${o === 'ext' ? 'El exterior' : A.a[o].n}</button><br><small class="mut">${g.l
+          lista(tratos, trato => {
+            const i = trato.t === id || (id === 'puerto' && trato.t === 'ext'),
+              otro = i ? trato.f : trato.t,
+              irA = i ? trato.a : trato.b;
+            return `<li><span><button class="lk" data-ir="${irA}">${otro === 'ext' ? 'El exterior' : A.a[otro].n}</button><br><small class="mut">${trato.l
               .slice(0, 3)
               .map(x => x.k)
-              .join(', ')}</small></span><b class="${i ? 'pos' : 'neg'}">${i ? '+' : '−'}${montoEnPesos(g.x)}</b></li>`;
+              .join(', ')}</small></span><b class="${i ? 'pos' : 'neg'}">${i ? '+' : '−'}${montoEnPesos(trato.x)}</b></li>`;
           })
       : '<p class="mut">El mes pasado no movió plata con nadie.</p>';
   },
@@ -539,18 +574,18 @@ const FICHA = {
   sabe: id => saber(id),
   lazos: id => relaciones(id),
   tiene: id => {
-    const f = Object.keys(A.own).filter(f => A.own[f][id] > 0.004),
-      c = Motor.hogares(A).filter(h => h !== id && A.a[h].prop === id && A.a[h].lot !== 3),
-      l = A.land.o.map((o, k) => (o === id ? k : -1)).filter(k => k >= 0);
-    return f.length + c.length + l.length
+    const firmas = Object.keys(A.own).filter(f => A.own[f][id] > 0.004),
+      propiedades = Motor.hogares(A).filter(h => h !== id && A.a[h].prop === id && A.a[h].lot !== 3),
+      lotes = A.land.o.map((o, k) => (o === id ? k : -1)).filter(k => k >= 0);
+    return firmas.length + propiedades.length + lotes.length
       ? lista(
           [
-            ...f.map(x => [x, `${cifra(A.own[x][id] * 100)}% de ${A.a[x].n}`]),
-            ...c.map(x => [
+            ...firmas.map(x => [x, `${cifra(A.own[x][id] * 100)}% de ${A.a[x].n}`]),
+            ...propiedades.map(x => [
               x,
               `${A.a[x].lot === 1 ? 'Terreno' : A.a[x].lot === 2 ? 'Casa de fin de semana' : 'La casa donde vive ' + A.a[x].n}`
             ]),
-            ...l.map(k => ['lote' + k, 'Lote ' + (k + 1)])
+            ...lotes.map(k => ['lote' + k, 'Lote ' + (k + 1)])
           ],
           x => `<li><button class="lk" data-ir="${x[0]}">${x[1]}</button></li>`
         )
@@ -559,52 +594,64 @@ const FICHA = {
 };
 function saber(id) {
   // lo que cada uno alcanza a ver, que es con lo que decide
-  const a = A.a[id],
-    r = [],
-    p = v => conSigno(v * 100, 1) + '%';
-  if (a.k === 'hogar') {
-    const g = Motor.GOODS.map((x, i) => [x.n, a.mem[i] / x.p - 1]).sort((x, y) => y[1] - x[1])[0];
-    r.push(
-      ['Inflación mensual que siente', p(a.piE)],
-      ['La que mide el índice oficial', p(A.hist.at(-1).pi / 100)],
-      ['Lo que más le subió', `${g[0]}, ${conSigno(g[1] * 100, 0)}%`],
-      ['Su compra de siempre, a los precios que recuerda', montoEnPesos(Motor.canastaRecordada(a))]
+  const cuenta = A.a[id],
+    renglones = [],
+    enPorciento = parte => conSigno(parte * 100, 1) + '%';
+  if (cuenta.k === 'hogar') {
+    const mayorSuba = Motor.GOODS.map((x, i) => [x.n, cuenta.mem[i] / x.p - 1]).sort((x, y) => y[1] - x[1])[0];
+    renglones.push(
+      ['Inflación mensual que siente', enPorciento(cuenta.piE)],
+      ['La que mide el índice oficial', enPorciento(A.hist.at(-1).pi / 100)],
+      ['Lo que más le subió', `${mayorSuba[0]}, ${conSigno(mayorSuba[1] * 100, 0)}%`],
+      ['Su compra de siempre, a los precios que recuerda', montoEnPesos(Motor.canastaRecordada(cuenta))]
     );
-    for (const q of A.p)
-      if (q.h === id && q.t === 'activo' && !q.job && q.rw) r.push([`${q.n} aceptaría un sueldo desde`, montoEnPesos(Math.max(q.rw, 0))]);
+    for (const vecino of A.p)
+      if (vecino.h === id && vecino.t === 'activo' && !vecino.job && vecino.rw)
+        renglones.push([`${vecino.n} aceptaría un sueldo desde`, montoEnPesos(Math.max(vecino.rw, 0))]);
   } else {
-    if (a.cost)
-      r.push([
+    if (cuenta.cost)
+      renglones.push([
         'Cuánto subieron sus facturas',
-        p(Motor.sum(a.cost) / Motor.sum(Motor.PRECIO_DE_PRODUCTOR.map(q => q * (id === 'super' ? 1.35 : 1))) - 1)
+        enPorciento(Motor.sum(cuenta.cost) / Motor.sum(Motor.PRECIO_DE_PRODUCTOR.map(q => q * (id === 'super' ? 1.35 : 1))) - 1)
       ]);
-    r.push(['Cuánto subieron los sueldos que paga', p(Motor.subaDeSueldos(A, id) - 1)]);
-    if (a.util) r.push(['Uso de su capacidad', cifra(a.util * 100) + '%']);
-    r.push(['Currículums que recibe por mes', cifra(a.cv || 0, 1)]);
-    if (a.op) r.push([`Busca ${a.op === 1 ? 'una persona' : a.op + ' personas'}`, 'ofrece ' + montoEnPesos(Motor.HIRE[id][0] * a.of)]);
+    renglones.push(['Cuánto subieron los sueldos que paga', enPorciento(Motor.subaDeSueldos(A, id) - 1)]);
+    if (cuenta.util) renglones.push(['Uso de su capacidad', cifra(cuenta.util * 100) + '%']);
+    renglones.push(['Currículums que recibe por mes', cifra(cuenta.cv || 0, 1)]);
+    if (cuenta.op)
+      renglones.push([
+        `Busca ${cuenta.op === 1 ? 'una persona' : cuenta.op + ' personas'}`,
+        'ofrece ' + montoEnPesos(Motor.HIRE[id][0] * cuenta.of)
+      ]);
   }
-  return listaDeDatos(r);
+  return listaDeDatos(renglones);
 }
-function parentesco(p, q) {
+function parentesco(una, otra) {
   // qué es q para p, por la edad y con quién vive; si no alcanza para saberlo, dice solo familia
-  if (p.par === q.id) return 'Pareja';
-  const f = Motor.mujer(q),
-    pa = p.pa || [],
-    qa = q.pa || [];
-  if (pa.includes(q.id)) return f ? 'Madre' : 'Padre';
-  if (qa.includes(p.id)) return f ? 'Hija' : 'Hijo';
-  if (pa.some(i => qa.includes(i))) return f ? 'Hermana' : 'Hermano';
-  if (p.h !== q.h) return 'Pariente';
-  if (p.ap !== q.ap) return 'Familia';
-  const [o, y] = p.age >= q.age ? [p, q] : [q, p],
-    d = o.age - y.age,
+  if (una.par === otra.id) return 'Pareja';
+  const esMujer = Motor.mujer(otra),
+    padresDeUna = una.pa || [],
+    padresDeOtra = otra.pa || [];
+  if (padresDeUna.includes(otra.id)) return esMujer ? 'Madre' : 'Padre';
+  if (padresDeOtra.includes(una.id)) return esMujer ? 'Hija' : 'Hijo';
+  if (padresDeUna.some(i => padresDeOtra.includes(i))) return esMujer ? 'Hermana' : 'Hermano';
+  if (una.h !== otra.h) return 'Pariente';
+  if (una.ap !== otra.ap) return 'Familia';
+  const [mayorDeLasDos, y] = una.age >= otra.age ? [una, otra] : [otra, una],
+    diferencia = mayorDeLasDos.age - y.age,
     mayor = A.p.some(
-      z => z.h === p.h && z !== o && z !== y && z.ap === o.ap && z.age - o.age >= 16 && z.age - y.age >= 16 && z.age - y.age < 48
+      z =>
+        z.h === una.h &&
+        z !== mayorDeLasDos &&
+        z !== y &&
+        z.ap === mayorDeLasDos.ap &&
+        z.age - mayorDeLasDos.age >= 16 &&
+        z.age - y.age >= 16 &&
+        z.age - y.age < 48
     );
   if (y.par) return 'Familia';
-  if (!o.par && (d < 16 || (mayor && d < 24))) return 'Hermano o hermana';
-  if (d >= 48) return q === o ? 'Abuelo o abuela' : 'Nieto o nieta';
-  return d >= 16 ? (q === o ? 'Padre o madre' : 'Hijo o hija') : 'Familia';
+  if (!mayorDeLasDos.par && (diferencia < 16 || (mayor && diferencia < 24))) return 'Hermano o hermana';
+  if (diferencia >= 48) return otra === mayorDeLasDos ? 'Abuelo o abuela' : 'Nieto o nieta';
+  return diferencia >= 16 ? (otra === mayorDeLasDos ? 'Padre o madre' : 'Hijo o hija') : 'Familia';
 }
 const PORQ = {
   pide: ['dice lo que piensa', 0],
@@ -618,269 +665,385 @@ const PORQ = {
   falta: ['falta gente que haga lo mismo', 2],
   sobra: ['sobra gente que hace lo mismo', 2]
 };
-function sueldoDe(p) {
+function sueldoDe(empleado) {
   // cómo se arregla su sueldo; sale de Motor.trato
-  if (!p.job || !p.w || p.job === 'igl') return '';
-  const j = Motor.jefeDe(A, p);
-  if (!j)
-    return `<p class="mut">${A.a[p.job].k === 'empresa' && (Motor.parte(A, p) || A.pro.wk[p.job]) ? 'Es de quienes tienen la empresa: no responde a nadie más.' : 'No responde a nadie más en su trabajo.'}</p>`;
-  const t = p.tr && p.tr.e === p.job ? p.tr : null,
-    k = persona('p' + (t ? t.j : j.id)) || j;
-  return `<p>Su sueldo, ${montoEnPesos(p.w)}, lo arregla con ${nombreCompleto(j)}.${t ? ` La última vez que lo hablaron fue el ${fechaCorta(t.d)}: recupera ${cifra(Math.max(0, Motor.reglaPara(A, 'par', p.job) + t.x))}% de lo que suben los precios.${t.q.length ? ` Pesó que ${enFila(t.q.map(q => (PORQ[q][1] === 2 ? PORQ[q][0] : `${PORQ[q][1] ? k.n : p.n} ${PORQ[q][0]}`)))}.` : ''}` : ''}</p>`;
+  if (!empleado.job || !empleado.w || empleado.job === 'igl') return '';
+  const jefe = Motor.jefeDe(A, empleado);
+  if (!jefe)
+    return `<p class="mut">${A.a[empleado.job].k === 'empresa' && (Motor.parte(A, empleado) || A.pro.wk[empleado.job]) ? 'Es de quienes tienen la empresa: no responde a nadie más.' : 'No responde a nadie más en su trabajo.'}</p>`;
+  const arreglo = empleado.tr && empleado.tr.e === empleado.job ? empleado.tr : null,
+    conQuien = persona('p' + (arreglo ? arreglo.j : jefe.id)) || jefe;
+  return (
+    `<p>Su sueldo, ${montoEnPesos(empleado.w)}, lo arregla con ${nombreCompleto(jefe)}.` +
+    `${arreglo ? textoDelUltimoArreglo(empleado, arreglo, conQuien) : ''}</p>`
+  );
+}
+function textoDelUltimoArreglo(empleado, arreglo, conQuien) {
+  const recupera = cifra(Math.max(0, Motor.reglaPara(A, 'par', empleado.job) + arreglo.x));
+  return (
+    ` La última vez que lo hablaron fue el ${fechaCorta(arreglo.d)}: recupera ${recupera}% de lo que suben los precios.` +
+    `${arreglo.q.length ? ` Pesó que ${motivosDelSueldo(arreglo.q, empleado, conQuien)}.` : ''}`
+  );
+}
+function motivosDelSueldo(motivos, empleado, conQuien) {
+  return enFila(
+    motivos.map(motivo => (PORQ[motivo][1] === 2 ? PORQ[motivo][0] : `${PORQ[motivo][1] ? conQuien.n : empleado.n} ${PORQ[motivo][0]}`))
+  );
 }
 const dirige = id =>
   A.a[id] ? Motor.jefe(A, id) : A.p.find(p => p.job === 'gob' && Motor.place(p) === id && /direct/i.test(p.pos)) || Motor.jefe(A, 'gob');
-const filaP = (p, q) =>
-  `<li><button class="lk" data-ir="p${p.id}">${nombreCompleto(p)}</button><span class="r"><small class="mut">${q}</small></span></li>`;
+const filaP = (vecino, detalle) =>
+  `<li><button class="lk" data-ir="p${vecino.id}">${nombreCompleto(vecino)}</button><span class="r"><small class="mut">${detalle}</small></span></li>`;
 function jerarquia(id) {
   // de quién es, quién dirige y quién trabaja, con lo mismo que usa el motor
-  const a = A.a[id],
-    O = a && A.own[id],
-    j = dirige(id),
-    ow = O
-      ? Object.entries(O)
+  const cuenta = A.a[id],
+    dueños = cuenta && A.own[id],
+    quienDirige = dirige(id),
+    principales = dueños
+      ? Object.entries(dueños)
           .filter(x => x[1] > 0.004)
           .sort((x, y) => y[1] - x[1])
       : [],
-    fo = ([o, v]) => `<li><button class="lk" data-ir="${o}">${A.a[o].n}</button><b>${cifra(v * 100)}%</b></li>`,
-    dir = ((a && a.dir) || []).map(([i], n) => [persona('p' + i), n]).filter(x => x[0]),
-    l = A.p.filter(p => p.job && Motor.place(p) === id && p !== j).sort((x, y) => y.w - x.w),
-    wk = a && (A.pro.wk[id] || (l.length && l.every(p => Motor.parte(A, p)) && ow.length > 2));
-  return `${ow.length ? `<h3>${ow.length > 1 ? 'De quiénes es' : 'De quién es'}</h3><ul class="kv">${ow.slice(0, 5).map(fo).join('')}</ul>${ow.length > 5 ? desplegable('duen', `Ver ${ow.length - 5} más`, `<ul class="kv">${ow.slice(5).map(fo).join('')}</ul>`) : ''}` : ''}${j && !(a && a.shut) ? `<h3>Quién dirige</h3>${lista([j], p => filaP(p, p.job === id || Motor.place(p) === id ? p.pos : p.job ? `${p.pos}, ${dondeTrabaja(p)}` : 'De quienes tienen la empresa'))}` : ''}${
-    dir.length > 1 || (dir.length && dir[0][0] !== j)
-      ? desplegable(
-          'direc',
-          'El directorio',
-          lista(dir, ([p, n]) => filaP(p, n ? 'Integrante' : 'Preside'))
-        )
-      : ''
-  }<h3>${wk ? 'Socios' : 'Empleados'}</h3>${wk ? '<p class="mut">Trabajan y son dueños: nadie tiene jefe.</p>' : ''}${l.length ? lista(l, p => `<li><button class="lk" data-ir="p${p.id}">${nombreCompleto(p)}</button><span class="r"><small class="mut">${p.pos}${!wk && a && a.k === 'empresa' && Motor.parte(A, p) ? ', de la familia dueña' : ''}${estado(p) ? '. ' + estado(p) : ''}</small>${p.w ? ` <b>${montoEnPesos(p.w)}</b>` : ''}</span></li>`) : `<p class="mut">Nadie más${a && a.shut ? ': cerró' : ''}.</p>`}${
-    a && (a.acta || []).length
-      ? desplegable(
-          'acta',
-          'Lo que decidió el directorio',
-          lista(a.acta.slice(0, 5), x => `<li><span>${x.t}</span><small class="mut">${fechaCorta(x.d)}</small></li>`)
-        )
-      : ''
-  }`;
+    directorio = ((cuenta && cuenta.dir) || []).map(([i], n) => [persona('p' + i), n]).filter(x => x[0]),
+    plantel = A.p.filter(p => p.job && Motor.place(p) === id && p !== quienDirige).sort((x, y) => y.w - x.w),
+    esDeSocios = cuenta && (A.pro.wk[id] || (plantel.length && plantel.every(p => Motor.parte(A, p)) && principales.length > 2));
+  return (
+    htmlDeLosDuenos(principales) +
+    htmlDeQuienDirige(id, cuenta, quienDirige) +
+    htmlDelDirectorio(directorio, quienDirige) +
+    htmlDelPlantel(cuenta, plantel, esDeSocios) +
+    htmlDelActa(cuenta)
+  );
+}
+function htmlDeLosDuenos(principales) {
+  if (!principales.length) return '';
+  const renglonDueño = ([dueño, parte]) =>
+    `<li><button class="lk" data-ir="${dueño}">${A.a[dueño].n}</button><b>${cifra(parte * 100)}%</b></li>`;
+  return (
+    `<h3>${principales.length > 1 ? 'De quiénes es' : 'De quién es'}</h3>` +
+    `<ul class="kv">${principales.slice(0, 5).map(renglonDueño).join('')}</ul>` +
+    `${principales.length > 5 ? desplegable('duen', `Ver ${principales.length - 5} más`, `<ul class="kv">${principales.slice(5).map(renglonDueño).join('')}</ul>`) : ''}`
+  );
+}
+function htmlDeQuienDirige(id, cuenta, quienDirige) {
+  if (!quienDirige || (cuenta && cuenta.shut)) return '';
+  const cargoDe = vecino =>
+    vecino.job === id || Motor.place(vecino) === id
+      ? vecino.pos
+      : vecino.job
+        ? `${vecino.pos}, ${dondeTrabaja(vecino)}`
+        : 'De quienes tienen la empresa';
+  return `<h3>Quién dirige</h3>${lista([quienDirige], vecino => filaP(vecino, cargoDe(vecino)))}`;
+}
+function htmlDelDirectorio(directorio, quienDirige) {
+  return directorio.length > 1 || (directorio.length && directorio[0][0] !== quienDirige)
+    ? desplegable(
+        'direc',
+        'El directorio',
+        lista(directorio, ([p, n]) => filaP(p, n ? 'Integrante' : 'Preside'))
+      )
+    : '';
+}
+function htmlDelPlantel(cuenta, plantel, esDeSocios) {
+  const renglon = vecino =>
+    `<li><button class="lk" data-ir="p${vecino.id}">${nombreCompleto(vecino)}</button><span class="r">` +
+    `<small class="mut">${vecino.pos}${!esDeSocios && cuenta && cuenta.k === 'empresa' && Motor.parte(A, vecino) ? ', de la familia dueña' : ''}` +
+    `${estado(vecino) ? '. ' + estado(vecino) : ''}</small>${vecino.w ? ` <b>${montoEnPesos(vecino.w)}</b>` : ''}</span></li>`;
+  return (
+    `<h3>${esDeSocios ? 'Socios' : 'Empleados'}</h3>${esDeSocios ? '<p class="mut">Trabajan y son dueños: nadie tiene jefe.</p>' : ''}` +
+    `${plantel.length ? lista(plantel, renglon) : `<p class="mut">Nadie más${cuenta && cuenta.shut ? ': cerró' : ''}.</p>`}`
+  );
+}
+function htmlDelActa(cuenta) {
+  return cuenta && (cuenta.acta || []).length
+    ? desplegable(
+        'acta',
+        'Lo que decidió el directorio',
+        lista(cuenta.acta.slice(0, 5), x => `<li><span>${x.t}</span><small class="mut">${fechaCorta(x.d)}</small></li>`)
+      )
+    : '';
 }
 function relaciones(id) {
   // qué vínculo tiene cada uno con los demás; sale de Motor.links, igual que el grafo
-  const T = Vinculos.TYPES,
-    L = Motor.links(A),
-    m = new Map(A.p.map(q => [q.id, q])),
-    corta = (l, f) =>
-      lista(l.slice(0, 8), f) + (l.length > 8 ? desplegable('rel' + l.length, `Ver ${l.length - 8} más`, lista(l.slice(8), f)) : '');
-  if (tipo(id) === 'persona') {
-    const p = persona(id),
-      j = Motor.jefeDe(A, p),
-      cargo = new Set(Motor.aCargoDe(A, p).map(q => q.id)),
-      rango = o => (o === j ? 'Jefe o jefa' : cargo.has(o.id) ? 'A su cargo' : 'Compañero o compañera'),
-      orden = x => {
-        const o = m.get(x[0] === p.id ? x[1] : x[0]);
-        return o === j ? 0 : cargo.has(o.id) ? 1 : 2;
-      };
-    return (
-      Object.keys(T)
-        .map(k => {
-          let l = L.filter(x => x[2] === k && (x[0] === p.id || x[1] === p.id));
-          if (k === 'tra') l.sort((x, y) => orden(x) - orden(y));
-          if (k === 'soc') l = l.filter(x => orden(x) === 2);
-          return l.length
-            ? `<h3>${T[k]}</h3>${corta(l, x => {
-                const o = m.get(x[0] === p.id ? x[1] : x[0]),
-                  s = k === 'fam' ? parentesco(p, o) : k === 'tra' ? rango(o) : k === 'ami' || k === 'esc' ? '' : x[3];
-                return `<li><button class="lk" data-ir="p${o.id}">${nombreCompleto(o)}</button>${s ? `<small class="mut r">${s}</small>` : ''}</li>`;
-              })}`
-            : '';
-        })
-        .join('') || '<p class="mut">No tiene vínculos con nadie del pueblo.</p>'
-    );
-  }
-  const G = {};
-  for (const [a, b, k] of L) {
-    const x = m.get(a).h,
-      y = m.get(b).h;
+  const tipos = Vinculos.TYPES,
+    lazos = Motor.links(A),
+    porId = new Map(A.p.map(q => [q.id, q]));
+  return tipo(id) === 'persona' ? relacionesDePersona(id, tipos, lazos, porId) : relacionesDeCasa(id, tipos, lazos, porId);
+}
+// muestra los primeros ocho renglones y el resto plegado
+function listaRecortada(filas, renglon) {
+  return (
+    lista(filas.slice(0, 8), renglon) +
+    (filas.length > 8 ? desplegable('rel' + filas.length, `Ver ${filas.length - 8} más`, lista(filas.slice(8), renglon)) : '')
+  );
+}
+function relacionesDePersona(id, tipos, lazos, porId) {
+  const elegida = persona(id),
+    j = Motor.jefeDe(A, elegida),
+    cargo = new Set(Motor.aCargoDe(A, elegida).map(q => q.id)),
+    rango = otro => (otro === j ? 'Jefe o jefa' : cargo.has(otro.id) ? 'A su cargo' : 'Compañero o compañera'),
+    orden = x => {
+      const otro = porId.get(x[0] === elegida.id ? x[1] : x[0]);
+      return otro === j ? 0 : cargo.has(otro.id) ? 1 : 2;
+    };
+  return (
+    Object.keys(tipos)
+      .map(clase => {
+        let suyos = lazos.filter(x => x[2] === clase && (x[0] === elegida.id || x[1] === elegida.id));
+        if (clase === 'tra') suyos.sort((x, y) => orden(x) - orden(y));
+        if (clase === 'soc') suyos = suyos.filter(x => orden(x) === 2);
+        return suyos.length
+          ? `<h3>${tipos[clase]}</h3>${listaRecortada(suyos, x => {
+              const otro = porId.get(x[0] === elegida.id ? x[1] : x[0]),
+                nota =
+                  clase === 'fam'
+                    ? parentesco(elegida, otro)
+                    : clase === 'tra'
+                      ? rango(otro)
+                      : clase === 'ami' || clase === 'esc'
+                        ? ''
+                        : x[3];
+              return `<li><button class="lk" data-ir="p${otro.id}">${nombreCompleto(otro)}</button>${nota ? `<small class="mut r">${nota}</small>` : ''}</li>`;
+            })}`
+          : '';
+      })
+      .join('') || '<p class="mut">No tiene vínculos con nadie del pueblo.</p>'
+  );
+}
+function relacionesDeCasa(id, tipos, lazos, porId) {
+  const porCasa = {};
+  for (const [uno, otro, clase] of lazos) {
+    const x = porId.get(uno).h,
+      y = porId.get(otro).h;
     if (x !== y && (x === id || y === id)) {
-      const o = x === id ? y : x;
-      (G[o] = G[o] || new Set()).add(k);
+      const otraCasa = x === id ? y : x;
+      (porCasa[otraCasa] = porCasa[otraCasa] || new Set()).add(clase);
     }
   }
-  const K = Object.keys(T),
-    l = Object.keys(G)
+  const clases = Object.keys(tipos),
+    otrasCasas = Object.keys(porCasa)
       .filter(h => A.a[h])
       .sort(
-        (a, b) => Math.min(...[...G[a]].map(k => K.indexOf(k))) - Math.min(...[...G[b]].map(k => K.indexOf(k))) || G[b].size - G[a].size
+        (unaCasa, otraCasa) =>
+          Math.min(...[...porCasa[unaCasa]].map(k => clases.indexOf(k))) -
+            Math.min(...[...porCasa[otraCasa]].map(k => clases.indexOf(k))) || porCasa[otraCasa].size - porCasa[unaCasa].size
       );
-  return l.length
-    ? corta(
-        l,
-        h =>
-          `<li><button class="lk" data-ir="${h}">${A.a[h].n}</button><small class="mut r">${K.filter(k => G[h].has(k))
-            .map((k, i) => (i ? iniciaEnMinuscula(T[k]) : T[k]))
+  return otrasCasas.length
+    ? listaRecortada(
+        otrasCasas,
+        vecina =>
+          `<li><button class="lk" data-ir="${vecina}">${A.a[vecina].n}</button><small class="mut r">${clases
+            .filter(k => porCasa[vecina].has(k))
+            .map((k, i) => (i ? iniciaEnMinuscula(tipos[k]) : tipos[k]))
             .join(', ')}</small></li>`
       )
     : '<p class="mut">No tiene vínculos con otras casas.</p>';
 }
-function decideCon(id, reg) {
+function decideCon(id, propias) {
   // separa lo que decide el lugar de lo que le pone el Estado
-  const est = id === 'gob' || id === 'bc',
-    ley = est ? [] : reg.filter(([l]) => l.a === 'gob' || l.a === 'bc'),
-    suyo = reg.filter(x => !ley.includes(x)),
-    q = tipo(id) === 'hogar' ? 'esta casa' : 'este lugar';
-  return `${criHtml(id)}${suyo.length ? `<p class="mut">${est ? 'Con estos números gobierna. Lo que muevas acá llega a todo el pueblo.' : `Con estos números decide ${q} todos los días. Tocá uno para ver qué significa. Si lo movés, cambia solo acá.`}</p>${porTema(suyo)}` : ''}${ley.length ? desplegable('leyes_' + (est ? '' : 'q'), 'Lo que le pone el Estado', `<p class="mut">${mayus(q)} no lo decide. Si lo movés acá, es una excepción para ${q}.</p>${ley.map(x => lever(...x)).join('')}`) : ''}`;
+  const esEstado = id === 'gob' || id === 'bc',
+    ley = esEstado ? [] : propias.filter(([l]) => l.a === 'gob' || l.a === 'bc'),
+    suyo = propias.filter(x => !ley.includes(x)),
+    quien = tipo(id) === 'hogar' ? 'esta casa' : 'este lugar';
+  const criterio = criHtml(id),
+    loPropio = suyo.length ? htmlDeLoQueDecide(esEstado, quien, suyo) : '';
+  return `${criterio}${loPropio}${ley.length ? htmlDeLoQuePoneElEstado(esEstado, quien, ley) : ''}`;
+}
+function htmlDeLoQueDecide(esEstado, quien, suyo) {
+  const explica = esEstado
+    ? 'Con estos números gobierna. Lo que muevas acá llega a todo el pueblo.'
+    : `Con estos números decide ${quien} todos los días. Tocá uno para ver qué significa. Si lo movés, cambia solo acá.`;
+  return `<p class="mut">${explica}</p>${porTema(suyo)}`;
+}
+function htmlDeLoQuePoneElEstado(esEstado, quien, ley) {
+  return desplegable(
+    'leyes_' + (esEstado ? '' : 'q'),
+    'Lo que le pone el Estado',
+    `<p class="mut">${mayus(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => lever(...x)).join('')}`
+  );
 }
 function fichaHtml(id) {
   if (faltaLugar(id)) return fichaDeLoQueNoHay(id);
-  const t = tipo(id),
-    a = A.a[id],
-    p = t === 'persona' && persona(id),
-    sub = p ? (p.fijo ? p.pos : `${p.age} años`) : t === 'hogar' ? `${a.np} ${a.np > 1 ? 'personas' : 'persona'}` : '',
-    desc =
-      DESC[p && p.fijo ? p.h : id] ||
-      {
-        terreno: 'Acá todavía no hay nada. Se puede construir.',
-        finde: 'Se usa los fines de semana. El resto del tiempo está vacía.',
-        obra: 'Se paga por mes, mientras avanza.',
-        vacia: 'No vive nadie. Puede venir una familia de afuera o mudarse alguien del pueblo.',
-        vaca: 'Parte del rodeo del pueblo: carne, leche y cuero.',
-        lote: 'Una de las catorce partes en que se divide el campo.'
-      }[t] ||
-      '',
-    ext = id === 'bc' && A.border !== 'pais' ? ' No está en el pueblo: depende de la Nación.' : '';
-  const own = ['empresa', 'banco', 'hogar', 'gob', 'bc', 'iglesia', 'ext'].includes(t),
-    ids =
-      {
-        calle: 'obp s_cho',
-        inst: 'cie car s_ava s_dif',
-        bolsa: 's_mom s_exp ied',
-        esc: 'car s_apr',
-        hosp: 'car s_enf s_trt',
-        comi: 'car sob s_rob',
-        puerto: 'aut ara ret tur wal wex',
-        aero: 'aut ara ret tur wal wex',
-        lote: (t === 'lote' || t === 'vaca') && rodeoDe(loteDe(id)) === 'estan' ? 'cam tie wal s_ret cli' : 'pro tie wal s_ret cli',
-        plaza: 'mpc expe par cli s_cgo s_caj lle env s_nac s_mor'
-      }[t === 'vaca' ? 'lote' : t] || '',
-    reg = own
-      ? suyas(id)
-      : ids
-          .split(' ')
-          .filter(Boolean)
-          .map(k => [REGLA_POR_ID[k]]);
-  const viva = !(a && a.shut),
-    ir = [
-      ...ACTS(id)
-        .filter(a => a.ir)
-        .map(a => ['p', a.ir, a.l]),
-      t === 'empresa' && id === 'super' && ['p', 'gond', 'Ver la góndola'],
-      A.lib[id] && ['conta', id, 'Ver sus libros y costos'],
-      t === 'bolsa' && ['p', 'bolsa', 'Ver precios y operaciones'],
-      t === 'inst' && ['p', 'cie', 'Ver los avances'],
-      id === 'igl' && ['p', 'comunidad', 'Comparar la comunidad con el resto'],
-      (t === 'banco' || id === 'gob') && ['p', 'cap', 'Capitales, deuda y tierras'],
-      ...(t === 'plaza'
-        ? [
-            ['gente', 'Personas y casas'],
-            ['dos', 'Dos mundos'],
-            ['prop', 'Propiedad'],
-            ['evol', 'Evolución'],
-            ['exps', 'Experimentos'],
-            ['oficios', 'Oficios y sueldos'],
-            ['gond', 'Góndola'],
-            ['balanza', 'Balanza comercial']
-          ].map(x => ['p', ...x])
-        : [])
-    ].filter(Boolean),
-    sec = (n, ...h) => (h.some(Boolean) ? `<section data-t="${n}">${h.join('')}</section>` : '');
+  const queEs = tipo(id),
+    cuenta = A.a[id],
+    elegida = queEs === 'persona' && persona(id),
+    bajada = bajadaDeFicha(queEs, elegida, cuenta),
+    descripcion = descripcionDeFicha(id, queEs, elegida),
+    afuera = id === 'bc' && A.border !== 'pais' ? ' No está en el pueblo: depende de la Nación.' : '';
+  const conCuentas = ['empresa', 'banco', 'hogar', 'gob', 'bc', 'iglesia', 'ext'].includes(queEs),
+    reglas = reglasDeFicha(id, queEs, conCuentas);
+  const viva = !(cuenta && cuenta.shut),
+    botones = botonesDeFicha(id, queEs);
   return (
-    `<div class="cab"><div><p class="mut">${QUE[t] || ''}${sub ? ', ' + sub : ''}</p><h2>${NAME(id)}</h2></div><button data-cerrar aria-label="Cerrar">✕</button></div>` +
-    sec(
-      'Resumen',
-      `${desc ? `<p class="mut">${desc}${ext}</p>` : ''}${t === 'persona' ? huecoVivo('sig') : ''}${t !== 'persona' && Interior.tiene(id) ? huecoVivo('entra') : ''}${huecoVivo('dijo')}${huecoVivo('kpi')}${huecoVivo('dat')}${ir.length ? `<div class="acts arr">${ir.map(([k, v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>` : ''}`
-    ) +
-    sec('Cómo es', t === 'persona' ? huecoVivo('quien') : '') +
-    sec('Hablarle', oyente(id) ? huecoVivo('hab') : '') +
-    sec('Qué hacer', huecoVivo('acc')) +
-    sec('Despensa', t === 'hogar' ? huecoVivo('alac') : '') +
-    sec(
-      'Relaciones',
-      t === 'hogar'
-        ? `<h3>Quiénes viven acá</h3>${huecoVivo('gente')}<h3>Con otras casas</h3>${huecoVivo('lazos')}`
-        : t === 'persona'
-          ? `${huecoVivo('sue')}${huecoVivo('lazos')}<div class="act"><button data-nodo="${p.id}">Ver el grafo</button></div>`
-          : ['empresa', 'banco', 'gob', 'bc', 'iglesia', 'esc', 'hosp', 'comi', 'censo', 'inst'].includes(t)
-            ? huecoVivo('manda')
-            : '',
-      own ? `<h3>Con quién movió más plata</h3>${huecoVivo('conq')}` : ''
-    ) +
-    sec(
-      'Cuentas',
-      own
-        ? desplegable('entro', 'Entró el mes pasado', huecoVivo('entro')) +
-            desplegable('salio', 'Salió el mes pasado', huecoVivo('salio')) +
-            desplegable('tx', 'Últimas transacciones', huecoVivo('tx')) +
-            (t === 'hogar' ? desplegable('tiene', 'Empresas, casas y tierra que tiene', huecoVivo('tiene')) : '') +
-            (['hogar', 'empresa', 'banco'].includes(t) && viva
-              ? desplegable('sabe', 'Lo que sabe y con qué decide', huecoVivo('sabe'))
-              : '')
-        : ''
-    ) +
-    (own
-      ? sec('Cómo decide', reg.length ? decideCon(id, reg) : '')
-      : sec(
+    `<div class="cab"><div><p class="mut">${QUE[queEs] || ''}${bajada ? ', ' + bajada : ''}</p><h2>${NAME(id)}</h2></div>` +
+    `<button data-cerrar aria-label="Cerrar">✕</button></div>` +
+    seccionDeFicha('Resumen', htmlDelResumen(id, queEs, descripcion, afuera, botones)) +
+    seccionDeFicha('Cómo es', queEs === 'persona' ? huecoVivo('quien') : '') +
+    seccionDeFicha('Hablarle', oyente(id) ? huecoVivo('hab') : '') +
+    seccionDeFicha('Qué hacer', huecoVivo('acc')) +
+    seccionDeFicha('Despensa', queEs === 'hogar' ? huecoVivo('alac') : '') +
+    seccionDeRelaciones(queEs, elegida, conCuentas) +
+    seccionDeFicha('Cuentas', conCuentas ? htmlDeCuentas(queEs, viva) : '') +
+    (conCuentas
+      ? seccionDeFicha('Cómo decide', reglas.length ? decideCon(id, reglas) : '')
+      : seccionDeFicha(
           'Qué influye',
-          reg.length ? `<p class="mut">Estos números cambian lo que pasa acá. Tocá uno para ver qué hace y moverlo.</p>${porTema(reg)}` : ''
+          reglas.length
+            ? `<p class="mut">Estos números cambian lo que pasa acá. Tocá uno para ver qué hace y moverlo.</p>${porTema(reglas)}`
+            : ''
         ))
+  );
+}
+function seccionDeFicha(titulo, ...trozos) {
+  return trozos.some(Boolean) ? `<section data-t="${titulo}">${trozos.join('')}</section>` : '';
+}
+function bajadaDeFicha(queEs, elegida, cuenta) {
+  return elegida
+    ? elegida.fijo
+      ? elegida.pos
+      : `${elegida.age} años`
+    : queEs === 'hogar'
+      ? `${cuenta.np} ${cuenta.np > 1 ? 'personas' : 'persona'}`
+      : '';
+}
+function descripcionDeFicha(id, queEs, elegida) {
+  return (
+    DESC[elegida && elegida.fijo ? elegida.h : id] ||
+    {
+      terreno: 'Acá todavía no hay nada. Se puede construir.',
+      finde: 'Se usa los fines de semana. El resto del tiempo está vacía.',
+      obra: 'Se paga por mes, mientras avanza.',
+      vacia: 'No vive nadie. Puede venir una familia de afuera o mudarse alguien del pueblo.',
+      vaca: 'Parte del rodeo del pueblo: carne, leche y cuero.',
+      lote: 'Una de las catorce partes en que se divide el campo.'
+    }[queEs] ||
+    ''
+  );
+}
+// los números que mueven este lugar: los propios si tiene cuentas, y si no, los que influyen en él
+function reglasDeFicha(id, queEs, conCuentas) {
+  const claves =
+    {
+      calle: 'obp s_cho',
+      inst: 'cie car s_ava s_dif',
+      bolsa: 's_mom s_exp ied',
+      esc: 'car s_apr',
+      hosp: 'car s_enf s_trt',
+      comi: 'car sob s_rob',
+      puerto: 'aut ara ret tur wal wex',
+      aero: 'aut ara ret tur wal wex',
+      lote: (queEs === 'lote' || queEs === 'vaca') && rodeoDe(loteDe(id)) === 'estan' ? 'cam tie wal s_ret cli' : 'pro tie wal s_ret cli',
+      plaza: 'mpc expe par cli s_cgo s_caj lle env s_nac s_mor'
+    }[queEs === 'vaca' ? 'lote' : queEs] || '';
+  return conCuentas
+    ? suyas(id)
+    : claves
+        .split(' ')
+        .filter(Boolean)
+        .map(k => [REGLA_POR_ID[k]]);
+}
+function botonesDeFicha(id, queEs) {
+  return [
+    ...ACTS(id)
+      .filter(a => a.ir)
+      .map(a => ['p', a.ir, a.l]),
+    queEs === 'empresa' && id === 'super' && ['p', 'gond', 'Ver la góndola'],
+    A.lib[id] && ['conta', id, 'Ver sus libros y costos'],
+    queEs === 'bolsa' && ['p', 'bolsa', 'Ver precios y operaciones'],
+    queEs === 'inst' && ['p', 'cie', 'Ver los avances'],
+    id === 'igl' && ['p', 'comunidad', 'Comparar la comunidad con el resto'],
+    (queEs === 'banco' || id === 'gob') && ['p', 'cap', 'Capitales, deuda y tierras'],
+    ...(queEs === 'plaza'
+      ? [
+          ['gente', 'Personas y casas'],
+          ['dos', 'Dos mundos'],
+          ['prop', 'Propiedad'],
+          ['evol', 'Evolución'],
+          ['exps', 'Experimentos'],
+          ['oficios', 'Oficios y sueldos'],
+          ['gond', 'Góndola'],
+          ['balanza', 'Balanza comercial']
+        ].map(x => ['p', ...x])
+      : [])
+  ].filter(Boolean);
+}
+function htmlDelResumen(id, queEs, descripcion, afuera, botones) {
+  return (
+    `${descripcion ? `<p class="mut">${descripcion}${afuera}</p>` : ''}${queEs === 'persona' ? huecoVivo('sig') : ''}` +
+    `${queEs !== 'persona' && Interior.tiene(id) ? huecoVivo('entra') : ''}${huecoVivo('dijo')}${huecoVivo('kpi')}${huecoVivo('dat')}` +
+    `${botones.length ? `<div class="acts arr">${botones.map(([k, v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>` : ''}`
+  );
+}
+function seccionDeRelaciones(queEs, elegida, conCuentas) {
+  return seccionDeFicha(
+    'Relaciones',
+    queEs === 'hogar'
+      ? `<h3>Quiénes viven acá</h3>${huecoVivo('gente')}<h3>Con otras casas</h3>${huecoVivo('lazos')}`
+      : queEs === 'persona'
+        ? `${huecoVivo('sue')}${huecoVivo('lazos')}<div class="act"><button data-nodo="${elegida.id}">Ver el grafo</button></div>`
+        : ['empresa', 'banco', 'gob', 'bc', 'iglesia', 'esc', 'hosp', 'comi', 'censo', 'inst'].includes(queEs)
+          ? huecoVivo('manda')
+          : '',
+    conCuentas ? `<h3>Con quién movió más plata</h3>${huecoVivo('conq')}` : ''
+  );
+}
+function htmlDeCuentas(queEs, viva) {
+  return (
+    desplegable('entro', 'Entró el mes pasado', huecoVivo('entro')) +
+    desplegable('salio', 'Salió el mes pasado', huecoVivo('salio')) +
+    desplegable('tx', 'Últimas transacciones', huecoVivo('tx')) +
+    (queEs === 'hogar' ? desplegable('tiene', 'Empresas, casas y tierra que tiene', huecoVivo('tiene')) : '') +
+    (['hogar', 'empresa', 'banco'].includes(queEs) && viva ? desplegable('sabe', 'Lo que sabe y con qué decide', huecoVivo('sabe')) : '')
   );
 }
 let dibujado = '';
 function render(arriba) {
   // dibuja la ficha entera: un lugar del mapa o un panel
-  const f = $('ficha'),
-    P = interfaz.panel && PANEL[interfaz.panel],
-    on = (!interfaz.ini || interfaz.panel === 'partida') && !!(P || interfaz.sel);
-  document.body.classList.toggle('conf', on);
-  document.body.classList.toggle('ancha', !!(P && P.w));
-  f.hidden = !on;
+  const ficha = $('ficha'),
+    abierto = interfaz.panel && PANEL[interfaz.panel],
+    visible = (!interfaz.ini || interfaz.panel === 'partida') && !!(abierto || interfaz.sel);
+  document.body.classList.toggle('conf', visible);
+  document.body.classList.toggle('ancha', !!(abierto && abierto.w));
+  ficha.hidden = !visible;
   $('red').hidden = interfaz.panel !== 'red';
-  document.querySelectorAll('[data-p]').forEach(b => {
-    if (b.closest('header, #nav')) b.setAttribute('aria-pressed', b.dataset.p === interfaz.panel);
+  document.querySelectorAll('[data-p]').forEach(boton => {
+    if (boton.closest('header, #nav')) boton.setAttribute('aria-pressed', boton.dataset.p === interfaz.panel);
   });
   const chico = innerWidth < 760,
-    w = on ? f.offsetWidth : 0;
-  Pueblo.inset = chico ? [0, on ? f.offsetHeight : 0] : [w, 0];
-  document.documentElement.style.setProperty('--fw', (chico ? 0 : w) + 'px');
-  if (!on) {
-    escribeSiCambia(f, '');
+    ancho = visible ? ficha.offsetWidth : 0;
+  Pueblo.inset = chico ? [0, visible ? ficha.offsetHeight : 0] : [ancho, 0];
+  document.documentElement.style.setProperty('--fw', (chico ? 0 : ancho) + 'px');
+  if (!visible) {
+    escribeSiCambia(ficha, '');
     refresh();
     return;
   }
   dibujado = (interfaz.panel || '') + '|' + interfaz.sel;
-  const y = arriba ? 0 : f.scrollTop;
-  f._h = null;
-  f.innerHTML = P
-    ? `<div class="cab"><h2>${P.t}</h2><button data-cerrar aria-label="Cerrar">✕</button></div>${P.html()}`
+  const y = arriba ? 0 : ficha.scrollTop;
+  ficha._h = null;
+  ficha.innerHTML = abierto
+    ? `<div class="cab"><h2>${abierto.t}</h2><button data-cerrar aria-label="Cerrar">✕</button></div>${abierto.html()}`
     : fichaHtml(interfaz.sel);
-  enSolapas(f, P ? interfaz.panel : tipo(interfaz.sel), P && PEST[interfaz.panel]);
-  f.querySelectorAll('details[data-o]').forEach(d => {
+  enSolapas(ficha, abierto ? interfaz.panel : tipo(interfaz.sel), abierto && PEST[interfaz.panel]);
+  ficha.querySelectorAll('details[data-o]').forEach(d => {
     if (interfaz.open.includes(d.dataset.o)) d.open = true;
   });
   refresh();
-  if (P && P.listo) P.listo();
-  f.scrollTop = y;
+  if (abierto && abierto.listo) abierto.listo();
+  ficha.scrollTop = y;
 }
 function partes() {
   // solo lo que está a la vista y cambió, sin tocar lo que tenga el foco
-  const P = interfaz.panel && PANEL[interfaz.panel],
-    f = $('ficha');
-  f.querySelectorAll('[data-d]').forEach(e => {
-    const o = e.closest('details');
-    if ((o && !o.open) || e.closest('section[hidden]')) return;
-    if (e._h !== undefined && e.contains(document.activeElement) && document.activeElement !== e && e.dataset.d !== 'kpi') return;
-    const h = P ? P.din[e.dataset.d]() : FICHA[e.dataset.d](interfaz.sel);
-    if (graficoApuntado && e.querySelector(`[data-k="${graficoApuntado.key}"]`)) return;
-    escribeSiCambia(e, h);
+  const abierto = interfaz.panel && PANEL[interfaz.panel],
+    ficha = $('ficha');
+  ficha.querySelectorAll('[data-d]').forEach(hueco => {
+    const desplegado = hueco.closest('details');
+    if ((desplegado && !desplegado.open) || hueco.closest('section[hidden]')) return;
+    if (hueco._h !== undefined && hueco.contains(document.activeElement) && document.activeElement !== hueco && hueco.dataset.d !== 'kpi')
+      return;
+    const texto = abierto ? abierto.din[hueco.dataset.d]() : FICHA[hueco.dataset.d](interfaz.sel);
+    if (graficoApuntado && hueco.querySelector(`[data-k="${graficoApuntado.key}"]`)) return;
+    escribeSiCambia(hueco, texto);
   });
   ponerReglas();
   llenaIA();
@@ -899,38 +1062,44 @@ function refresh() {
   }
   if (!$('ficha').hidden) partes();
   bandeja();
-  const c = Motor.calW(A, A.day),
-    fi = Motor.fiestaDe(A.day)
+  const hoy = Motor.calW(A, A.day),
+    fiestas = Motor.fiestaDe(A.day)
       .map(k => Motor.FIESTAS[k].n)
-      .filter(n => n !== c.fer);
-  escribeSiCambia(
-    $('fecha'),
-    `${fechaCompleta(A.day).replace(/^\S+ /, '')}<small>${[interfaz.play || reloj < 24 ? `${Math.floor(Pueblo.hora)}:${String(Math.floor((Pueblo.hora % 1) * 6) * 10).padStart(2, '0')}` : '', Motor.DIA[c.wd] + (c.fer ? ', feriado: ' + c.fer : '') + (fi.length ? ', ' + fi.join(' y ') : ''), c.rec && iniciaEnMinuscula(c.rec)].filter(Boolean).join(', ')}</small>`
-  );
-  const R = Object.values(A.runs || {});
-  $('alerta').hidden = !R.length;
-  escribeSiCambia(
-    $('alerta'),
-    R.map(
-      r =>
-        `<button data-ir="${r.k === 'banco' ? r.b : r.k === 'dolar' ? 'bc' : r.k === 'super' ? 'super' : 'plaza'}"><b>${Motor.CROWD[r.k][0]}</b> ${Object.keys(r.l).length} de ${r.tot} hogares${Motor.BANKS.some(b => A.a[b].seco) && r.k === 'banco' ? '. No quedan billetes' : ''}</button>`
-    ).join('')
+      .filter(n => n !== hoy.fer);
+  escribeSiCambia($('fecha'), textoDeFecha(hoy, fiestas));
+  const corridas = Object.values(A.runs || {});
+  $('alerta').hidden = !corridas.length;
+  escribeSiCambia($('alerta'), corridas.map(botonDeCorrida).join(''));
+}
+function textoDeFecha(hoy, fiestas) {
+  const fecha = fechaCompleta(A.day).replace(/^\S+ /, ''),
+    hora =
+      interfaz.play || reloj < 24 ? `${Math.floor(Pueblo.hora)}:${String(Math.floor((Pueblo.hora % 1) * 6) * 10).padStart(2, '0')}` : '',
+    diaDeSemana = Motor.DIA[hoy.wd] + (hoy.fer ? ', feriado: ' + hoy.fer : '') + (fiestas.length ? ', ' + fiestas.join(' y ') : ''),
+    recuerdo = hoy.rec && iniciaEnMinuscula(hoy.rec);
+  return `${fecha}<small>${[hora, diaDeSemana, recuerdo].filter(Boolean).join(', ')}</small>`;
+}
+function botonDeCorrida(corrida) {
+  const destino = corrida.k === 'banco' ? corrida.b : corrida.k === 'dolar' ? 'bc' : corrida.k === 'super' ? 'super' : 'plaza';
+  return (
+    `<button data-ir="${destino}"><b>${Motor.CROWD[corrida.k][0]}</b> ${Object.keys(corrida.l).length} de ${corrida.tot} hogares` +
+    `${Motor.BANKS.some(b => A.a[b].seco) && corrida.k === 'banco' ? '. No quedan billetes' : ''}</button>`
   );
 }
 let quita = 0;
-function aviso(t, s = 5) {
-  const e = $('aviso');
-  e.textContent = t;
-  e.hidden = false;
+function aviso(texto, segundos = 5) {
+  const cartel = $('aviso');
+  cartel.textContent = texto;
+  cartel.hidden = false;
   clearTimeout(quita);
   quita = setTimeout(() => {
-    e.hidden = true;
-  }, s * 1000);
+    cartel.hidden = true;
+  }, segundos * 1000);
 }
 
 // ───── elegir y actuar ─────
-function sigueA(n) {
-  Pueblo.sigue = n;
+function sigueA(numero) {
+  Pueblo.sigue = numero;
   acompana.v = 'afuera';
   if (interfaz.modo === 'libre' && !interfaz.play) playing(true);
 } // la cámara se pone detrás de esa persona y va con ella, también adentro
@@ -965,67 +1134,78 @@ function entrar(id) {
 }
 function enCasa(id) {
   // al entrar o salir de una casa
-  const p = $('puerta');
-  p.hidden = !id;
+  const puerta = $('puerta');
+  puerta.hidden = !id;
   Pueblo.oculto = !!id;
   $('tip').hidden = true;
   document.body.classList.toggle('dentro', !!id);
   if (id) {
-    p.firstElementChild.textContent = NAME(id);
-    p.children[1].textContent = '';
+    puerta.firstElementChild.textContent = NAME(id);
+    puerta.children[1].textContent = '';
   }
+}
+function textoDePresentes(cuantos, esEdificio, trabajando) {
+  const hay = cuantos === 1 ? 'Hay una persona' : `Hay ${cuantos} personas`;
+  if (!esEdificio) return `${hay} en casa`;
+  const enQue =
+    trabajando && trabajando < cuantos
+      ? `, ${trabajando} trabajando`
+      : trabajando
+        ? cuantos === 1
+          ? ', trabajando'
+          : ', todas trabajando'
+        : '';
+  return `${hay}${enQue}`;
 }
 function acompana() {
   // si se sigue a alguien, se entra con esa persona a donde vaya y se sale con ella
-  const h = Interior.casa;
-  if (h) {
-    const ed = Interior.esEd(h),
-      l = ed ? Pueblo.en(h) : Pueblo.dentro(h),
-      n = l.length,
-      tr = ed ? l.filter(p => p.job && Motor.place(p) === h).length : 0,
-      t = n
-        ? `${n === 1 ? 'Hay una persona' : `Hay ${n} personas`}${ed ? (tr && tr < n ? `, ${tr} trabajando` : tr ? (n === 1 ? ', trabajando' : ', todas trabajando') : '') : ' en casa'}`
-        : 'Ahora no hay nadie',
-      e = $('puerta').children[1];
+  const casaAbierta = Interior.casa;
+  if (casaAbierta) {
+    const esEdificio = Interior.esEd(casaAbierta),
+      presentes = esEdificio ? Pueblo.en(casaAbierta) : Pueblo.dentro(casaAbierta),
+      cuantos = presentes.length,
+      trabajando = esEdificio ? presentes.filter(p => p.job && Motor.place(p) === casaAbierta).length : 0,
+      texto = cuantos ? textoDePresentes(cuantos, esEdificio, trabajando) : 'Ahora no hay nadie',
+      cartel = $('puerta').children[1];
     if (interfaz.ini) {
-      e.textContent = 'En adoración al Santísimo';
+      cartel.textContent = 'En adoración al Santísimo';
       return;
     }
-    if (e.textContent !== t) e.textContent = t;
+    if (cartel.textContent !== texto) cartel.textContent = texto;
   }
-  const s = Pueblo.sigue || (h && acompana.s);
-  if (!s) {
+  const seguida = Pueblo.sigue || (casaAbierta && acompana.s);
+  if (!seguida) {
     acompana.s = null;
     return;
   }
-  const q = Pueblo.que(s),
-    p = q && A.p.find(p => p.id === s);
-  if (!p || q.away) {
+  const donde = Pueblo.que(seguida),
+    vecino = donde && A.p.find(p => p.id === seguida);
+  if (!vecino || donde.away) {
     acompana.s = null;
     return;
   }
-  const en = !q.to && Interior.tiene(q.at) ? q.at : '';
-  if (en && h !== en && acompana.v !== en) {
-    acompana.s = s;
-    Interior.entrar(en);
-    Pueblo.sigue = s;
+  const adentroDe = !donde.to && Interior.tiene(donde.at) ? donde.at : '';
+  if (adentroDe && casaAbierta !== adentroDe && acompana.v !== adentroDe) {
+    acompana.s = seguida;
+    Interior.entrar(adentroDe);
+    Pueblo.sigue = seguida;
     render();
-  } else if (!en && h && acompana.s === s) {
+  } else if (!adentroDe && casaAbierta && acompana.s === seguida) {
     Interior.salir();
-    Pueblo.sigue = s;
+    Pueblo.sigue = seguida;
     render();
   }
-  acompana.v = en || 'afuera';
+  acompana.v = adentroDe || 'afuera';
 }
-function panel(k) {
-  if (k === 'exps' && interfaz.modo !== 'exp') {
+function panel(cual) {
+  if (cual === 'exps' && interfaz.modo !== 'exp') {
     modo('exp');
     return;
   }
-  if (k === 'exps' && interfaz.panel !== k && interfaz.x.paso === 'ver') interfaz.x.paso = 'armar';
-  interfaz.panel = interfaz.panel === k ? null : k;
-  if (k === 'red') interfaz.gt = 'g';
-  else if (k === 'gente' && interfaz.gt === 'g') interfaz.gt = 'p';
+  if (cual === 'exps' && interfaz.panel !== cual && interfaz.x.paso === 'ver') interfaz.x.paso = 'armar';
+  interfaz.panel = interfaz.panel === cual ? null : cual;
+  if (cual === 'red') interfaz.gt = 'g';
+  else if (cual === 'gente' && interfaz.gt === 'g') interfaz.gt = 'p';
   render(true);
   if (interfaz.panel) $('ficha').focus({ preventScroll: true });
 }
@@ -1033,7 +1213,7 @@ function panel(k) {
 // ───── menú sobre el mapa ─────
 let menuDe = null;
 function menu(id, x, y) {
-  const m = $('menu');
+  const cartel = $('menu');
   if (interfaz.ini || !id || !tipo(id)) {
     cierra();
     return;
@@ -1041,11 +1221,11 @@ function menu(id, x, y) {
   menuDe = id;
   Pueblo.sel = id;
   menuDib();
-  m.hidden = false;
+  cartel.hidden = false;
   const W = $('mapa');
-  m.style.left = Math.max(6, Math.min(x, W.clientWidth - m.offsetWidth - 6)) + 'px';
-  m.style.top = Math.max(6, Math.min(y, W.clientHeight - m.offsetHeight - 6)) + 'px';
-  m.querySelector('button').focus({ preventScroll: true });
+  cartel.style.left = Math.max(6, Math.min(x, W.clientWidth - cartel.offsetWidth - 6)) + 'px';
+  cartel.style.top = Math.max(6, Math.min(y, W.clientHeight - cartel.offsetHeight - 6)) + 'px';
+  cartel.querySelector('button').focus({ preventScroll: true });
   $('tip').hidden = true;
 }
 function menuDib() {
@@ -1062,34 +1242,42 @@ function cierra(foco) {
   Pueblo.sel = interfaz.sel;
   if (foco) $('c3').focus();
 }
-function tip(id, x, y, w) {
+function textoDeLote(id) {
+  const quienTrabaja = faltaLugar(rodeoDe(loteDe(id)))
+      ? 'No lo trabaja nadie'
+      : `Lo trabaja la ${rodeoDe(loteDe(id)) === 'estan' ? 'estancia' : 'cooperativa'}`,
+    deQuienEs = A.land.o[loteDe(id)] === 'gob' ? 'del Estado' : 'de ' + A.a[A.land.o[loteDe(id)]].n;
+  return `${quienTrabaja}. La tierra es ${deQuienEs}`;
+}
+function tip(id, x, y, ancho) {
   // qué hay debajo del mouse
-  const t = $('tip');
+  const cartel = $('tip');
   if (!id || !$('menu').hidden || !tipo(id)) {
-    t.hidden = true;
+    cartel.hidden = true;
     return;
   }
-  const k = tipo(id),
-    a = A.a[id];
-  let s = '';
-  if (interfaz.ini) s = 'Tocá para entrar';
-  else if (k === 'auto') s = `${dueAuto(id)}`;
-  else if (k === 'persona') {
-    const p = persona(id);
-    s = p.job ? `${p.pos}, ${dondeTrabaja(p)}. ${p.job === 'igl' ? 'No cobra sueldo' : `Gana ${montoEnPesos(p.w)}`}` : p.pos;
-  } else if (k === 'lote')
-    s = `${faltaLugar(rodeoDe(loteDe(id))) ? 'No lo trabaja nadie' : `Lo trabaja la ${rodeoDe(loteDe(id)) === 'estan' ? 'estancia' : 'cooperativa'}`}. La tierra es ${A.land.o[loteDe(id)] === 'gob' ? 'del Estado' : 'de ' + A.a[A.land.o[loteDe(id)]].n}`;
-  else if (k === 'hogar') s = `${a.np} ${a.np > 1 ? 'personas' : 'persona'}. Ingreso: ${montoEnPesos(a.y)} por mes`;
-  else if (k === 'empresa') s = `Trabajan ${Motor.empleadosDe(A, id).length}. Resultado del mes: ${montoEnPesos(a.prof)}`;
-  else if (k === 'vaca') s = `Vale ${montoEnPesos(Motor.headPrice(A))}`;
+  const queEs = tipo(id),
+    cuenta = A.a[id];
+  let texto = '';
+  if (interfaz.ini) texto = 'Tocá para entrar';
+  else if (queEs === 'auto') texto = `${dueAuto(id)}`;
+  else if (queEs === 'persona') {
+    const vecino = persona(id);
+    texto = vecino.job
+      ? `${vecino.pos}, ${dondeTrabaja(vecino)}. ${vecino.job === 'igl' ? 'No cobra sueldo' : `Gana ${montoEnPesos(vecino.w)}`}`
+      : vecino.pos;
+  } else if (queEs === 'lote') texto = textoDeLote(id);
+  else if (queEs === 'hogar') texto = `${cuenta.np} ${cuenta.np > 1 ? 'personas' : 'persona'}. Ingreso: ${montoEnPesos(cuenta.y)} por mes`;
+  else if (queEs === 'empresa') texto = `Trabajan ${Motor.empleadosDe(A, id).length}. Resultado del mes: ${montoEnPesos(cuenta.prof)}`;
+  else if (queEs === 'vaca') texto = `Vale ${montoEnPesos(Motor.headPrice(A))}`;
   else {
-    const n = A.p.filter(p => p.job && Motor.place(p) === id).length;
-    s = n ? `Trabajan ${n}` : QUE[k] || '';
+    const cuantos = A.p.filter(p => p.job && Motor.place(p) === id).length;
+    texto = cuantos ? `Trabajan ${cuantos}` : QUE[queEs] || '';
   }
-  t.innerHTML = `<b>${NAME(id)}${k === 'persona' && !persona(id).fijo ? ', ' + persona(id).age : ''}</b>${s}${interfaz.ini ? '' : '<small>Tocá para ver su tablero. Clic derecho para hacer algo.</small>'}`;
-  t.hidden = false;
-  t.style.left = Math.max(6, Math.min(w - t.offsetWidth - 6, x + 14)) + 'px';
-  t.style.top = (y > 110 ? y - t.offsetHeight - 12 : y + 20) + 'px';
+  cartel.innerHTML = `<b>${NAME(id)}${queEs === 'persona' && !persona(id).fijo ? ', ' + persona(id).age : ''}</b>${texto}${interfaz.ini ? '' : '<small>Tocá para ver su tablero. Clic derecho para hacer algo.</small>'}`;
+  cartel.hidden = false;
+  cartel.style.left = Math.max(6, Math.min(ancho - cartel.offsetWidth - 6, x + 14)) + 'px';
+  cartel.style.top = (y > 110 ? y - cartel.offsetHeight - 12 : y + 20) + 'px';
 }
 
 // ───── confirmación dentro de la ficha ─────
@@ -1098,17 +1286,17 @@ function noAsk() {
   document.querySelectorAll('.ask').forEach(e => e.remove());
   onYes = null;
 }
-function ask(from, text, yes, fn) {
+function ask(from, text, yes, alAceptar) {
   noAsk();
-  onYes = fn;
-  const e = document.createElement('div');
-  e.className = 'ask';
-  e.setAttribute('role', 'alertdialog');
-  e.setAttribute('aria-label', yes);
-  e.innerHTML = `<p>${text}</p><div class="act"><button class="pri" data-yes>${yes}</button><button data-no>Cancelar</button></div>`;
-  from.after(e);
-  e.querySelector('[data-no]').focus();
-  e.scrollIntoView({ block: 'nearest' });
+  onYes = alAceptar;
+  const cartel = document.createElement('div');
+  cartel.className = 'ask';
+  cartel.setAttribute('role', 'alertdialog');
+  cartel.setAttribute('aria-label', yes);
+  cartel.innerHTML = `<p>${text}</p><div class="act"><button class="pri" data-yes>${yes}</button><button data-no>Cancelar</button></div>`;
+  from.after(cartel);
+  cartel.querySelector('[data-no]').focus();
+  cartel.scrollIntoView({ block: 'nearest' });
 }
 
 // ───── interacción ─────
@@ -1146,7 +1334,7 @@ function fichaDeLoQueNoHay(id) {
   return `${cabecera}<section data-t="Resumen"><p class="mut">${sinEseLugar(id)}</p></section>`;
 }
 const nombres = () => {
-  const l = [
+  const todos = [
     ['plaza', 'Todo el pueblo'],
     ['calle', 'Las calles'],
     ...Object.keys(Pueblo.LABEL)
@@ -1156,361 +1344,438 @@ const nombres = () => {
     ...A.p.map(p => ['p' + p.id, p.fijo ? nombreCompleto(p) : `${nombreCompleto(p)}, ${p.age}`]),
     ...Motor.PLOTS.map((e, i) => ['lote' + i, `Lote ${i + 1}, ${Pueblo.lotUse(i)}`])
   ];
-  return l;
+  return todos;
 };
 $('q').onfocus = () => {
   $('ql').innerHTML = nombres()
     .map(([, n]) => `<option value="${n}">`)
     .join('');
 };
-$('q').onchange = e => {
-  const v = e.target.value.trim().toLowerCase();
-  if (!v) return;
-  const l = nombres(),
-    x = l.find(n => n[1].toLowerCase() === v) || l.find(n => n[1].toLowerCase().includes(v));
+$('q').onchange = evento => {
+  const texto = evento.target.value.trim().toLowerCase();
+  if (!texto) return;
+  const todos = nombres(),
+    x = todos.find(n => n[1].toLowerCase() === texto) || todos.find(n => n[1].toLowerCase().includes(texto));
   if (x) {
     cajon(false);
     abrir(x[0]);
-    e.target.value = '';
+    evento.target.value = '';
     $('ficha').focus({ preventScroll: true });
   } else aviso('No encontré a nadie con ese nombre.');
 };
-$('ficha').addEventListener('input', e => {
-  const t = e.target;
-  if (t.id === 'iapro') {
-    interfaz.x.txt = t.value;
-    const b = $('ficha').querySelector('[data-xgo]');
-    if (b) b.disabled = !listoX() || t.value.trim() !== interfaz.x.lee.txt;
+$('ficha').addEventListener('input', evento => {
+  const campo = evento.target;
+  if (campo.id === 'iapro') {
+    interfaz.x.txt = campo.value;
+    const boton = $('ficha').querySelector('[data-xgo]');
+    if (boton) boton.disabled = !listoX() || campo.value.trim() !== interfaz.x.lee.txt;
     return;
   }
-  if (t.id === 'ialey') {
-    estadoIA.txt = t.value;
+  if (campo.id === 'ialey') {
+    estadoIA.txt = campo.value;
     return;
   }
-  if (t.id === 'iaord') {
-    estadoIA.ord[interfaz.sel] = t.value;
+  if (campo.id === 'iaord') {
+    estadoIA.ord[interfaz.sel] = campo.value;
     return;
   }
-  if (t.id === 'iahaz') {
-    pedidosEscritos[interfaz.sel] = { ...pedidosEscritos[interfaz.sel], txt: t.value };
+  if (campo.id === 'iahaz') {
+    pedidosEscritos[interfaz.sel] = { ...pedidosEscritos[interfaz.sel], txt: campo.value };
     return;
   }
-  if (t.id === 'gf') {
-    interfaz.gf = t.value;
+  if (campo.id === 'gf') {
+    interfaz.gf = campo.value;
     partes();
     return;
   }
-  if (!t.dataset.l) return;
-  const l = REGLA_POR_ID[t.dataset.l],
-    box = t.closest('.lev'),
-    s = box.querySelector('[data-sc]'),
-    w = t.dataset.w || (s && s.value) || '',
-    v = l.u === 'on' ? +t.checked : +t.value;
-  cambio(`${l.l}: ${val(l, v)}${w ? ', ' + NAME(w) : ''}`, w && A.a[w] ? w : A.a[l.a] ? l.a : interfaz.sel || 'plaza', l.id + w, () => {
-    Motor.setRule(A, l.id, v, w);
-  });
-  box.querySelector('output').textContent = val(l, v);
-  box.classList.toggle('mod', v !== base(l.id));
+  if (!campo.dataset.l) return;
+  const regla = REGLA_POR_ID[campo.dataset.l],
+    caja = campo.closest('.lev'),
+    selector = caja.querySelector('[data-sc]'),
+    donde = campo.dataset.w || (selector && selector.value) || '',
+    valor = regla.u === 'on' ? +campo.checked : +campo.value;
+  cambio(
+    `${regla.l}: ${val(regla, valor)}${donde ? ', ' + NAME(donde) : ''}`,
+    donde && A.a[donde] ? donde : A.a[regla.a] ? regla.a : interfaz.sel || 'plaza',
+    regla.id + donde,
+    () => {
+      Motor.setRule(A, regla.id, valor, donde);
+    }
+  );
+  caja.querySelector('output').textContent = val(regla, valor);
+  caja.classList.toggle('mod', valor !== base(regla.id));
   ponerReglas();
 });
-$('ficha').addEventListener('change', e => {
-  const t = e.target;
-  if (t.dataset.aj) {
-    const k = t.dataset.aj,
-      n = k[0] === 'g' && !isNaN(k.slice(1)) ? Motor.GOODS[+k.slice(1)].n : NAME(k),
-      v = +t.value;
-    cambio(`${n} ajusta por ${v ? (v === 50 ? 'precio y cantidad' : 'precio') : 'cantidad'}`, A.a[k] ? k : 'super', 'aj' + k, () => {
-      Motor.setAdj(A, k, v);
-    });
-    t.blur();
+$('ficha').addEventListener('change', evento => {
+  const campo = evento.target;
+  if (campo.dataset.aj) {
+    const clave = campo.dataset.aj,
+      nombre = clave[0] === 'g' && !isNaN(clave.slice(1)) ? Motor.GOODS[+clave.slice(1)].n : NAME(clave),
+      valor = +campo.value;
+    cambio(
+      `${nombre} ajusta por ${valor ? (valor === 50 ? 'precio y cantidad' : 'precio') : 'cantidad'}`,
+      A.a[clave] ? clave : 'super',
+      'aj' + clave,
+      () => {
+        Motor.setAdj(A, clave, valor);
+      }
+    );
+    campo.blur();
     partes();
-  } else if (t.dataset.sc) ponerReglas();
-  else if (t.id === 'al') targets();
-  else if (t.id === 'lt') bill();
-  else if (t.id === 'lg') bill(1);
-  else if (t.id === 'rq') {
-    interfaz.per = +t.value || null;
+  } else if (campo.dataset.sc) ponerReglas();
+  else if (campo.id === 'al') targets();
+  else if (campo.id === 'lt') bill();
+  else if (campo.id === 'lg') bill(1);
+  else if (campo.id === 'rq') {
+    interfaz.per = +campo.value || null;
     partes();
-  } else if (t.dataset.ui) {
-    const k = t.dataset.ui;
-    interfaz[k] = t.value;
-    if (k === 'dq') interfaz.dm = '';
-    if (k === 'dt') interfaz.dv = '';
-    t.blur();
-    if (k === 'emp') render(true);
+  } else if (campo.dataset.ui) {
+    const clave = campo.dataset.ui;
+    interfaz[clave] = campo.value;
+    if (clave === 'dq') interfaz.dm = '';
+    if (clave === 'dt') interfaz.dv = '';
+    campo.blur();
+    if (clave === 'emp') render(true);
     else partes();
-  } else if (t.id === 'cs') {
-    interfaz.sort = t.value;
+  } else if (campo.id === 'cs') {
+    interfaz.sort = campo.value;
     partes();
   }
 });
 $('ficha').addEventListener(
   'toggle',
-  e => {
-    const k = e.target.dataset && e.target.dataset.o;
-    if (!k) return;
-    interfaz.open = interfaz.open.filter(x => x !== k).concat(e.target.open ? [k] : []);
-    if (e.target.open) partes();
+  evento => {
+    const clave = evento.target.dataset && evento.target.dataset.o;
+    if (!clave) return;
+    interfaz.open = interfaz.open.filter(x => x !== clave).concat(evento.target.open ? [clave] : []);
+    if (evento.target.open) partes();
   },
   true
 );
-$('ficha').addEventListener('submit', e => {
-  e.preventDefault();
-  if ('cxTope' in e.target.dataset) {
-    tocaCX('tope:' + e.target.querySelector('input').value).catch(() => aviso('El servidor del juego no contestó.'));
+$('ficha').addEventListener('submit', evento => {
+  evento.preventDefault();
+  if ('cxTope' in evento.target.dataset) {
+    tocaCX('tope:' + evento.target.querySelector('input').value).catch(() => aviso('El servidor del juego no contestó.'));
     return;
   }
-  if (e.target.dataset.ia) {
-    mandaIA(e.target);
+  if (evento.target.dataset.ia) {
+    mandaIA(evento.target);
     return;
   }
-  if (e.target.dataset.quien) {
-    guardaQuien(e.target);
+  if (evento.target.dataset.quien) {
+    guardaQuien(evento.target);
     return;
   }
-  if (e.target.dataset.cultura) {
-    guardaCultura(e.target);
+  if (evento.target.dataset.cultura) {
+    guardaCultura(evento.target);
     return;
   }
 });
-document.addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!e.target.closest('#menu')) cierra();
-  if (!e.target.closest('#nav, #masb') || (b && b.closest('#nav') && b.dataset.do !== 'nuevo')) cajon(false);
-  if (!b) return;
-  const d = b.dataset;
-  if (tocaP(d) || tocaRepe(d) || tocaX(d, b) || tocaMundo(d)) return;
-  if ('m' in d && b.closest('#menu')) {
-    const id = menuDe;
-    cierra();
-    abrir(id, d.m ? true : null);
-    if (d.m && $('iahaz')) $('iahaz').focus({ preventScroll: true });
-  } else if ('yes' in d) {
-    const f = onYes;
-    noAsk();
-    f();
-    render(true);
-  } else if ('no' in d) noAsk();
-  else if ('cerrar' in d) {
-    if (interfaz.panel && interfaz.sel && interfaz.panel !== 'canasta') {
-      interfaz.panel = null;
-      render(true);
-    } else abrir(null);
-    $('c3').focus({ preventScroll: true });
-  } else if (d.hz) tocaHacer(d.hz);
-  else if (d.abre) abrir(d.abre, d.act);
-  else if (d.ir) abrir(d.ir);
-  else if (d.modo) modo(d.modo);
-  else if (d.p) panel(d.p);
-  else if (d.vs) contra(d.vs);
-  else if (d.rel) {
-    interfaz.rel = interfaz.rel.includes(d.rel) ? interfaz.rel.filter(x => x !== d.rel) : [...interfaz.rel, d.rel];
-    b.blur();
-    partes();
-    const n = document.querySelector(`[data-rel="${d.rel}"]`);
-    if (n) n.focus();
-  } else if ('nodo' in d) {
-    interfaz.per = +d.nodo || null;
+document.addEventListener('click', evento => {
+  const boton = evento.target.closest('button');
+  if (!evento.target.closest('#menu')) cierra();
+  if (!evento.target.closest('#nav, #masb') || (boton && boton.closest('#nav') && boton.dataset.do !== 'nuevo')) cajon(false);
+  if (!boton) return;
+  const datos = boton.dataset;
+  if (tocaP(datos) || tocaRepe(datos) || tocaX(datos, boton) || tocaMundo(datos)) return;
+  atiendeBoton(boton, datos);
+});
+function atiendeBoton(boton, datos) {
+  if ('m' in datos && boton.closest('#menu')) eligeEnElMenu(datos);
+  else if ('yes' in datos) confirmaLaPregunta();
+  else if ('no' in datos) noAsk();
+  else if ('cerrar' in datos) cierraLaFicha();
+  else if (datos.hz) tocaHacer(datos.hz);
+  else if (datos.abre) abrir(datos.abre, datos.act);
+  else if (datos.ir) abrir(datos.ir);
+  else if (datos.modo) modo(datos.modo);
+  else if (datos.p) panel(datos.p);
+  else if (datos.vs) contra(datos.vs);
+  else if (datos.rel) alternaVinculo(boton, datos.rel);
+  else if ('nodo' in datos) {
+    interfaz.per = +datos.nodo || null;
     interfaz.panel = 'red';
     render(true);
-  } else if (d.entra) {
+  } else if (datos.entra) {
     cierra();
-    if (Interior.casa === d.entra) Interior.salir();
-    else entrar(d.entra);
+    if (Interior.casa === datos.entra) Interior.salir();
+    else entrar(datos.entra);
     render();
-  } else if ('sale' in d) {
+  } else if ('sale' in datos) {
     Interior.salir();
     render();
-  } else if (d.sigue) {
-    const n = +d.sigue;
-    if (Pueblo.sigue === n) Pueblo.sigue = null;
-    else sigueA(n);
-    b.blur();
-    partes();
-    const z = $('ficha').querySelector('[data-sigue]');
-    if (z) z.focus({ preventScroll: true });
-  } else if (d.tb) {
-    const i = d.tb.indexOf(':');
-    interfaz.tb[d.tb.slice(0, i)] = d.tb.slice(i + 1);
-    render(true);
-    const n = $('ficha').querySelector('.tabs [aria-pressed=true]');
-    if (n) n.focus({ preventScroll: true });
-  } else if (d.set) {
-    const [k, v] = d.set.split(':');
-    interfaz[k] = v;
-    if (k === 'gt') {
-      interfaz.gf = '';
-      interfaz.panel = v === 'g' ? 'red' : 'gente';
-    }
-    if (k === 'cu') {
-      b.blur();
-      partes();
-    } else render(k !== 'ct');
-    const n = $('ficha').querySelector(`[data-set="${d.set}"]`);
-    if (n) n.focus({ preventScroll: true });
-  } else if (d.ajt) {
-    const [k, v] = d.ajt.split(':');
-    cambio(
-      `${k === 'g' ? 'Productos' : 'Servicios'}: ajustan por ${+v ? (+v === 50 ? 'precio y cantidad' : 'precio') : 'cantidad'}`,
-      'super',
-      'ajt' + k,
-      () => {
-        for (const x of k === 'g' ? Motor.AJUSTES_POSIBLES.goods().map(g => g[0]) : Motor.AJUSTES_POSIBLES.serv()) Motor.setAdj(A, x, +v);
-      }
-    );
-    aviso('Listo.');
-    b.blur();
-    partes();
-  } else if (d.dm) {
-    interfaz.dm = d.dm;
-    b.blur();
-    partes();
-    const n = $('ficha').querySelector(`[data-dm="${d.dm}"]`);
-    if (n) n.focus({ preventScroll: true });
-  } else if (d.dq) {
-    interfaz.dq = d.dq;
+  } else if (datos.sigue) alternaSeguimiento(boton, datos.sigue);
+  else if (datos.tb) eligeSolapa(datos.tb);
+  else if (datos.set) eligeOpcion(boton, datos.set);
+  else if (datos.ajt) ajustaTodos(boton, datos.ajt);
+  else if (datos.dm) eligeDetalle(boton, datos.dm);
+  else if (datos.dq) {
+    interfaz.dq = datos.dq;
     interfaz.dm = interfaz.dv;
     interfaz.panel = 'dos';
     render(true);
-  } else if (d.conta) {
-    interfaz.emp = d.conta;
+  } else if (datos.conta) {
+    interfaz.emp = datos.conta;
     interfaz.panel = null;
     panel('conta');
-  } else if (d.reg) {
-    if (d.reg === A.pro.reg) {
-      aviso('Ya es la regla de hoy.');
-      return;
-    }
-    const pc = +$('ppc').value,
-      ho = $('pho').value,
-      r = cambio('Propiedad: ' + iniciaEnMinuscula(Motor.REG[d.reg][0]), 'plaza', 'reg', () => Motor.regime(A, d.reg, pc, ho));
-    aviso(r === false ? 'Ahora no se puede.' : r);
+  } else if (datos.reg) cambiaPropiedad(datos.reg);
+  else if (datos.del) vuelveALaReglaGeneral(boton, datos);
+  else if (datos.law) sancionaLey(boton, datos.law);
+  else if (datos.cx) {
+    tocaCX(datos.cx).catch(() => aviso('El servidor del juego no contestó.'));
+  } else if (datos.cada) {
+    interfaz.cada = +datos.cada;
     render();
-  } else if (d.del) {
-    cambio(`${REGLA_POR_ID[d.del].l}: ${NAME(d.w)} vuelve a la regla general`, A.a[d.w] ? d.w : 'plaza', d.del + d.w, () => {
-      Motor.setRule(A, d.del, null, d.w);
-    });
-    b.blur();
-    ponerReglas();
-  } else if (d.law) {
-    const n = d.law === 'new',
-      t = n ? $('lt').value : 'rule',
-      g = n ? (isNaN(+$('lg').value) ? $('lg').value : +$('lg').value) : d.law,
-      r = cambio('Ley nueva', typeof g === 'number' ? 'super' : 'gob', 'ley' + t + g, () => {
-        const l = Motor.pass(A, t, g, n ? +$('lv').value / (t === 'open' ? 1 : Motor.PESO) : 1);
-        if (!l) return false;
-      });
-    if (r === false) aviso('No se puede: revisá el valor. El máximo no puede quedar por debajo del mínimo.');
-    else {
-      const t2 = 'Ley: ' + Motor.lawName(A.laws.at(-1));
-      separados.antes.n = A.marks.at(-1).t = t2;
-      aviso(r);
+  } else if (datos.iax) tocaIA(datos);
+  else if (datos.rep) derogaLey(boton, datos.rep);
+  else if (datos.com) cambiaLaComunidad(datos.com);
+  else if (datos.of) mueveGenteDeOficio(datos.of);
+  else if (datos.can) cambiaCanastaDelVecino(datos);
+  else if (datos.au) {
+    A.auto.splice(+datos.au, 1);
+    boton.blur();
+    partes();
+  } else if (datos.do === 'base') vuelveALasReglasIniciales();
+  else if (datos.do === 'nuevo') preguntaSiEmpiezaDeNuevo(boton);
+  else if (datos.do === 'auto') agregaAutomatismo(boton);
+  else if (datos.do === 'csv') copiaElHistorial();
+  else if (datos.mas) adelantar(+datos.mas);
+}
+function vuelveALasReglasIniciales() {
+  cambio('Vuelta a las reglas iniciales', 'plaza', 'base', baseRules);
+  aviso('Volvieron las reglas iniciales.');
+  render();
+}
+function preguntaSiEmpiezaDeNuevo(boton) {
+  ask(boton, 'Empieza otro pueblo, en el día de hoy. Los experimentos quedan guardados.', 'Empezar de nuevo', () => reset());
+}
+function eligeEnElMenu(datos) {
+  const id = menuDe;
+  cierra();
+  abrir(id, datos.m ? true : null);
+  if (datos.m && $('iahaz')) $('iahaz').focus({ preventScroll: true });
+}
+function confirmaLaPregunta() {
+  const aceptado = onYes;
+  noAsk();
+  aceptado();
+  render(true);
+}
+function cierraLaFicha() {
+  if (interfaz.panel && interfaz.sel && interfaz.panel !== 'canasta') {
+    interfaz.panel = null;
+    render(true);
+  } else abrir(null);
+  $('c3').focus({ preventScroll: true });
+}
+function alternaVinculo(boton, clave) {
+  interfaz.rel = interfaz.rel.includes(clave) ? interfaz.rel.filter(x => x !== clave) : [...interfaz.rel, clave];
+  boton.blur();
+  partes();
+  const otroBoton = document.querySelector(`[data-rel="${clave}"]`);
+  if (otroBoton) otroBoton.focus();
+}
+function alternaSeguimiento(boton, seguida) {
+  const numero = +seguida;
+  if (Pueblo.sigue === numero) Pueblo.sigue = null;
+  else sigueA(numero);
+  boton.blur();
+  partes();
+  const z = $('ficha').querySelector('[data-sigue]');
+  if (z) z.focus({ preventScroll: true });
+}
+function eligeSolapa(solapa) {
+  const i = solapa.indexOf(':');
+  interfaz.tb[solapa.slice(0, i)] = solapa.slice(i + 1);
+  render(true);
+  const elegido = $('ficha').querySelector('.tabs [aria-pressed=true]');
+  if (elegido) elegido.focus({ preventScroll: true });
+}
+function eligeOpcion(boton, opcion) {
+  const [clave, valor] = opcion.split(':');
+  interfaz[clave] = valor;
+  if (clave === 'gt') {
+    interfaz.gf = '';
+    interfaz.panel = valor === 'g' ? 'red' : 'gente';
+  }
+  if (clave === 'cu') {
+    boton.blur();
+    partes();
+  } else render(clave !== 'ct');
+  const mismoBoton = $('ficha').querySelector(`[data-set="${opcion}"]`);
+  if (mismoBoton) mismoBoton.focus({ preventScroll: true });
+}
+function ajustaTodos(boton, ajuste) {
+  const [clave, valor] = ajuste.split(':');
+  cambio(
+    `${clave === 'g' ? 'Productos' : 'Servicios'}: ajustan por ${+valor ? (+valor === 50 ? 'precio y cantidad' : 'precio') : 'cantidad'}`,
+    'super',
+    'ajt' + clave,
+    () => {
+      for (const x of clave === 'g' ? Motor.AJUSTES_POSIBLES.goods().map(g => g[0]) : Motor.AJUSTES_POSIBLES.serv())
+        Motor.setAdj(A, x, +valor);
     }
-    b.blur();
-    partes();
-    bandeja();
-  } else if (d.cx) {
-    tocaCX(d.cx).catch(() => aviso('El servidor del juego no contestó.'));
-  } else if (d.cada) {
-    interfaz.cada = +d.cada;
-    render();
-  } else if (d.iax) tocaIA(d);
-  else if (d.rep) {
-    const l = A.laws.find(l => l.id === +d.rep);
-    if (l) aviso(cambio('Derogada: ' + Motor.lawName(l), 'gob', 'der' + l.id, () => Motor.repeal(A, l.id)));
-    b.blur();
-    partes();
-  } else if (d.com) {
-    aviso(
-      cambio(
-        { todos: 'Todos en la comunidad', algunos: 'La comunidad del comienzo', nadie: 'Nadie en la comunidad' }[d.com],
-        'igl',
-        'com',
-        () => {
-          Motor.community(A, d.com);
-        }
-      )
+  );
+  aviso('Listo.');
+  boton.blur();
+  partes();
+}
+function eligeDetalle(boton, detalle) {
+  interfaz.dm = detalle;
+  boton.blur();
+  partes();
+  const mismoBoton = $('ficha').querySelector(`[data-dm="${detalle}"]`);
+  if (mismoBoton) mismoBoton.focus({ preventScroll: true });
+}
+function cambiaPropiedad(regimen) {
+  if (regimen === A.pro.reg) {
+    aviso('Ya es la regla de hoy.');
+    return;
+  }
+  const indemniza = +$('ppc').value,
+    formaPago = $('pho').value,
+    resultado = cambio('Propiedad: ' + iniciaEnMinuscula(Motor.REG[regimen][0]), 'plaza', 'reg', () =>
+      Motor.regime(A, regimen, indemniza, formaPago)
     );
-    partes();
-  } else if (d.of) {
-    const t = $('ot').value,
-      n = Math.max(1, Math.min(20, +$('on').value || 1)),
-      r = cambio(
-        d.of === 'llega' ? `Llegan ${n}: ${iniciaEnMinuscula(t)}` : `Faltan ${n}: ${iniciaEnMinuscula(t)}`,
-        'plaza',
-        'of' + t,
-        () => (d.of === 'llega' ? Motor.workers(A, t, n) : Motor.wanted(A, t, n))
-      );
-    aviso(r === false ? 'Ese oficio es solo del Estado.' : r);
-    partes();
-  } else if (d.can) {
-    const p = persona(interfaz.sel);
-    if (!p) return;
-    const i = +d.can;
-    cambio(`Canasta de ${nombreCompleto(p)}`, interfaz.sel, 'can' + interfaz.sel, () => {
-      if (d.can === 'todo') {
-        delete p.can;
-        Motor.setBasket(A, p, 0, null);
-      } else Motor.setBasket(A, p, i, Math.max(0, Math.min(5, (p.can && p.can[i] !== undefined ? p.can[i] : 1) + 0.25 * +d.x)));
+  aviso(resultado === false ? 'Ahora no se puede.' : resultado);
+  render();
+}
+function vuelveALaReglaGeneral(boton, datos) {
+  cambio(
+    `${REGLA_POR_ID[datos.del].l}: ${NAME(datos.w)} vuelve a la regla general`,
+    A.a[datos.w] ? datos.w : 'plaza',
+    datos.del + datos.w,
+    () => {
+      Motor.setRule(A, datos.del, null, datos.w);
+    }
+  );
+  boton.blur();
+  ponerReglas();
+}
+function sancionaLey(boton, pedida) {
+  const esNueva = pedida === 'new',
+    tipoLey = esNueva ? $('lt').value : 'rule',
+    blanco = esNueva ? (isNaN(+$('lg').value) ? $('lg').value : +$('lg').value) : pedida,
+    resultado = cambio('Ley nueva', typeof blanco === 'number' ? 'super' : 'gob', 'ley' + tipoLey + blanco, () => {
+      const ley = Motor.pass(A, tipoLey, blanco, esNueva ? +$('lv').value / (tipoLey === 'open' ? 1 : Motor.PESO) : 1);
+      if (!ley) return false;
     });
-    const e2 = $('ficha').querySelector('[data-d="l"]');
-    escribeSiCambia(e2, PANEL.canasta.din.l());
-    const n = e2.querySelector(`[data-can="${d.can}"][data-x="${d.x}"]`);
-    if (n) n.focus({ preventScroll: true });
-  } else if (d.au) {
-    A.auto.splice(+d.au, 1);
-    b.blur();
-    partes();
-  } else if (d.do === 'base') {
-    cambio('Vuelta a las reglas iniciales', 'plaza', 'base', baseRules);
-    aviso('Volvieron las reglas iniciales.');
-    render();
-  } else if (d.do === 'nuevo')
-    ask(b, 'Empieza otro pueblo, en el día de hoy. Los experimentos quedan guardados.', 'Empezar de nuevo', () => reset());
-  else if (d.do === 'auto') {
-    const n = IND.find(x => x[0] === $('ai').value),
-      l = REGLA_POR_ID[$('al').value],
-      v = +$('av').value,
-      x = +$('ax').value;
-    if (!isFinite(v) || !isFinite(x)) return;
-    A.auto.push({ i: n[0], c: $('ac').value, v: v / (n[2] ? n[2]() : 1), l: l.id, o: $('ao').value, x: x / escala(l), a: $('aa').value });
-    b.blur();
-    partes();
-  } else if (d.do === 'csv') {
-    const K = Object.keys(A.hist.at(-1)).filter(k => typeof A.hist.at(-1)[k] === 'number'),
-      r = (n, h) => h.map(q => [n, ...K.map(k => q[k])].join(','));
-    navigator.clipboard
-      .writeText([['pueblo', ...K].join(','), ...r('mio', A.hist), ...(B ? r('sin_el_cambio', B.hist) : [])].join('\n'))
-      .then(
-        () => aviso('Copiado.'),
-        () => aviso('El navegador no dejó copiar.')
+  if (resultado === false) aviso('No se puede: revisá el valor. El máximo no puede quedar por debajo del mínimo.');
+  else {
+    const titulo = 'Ley: ' + Motor.lawName(A.laws.at(-1));
+    separados.antes.n = A.marks.at(-1).t = titulo;
+    aviso(resultado);
+  }
+  boton.blur();
+  partes();
+  bandeja();
+}
+function derogaLey(boton, pedida) {
+  const ley = A.laws.find(l => l.id === +pedida);
+  if (ley) aviso(cambio('Derogada: ' + Motor.lawName(ley), 'gob', 'der' + ley.id, () => Motor.repeal(A, ley.id)));
+  boton.blur();
+  partes();
+}
+function cambiaLaComunidad(comunidad) {
+  aviso(
+    cambio(
+      { todos: 'Todos en la comunidad', algunos: 'La comunidad del comienzo', nadie: 'Nadie en la comunidad' }[comunidad],
+      'igl',
+      'com',
+      () => {
+        Motor.community(A, comunidad);
+      }
+    )
+  );
+  partes();
+}
+function mueveGenteDeOficio(sentido) {
+  const oficio = $('ot').value,
+    cantidad = Math.max(1, Math.min(20, +$('on').value || 1)),
+    resultado = cambio(
+      sentido === 'llega' ? `Llegan ${cantidad}: ${iniciaEnMinuscula(oficio)}` : `Faltan ${cantidad}: ${iniciaEnMinuscula(oficio)}`,
+      'plaza',
+      'of' + oficio,
+      () => (sentido === 'llega' ? Motor.workers(A, oficio, cantidad) : Motor.wanted(A, oficio, cantidad))
+    );
+  aviso(resultado === false ? 'Ese oficio es solo del Estado.' : resultado);
+  partes();
+}
+function cambiaCanastaDelVecino(datos) {
+  const vecino = persona(interfaz.sel);
+  if (!vecino) return;
+  const i = +datos.can;
+  cambio(`Canasta de ${nombreCompleto(vecino)}`, interfaz.sel, 'can' + interfaz.sel, () => {
+    if (datos.can === 'todo') {
+      delete vecino.can;
+      Motor.setBasket(A, vecino, 0, null);
+    } else
+      Motor.setBasket(
+        A,
+        vecino,
+        i,
+        Math.max(0, Math.min(5, (vecino.can && vecino.can[i] !== undefined ? vecino.can[i] : 1) + 0.25 * +datos.x))
       );
-  } else if (d.mas) adelantar(+d.mas);
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
+  });
+  const hueco = $('ficha').querySelector('[data-d="l"]');
+  escribeSiCambia(hueco, PANEL.canasta.din.l());
+  const mismoBoton = hueco.querySelector(`[data-can="${datos.can}"][data-x="${datos.x}"]`);
+  if (mismoBoton) mismoBoton.focus({ preventScroll: true });
+}
+function agregaAutomatismo(boton) {
+  const indicador = IND.find(x => x[0] === $('ai').value),
+    regla = REGLA_POR_ID[$('al').value],
+    valor = +$('av').value,
+    x = +$('ax').value;
+  if (!isFinite(valor) || !isFinite(x)) return;
+  A.auto.push({
+    i: indicador[0],
+    c: $('ac').value,
+    v: valor / (indicador[2] ? indicador[2]() : 1),
+    l: regla.id,
+    o: $('ao').value,
+    x: x / escala(regla),
+    a: $('aa').value
+  });
+  boton.blur();
+  partes();
+}
+function copiaElHistorial() {
+  const columnas = Object.keys(A.hist.at(-1)).filter(k => typeof A.hist.at(-1)[k] === 'number'),
+    armaFilas = (pueblo, historial) => historial.map(q => [pueblo, ...columnas.map(k => q[k])].join(','));
+  navigator.clipboard
+    .writeText(
+      [['pueblo', ...columnas].join(','), ...armaFilas('mio', A.hist), ...(B ? armaFilas('sin_el_cambio', B.hist) : [])].join('\n')
+    )
+    .then(
+      () => aviso('Copiado.'),
+      () => aviso('El navegador no dejó copiar.')
+    );
+}
+document.addEventListener('keydown', evento => {
+  if (evento.key === 'Escape') {
     if (!$('menu').hidden) cierra(true);
     else if (!$('nav').hidden) {
       cajon(false);
       $('masb').focus();
     } else if (!$('ficha').hidden) $('ficha').querySelector('[data-cerrar]').click();
   }
-  const m = e.target.closest && e.target.closest('#menu, #nav'),
-    k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-  if (m && k) {
-    e.preventDefault();
-    const l = [...m.querySelectorAll('button')];
-    l[(l.indexOf(document.activeElement) + k + l.length) % l.length].focus();
+  const cajaMenu = evento.target.closest && evento.target.closest('#menu, #nav'),
+    paso = { ArrowDown: 1, ArrowUp: -1 }[evento.key];
+  if (cajaMenu && paso) {
+    evento.preventDefault();
+    const botones = [...cajaMenu.querySelectorAll('button')];
+    botones[(botones.indexOf(document.activeElement) + paso + botones.length) % botones.length].focus();
   }
 });
-const cajon = on => {
-  $('nav').hidden = !on;
-  $('masb').setAttribute('aria-expanded', on);
+const cajon = abierto => {
+  $('nav').hidden = !abierto;
+  $('masb').setAttribute('aria-expanded', abierto);
 };
 $('masb').onclick = () => {
-  const on = $('nav').hidden;
-  cajon(on);
-  if (on && innerWidth > 760) $('q').focus();
+  const abierto = $('nav').hidden;
+  cajon(abierto);
+  if (abierto && innerWidth > 760) $('q').focus();
 };
 if (document.fullscreenEnabled) {
   $('full').hidden = false;
@@ -1549,8 +1814,8 @@ addEventListener('resize', () => {
 });
 
 function start() {
-  const si3 = puede3();
-  if (si3) telar();
+  const hay3D = puede3();
+  if (hay3D) telar();
   reset();
   traeEX();
   alInicio();
@@ -1558,15 +1823,32 @@ function start() {
   motion();
   Pueblo.world = A;
   Interior.world = A;
+  conectaElMapa();
+  Vinculos.init($('grafo'), id => {
+    interfaz.per = id;
+    render(true);
+  });
+  Pueblo.dice = vecino => [nombreCompleto(vecino), haciendo(vecino)];
+  Pueblo.sel = interfaz.sel;
+  playing(false);
+  render();
+  arrancaElReloj();
+  tresD(hay3D);
+  $('cxb').hidden = !enLocal();
+  miraCX().then(e => {
+    if (e && interfaz.panel) render();
+  });
+}
+function conectaElMapa() {
   Pueblo.init({
     pick: id => {
-      const m = !$('menu').hidden;
+      const habiaMenu = !$('menu').hidden;
       cierra();
       if (interfaz.ini) {
         if (id === 'igl') entrar(id);
         return;
       }
-      if (!m) {
+      if (!habiaMenu) {
         abrir(id);
       }
     },
@@ -1576,50 +1858,46 @@ function start() {
   });
   Interior.init({
     cambia: enCasa,
-    toca: (id, h) => {
+    toca: (id, casa) => {
       if (interfaz.ini) return;
       if (id === 'despensa') {
         interfaz.tb.hogar = 'Despensa';
-        abrir(h);
+        abrir(casa);
       } else abrir(id);
     },
-    sobre: (t, e) => {
-      const n = $('tip');
-      if (!t) {
-        n.hidden = true;
-        return;
-      }
-      const r = $('mapa').getBoundingClientRect(),
-        x = e.clientX - r.left,
-        y = e.clientY - r.top;
-      n.innerHTML = `<b>${t[5]}</b>${t[6]}`;
-      n.hidden = false;
-      n.style.left = Math.max(6, Math.min(r.width - n.offsetWidth - 6, x + 14)) + 'px';
-      n.style.top = (y > 90 ? y - n.offsetHeight - 12 : y + 20) + 'px';
-    }
+    sobre: muestraPieza
   });
-  Vinculos.init($('grafo'), id => {
-    interfaz.per = id;
-    render(true);
-  });
-  Pueblo.dice = p => [nombreCompleto(p), haciendo(p)];
-  Pueblo.sel = interfaz.sel;
-  playing(false);
-  render();
+}
+// el cartel de lo que hay debajo del mouse adentro de un edificio
+function muestraPieza(pieza, evento) {
+  const cartel = $('tip');
+  if (!pieza) {
+    cartel.hidden = true;
+    return;
+  }
+  const marco = $('mapa').getBoundingClientRect(),
+    x = evento.clientX - marco.left,
+    y = evento.clientY - marco.top;
+  cartel.innerHTML = `<b>${pieza[5]}</b>${pieza[6]}`;
+  cartel.hidden = false;
+  cartel.style.left = Math.max(6, Math.min(marco.width - cartel.offsetWidth - 6, x + 14)) + 'px';
+  cartel.style.top = (y > 90 ? y - cartel.offsetHeight - 12 : y + 20) + 'px';
+}
+function arrancaElReloj() {
   let last = performance.now(),
     acc = 0,
-    ref = 0,
+    sinRefrescar = 0,
     dibujo = 0; // al adelantar el tiempo se dibuja menos, para que rinda
-  const loop = t => {
-    const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
-    last = t;
-    const no = oscurece(t);
+  const loop = instante => {
+    const segundos = Math.max(0, Math.min(0.1, (instante - last) / 1000));
+    last = instante;
+    const oscuro = oscurece(instante);
     if (interfaz.play && !faltan) {
       if (reloj === 99) {
         dia();
         reloj = 6.4;
       }
-      reloj += dt / HORA();
+      reloj += segundos / HORA();
       while (queue.length && queue[0].h <= reloj) show(queue.shift(), 2.6);
       if (reloj >= 24) {
         dia();
@@ -1628,116 +1906,111 @@ function start() {
       Pueblo.hora = reloj;
       late();
     }
-    if (interfaz.ini) Pueblo.hora = (Pueblo.hora + dt / (Pueblo.hora < 5 || Pueblo.hora >= 23.5 ? 5 : 21)) % 24;
+    if (interfaz.ini) Pueblo.hora = (Pueblo.hora + segundos / (Pueblo.hora < 5 || Pueblo.hora >= 23.5 ? 5 : 21)) % 24;
     if ($('carga') && !Pueblo.vista3 && dibujo) {
       requestAnimationFrame(loop);
       return;
     }
-    if (!no && (!faltan || t - dibujo > 300)) {
-      dibujo = t;
-      Pueblo.frame(faltan ? 0.016 : dt);
+    if (!oscuro && (!faltan || instante - dibujo > 300)) {
+      dibujo = instante;
+      Pueblo.frame(faltan ? 0.016 : segundos);
       if (Interior.casa) {
-        Interior.cuadro(faltan ? 0 : interfaz.play || interfaz.ini ? dt : dt * 0.35);
-        if (Pueblo.vista3) Pueblo.vista3.adentro(faltan ? 0.016 : dt);
+        Interior.cuadro(faltan ? 0 : interfaz.play || interfaz.ini ? segundos : segundos * 0.35);
+        if (Pueblo.vista3) Pueblo.vista3.adentro(faltan ? 0.016 : segundos);
       }
       acompana();
     }
-    ref += dt;
-    if (ref > 0.8 && (interfaz.play || faltan)) {
-      ref = 0;
+    sinRefrescar += segundos;
+    if (sinRefrescar > 0.8 && (interfaz.play || faltan)) {
+      sinRefrescar = 0;
       refresh();
     }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  tresD(si3);
-  $('cxb').hidden = !enLocal();
-  miraCX().then(e => {
-    if (e && interfaz.panel) render();
-  });
 }
 // ───── el 3D: se carga aparte, detrás de la pantalla de carga ─────
 const puede3 = () => {
   try {
-    const gl = document.createElement('canvas').getContext('webgl2'),
-      x = gl && gl.getExtension('WEBGL_lose_context');
+    const contexto = document.createElement('canvas').getContext('webgl2'),
+      x = contexto && contexto.getExtension('WEBGL_lose_context');
     if (x) x.loseContext();
-    return !!gl;
-  } catch (e) {
+    return !!contexto;
+  } catch (error) {
     return false;
   }
 };
-const velo = (x, t) => {
-  const c = $('carga');
-  if (!c) return;
+const velo = (x, texto) => {
+  const capa = $('carga');
+  if (!capa) return;
   if (x >= 1) {
-    c.classList.add('fuera');
-    setTimeout(() => c.remove(), 700);
+    capa.classList.add('fuera');
+    setTimeout(() => capa.remove(), 700);
     return;
   }
-  c.querySelector('u').style.transform = `scaleX(${x})`;
-  if (t) $('cargat').textContent = t;
+  capa.querySelector('u').style.transform = `scaleX(${x})`;
+  if (texto) $('cargat').textContent = texto;
 };
 function telar() {
   // otros núcleos van haciendo las texturas mientras el pueblo arranca
-  const K =
+  const texturas =
       'revoque ladrillo bloque piedra teja pizarra chapa madera hormigon losa metal roca asfalto vereda adoquin pasto tierra grava arena tela onda parquet ceramica cemento azulejo pared tablas mueble pano pelo marmol'.split(
         ' '
       ),
-    P = new Map();
+    pedidos = new Map();
   let i = 0,
     vivos = 0;
   const suelta = () => {
-    for (const p of P.values()) p.f(null);
+    for (const pedido of pedidos.values()) pedido.f(null);
   };
-  for (const k of K) {
-    let f;
-    const q = new Promise(r => {
-      f = r;
+  for (const textura of texturas) {
+    let resuelve;
+    const promesa = new Promise(cumple => {
+      resuelve = cumple;
     });
-    P.set(k, { q, f });
+    pedidos.set(textura, { q: promesa, f: resuelve });
   }
   try {
-    for (let n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)); n--; ) {
-      const w = new Worker('tres/telas.js', { type: 'module' }),
-        da = () => {
-          if (i < K.length) w.postMessage(K[i++]);
-          else w.terminate();
+    for (let quedan = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)); quedan--; ) {
+      const obrero = new Worker('tres/telas.js', { type: 'module' }),
+        encarga = () => {
+          if (i < texturas.length) obrero.postMessage(texturas[i++]);
+          else obrero.terminate();
         };
       vivos++;
-      w.onmessage = e => {
-        P.get(e.data.k).f(e.data.l);
-        da();
+      obrero.onmessage = evento => {
+        pedidos.get(evento.data.k).f(evento.data.l);
+        encarga();
       };
-      w.onerror = () => {
-        w.terminate();
+      obrero.onerror = () => {
+        obrero.terminate();
         if (!--vivos) suelta();
       };
-      da();
+      encarga();
     }
-  } catch (e) {
+  } catch (error) {
     suelta();
   }
   window.Telar = {
-    pide: k => {
-      const p = P.get(k);
-      return p ? p.q : null;
+    pide: textura => {
+      const pedido = pedidos.get(textura);
+      return pedido ? pedido.q : null;
     }
   };
 }
-async function tresD(si) {
+async function tresD(hay3D) {
   // sin 3D no hay mapa: si no se puede, la pantalla de carga dice por qué
   try {
-    if (!si) throw new Error('sin WebGL 2');
-    const m = await import('../tres/mundo.js');
-    Pueblo.vista3 = await m.abre($('c3'), $('s3'), Pueblo, { va: velo });
+    if (!hay3D) throw new Error('sin WebGL 2');
+    const modulo = await import('../tres/mundo.js');
+    Pueblo.vista3 = await modulo.abre($('c3'), $('s3'), Pueblo, { va: velo });
     $('c3').hidden = $('s3').hidden = false;
     requestAnimationFrame(() => requestAnimationFrame(() => velo(1)));
-  } catch (e) {
-    console.warn('3D', e);
+  } catch (error) {
+    console.warn('3D', error);
     Pueblo.vista3 = null;
     $('carga').classList.add('no');
-    $('cargat').textContent = si
+    $('cargat').textContent = hay3D
       ? 'No se pudo armar el pueblo. Hace falta conexión a internet: probá recargar la página.'
       : 'Esta computadora o este navegador no pueden mostrar el 3D, y el juego lo necesita. Probá con otro navegador o activá la aceleración gráfica.';
   }

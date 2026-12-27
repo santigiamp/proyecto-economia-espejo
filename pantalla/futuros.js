@@ -46,51 +46,51 @@ importScripts(
     'partida'
   ].map(x => `../motor/${x}.js`)
 );
-let L = [],
+let copiasPedidas = [],
   fin = 0,
   andando = false,
   claves = [],
-  m0 = 0;
-const rastro = (a, b) => {
-  if (!a.ac || !b.ac) return null;
-  const H = Motor.huella(a, b),
-    o = {};
-  for (const id in H) if (H[id].z > 0.01) o[id] = [Math.round(H[id].di), Math.round(H[id].dd), H[id].z];
-  return o;
+  mesDelCambio = 0;
+const rastro = (conCambio, sinCambio) => {
+  if (!conCambio.ac || !sinCambio.ac) return null;
+  const huella = Motor.huella(conCambio, sinCambio),
+    tocados = {};
+  for (const id in huella) if (huella[id].z > 0.01) tocados[id] = [Math.round(huella[id].di), Math.round(huella[id].dd), huella[id].z];
+  return tocados;
 }; // a quién le cambió en esta copia
-const lee = W => W.hist.filter(h => h.m > m0).map(h => Object.fromEntries(['m', ...claves].map(k => [k, h[k]])));
-onmessage = e => {
-  const d = e.data;
-  if (d.mu) {
-    ponFecha(d.T.find(Boolean).ep);
-    m0 = d.m0;
-    claves = d.claves;
-    for (const [i, s] of d.mu) {
-      const w = structuredClone(d.T[i]);
-      if (s) w.az = s * 7919;
-      while (w.day < d.hasta) {
-        Motor.step(w);
-        w.ev = [];
+const lee = W => W.hist.filter(h => h.m > mesDelCambio).map(h => Object.fromEntries(['m', ...claves].map(k => [k, h[k]])));
+onmessage = evento => {
+  const pedido = evento.data;
+  if (pedido.mu) {
+    ponFecha(pedido.T.find(Boolean).ep);
+    mesDelCambio = pedido.m0;
+    claves = pedido.claves;
+    for (const [i, suerte] of pedido.mu) {
+      const mundo = structuredClone(pedido.T[i]);
+      if (suerte) mundo.az = suerte * 7919;
+      while (mundo.day < pedido.hasta) {
+        Motor.step(mundo);
+        mundo.ev = [];
       }
-      postMessage({ mu: { i, s, a: lee(w) } });
+      postMessage({ mu: { i, s: suerte, a: lee(mundo) } });
     }
     return;
   }
-  if (d.con) {
-    ponFecha(d.con.ep);
-    claves = d.claves;
-    m0 = d.m0;
-    L = d.az.map(az => {
-      const [a, b] = [d.con, d.sin].map(w => {
-        const c = structuredClone(w);
-        c.az = az;
-        c.log = false;
-        return c;
+  if (pedido.con) {
+    ponFecha(pedido.con.ep);
+    claves = pedido.claves;
+    mesDelCambio = pedido.m0;
+    copiasPedidas = pedido.az.map(azar => {
+      const [con, sin] = [pedido.con, pedido.sin].map(foto => {
+        const copiado = structuredClone(foto);
+        copiado.az = azar;
+        copiado.log = false;
+        return copiado;
       });
-      return { az, a, b };
+      return { az: azar, a: con, b: sin };
     });
   }
-  fin = d.hasta;
+  fin = pedido.hasta;
   if (!andando) {
     andando = true;
     sigue();
@@ -98,15 +98,15 @@ onmessage = e => {
 };
 function sigue() {
   // de a tandas cortas, para poder escuchar si piden más días
-  const z = L.find(z => z.a.day < fin);
+  const z = copiasPedidas.find(z => z.a.day < fin);
   if (!z) {
     andando = false;
     return;
   }
   for (let i = 0; i < 10 && z.a.day < fin; i++)
-    for (const w of [z.a, z.b]) {
-      Motor.step(w);
-      w.ev = [];
+    for (const mundo of [z.a, z.b]) {
+      Motor.step(mundo);
+      mundo.ev = [];
     }
   if (z.a.day >= fin) postMessage({ az: z.az, dia: z.a.day, a: lee(z.a), b: lee(z.b), hu: rastro(z.a, z.b) });
   setTimeout(sigue);
