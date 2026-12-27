@@ -56,7 +56,7 @@ function buyPlot(W, k, who) {
 function closeBank(W, b) { // el otro banco absorbe clientes, préstamos y reservas; los dueños pierden sus acciones
   const o = BANKS.find(x => x !== b), A = W.a[b], O = W.a[o]; if (A.shut || O.shut) return false; let fz = 0;
   for (const id in W.a) { const a = W.a[id]; if (a.bank !== b) continue; const x = Math.max(0, a.dep - W.r.gar * W.gIdx); a.dep -= x; a.froz = (a.froz || 0) + x; a.fq = a.froz / 12; a.bank = o; fz += x; } W.fear = Math.max(W.fear, .5);
-  for (const k of ['deps', 'loans', 'bonos', 'res', 'red', 'cum']) { O[k] += A[k]; A[k] = 0; } A.shut = 1; A.n0 = 0; if (W.lib) W.lib[o].abs = 1; A.dir = []; W.own[b] = {};
+  for (const k of ['deps', 'loans', 'bonos', 'res', 'red', 'cum']) { O[k] += A[k]; A[k] = 0; } if (ausB(W, b)) { W.aus[o] = ausB(W, o) + W.aus[b]; W.aus[b] = 0; } A.shut = 1; A.n0 = 0; if (W.lib) W.lib[o].abs = 1; A.dir = []; W.own[b] = {};
   for (const p of jobs(W, b)) { p.job = null; p.w = 0; p.pos = 'Busca trabajo'; }
   news(W, b, `Cerró el ${A.n}. Sus clientes pasan al ${O.n} y quedan $${N$(Math.round(fz))} congelados.`, 'mal'); return true;
 }

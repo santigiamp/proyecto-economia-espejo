@@ -43,12 +43,13 @@ function leLlega(W, l, id) { // qué le cobra y qué le da una ley a ese agente,
 const sinDespido = (W, e) => alguna(W, 'noDespide', e);
 // ───────── revisar, sancionar y derogar ─────────
 const lis = x => [].concat(x === undefined || x === null ? [] : x), num = x => typeof x === 'number' ? x : parseFloat(x);
+function noEsta(W, r) { const s = [].concat(r.a || [], r.de || []).find(s => typeof s === 'string' && ((Object.hasOwn(W.a, s) && W.a[s].nunca) || sinLugar(W, s))); return s ? `en este pueblo no hay ningún lugar que haga de «${Object.hasOwn(W.a, s) ? low1(W.a[s].n) : Object.keys(PAPEL).find(k => PAPEL[k] === s)}»` : ''; } // a quién le toca o quién paga: si ese lugar no existe acá, se dice
 function revisa(W, r) { // deja pasar solo lo que el motor entiende; devuelve la regla limpia o un motivo
-  if (!r || typeof r !== 'object') return 'no se entiende'; const a = lis(r.a).filter(s => valeQ(W, s)), si = lis(r.si).filter(c => c && valeM(c.m) && Number.isFinite(num(c.x))).slice(0, 3).map(c => ({ m: c.m, o: ['<', '=', '>'].includes(c.o) ? c.o : '>', x: num(c.x) / (plataM(c.m) ? PESO : 1) })), x = num(r.x), o = { v: r.v, a }; if (si.length) o.si = si;
+  if (!r || typeof r !== 'object') return 'no se entiende'; const nh = noEsta(W, r); if (nh) return nh; const a = lis(r.a).filter(s => valeQ(W, s)), si = lis(r.si).filter(c => c && valeM(c.m) && Number.isFinite(num(c.x))).slice(0, 3).map(c => ({ m: c.m, o: ['<', '=', '>'].includes(c.o) ? c.o : '>', x: num(c.x) / (plataM(c.m) ? PESO : 1) })), x = num(r.x), o = { v: r.v, a }; if (si.length) o.si = si;
   const P = PIEZAS[r.v]; if (lis(r.a).length && !a.length && r.v !== 'prod') return 'no se sabe a quién le toca';
   const nn = [r.m, r.por, ...si.map(c => c.m)].find(m => !nombra(W, m)); if (nn) return `nadie paga ni cobra algo que se llame «${nn.replace(/^\w+:/, '')}»`;
   if (!P) return a.length ? 'el motor no sabe hacerlo cumplir' : 'no se sabe a quién le toca'; if (!a.length && !P.sinQuien) return 'no se sabe a quién le toca';
-  if (P.lugares && !quien(W, a, si).some(id => W.a[id].k !== 'hogar')) return 'eso vale para lugares que trabajan'; const z = P.limpia(W, r, o, x); if (P.queda && num(r.queda) && typeof z === 'object') z.queda = 1; return z;
+  if (P.lugares && !quien(W, a, si).some(id => W.a[id].k !== 'hogar')) return 'eso vale para lugares que trabajan'; const z = P.limpia(W, r, o, x), nz = typeof z === 'object' && noEsta(W, z); if (nz) return nz; if (P.queda && num(r.queda) && typeof z === 'object') z.queda = 1; return z;
 }
 function sanciona(W, L) { // L: { tit, txt, reg, ctl, mul, meses }
   const reg = L.reg.filter(r => r && r.v); if (!reg.length) return false; W.nor = W.nor || []; const l = { id: W.lid++, d: W.day, tit: String(L.tit || 'Ley sin título').slice(0, 70), txt: String(L.txt || '').slice(0, 1200), reg: JSON.parse(JSON.stringify(reg)), cum: {}, ctl: clamp(num(L.ctl) || 0, 0, 100), mul: Math.max(0, num(L.mul) || 0), mov: 0, modo: L.modo || '' }; if (num(L.meses) > 0) l.fin = W.day + Math.round(num(L.meses) * 30.4); if (L.he) { l.he = 1; if (L.dias) l.fin = W.day + L.dias; } // he: no es una ley, es algo que pasa (hecho.js)

@@ -3,6 +3,7 @@
 
 // ───────── contabilidad ─────────
 const NOCOSA = /tierra|Compra de casa|Arriendo|Alquiler|Aporte|Comisión|acciones|Dividendos|Honorarios|Sueldo/; // pagos que no son la compra de una cosa: si el lugar no está, no se hacen ni se traen de afuera
+const ausB = (W, b) => (W.aus && W.aus[b]) || 0; // lo que dejó en ese banco gente que se fue y no pudo cambiar a dólares: es plata de afuera, de nadie del pueblo
 const priv = a => a.k === 'hogar' || a.k === 'empresa' || a.k === 'iglesia';
 function move(W, id, x) { // x>0 acredita, x<0 debita
   const a = W.a[id]; a.cum += x;
@@ -34,7 +35,7 @@ function nfw(W, id) {
   if (a.k === 'banco') return a.res + a.loans + a.bonos - a.deps - a.red;
   if (a.k === 'gob') return a.cta - W.qb - W.a[BANKS[0]].bonos - W.a[BANKS[1]].bonos - a.adel - (a.fx || 0) * W.tc;
   if (a.k === 'bc') return a.usd * W.tc + (inn(W) ? W.a.gob.adel : -W.a.ext.cta) + W.a[BANKS[0]].red + W.a[BANKS[1]].red - W.a[BANKS[0]].res - W.a[BANKS[1]].res - W.a.gob.cta - cashed(W);
-  return -(W.a.bc.usd + held(W)) * W.tc + (W.a.gob.fx || 0) * W.tc + (inn(W) ? 0 : W.a.ext.cta + W.a.gob.adel);
+  return ausB(W, BANKS[0]) + ausB(W, BANKS[1]) - (W.a.bc.usd + held(W)) * W.tc + (W.a.gob.fx || 0) * W.tc + (inn(W) ? 0 : W.a.ext.cta + W.a.gob.adel);
 }
 // El rastro de un cambio: A y B son el mismo pueblo con y sin él, y W.ac guarda lo que cada uno cobró y pagó desde ese día
 const NOCTA = /^(Préstamo|Cuota|Devoluci|Depósito|Compra de dólares|Venta de dólares)/;
@@ -49,7 +50,7 @@ function audit(W) { // cada peso tiene contrapartida: devuelve el mayor desvío 
   for (const b of BANKS) {
     let d = 0, l = 0;
     for (const id in W.a) if (W.a[id].bank === b) { d += W.a[id].dep + (W.a[id].froz || 0); l += W.a[id].loan + W.a[id].hipo + (W.a[id].card || 0); }
-    e = Math.max(e, Math.abs(d - W.a[b].deps), Math.abs(l - W.a[b].loans));
+    d += ausB(W, b); e = Math.max(e, Math.abs(d - W.a[b].deps), Math.abs(l - W.a[b].loans));
   }
   return Math.max(e, Math.abs(s));
 }
