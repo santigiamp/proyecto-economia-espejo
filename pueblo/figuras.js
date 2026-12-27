@@ -55,66 +55,70 @@
       '@sonrie': 0.22
     }
   };
-  function aspecto(p, mes = 0) {
+  function aspecto(persona, mes = 0) {
     // fijo para cada persona, salvo que se lo cambien
-    const k =
-      p.id +
+    const clave =
+      persona.id +
       '|' +
-      p.age +
+      persona.age +
       '|' +
       mes +
       '|' +
-      (p.asp ? JSON.stringify(p.asp) : '') +
-      (p.fijo || '') +
+      (persona.asp ? JSON.stringify(persona.asp) : '') +
+      (persona.fijo || '') +
       '|' +
-      (p.ge || '') +
+      (persona.ge || '') +
       '|' +
-      (p.pa || '');
-    if (memo[k]) return memo[k];
-    const n = (p.id * 7919) % 9973,
-      h = (m, s) => Math.floor(n / s) % m,
-      largo = mujer(p),
+      (persona.pa || '');
+    if (memo[clave]) return memo[clave];
+    const semilla = (persona.id * 7919) % 9973,
+      sortea = (opciones, divisor) => Math.floor(semilla / divisor) % opciones,
+      largo = mujer(persona),
       frio = mes > 3 && mes < 8,
-      z = p.asp || {},
-      viejo = p.age >= 64;
-    const L = {
-      padres: p.pa && p.pa.length ? [p.pa[0] + 1, p.pa[p.pa.length - 1] + 1] : undefined,
-      piel: p.ge ? PIEL[p.ge[0]] : PIEL[h(20, 3) < 8 ? 0 : h(20, 3) < 14 ? 1 : h(20, 3) < 18 ? 2 : 3],
-      pelo: viejo ? ['#d8d8d4', '#b9b9b6', '#efeeea'][h(3, 5)] : p.age > 50 && h(3, 7) ? '#7d7670' : PELO[p.ge ? p.ge[1] : h(6, 11)],
+      z = persona.asp || {},
+      viejo = persona.age >= 64;
+    const rasgos = {
+      padres: persona.pa && persona.pa.length ? [persona.pa[0] + 1, persona.pa[persona.pa.length - 1] + 1] : undefined,
+      piel: persona.ge ? PIEL[persona.ge[0]] : PIEL[sortea(20, 3) < 8 ? 0 : sortea(20, 3) < 14 ? 1 : sortea(20, 3) < 18 ? 2 : 3],
+      pelo: viejo
+        ? ['#d8d8d4', '#b9b9b6', '#efeeea'][sortea(3, 5)]
+        : persona.age > 50 && sortea(3, 7)
+          ? '#7d7670'
+          : PELO[persona.ge ? persona.ge[1] : sortea(6, 11)],
       corte: largo
-        ? ['largo', 'cola', 'rodete', 'largo', 'melena'][viejo ? 2 + (h(3, 13) % 3) : h(4, 13)]
-        : p.age > 48 && h(3, 17) === 0
+        ? ['largo', 'cola', 'rodete', 'largo', 'melena'][viejo ? 2 + (sortea(3, 13) % 3) : sortea(4, 13)]
+        : persona.age > 48 && sortea(3, 17) === 0
           ? 'pelado'
-          : ['corto', 'corto', 'rulos', 'raya'][h(4, 13)],
-      arriba: REMERA[h(10, 19)],
-      abajo: ABAJO[h(6, 23)],
-      falda: largo && p.age > 4 && h(4, 29) === 0,
-      larga: frio || h(4, 31) === 0,
-      barba: !largo && p.age > 24 && h(4, 37) === 0,
-      ancho: p.age < 14 ? 0.94 : [0.94, 1, 1.06, 1.16][h(4, 41)],
-      zap: ['#2b2b2e', '#5a3a26', '#e8e6e0', '#7a2f2a'][h(4, 43)],
-      edad: p.age
+          : ['corto', 'corto', 'rulos', 'raya'][sortea(4, 13)],
+      arriba: REMERA[sortea(10, 19)],
+      abajo: ABAJO[sortea(6, 23)],
+      falda: largo && persona.age > 4 && sortea(4, 29) === 0,
+      larga: frio || sortea(4, 31) === 0,
+      barba: !largo && persona.age > 24 && sortea(4, 37) === 0,
+      ancho: persona.age < 14 ? 0.94 : [0.94, 1, 1.06, 1.16][sortea(4, 41)],
+      zap: ['#2b2b2e', '#5a3a26', '#e8e6e0', '#7a2f2a'][sortea(4, 43)],
+      edad: persona.age
     };
-    if (/7a4527|a8783c/.test(L.pelo) && L.piel !== PIEL[0] && L.piel !== PIEL[1]) L.pelo = PELO[0];
-    if (p.fijo) Object.assign(L, FIJO);
-    if (z.piel) L.piel = z.piel;
-    if (z.pelo) L.pelo = z.pelo;
+    if (/7a4527|a8783c/.test(rasgos.pelo) && rasgos.piel !== PIEL[0] && rasgos.piel !== PIEL[1]) rasgos.pelo = PELO[0];
+    if (persona.fijo) Object.assign(rasgos, FIJO);
+    if (z.piel) rasgos.piel = z.piel;
+    if (z.pelo) rasgos.pelo = z.pelo;
     if (z.corte) {
-      L.corte = z.corte;
+      rasgos.corte = z.corte;
     }
-    if (z.arriba) L.arriba = z.arriba;
-    if (z.barba) L.barba = z.barba === 'si';
-    return (memo[k] = L);
+    if (z.arriba) rasgos.arriba = z.arriba;
+    if (z.barba) rasgos.barba = z.barba === 'si';
+    return (memo[clave] = rasgos);
   }
-  const talla = a => (a >= 17 ? 1 : a < 1 ? 0.4 : 0.47 + a * 0.0312); // la altura según la edad
+  const talla = edad => (edad >= 17 ? 1 : edad < 1 ? 0.4 : 0.47 + edad * 0.0312); // la altura según la edad
   const tono = {};
-  function osc(col, f) {
-    const k = col + f;
-    if (tono[k]) return tono[k];
-    const m = /^rgb/.test(col) ? col.match(/[\d.]+/g).map(Number) : [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16));
-    return (tono[k] = `rgb(${m
+  function osc(color, factor) {
+    const clave = color + factor;
+    if (tono[clave]) return tono[clave];
+    const canales = /^rgb/.test(color) ? color.match(/[\d.]+/g).map(Number) : [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+    return (tono[clave] = `rgb(${canales
       .slice(0, 3)
-      .map(v => Math.round(Math.max(0, Math.min(255, v * f))))
+      .map(v => Math.round(Math.max(0, Math.min(255, v * factor))))
       .join()})`);
   }
   window.Figuras = { aspecto, talla, osc };
