@@ -19,7 +19,7 @@ const LUGARES_DE_CHROME = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ];
 const TIPO_DE_ARCHIVO = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webp': 'image/webp' };
 const HOY_EN_EL_JUEGO = '2026-12-27T12:00:00';
@@ -48,7 +48,8 @@ window.claude = { use: async clase => clase === 'sample' ? { json: async pedido 
 const espera = milisegundos => new Promise(sigue => setTimeout(sigue, milisegundos));
 const dondeEstaChrome = () => process.env.CHROME || LUGARES_DE_CHROME.find(lugar => fs.existsSync(lugar));
 
-function sirveLaCarpeta(carpeta) { // un servidor local que solo entrega los archivos del juego
+function sirveLaCarpeta(carpeta) {
+  // un servidor local que solo entrega los archivos del juego
   const servidor = http.createServer((pedido, respuesta) => {
     let archivo = path.join(carpeta, decodeURIComponent(pedido.url.split('?')[0]));
     if (archivo.endsWith('/')) archivo += 'index.html';
@@ -63,8 +64,17 @@ function sirveLaCarpeta(carpeta) { // un servidor local que solo entrega los arc
 
 function lanzaChrome(programa, perfil) {
   const graficos = process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : [];
-  const opciones = ['--headless=new', '--enable-gpu', '--ignore-gpu-blocklist', ...graficos, '--remote-debugging-port=0',
-    '--user-data-dir=' + perfil, '--no-first-run', '--hide-scrollbars', 'about:blank'];
+  const opciones = [
+    '--headless=new',
+    '--enable-gpu',
+    '--ignore-gpu-blocklist',
+    ...graficos,
+    '--remote-debugging-port=0',
+    '--user-data-dir=' + perfil,
+    '--no-first-run',
+    '--hide-scrollbars',
+    'about:blank'
+  ];
   return spawn(programa, opciones, { stdio: 'ignore' });
 }
 
@@ -77,10 +87,13 @@ async function puertoDeChrome(perfil) {
   throw new Error('Chrome no abrió');
 }
 
-async function conectaConLaPagina(puerto) { // devuelve `manda`, que le da una orden a Chrome y espera la respuesta
+async function conectaConLaPagina(puerto) {
+  // devuelve `manda`, que le da una orden a Chrome y espera la respuesta
   const paginas = await (await fetch(`http://127.0.0.1:${puerto}/json`)).json();
   const canal = new WebSocket(paginas.find(pagina => pagina.type === 'page').webSocketDebuggerUrl);
-  await new Promise(sigue => { canal.onopen = sigue; });
+  await new Promise(sigue => {
+    canal.onopen = sigue;
+  });
   const pendientes = {};
   let numero = 0;
   canal.onmessage = mensaje => {
@@ -89,22 +102,24 @@ async function conectaConLaPagina(puerto) { // devuelve `manda`, que le da una o
     pendientes[respuesta.id](respuesta);
     delete pendientes[respuesta.id];
   };
-  return (method, params = {}) => new Promise((sigue, falla) => {
-    numero++;
-    pendientes[numero] = respuesta => respuesta.error ? falla(new Error(respuesta.error.message)) : sigue(respuesta.result);
-    canal.send(JSON.stringify({ id: numero, method, params }));
-  });
+  return (method, params = {}) =>
+    new Promise((sigue, falla) => {
+      numero++;
+      pendientes[numero] = respuesta => (respuesta.error ? falla(new Error(respuesta.error.message)) : sigue(respuesta.result));
+      canal.send(JSON.stringify({ id: numero, method, params }));
+    });
 }
 
 function ordenesDelJuego(manda) {
   async function evalua(expresion) {
     const respuesta = await manda('Runtime.evaluate', { expression: expresion, awaitPromise: true, returnByValue: true });
     const falla = respuesta.exceptionDetails;
-    if (falla) throw new Error(`${(falla.exception && falla.exception.description || falla.text).slice(0, 300)} · en: ${expresion.slice(0, 160)}`);
+    if (falla)
+      throw new Error(`${((falla.exception && falla.exception.description) || falla.text).slice(0, 300)} · en: ${expresion.slice(0, 160)}`);
     return respuesta.result.value;
   }
   async function hasta(expresion, segundos) {
-    for (let mirada = 0; mirada < segundos * 1000 / PAUSA_ENTRE_MIRADAS; mirada++) {
+    for (let mirada = 0; mirada < (segundos * 1000) / PAUSA_ENTRE_MIRADAS; mirada++) {
       if (await evalua(expresion)) return true;
       await espera(PAUSA_ENTRE_MIRADAS);
     }
@@ -132,7 +147,7 @@ async function abreJuego(carpeta = RAIZ) {
     await manda('Emulation.setDeviceMetricsOverride', { width: 1400, height: 820, deviceScaleFactor: 1, mobile: false });
     await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES_DEL_JUEGO });
     await manda('Page.navigate', { url: `http://127.0.0.1:${servidor.address().port}/` });
-    if (!await juego.hasta('!!(window.Pueblo && Pueblo.vista3)', 45)) throw new Error('el juego no abrió en 3D');
+    if (!(await juego.hasta('!!(window.Pueblo && Pueblo.vista3)', 45))) throw new Error('el juego no abrió en 3D');
     await espera(1200);
     return { ...juego, cierra };
   } catch (error) {

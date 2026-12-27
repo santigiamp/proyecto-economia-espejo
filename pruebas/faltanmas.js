@@ -17,18 +17,21 @@ const AFUERA = 'ext'; // «Resto del mundo»: la salida del pueblo
 const TOPE_DE_LA_PANTALLA = 9 * 60 * 1000; // milisegundos
 
 const enUnRenglon = texto => String(texto).replace(/\n+/g, ' · ');
-const muestra = (titulo, texto) => { if (VER) console.log(`      ${titulo}: ${enUnRenglon(texto).slice(0, 1600)}`); };
+const muestra = (titulo, texto) => {
+  if (VER) console.log(`      ${titulo}: ${enUnRenglon(texto).slice(0, 1600)}`);
+};
 
 // ───────── la calle, sin pantalla ─────────
-const PASO_DEL_RELOJ = .05; // segundos de juego por cuadro, como en faltan.js
+const PASO_DEL_RELOJ = 0.05; // segundos de juego por cuadro, como en faltan.js
 const LENTO_DE_NOCHE = 7; // de madrugada la hora dura siete segundos (`HORA` en app.js)
 const APURO_DEL_PAGO = 2.6; // el mismo con que faltan.js le pasa cada pago al mapa
 const PASOS_DE_UN_DIA_CON_GENTE = 1000; // menos que eso es un pueblo quieto, y la prueba no vería nada
 const SIN_ADONDE_IR = ['escuela', 'bar', 'super', 'remedios', 'ropa', 'electro', 'materiales'];
 const SIN_DE_DONDE_SALIR = ['materiales', 'mayorista', 'estancia'];
 
-function pagosConHora(pagos) { // los pagos del día, repartidos entre las 7 y las 19
-  const conHora = pagos.map((pago, i) => ({ pago, hora: 7 + 12 * (i * 37 % pagos.length) / Math.max(1, pagos.length) }));
+function pagosConHora(pagos) {
+  // los pagos del día, repartidos entre las 7 y las 19
+  const conHora = pagos.map((pago, i) => ({ pago, hora: 7 + (12 * ((i * 37) % pagos.length)) / Math.max(1, pagos.length) }));
   return conHora.sort((uno, otro) => uno.hora - otro.hora);
 }
 
@@ -36,7 +39,7 @@ function pasaUnDiaDeCalle(mapa, Motor, W, mira) {
   Motor.step(W);
   const cola = pagosConHora(W.ev);
   W.ev = [];
-  for (let hora = 0; hora < 24;) {
+  for (let hora = 0; hora < 24; ) {
     const esDeMadrugada = hora < 5 || hora >= 23.5;
     hora += PASO_DEL_RELOJ / (esDeMadrugada ? LENTO_DE_NOCHE : mapa.segHora());
     while (cola.length && cola[0].hora <= hora) mapa.feed([cola.shift().pago], false, APURO_DEL_PAGO);
@@ -46,14 +49,17 @@ function pasaUnDiaDeCalle(mapa, Motor, W, mira) {
   }
 }
 
-function saleDelPueblo(caminante) { // va a la salida o está ahí, sin estar de viaje
+function saleDelPueblo(caminante) {
+  // va a la salida o está ahí, sin estar de viaje
   if (caminante.vj || caminante.p.away) return false;
   return caminante.at === AFUERA || Boolean(caminante.path && caminante.to === AFUERA);
 }
 
-function calleDe(semilla, sin, dias) { // qué se vio en la calle de ese pueblo
+function calleDe(semilla, sin, dias) {
+  // qué se vio en la calle de ese pueblo
   const { w: ventana, M: Motor } = abre(semilla, 'pueblo/figuras.js', 'pueblo/pueblo.js');
-  const mapa = ventana.Pueblo, W = pueblo(Motor, semilla, sin.length ? { sin } : undefined);
+  const mapa = ventana.Pueblo,
+    W = pueblo(Motor, semilla, sin.length ? { sin } : undefined);
   const faltan = sin.map(papel => Motor.PAPEL[papel]);
   const visto = { andando: 0, salen: new Set(), vanALoQueFalta: new Set(), camiones: new Map() };
   mapa.world = W;
@@ -75,56 +81,119 @@ function pruebaLaCalle() {
   const tribunal = juez('Lugares que no hay: la calle');
   const anota = tribunal.ve;
   const sinNegocios = calleDe(SEMILLA, SIN_ADONDE_IR, 1);
-  anota(sinNegocios.andando > PASOS_DE_UN_DIA_CON_GENTE && !sinNegocios.salen.size,
-    `semilla ${SEMILLA}, sin ${SIN_ADONDE_IR.join(', ')}: en un día entero nadie sale rumbo a la salida del pueblo `
-    + `(${sinNegocios.andando} pasos de gente andando; salen ${sinNegocios.salen.size})`);
+  anota(
+    sinNegocios.andando > PASOS_DE_UN_DIA_CON_GENTE && !sinNegocios.salen.size,
+    `semilla ${SEMILLA}, sin ${SIN_ADONDE_IR.join(', ')}: en un día entero nadie sale rumbo a la salida del pueblo ` +
+      `(${sinNegocios.andando} pasos de gente andando; salen ${sinNegocios.salen.size})`
+  );
   anota(!sinNegocios.vanALoQueFalta.size, `semilla ${SEMILLA}: y nadie va a ninguno de los siete lugares que no hay`);
 
   const sinDepositos = calleDe(SEMILLA, SIN_DE_DONDE_SALIR, 3);
   const deUnLoteVacio = sinDepositos.viajes.filter(viaje => sinDepositos.faltan.some(lugar => viaje.split(' → ').includes(lugar)));
   const deAfuera = sinDepositos.viajes.filter(viaje => viaje.startsWith(AFUERA + ' '));
-  anota(!deUnLoteVacio.length, `semilla ${SEMILLA}, sin ${SIN_DE_DONDE_SALIR.join(', ')}: en tres días ningún camión sale de un lote vacío `
-    + `ni va hacia uno (${sinDepositos.viajes.length} camiones${deUnLoteVacio.length ? ': ' + deUnLoteVacio.join(', ') : ''})`);
-  anota(deAfuera.length > 0, `semilla ${SEMILLA}: lo que vendían llega desde afuera (${deAfuera.length} camiones: ${deAfuera.slice(0, 4).join(', ')})`);
+  anota(
+    !deUnLoteVacio.length,
+    `semilla ${SEMILLA}, sin ${SIN_DE_DONDE_SALIR.join(', ')}: en tres días ningún camión sale de un lote vacío ` +
+      `ni va hacia uno (${sinDepositos.viajes.length} camiones${deUnLoteVacio.length ? ': ' + deUnLoteVacio.join(', ') : ''})`
+  );
+  anota(
+    deAfuera.length > 0,
+    `semilla ${SEMILLA}: lo que vendían llega desde afuera (${deAfuera.length} camiones: ${deAfuera.slice(0, 4).join(', ')})`
+  );
 
   const completo = calleDe(SEMILLA, [], 1);
   const desdeAfuera = completo.viajes.filter(viaje => viaje.startsWith(AFUERA + ' '));
-  anota(completo.viajes.length > 0 && !desdeAfuera.length && !completo.salen.size,
-    `semilla ${SEMILLA}, pueblo completo: los camiones salen de lugares del pueblo, ninguno de afuera (${completo.viajes.join(', ')})`);
+  anota(
+    completo.viajes.length > 0 && !desdeAfuera.length && !completo.salen.size,
+    `semilla ${SEMILLA}, pueblo completo: los camiones salen de lugares del pueblo, ninguno de afuera (${completo.viajes.join(', ')})`
+  );
 
   const inventado = { at: 'h1', to: AFUERA, path: [1], p: {} };
-  anota(saleDelPueblo(inventado) && !saleDelPueblo({ ...inventado, vj: {} }) && !saleDelPueblo({ ...inventado, to: 'plaza' }),
-    'control: si alguien caminara a la salida sin estar de viaje, la prueba lo marcaría');
+  anota(
+    saleDelPueblo(inventado) && !saleDelPueblo({ ...inventado, vj: {} }) && !saleDelPueblo({ ...inventado, to: 'plaza' }),
+    'control: si alguien caminara a la salida sin estar de viaje, la prueba lo marcaría'
+  );
   tribunal.fin();
 }
 
 // ───────── lo que se lee del texto ─────────
 // Cada caso: el texto, lo que marca la IA ([clave, cita]) y qué lugares tienen que faltar
 const LO_QUE_SE_PIDIO = [
-  ['Un pueblo con un supermercado enorme y dos talleres.', [['super', 'supermercado'], ['taller', 'dos talleres']], []],
+  [
+    'Un pueblo con un supermercado enorme y dos talleres.',
+    [
+      ['super', 'supermercado'],
+      ['taller', 'dos talleres']
+    ],
+    []
+  ],
   ['El pueblo tiene farmacia, pero no hay supermercado', [['remedios', 'no hay farmacia']], []],
   ['El pueblo tiene farmacia, pero no hay supermercado', [['remedios', 'farmacia']], []],
   ['No hay trabajo. El súper es caro.', [['super', 'el súper']], []],
   ['No falta farmacia', [['remedios', 'No falta farmacia']], []],
   ['Un pueblo sin súper', [['bar', 'sin súper']], []],
-  ['Un pueblo sin súper, farmacia ni taller', [['super', 'sin súper'], ['remedios', 'farmacia'], ['taller', 'ni taller']],
-    ['super', 'remedios', 'taller']],
+  [
+    'Un pueblo sin súper, farmacia ni taller',
+    [
+      ['super', 'sin súper'],
+      ['remedios', 'farmacia'],
+      ['taller', 'ni taller']
+    ],
+    ['super', 'remedios', 'taller']
+  ],
   ['No hay clínica', [['clinica', 'no hay clínica']], ['clinica']],
   ['El pueblo no tiene escuela', [['escuela', 'no tiene escuela']], ['escuela']],
   ['Le falta la farmacia', [['remedios', 'le falta la farmacia']], ['remedios']],
   ['Nunca hubo aseguradora', [['seguros', 'nunca hubo aseguradora']], ['seguros']],
   ['Tampoco hay colectivo', [['colectivo', 'tampoco hay colectivo']], ['colectivo']],
-  ['Un pueblo sin salita', [['hospital', 'sin salita']], ['hospital']],
+  ['Un pueblo sin salita', [['hospital', 'sin salita']], ['hospital']]
 ];
 const FRASES_PARA_ROMPERLO = [
   ['Hay de todo: no falta ni la farmacia', [['remedios', 'ni la farmacia']], []],
-  ['Un pueblo sin problemas, con súper y taller', [['super', 'súper'], ['taller', 'taller']], []],
+  [
+    'Un pueblo sin problemas, con súper y taller',
+    [
+      ['super', 'súper'],
+      ['taller', 'taller']
+    ],
+    []
+  ],
   ['Nadie va al bar', [['bar', 'Nadie va al bar']], []],
-  ['Un pueblo sin súper y con farmacia', [['super', 'sin súper'], ['remedios', 'farmacia']], ['super']],
-  ['Hay súper pero no hay taller', [['super', 'súper'], ['taller', 'no hay taller']], ['taller']],
-  ['No hay ni súper ni taller ni farmacia', [['super', 'ni súper'], ['taller', 'ni taller'], ['remedios', 'ni farmacia']],
-    ['super', 'taller', 'remedios']],
-  ['Un pueblo sin súper', [['super', 'sin súper'], ['super', 'súper'], ['hospital', 'sin súper'], ['inmobiliaria', 'sin súper']], ['super']],
+  [
+    'Un pueblo sin súper y con farmacia',
+    [
+      ['super', 'sin súper'],
+      ['remedios', 'farmacia']
+    ],
+    ['super']
+  ],
+  [
+    'Hay súper pero no hay taller',
+    [
+      ['super', 'súper'],
+      ['taller', 'no hay taller']
+    ],
+    ['taller']
+  ],
+  [
+    'No hay ni súper ni taller ni farmacia',
+    [
+      ['super', 'ni súper'],
+      ['taller', 'ni taller'],
+      ['remedios', 'ni farmacia']
+    ],
+    ['super', 'taller', 'remedios']
+  ],
+  [
+    'Un pueblo sin súper',
+    [
+      ['super', 'sin súper'],
+      ['super', 'súper'],
+      ['hospital', 'sin súper'],
+      ['inmobiliaria', 'sin súper']
+    ],
+    ['super']
+  ],
   // la cita trae la palabra que niega, pero no nombra al lugar
   ['No hay trabajo.', [['super', 'No hay trabajo']], []],
   ['Un pueblo donde falta mucho trabajo.', [['super', 'falta mucho trabajo']], []],
@@ -138,11 +207,12 @@ const FRASES_PARA_ROMPERLO = [
   ['El bar no tiene clientes', [['bar', 'El bar no tiene clientes']], []],
   ['Que no falte el bar', [['bar', 'no falte el bar']], []],
   // una palabra que empieza igual que el nombre de un lugar
-  ['Un pueblo sin supervisión', [['super', 'sin supervisión']], []],
+  ['Un pueblo sin supervisión', [['super', 'sin supervisión']], []]
 ];
 const LEE_EN_EL_JUEGO = '(leido => ({ sin: leido.L.sin || [], duda: leido.duda, no: leido.no }))';
 
-function leeElTexto(juego, texto, marcas) { // lo que entiende el juego, sin armar ningún pueblo
+function leeElTexto(juego, texto, marcas) {
+  // lo que entiende el juego, sin armar ningún pueblo
   const falta = marcas.map(([clave, cita]) => ({ k: clave, n: cita }));
   return juego.evalua(`${LEE_EN_EL_JUEGO}(entiendeLugar(${JSON.stringify({ falta })}, ${JSON.stringify(texto)}))`);
 }
@@ -152,28 +222,47 @@ async function pruebaLosCasos(juego, anota, casos, titulo) {
     const leido = await leeElTexto(juego, texto, marcas);
     const citas = marcas.map(([clave, cita]) => `${clave} «${cita}»`).join(', ');
     const debia = esperado.length ? `faltan ${esperado.join(', ')}` : 'no falta nada';
-    anota(leido.sin.join() === esperado.join(), `${titulo}: «${texto}», marcando ${citas}: ${debia} (quedó sin: ${leido.sin.join(', ') || 'nada'})`);
+    anota(
+      leido.sin.join() === esperado.join(),
+      `${titulo}: «${texto}», marcando ${citas}: ${debia} (quedó sin: ${leido.sin.join(', ') || 'nada'})`
+    );
   }
 }
 
 async function pruebaLasDudas(juego, anota) {
   const dudoso = await leeElTexto(juego, 'Un pueblo lindo con salita', [['hospital', 'salita']]);
   const nombraAlHospital = dudoso.duda.length === 1 && /hospital/.test(dudoso.duda[0]) && !/salita/.test(dudoso.duda[0]);
-  anota(!dudoso.sin.length && nombraAlHospital && !dudoso.no.length,
-    `lo que la IA marca y el texto no niega va a «No quedó claro», con el nombre de la pantalla (${JSON.stringify(dudoso.duda)})`);
+  anota(
+    !dudoso.sin.length && nombraAlHospital && !dudoso.no.length,
+    `lo que la IA marca y el texto no niega va a «No quedó claro», con el nombre de la pantalla (${JSON.stringify(dudoso.duda)})`
+  );
 
-  const marcas = [['banco', 'sin banco'], ['igl', 'sin iglesia'], ['cine', 'ni cine'], ['tall', 'sin banco']];
+  const marcas = [
+    ['banco', 'sin banco'],
+    ['igl', 'sin iglesia'],
+    ['cine', 'ni cine'],
+    ['tall', 'sin banco']
+  ];
   const imposible = await leeElTexto(juego, 'Un pueblo sin banco, sin iglesia ni cine', marcas);
   const avisaDeLosTres = imposible.no.length >= 3 && imposible.no.every(aviso => /no se puede sacar/.test(aviso));
-  anota(!imposible.sin.length && !imposible.duda.length && avisaDeLosTres,
-    `lo que no es de los 25 y el texto niega va a «Esto todavía no se puede» (${JSON.stringify(imposible.no)})`);
+  anota(
+    !imposible.sin.length && !imposible.duda.length && avisaDeLosTres,
+    `lo que no es de los 25 y el texto niega va a «Esto todavía no se puede» (${JSON.stringify(imposible.no)})`
+  );
 
-  const presente = await leeElTexto(juego, 'Un pueblo con banco y cine', [['banco', 'banco'], ['cine', 'cine']]);
-  anota(!presente.sin.length && !presente.no.length, `si el texto no niega el banco ni el cine, no se avisa nada (${JSON.stringify(presente.no)})`);
+  const presente = await leeElTexto(juego, 'Un pueblo con banco y cine', [
+    ['banco', 'banco'],
+    ['cine', 'cine']
+  ]);
+  anota(
+    !presente.sin.length && !presente.no.length,
+    `si el texto no niega el banco ni el cine, no se avisa nada (${JSON.stringify(presente.no)})`
+  );
 }
 
 // ───────── el juego abierto ─────────
-async function escribeElLugar(juego, texto, respuesta) { // lo escribe en «Punto de partida» y espera a que el pueblo esté armado
+async function escribeElLugar(juego, texto, respuesta) {
+  // lo escribe en «Punto de partida» y espera a que el pueblo esté armado
   await juego.evalua(`window.__lug = ${JSON.stringify(respuesta)}; ui.lee = null; $('ialug').value = ''; $('ialug').focus(); 1`);
   await juego.escribe(texto);
   await juego.evalua(`document.querySelector('[data-ia=lugar] button').click(); 1`);
@@ -182,7 +271,8 @@ async function escribeElLugar(juego, texto, respuesta) { // lo escribe en «Punt
   return juego.hasta('!NACE && !IA.est', 240);
 }
 
-async function armaElPuebloSin(juego, papeles, gente) { // un pueblo nuevo sin esos lugares, ya empezado y en pausa
+async function armaElPuebloSin(juego, papeles, gente) {
+  // un pueblo nuevo sin esos lugares, ya empezado y en pausa
   await juego.evalua(`reset(); $('comenzar').click(); 1`);
   await juego.espera(500);
   const nombres = await juego.evalua(`${JSON.stringify(papeles)}.map(nombreDelPapel)`);
@@ -202,28 +292,43 @@ async function fichaDe(juego, id) {
   return juego.evalua(`$('ficha').innerText`);
 }
 
-async function tablaDelPanel(juego, panel, solapa) { // los renglones de la tabla de ese panel
+async function tablaDelPanel(juego, panel, solapa) {
+  // los renglones de la tabla de ese panel
   await juego.evalua(`abrir(null); panel(${JSON.stringify(panel)}); 1`);
   await juego.espera(400);
   const eligeSolapa = `(boton => boton && boton.click())([...document.querySelectorAll('[data-tb]')].find(boton => ${solapa}.test(boton.innerText)))`;
   await juego.evalua(`${eligeSolapa}; 1`);
   await juego.espera(400);
-  const renglones = await juego.evalua(`[...document.querySelectorAll('tbody tr')].map(renglon => renglon.innerText.replace(/\\s+/g, ' '))`);
+  const renglones = await juego.evalua(
+    `[...document.querySelectorAll('tbody tr')].map(renglon => renglon.innerText.replace(/\\s+/g, ' '))`
+  );
   await juego.evalua(`panel(${JSON.stringify(panel)}); 1`);
   return renglones;
 }
 
-async function pruebaLaCaja(juego, anota) { // lo dudoso y lo imposible, como se leen en «Punto de partida»
-  const respuesta = { falta: [{ k: 'hospital', n: 'salita' }, { k: 'banco', n: 'sin banco' }, { k: 'cine', n: 'ni cine' }] };
+async function pruebaLaCaja(juego, anota) {
+  // lo dudoso y lo imposible, como se leen en «Punto de partida»
+  const respuesta = {
+    falta: [
+      { k: 'hospital', n: 'salita' },
+      { k: 'banco', n: 'sin banco' },
+      { k: 'cine', n: 'ni cine' }
+    ]
+  };
   await escribeElLugar(juego, 'Un pueblo lindo con salita, sin banco ni cine.', respuesta);
   const panel = await juego.evalua(`$('ficha').innerText`);
   muestra('punto de partida, con dudas', panel);
-  const dudas = panel.indexOf('No quedó claro:'), imposibles = panel.indexOf('Esto todavía no se puede:');
-  anota(dudas >= 0 && imposibles > dudas && /No quedó claro si falta hospital/.test(panel.slice(dudas, imposibles)),
-    'en la caja, «No quedó claro:» va aparte de «Esto todavía no se puede:» y nombra al hospital');
+  const dudas = panel.indexOf('No quedó claro:'),
+    imposibles = panel.indexOf('Esto todavía no se puede:');
+  anota(
+    dudas >= 0 && imposibles > dudas && /No quedó claro si falta hospital/.test(panel.slice(dudas, imposibles)),
+    'en la caja, «No quedó claro:» va aparte de «Esto todavía no se puede:» y nombra al hospital'
+  );
   const loImposible = panel.slice(imposibles);
-  anota(/«sin banco»: eso no se puede sacar/.test(loImposible) && /«ni cine»: eso no se puede sacar/.test(loImposible),
-    'y el banco y el cine quedan bajo «Esto todavía no se puede:»');
+  anota(
+    /«sin banco»: eso no se puede sacar/.test(loImposible) && /«ni cine»: eso no se puede sacar/.test(loImposible),
+    'y el banco y el cine quedan bajo «Esto todavía no se puede:»'
+  );
   anota(await juego.evalua(`!ui.lug && !(A.lug && A.lug.sin) && !faltaLugar('hosp')`), 'y no se saca nada: queda el pueblo de siempre');
 }
 
@@ -260,21 +365,37 @@ const FICHA_A_LA_VISTA = `(id => {
   return { id, texto: caja.innerText, solapas: caja.querySelectorAll('.tabs button').length,
     ofreceEntrar: !!caja.querySelector('[data-entra]'), tiene: Interior.tiene(id), entro: !!entrar(id) };
 })`;
-const CASI_TODO_AFUERA = ['escuela', 'bar', 'super', 'remedios', 'ropa', 'electro', 'materiales', 'estancia', 'cooperativa', 'inmobiliaria',
-  'telefonia', 'colectivo', 'clinica', 'seguros'];
+const CASI_TODO_AFUERA = [
+  'escuela',
+  'bar',
+  'super',
+  'remedios',
+  'ropa',
+  'electro',
+  'materiales',
+  'estancia',
+  'cooperativa',
+  'inmobiliaria',
+  'telefonia',
+  'colectivo',
+  'clinica',
+  'seguros'
+];
 const NO_SE_MIDE = ['terminal', 'clínica', 'aseguradora']; // como los nombra «Todo el pueblo»
 
-function problemasDeLaFicha(ficha) { // una ficha de un lugar que no hay: solo dice que no hay y qué pasa
+function problemasDeLaFicha(ficha) {
+  // una ficha de un lugar que no hay: solo dice que no hay y qué pasa
   return [
     !/En este pueblo no hay\. \S/.test(ficha.texto) && 'no dice que no hay y qué pasa',
     /\d/.test(ficha.texto) && 'trae números',
     ficha.solapas > 0 && `tiene ${ficha.solapas} solapas`,
     ficha.ofreceEntrar && 'ofrece «Ver por dentro»',
-    (ficha.tiene || ficha.entro || ficha.adentro) && 'se puede entrar',
+    (ficha.tiene || ficha.entro || ficha.adentro) && 'se puede entrar'
   ].filter(Boolean);
 }
 
-async function miraLaFicha(juego, id) { // la abre como quien toca el lugar en el mapa, y prueba entrar
+async function miraLaFicha(juego, id) {
+  // la abre como quien toca el lugar en el mapa, y prueba entrar
   await fichaDe(juego, id);
   const ficha = await juego.evalua(`${FICHA_A_LA_VISTA}(${JSON.stringify(id)})`);
   await juego.espera(ficha.entro ? 1500 : 0);
@@ -285,8 +406,11 @@ async function miraLaFicha(juego, id) { // la abre como quien toca el lugar en e
 
 async function pruebaLaCalleEnPantalla(juego, anota) {
   const dia = await juego.evalua(DIA_DE_CALLE_EN_PANTALLA);
-  anota(dia.caminando > 0 && !dia.malos.length, `en un día entero, ninguna ficha de persona dice que va o está en «Resto del mundo» `
-    + `(${dia.caminando} veces se vio a alguien yendo a algún lado${dia.malos.length ? '; dicen: ' + dia.malos.slice(0, 3).join(' | ') : ''})`);
+  anota(
+    dia.caminando > 0 && !dia.malos.length,
+    `en un día entero, ninguna ficha de persona dice que va o está en «Resto del mundo» ` +
+      `(${dia.caminando} veces se vio a alguien yendo a algún lado${dia.malos.length ? '; dicen: ' + dia.malos.slice(0, 3).join(' | ') : ''})`
+  );
   const peor = await juego.evalua(PASAN_CUARENTA_DIAS);
   anota(peor < 1e-6, `cuarenta días después la plata cerró todos los días (peor desvío ${peor.toExponential(1)})`);
 }
@@ -296,11 +420,16 @@ async function pruebaLasFichas(juego, anota) {
   for (const id of await juego.evalua(`A.lug.sin.map(papel => M.PAPEL[papel])`)) fichas.push(await miraLaFicha(juego, id));
   const malas = fichas.map(ficha => [ficha.id, problemasDeLaFicha(ficha)]).filter(([, problemas]) => problemas.length);
   for (const ficha of fichas) muestra('ficha de ' + ficha.id, ficha.texto);
-  anota(fichas.length === CASI_TODO_AFUERA.length && !malas.length, `las ${fichas.length} fichas de lugares que no hay solo dicen que no hay y qué pasa: `
-    + `sin números, solapas ni «Ver por dentro», y no se puede entrar${malas.map(([id, problemas]) => ` · ${id}: ${problemas.join(', ')}`).join('')}`);
+  anota(
+    fichas.length === CASI_TODO_AFUERA.length && !malas.length,
+    `las ${fichas.length} fichas de lugares que no hay solo dicen que no hay y qué pasa: ` +
+      `sin números, solapas ni «Ver por dentro», y no se puede entrar${malas.map(([id, problemas]) => ` · ${id}: ${problemas.join(', ')}`).join('')}`
+  );
   const inmobiliaria = fichas.find(ficha => ficha.id === 'inmo');
   anota(/Nadie alquila/.test(inmobiliaria.texto), 'la de la inmobiliaria tiene su texto: nadie alquila');
-  const suelta = await juego.evalua(`(caja => { caja.innerHTML = fichaHtml('super'); return caja.textContent; })(document.createElement('div'))`);
+  const suelta = await juego.evalua(
+    `(caja => { caja.innerHTML = fichaHtml('super'); return caja.textContent; })(document.createElement('div'))`
+  );
   anota(/En este pueblo no hay\./.test(suelta) && !/\d/.test(suelta), '`fichaHtml` del súper, sin abrirla, dice lo mismo');
 }
 
@@ -309,12 +438,19 @@ async function pruebaTodoElPueblo(juego, anota) {
   const antes = await fichaDe(juego, 'plaza');
   muestra('todo el pueblo', antes);
   anota(/Lugares que no hay\nEscuela, Bar y hotel, Supermercado/.test(antes), '«Todo el pueblo» lista los lugares que no hay');
-  anota(/^\$\s?[\d.,]+(\s(mil|M))?\. Se trajo de afuera lo que se pudo pagar$/.test(renglonDe(antes, 'supermercado') || ''),
-    `lo que se quiso comprar en el súper tiene un monto (${renglonDe(antes, 'supermercado')})`);
-  anota(/No cuenta lo que habrían gastado las casas/.test(renglonDe(antes, 'internet') || ''),
-    `para internet aclara que no cuenta lo que habrían gastado las casas (${renglonDe(antes, 'internet')})`);
+  anota(
+    /^\$\s?[\d.,]+(\s(mil|M))?\. Se trajo de afuera lo que se pudo pagar$/.test(renglonDe(antes, 'supermercado') || ''),
+    `lo que se quiso comprar en el súper tiene un monto (${renglonDe(antes, 'supermercado')})`
+  );
+  anota(
+    /No cuenta lo que habrían gastado las casas/.test(renglonDe(antes, 'internet') || ''),
+    `para internet aclara que no cuenta lo que habrían gastado las casas (${renglonDe(antes, 'internet')})`
+  );
   const sinMedir = NO_SE_MIDE.filter(nombre => !/^No se mide/.test(renglonDe(antes, nombre) || ''));
-  anota(!sinMedir.length, `para colectivo, clínica y aseguradora, sin monto, dice que no se mide${sinMedir.length ? ' · no lo dice: ' + sinMedir : ''}`);
+  anota(
+    !sinMedir.length,
+    `para colectivo, clínica y aseguradora, sin monto, dice que no se mide${sinMedir.length ? ' · no lo dice: ' + sinMedir : ''}`
+  );
 
   const noSonCompras = `{ 'Sueldos': 9e5, 'Alquiler': 9e5, 'Dividendos': 9e5, 'Arriendo de tierras': 9e5 }`;
   await juego.evalua(`window.__antes = A.nohay.super; A.nohay.super = { ...__antes, ...${noSonCompras} }; render(true); 1`);
@@ -322,10 +458,14 @@ async function pruebaTodoElPueblo(juego, anota) {
   await juego.evalua(`A.nohay.super = { ...__antes, 'Honorarios contables': 9e5 }; render(true); 1`);
   const conHonorarios = await fichaDe(juego, 'plaza');
   await juego.evalua(`A.nohay.super = __antes; render(true); 1`);
-  anota(renglonDe(conSueldos, 'supermercado') === renglonDe(antes, 'supermercado'),
-    `sueldos, alquileres, dividendos y arriendos no cuentan como compras (${renglonDe(conSueldos, 'supermercado')})`);
-  anota(renglonDe(conHonorarios, 'supermercado') !== renglonDe(antes, 'supermercado'),
-    `los honorarios contables sí cuentan (${renglonDe(conHonorarios, 'supermercado')})`);
+  anota(
+    renglonDe(conSueldos, 'supermercado') === renglonDe(antes, 'supermercado'),
+    `sueldos, alquileres, dividendos y arriendos no cuentan como compras (${renglonDe(conSueldos, 'supermercado')})`
+  );
+  anota(
+    renglonDe(conHonorarios, 'supermercado') !== renglonDe(antes, 'supermercado'),
+    `los honorarios contables sí cuentan (${renglonDe(conHonorarios, 'supermercado')})`
+  );
 }
 
 async function pruebaLosLotes(juego, anota) {
@@ -336,18 +476,25 @@ async function pruebaLosLotes(juego, anota) {
     muestra('ficha de ' + lote, ficha);
     if (!/Lo trabaja\nNadie/.test(ficha) || /Arriendo/.test(ficha)) malos.push(lote);
   }
-  anota(!malos.length, `sin estancia ni cooperativa, la ficha del lote dice que no lo trabaja nadie y no muestra un arriendo${malos.length ? ' · ' + malos : ''}`);
+  anota(
+    !malos.length,
+    `sin estancia ni cooperativa, la ficha del lote dice que no lo trabaja nadie y no muestra un arriendo${malos.length ? ' · ' + malos : ''}`
+  );
 
   const tierras = await tablaDelPanel(juego, 'cap', '/ierra/');
   muestra('tabla de tierras', tierras.join('\n'));
   const deLotes = tierras.filter(renglon => /^Lote \d/.test(renglon));
   const sinNadie = renglon => /Nadie/.test(renglon) && /nadie lo arrienda/.test(renglon) && !/\$/.test(renglon);
-  anota(deLotes.length === lotes.length && deLotes.every(sinNadie),
-    `la tabla de «Capitales, deuda y tierras» dice lo mismo de los ${lotes.length} lotes (${deLotes.length} renglones; el primero: ${deLotes[0]})`);
+  anota(
+    deLotes.length === lotes.length && deLotes.every(sinNadie),
+    `la tabla de «Capitales, deuda y tierras» dice lo mismo de los ${lotes.length} lotes (${deLotes.length} renglones; el primero: ${deLotes[0]})`
+  );
 
   const gondola = await tablaDelPanel(juego, 'gond', '/Precios/');
-  anota(gondola.length > 10 && gondola.every(renglon => /se trae de afuera/.test(renglon) && !/falta/.test(renglon)),
-    `sin súper, la góndola dice «se trae de afuera» en sus ${gondola.length} renglones y nunca «falta»`);
+  anota(
+    gondola.length > 10 && gondola.every(renglon => /se trae de afuera/.test(renglon) && !/falta/.test(renglon)),
+    `sin súper, la góndola dice «se trae de afuera» en sus ${gondola.length} renglones y nunca «falta»`
+  );
 }
 
 // Lo que corre dentro del juego: la casa con más plata abre un bar en un local libre de los barrios
@@ -360,13 +507,23 @@ const ABRE_UN_BAR_DE_BARRIO = `(() => {
 
 async function pruebaLosBarrios(juego, anota) {
   const { armado } = await armaElPuebloSin(juego, ['bar', 'remedios'], 400);
-  const negocio = armado && await juego.evalua(ABRE_UN_BAR_DE_BARRIO);
-  if (!negocio) { anota(false, 'no se pudo abrir un bar de barrio en el pueblo de 400 sin bar: esta parte no se probó'); return; }
-  const bar = await fichaDe(juego, 'bar'), farmacia = await fichaDe(juego, 'farm'), plaza = await fichaDe(juego, 'plaza');
+  const negocio = armado && (await juego.evalua(ABRE_UN_BAR_DE_BARRIO));
+  if (!negocio) {
+    anota(false, 'no se pudo abrir un bar de barrio en el pueblo de 400 sin bar: esta parte no se probó');
+    return;
+  }
+  const bar = await fichaDe(juego, 'bar'),
+    farmacia = await fichaDe(juego, 'farm'),
+    plaza = await fichaDe(juego, 'plaza');
   muestra('ficha del bar, con uno en los barrios', bar);
-  anota(/hay en los barrios/.test(bar) && !/En este pueblo no hay\./.test(bar), `con un bar abierto en los barrios (${negocio}), la ficha del bar lo dice`);
-  anota(/Bar y hotel \(hay en los barrios\)/.test(plaza) && !/Farmacia \(hay/.test(plaza) && /En este pueblo no hay\./.test(farmacia),
-    'y «Todo el pueblo» también; de la farmacia, que no tiene ninguna en los barrios, no lo dice');
+  anota(
+    /hay en los barrios/.test(bar) && !/En este pueblo no hay\./.test(bar),
+    `con un bar abierto en los barrios (${negocio}), la ficha del bar lo dice`
+  );
+  anota(
+    /Bar y hotel \(hay en los barrios\)/.test(plaza) && !/Farmacia \(hay/.test(plaza) && /En este pueblo no hay\./.test(farmacia),
+    'y «Todo el pueblo» también; de la farmacia, que no tiene ninguna en los barrios, no lo dice'
+  );
   anota(await juego.evalua('Math.abs(M.audit(A)) < 1e-6'), 'la plata cierra');
 }
 
@@ -377,28 +534,50 @@ async function pruebaElPuebloDeSiempre(juego, anota) {
   await juego.espera(2500);
   await juego.evalua(`A.a.bar.shut = 1; render(true); 1`);
   await juego.espera(800);
-  const cerrado = await miraLaFicha(juego, 'bar'), adentro = cerrado.adentro;
+  const cerrado = await miraLaFicha(juego, 'bar'),
+    adentro = cerrado.adentro;
   await juego.evalua(`delete A.a.bar.shut; render(true); 1`);
-  anota(cerrado.solapas >= 5 && cerrado.ofreceEntrar && /\d/.test(cerrado.texto) && cerrado.tiene === 'bar' && cerrado.entro && adentro === 'bar',
-    `un lugar que cerró jugando conserva su ficha completa y se puede entrar (${cerrado.solapas} solapas; adentro de: ${adentro})`);
+  anota(
+    cerrado.solapas >= 5 &&
+      cerrado.ofreceEntrar &&
+      /\d/.test(cerrado.texto) &&
+      cerrado.tiene === 'bar' &&
+      cerrado.entro &&
+      adentro === 'bar',
+    `un lugar que cerró jugando conserva su ficha completa y se puede entrar (${cerrado.solapas} solapas; adentro de: ${adentro})`
+  );
   anota(problemasDeLaFicha(cerrado).length >= 3, 'control: esa ficha, mirada como la de un lugar que no hay, no pasaría');
 
-  const plaza = await fichaDe(juego, 'plaza'), lote = await fichaDe(juego, 'lote0');
+  const plaza = await fichaDe(juego, 'plaza'),
+    lote = await fichaDe(juego, 'lote0');
   anota(!/Lugares que no hay|Se quiso comprar/.test(plaza), '«Todo el pueblo» no habla de lugares que no hay');
   anota(/Lo trabaja\nEstancia/.test(lote) && /Arriendo por mes\n/.test(lote), 'el lote lo trabaja la estancia y muestra su arriendo');
   const tierras = (await tablaDelPanel(juego, 'cap', '/ierra/')).filter(renglon => /^Lote \d/.test(renglon));
-  anota(tierras.length > 0 && tierras.every(renglon => /Estancia|Cooperativa/.test(renglon) && !/[Nn]adie/.test(renglon)),
-    `la tabla de tierras nombra a quien trabaja cada lote (${tierras.length} renglones)`);
+  anota(
+    tierras.length > 0 && tierras.every(renglon => /Estancia|Cooperativa/.test(renglon) && !/[Nn]adie/.test(renglon)),
+    `la tabla de tierras nombra a quien trabaja cada lote (${tierras.length} renglones)`
+  );
   const gondola = await tablaDelPanel(juego, 'gond', '/Precios/');
-  anota(gondola.length > 10 && gondola.every(renglon => !/se trae de afuera/.test(renglon)), 'y la góndola muestra los días de stock del súper');
+  anota(
+    gondola.length > 10 && gondola.every(renglon => !/se trae de afuera/.test(renglon)),
+    'y la góndola muestra los días de stock del súper'
+  );
 }
 
 async function pruebaLaPantalla() {
   const tribunal = juez('Lugares que no hay: lo que se lee y lo que se ve');
   const anota = tribunal.ve;
   const juego = await abreJuego();
-  if (!juego) { console.log('Lugares que no hay, lo que se lee y lo que se ve: no se probó, falta Chrome'); process.exit(3); }
-  const tope = setTimeout(() => { anota(false, 'tardó más de nueve minutos'); tribunal.fin(); juego.cierra(); process.exit(1); }, TOPE_DE_LA_PANTALLA);
+  if (!juego) {
+    console.log('Lugares que no hay, lo que se lee y lo que se ve: no se probó, falta Chrome');
+    process.exit(3);
+  }
+  const tope = setTimeout(() => {
+    anota(false, 'tardó más de nueve minutos');
+    tribunal.fin();
+    juego.cierra();
+    process.exit(1);
+  }, TOPE_DE_LA_PANTALLA);
   try {
     await juego.evalua(`$('comenzar').click(); 1`);
     await juego.espera(400);
@@ -410,8 +589,10 @@ async function pruebaLaPantalla() {
     const { armado, panel } = await armaElPuebloSin(juego, CASI_TODO_AFUERA);
     muestra('punto de partida', panel);
     const renglones = panel.split('\n').filter(renglon => /^No hay /.test(renglon));
-    anota(armado && renglones.length === 4 && /^No hay inmobiliaria: /.test(renglones[3]),
-      `se arma el pueblo sin ${CASI_TODO_AFUERA.length} lugares, y el panel lo cuenta en cuatro renglones, uno propio para la inmobiliaria`);
+    anota(
+      armado && renglones.length === 4 && /^No hay inmobiliaria: /.test(renglones[3]),
+      `se arma el pueblo sin ${CASI_TODO_AFUERA.length} lugares, y el panel lo cuenta en cuatro renglones, uno propio para la inmobiliaria`
+    );
     await pruebaLaCalleEnPantalla(juego, anota);
     await pruebaLasFichas(juego, anota);
     await pruebaTodoElPueblo(juego, anota);

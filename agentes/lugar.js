@@ -1,35 +1,127 @@
 /* Economía Espejo · Contar con palabras cómo es el lugar donde se empieza. La IA lo pasa a la ficha del lugar (motor/poblacion.js): cuánta gente vive, de qué vive, qué tan parejo y con qué problemas arranca. De ahí el motor genera a cada persona, su casa y su trabajo: nadie las escribe una por una. */
 'use strict';
 
-const OFICIOSDE = () => Object.entries(M.RUBROS).map(([k, l]) => `${k}: ${l.map(e => A.a[e].n).join(', ')}`).join('\n');
+const OFICIOSDE = () =>
+  Object.entries(M.RUBROS)
+    .map(([k, l]) => `${k}: ${l.map(e => A.a[e].n).join(', ')}`)
+    .join('\n');
 // ───── cuándo el texto dice que un lugar falta ─────
 // Un lugar falta solo si el texto trae la negación pegada a su nombre: «sin súper», «no hay farmacia ni taller».
 // La IA propone cuáles; esto lo comprueba contra el texto, sin mirar qué citó.
 // Todas las palabras van sin acentos y en minúscula, como las deja `llana`.
-const PALABRAS_DEL_PAPEL = { // con qué palabras se nombra cada lugar que puede faltar
-  super: ['supermercado', 'super'], mayorista: ['distribuidora', 'mayorista'], cooperativa: ['cooperativa'], estancia: ['estancia'],
-  combustible: ['hidrocarburos', 'petrolera'], aceitera: ['aceitera'], fabrica: ['metalurgica', 'fabrica'], materiales: ['corralon'],
-  piedra: ['cantera'], electro: ['electro', 'electrodomesticos'], ropa: ['ropa'], remedios: ['farmacia'], bar: ['bar', 'bares'],
-  contable: ['contable', 'contador'], limpieza: ['limpieza'], taller: ['taller'], inmobiliaria: ['inmobiliaria'],
-  clinica: ['clinica', 'sanatorio'], telefonia: ['internet', 'telefonia'], colectivo: ['colectivo', 'terminal', 'omnibus'],
-  seguros: ['aseguradora', 'seguros'], escuela: ['escuela', 'colegio'], hospital: ['hospital', 'salita'],
-  comisaria: ['comisaria', 'policia'], instituto: ['instituto'],
+const PALABRAS_DEL_PAPEL = {
+  // con qué palabras se nombra cada lugar que puede faltar
+  super: ['supermercado', 'super'],
+  mayorista: ['distribuidora', 'mayorista'],
+  cooperativa: ['cooperativa'],
+  estancia: ['estancia'],
+  combustible: ['hidrocarburos', 'petrolera'],
+  aceitera: ['aceitera'],
+  fabrica: ['metalurgica', 'fabrica'],
+  materiales: ['corralon'],
+  piedra: ['cantera'],
+  electro: ['electro', 'electrodomesticos'],
+  ropa: ['ropa'],
+  remedios: ['farmacia'],
+  bar: ['bar', 'bares'],
+  contable: ['contable', 'contador'],
+  limpieza: ['limpieza'],
+  taller: ['taller'],
+  inmobiliaria: ['inmobiliaria'],
+  clinica: ['clinica', 'sanatorio'],
+  telefonia: ['internet', 'telefonia'],
+  colectivo: ['colectivo', 'terminal', 'omnibus'],
+  seguros: ['aseguradora', 'seguros'],
+  escuela: ['escuela', 'colegio'],
+  hospital: ['hospital', 'salita'],
+  comisaria: ['comisaria', 'policia'],
+  instituto: ['instituto']
 };
-const NEGACIONES = ['sin', 'no hay', 'no tiene', 'no tienen', 'no existe', 'no existen', 'no hubo', 'no queda', 'no quedan',
-  'nunca hubo', 'tampoco hay', 'tampoco tiene', 'falta', 'faltan', 'carece de'];
+const NEGACIONES = [
+  'sin',
+  'no hay',
+  'no tiene',
+  'no tienen',
+  'no existe',
+  'no existen',
+  'no hubo',
+  'no queda',
+  'no quedan',
+  'nunca hubo',
+  'tampoco hay',
+  'tampoco tiene',
+  'falta',
+  'faltan',
+  'carece de'
+];
 const NEGACIONES_DE_FALTA = ['falta', 'faltan', 'carece de'];
 const DA_VUELTA_LA_FALTA = ['no', 'nunca', 'tampoco', 'ni']; // «no falta farmacia» dice que la hay
 // Entre la negación y el nombre solo puede haber artículos, nexos de una lista («sin súper, farmacia ni taller») y lo que acompaña al nombre
-const SE_SALTEAN = new Set(['un', 'una', 'unos', 'unas', 'el', 'la', 'los', 'las', 'ningun', 'ninguna', 'su', 'sus', 'de', 'y', 'e', 'o',
-  'ni', 'tampoco', 'casa', 'tienda', 'negocio', 'local', 'estudio', 'empresa', 'servicio', 'mecanico', 'investigacion']);
+const SE_SALTEAN = new Set([
+  'un',
+  'una',
+  'unos',
+  'unas',
+  'el',
+  'la',
+  'los',
+  'las',
+  'ningun',
+  'ninguna',
+  'su',
+  'sus',
+  'de',
+  'y',
+  'e',
+  'o',
+  'ni',
+  'tampoco',
+  'casa',
+  'tienda',
+  'negocio',
+  'local',
+  'estudio',
+  'empresa',
+  'servicio',
+  'mecanico',
+  'investigacion'
+]);
 // Si después del nombre viene una de estas, la oración sigue hablando de un lugar que está: «…y la farmacia es grande»
-const SIGUE_HABLANDO_DEL_LUGAR = new Set(['es', 'son', 'esta', 'estan', 'hay', 'tiene', 'tienen', 'vende', 'venden', 'anda', 'andan',
-  'funciona', 'funcionan', 'abre', 'abren', 'cierra', 'cierran', 'queda', 'quedan', 'sigue', 'siguen', 'da', 'dan', 'cobra', 'cobran']);
+const SIGUE_HABLANDO_DEL_LUGAR = new Set([
+  'es',
+  'son',
+  'esta',
+  'estan',
+  'hay',
+  'tiene',
+  'tienen',
+  'vende',
+  'venden',
+  'anda',
+  'andan',
+  'funciona',
+  'funcionan',
+  'abre',
+  'abren',
+  'cierra',
+  'cierran',
+  'queda',
+  'quedan',
+  'sigue',
+  'siguen',
+  'da',
+  'dan',
+  'cobra',
+  'cobran'
+]);
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
 
 const esFormaDe = (palabra, nombre) => palabra === nombre || palabra === nombre + 's' || palabra === nombre + 'es';
-const nombraAlgunLugar = palabra => Object.values(PALABRAS_DEL_PAPEL).flat().some(nombre => esFormaDe(palabra, nombre));
+const nombraAlgunLugar = palabra =>
+  Object.values(PALABRAS_DEL_PAPEL)
+    .flat()
+    .some(nombre => esFormaDe(palabra, nombre));
 const sinRepetir = lista => [...new Set(lista)];
 
 function nombreDelPapel(papel) {
@@ -37,7 +129,8 @@ function nombreDelPapel(papel) {
   return low((cuenta && cuenta.n) || NOMBRE_DEL_ESTADO[papel] || papel);
 }
 
-function hayNegacionJustoAntes(palabras, fin) { // ¿las palabras anteriores a `fin` terminan en una negación?
+function hayNegacionJustoAntes(palabras, fin) {
+  // ¿las palabras anteriores a `fin` terminan en una negación?
   const anteriores = ' ' + palabras.slice(0, fin).join(' ');
   const negacion = NEGACIONES.find(frase => anteriores.endsWith(' ' + frase));
   if (!negacion) return false;
@@ -46,7 +139,8 @@ function hayNegacionJustoAntes(palabras, fin) { // ¿las palabras anteriores a `
   return !DA_VUELTA_LA_FALTA.includes(antesDeLaFalta.at(-1));
 }
 
-function estaNegado(palabras, lugarEn) { // del nombre hacia atrás, salteando lo permitido, hasta dar con la negación
+function estaNegado(palabras, lugarEn) {
+  // del nombre hacia atrás, salteando lo permitido, hasta dar con la negación
   const tope = Math.max(0, lugarEn - PALABRAS_HASTA_LA_NEGACION);
   for (let fin = lugarEn; fin > tope; fin--) {
     if (hayNegacionJustoAntes(palabras, fin)) return true;
@@ -66,16 +160,23 @@ function oracionDiceQueFalta(oracion, papel) {
   });
 }
 
-const textoDiceQueFalta = (papel, texto) => String(texto).split(/[.;:!?\n]+/).some(oracion => oracionDiceQueFalta(oracion, papel));
+const textoDiceQueFalta = (papel, texto) =>
+  String(texto)
+    .split(/[.;:!?\n]+/)
+    .some(oracion => oracionDiceQueFalta(oracion, papel));
 
-function citaQueNiega(cita, texto) { // para lo que no se puede sacar: la cita está en el texto y empieza negando
+function citaQueNiega(cita, texto) {
+  // para lo que no se puede sacar: la cita está en el texto y empieza negando
   const buscada = llana(cita);
   if (buscada.trim().length < 3 || !llana(texto).includes(buscada)) return false;
   return NEGACIONES.some(frase => buscada.startsWith(` ${frase} `));
 }
 
-function lugaresQueFaltan(pedidos, texto) { // de lo que marcó la IA: qué falta de verdad, qué no quedó claro y qué no se puede sacar
-  const faltan = [], dudas = [], imposibles = [];
+function lugaresQueFaltan(pedidos, texto) {
+  // de lo que marcó la IA: qué falta de verdad, qué no quedó claro y qué no se puede sacar
+  const faltan = [],
+    dudas = [],
+    imposibles = [];
   for (const pedido of Array.isArray(pedidos) ? pedidos : []) {
     if (!pedido || typeof pedido.k !== 'string') continue;
     if (!Object.hasOwn(M.PAPEL, pedido.k)) {
@@ -89,7 +190,10 @@ function lugaresQueFaltan(pedidos, texto) { // de lo que marcó la IA: qué falt
   return { faltan: sinRepetir(faltan), dudas: sinRepetir(dudas), imposibles: sinRepetir(imposibles) };
 }
 // los lugares que un pueblo puede no tener, con la clave de cada uno
-const LUGARESDE = () => Object.keys(M.PAPEL).map(papel => `${papel}: ${nombreDelPapel(papel)}`).join('\n');
+const LUGARESDE = () =>
+  Object.keys(M.PAPEL)
+    .map(papel => `${papel}: ${nombreDelPapel(papel)}`)
+    .join('\n');
 function pedidoLugar(txt) {
   return `${NEUTRO()}
 Tu tarea: leer cómo quiere quien juega que sea el lugar y pasarlo a una ficha. No inventes lo que no dice: si no habla de algo, no lo pongas.
@@ -105,18 +209,36 @@ ${OFICIOSDE()}
 - "parejo": qué tan parecido arranca cada uno en ahorros, casa y estudios. De 0, unos pocos tienen casi todo, a 100, todos parecidos. 50 es lo común.
 - "cosas": qué cosas lleva encima o usa todos los días la gente, solo si lo dice: [{"c":"la cosa, en singular","desde":edad mínima,"hasta":edad máxima (130 si no hay),"x":qué parte de esas personas la tiene, de 0 a 100,"da":"internet" si con eso alcanza para conectarse}]. "casi todos" es 95, "nadie" es 0. Si no dice nada: ${cosasTxt()}. Lo que cambia va completo.
 - "arranca": con qué problemas empieza, solo los que nombre. Por cada uno: {"x":1 si pasa o 2 si es mucho o grave,"n":"las palabras del texto que lo dicen"}. Los que hay, con sus dos grados:
-${Object.entries(M.CONDS).map(([k, [t, N]]) => `${k}: ${t}. 1: ${low(N[1])}; 2: ${low(N[2])}`).join('\n')}
+${Object.entries(M.CONDS)
+  .map(([k, [t, N]]) => `${k}: ${t}. 1: ${low(N[1])}; 2: ${low(N[2])}`)
+  .join('\n')}
 - "falta": qué lugares dice que en el pueblo no hay, solo si lo dice: [{"k":"la clave","n":"las palabras del texto que lo dicen, con la que lo niega: 'sin súper', 'ni taller', 'no hay clínica'"}]. Solo pueden faltar estos; otro lugar que diga que no hay va en "no". Las claves y el lugar que nombra cada una:
 ${LUGARESDE()}
 El pueblo es de hoy: las máquinas, los oficios, los precios y las costumbres son los de esta época. Si pide otra época o algo que no existe, eso va en "no".
 El terreno es siempre el mismo: llanura junto a un río, con puerto y salida al mar. Todo empieza con las mismas empresas, menos las que diga que faltan, y las mismas ${M.GENTE0} personas del centro; la ficha decide a quienes se suman.
 Respondé solo con un objeto JSON: {"gente":0,"ng":"","vive":{"rubro":número},"parejo":0,"cosas":[],"arranca":{"clave":{"x":0,"n":""}},"falta":[],"no":["lo que pidió y la ficha no puede representar, en pocas palabras"]}.`;
 }
-function entiendeLugar(z, txt) { // queda solo lo que existe; cuánta gente y qué problemas, solo si lo dijo
-  const no = [].concat(z.no || []).map(x => String(x).slice(0, 160)).slice(0, 5), L = { vive: {} }, pp = {}, hay = v => v !== '' && v !== null && v !== undefined && Number.isFinite(+v);
-  if (hay(z.gente) && +z.gente > 0 && esCita(z.ng, txt) && cantidad(z.ng, z.gente)) { L.gente = +z.gente; if (L.gente > 1000) no.push('Por ahora entran hasta 1.000 personas'); if (L.gente < M.GENTE0) no.push(`Por ahora empieza con ${M.GENTE0} personas como mínimo`); }
-  for (const k in z.vive && typeof z.vive === 'object' ? z.vive : {}) if (M.RUBROS[k] && hay(z.vive[k])) L.vive[k] = +z.vive[k]; if (hay(z.parejo)) L.parejo = +z.parejo; if (Array.isArray(z.cosas) && z.cosas.length) L.cosas = z.cosas;
-  for (const k in z.arranca && typeof z.arranca === 'object' ? z.arranca : {}) { const q = z.arranca[k]; if (M.CONDS[k] && q && (+q.x === 1 || +q.x === 2) && esCita(q.n, txt)) pp[k] = +q.x; }
+function entiendeLugar(z, txt) {
+  // queda solo lo que existe; cuánta gente y qué problemas, solo si lo dijo
+  const no = []
+      .concat(z.no || [])
+      .map(x => String(x).slice(0, 160))
+      .slice(0, 5),
+    L = { vive: {} },
+    pp = {},
+    hay = v => v !== '' && v !== null && v !== undefined && Number.isFinite(+v);
+  if (hay(z.gente) && +z.gente > 0 && esCita(z.ng, txt) && cantidad(z.ng, z.gente)) {
+    L.gente = +z.gente;
+    if (L.gente > 1000) no.push('Por ahora entran hasta 1.000 personas');
+    if (L.gente < M.GENTE0) no.push(`Por ahora empieza con ${M.GENTE0} personas como mínimo`);
+  }
+  for (const k in z.vive && typeof z.vive === 'object' ? z.vive : {}) if (M.RUBROS[k] && hay(z.vive[k])) L.vive[k] = +z.vive[k];
+  if (hay(z.parejo)) L.parejo = +z.parejo;
+  if (Array.isArray(z.cosas) && z.cosas.length) L.cosas = z.cosas;
+  for (const k in z.arranca && typeof z.arranca === 'object' ? z.arranca : {}) {
+    const q = z.arranca[k];
+    if (M.CONDS[k] && q && (+q.x === 1 || +q.x === 2) && esCita(q.n, txt)) pp[k] = +q.x;
+  }
   const pedidoFalta = lugaresQueFaltan(z.falta, txt); // un lugar falta solo si el texto lo dice
   if (pedidoFalta.faltan.length) L.sin = pedidoFalta.faltan;
   no.push(...pedidoFalta.imposibles);
@@ -124,4 +246,11 @@ function entiendeLugar(z, txt) { // queda solo lo que existe; cuánta gente y qu
   const soloCambiaLaGenteNueva = F.gente <= M.GENTE0 && (Object.values(F.vive).some(x => x !== 1) || F.parejo !== 50);
   return { txt, no, duda: pedidoFalta.dudas, pp, L: F, solo: soloCambiaLaGenteNueva };
 }
-const leeLugar = txt => conCalma('Leyendo cómo es el lugar…', async () => { const z = await pide(pedidoLugar(txt)); if (!z || typeof z !== 'object' || Array.isArray(z)) throw { code: 'invalid_json' }; const R = entiendeLugar(z, txt); ui.lee = R; ponLugar(R.L, R.pp); });
+const leeLugar = txt =>
+  conCalma('Leyendo cómo es el lugar…', async () => {
+    const z = await pide(pedidoLugar(txt));
+    if (!z || typeof z !== 'object' || Array.isArray(z)) throw { code: 'invalid_json' };
+    const R = entiendeLugar(z, txt);
+    ui.lee = R;
+    ponLugar(R.L, R.pp);
+  });
