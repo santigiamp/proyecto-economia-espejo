@@ -105,7 +105,7 @@ function porElHecho(W, persona, dicho, fallas) {
   if (Number.isFinite(aNumero(dicho.super))) {
     const x = acotaEntre(Math.round(aNumero(dicho.super)), 0, 30);
     cuenta.sp = cuenta.sp === undefined ? W.day + x : Math.min(cuenta.sp, W.day + x);
-    acciones.push(x ? `Va al súper en ${x} ${x > 1 ? 'días' : 'día'}` : 'Va al súper hoy');
+    acciones.push(x ? `Va a comprar en ${x} ${x > 1 ? 'días' : 'día'}` : 'Va a comprar hoy');
   }
   for (const pedido of enLista(dicho.lleva).slice(0, 4)) {
     const i = aNumero(pedido && pedido.i),

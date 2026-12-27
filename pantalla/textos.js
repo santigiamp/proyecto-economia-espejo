@@ -30,7 +30,7 @@ const DESC = {
   acei: 'Compra granos, los muele y exporta aceite por el puerto.',
   estan: 'Cría ganado y siembra granos. Vende la hacienda y los granos.',
   fab: 'Fabrica y repara máquinas. Vende acá y afuera.',
-  tall: 'Repara autos, camiones y colectivos.',
+  tall: 'Repara autos y otros vehículos.',
   pelu: 'Corta el pelo a quien puede darse ese gasto.',
   estu: 'Lleva la contabilidad de las empresas del pueblo.',
   limp: 'Limpieza de casas y oficinas, y cuidado de personas mayores.',

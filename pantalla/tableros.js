@@ -793,7 +793,8 @@ function llenaBolsa({ mes, casilla, anota }) {
     'Empresas que cotizan',
     cotizan.length ? cotizan.map(f => `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`).join(', ') : 'ninguna'
   );
-  anota('El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.paridadDeExportacion(A) - 1) * 100, 0) + '%');
+  if (haySociosDelGrano())
+    anota('El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.paridadDeExportacion(A) - 1) * 100, 0) + '%');
   if (A.bol.gr.fwd) anota('Cosecha vendida por adelantado', `${A.bol.gr.fwd.left} meses`);
   if (A.pro.reg !== 'priv') anota('Rueda de acciones', 'Suspendida');
 }
@@ -1082,7 +1083,7 @@ function anotaCapital({ id, cuenta, anota }) {
     const x = Motor.rendimientoTecnico(A, id);
     if (x > 1.001) anota('Rinde más por los avances', conSigno((x - 1) * 100, 1) + '%');
   }
-  anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
+  if (!faltaLugar('aseg')) anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
   if (cuenta.op)
     anota(
       'Busca',

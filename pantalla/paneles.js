@@ -34,6 +34,8 @@ const PLA = [
   ['ext', 'Resto del mundo']
 ];
 // reglas del Estado que hablan de un lugar que el pueblo puede no tener, con el papel de ese lugar
+const alguienUsaElInsumo = insumo =>
+  Object.entries(Motor.INS).some(([empresa, usa]) => !faltaLugar(empresa) && usa.some(([nombre]) => nombre === insumo));
 const REGLA_SOBRE_LUGAR = { bol: 'colectivo', reg: 'combustible', sob: 'seguros', cie: 'instituto' };
 const rigeAca = regla => !faltaLugar(Motor.PAPEL[REGLA_SOBRE_LUGAR[regla.id]]);
 const reglasDeLugaresQueHay = () => PLA.filter(([clave]) => !faltaLugar(clave));
@@ -533,9 +535,10 @@ const PANEL = {
       },
       serv: () => {
         const porRubro = {};
-        Motor.LIVE.forEach(([nombre], i) => {
-          const z = A.hist.at(-1).tb.s[i],
-            suma = (porRubro[nombre] = porRubro[nombre] || [0, 0]);
+        Motor.LIVE.forEach(([nombre, , quienLoVende], i) => {
+          const z = A.hist.at(-1).tb.s[i];
+          if (z[0] <= 0 && faltaLugar(quienLoVende)) return;
+          const suma = (porRubro[nombre] = porRubro[nombre] || [0, 0]);
           suma[0] += z[0];
           suma[1] += z[1];
         });
@@ -554,6 +557,7 @@ const PANEL = {
         return `<div class="scroll"><table><thead><tr><th>Insumo</th><th>Lo hace acá</th><th>Comprado acá</th><th>Comprado afuera</th></tr></thead><tbody>${Motor.MATS.map(
           ([n, p], i) => [n, p, balance.a[i], balance.b[i]]
         )
+          .filter(([insumo, , comprado, traido]) => comprado + traido > 0 || alguienUsaElInsumo(insumo))
           .sort((x, y) => y[2] + y[3] - x[2] - x[3])
           .map(
             ([insumo, origen, comprado, traido]) =>

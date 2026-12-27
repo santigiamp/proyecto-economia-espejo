@@ -157,8 +157,14 @@ function enSolapas(panel, clave, titulos) {
   }
   secciones[0].before(barra);
 }
+function aQuienSeMira() {
+  // lo elegido puede no estar más: otro pueblo sin ese lugar, o sin esa persona
+  const elegido = interfaz.dq || 'plaza';
+  const seFue = /^p\d+$/.test(elegido) && !A.p.some(p => 'p' + p.id === elegido);
+  return seFue || faltaLugar(elegido) ? 'plaza' : claveDe(elegido);
+}
 function bifurca() {
-  const id = claveDe(interfaz.dq && !faltaLugar(interfaz.dq) ? interfaz.dq : 'plaza'),
+  const id = aQuienSeMira(),
     lista = medidas(id),
     medida = lista.find(x => x.n === interfaz.dm) || lista[0];
   if (!medida) return '<p class="mut">De esto no hay una medida para comparar.</p>';
@@ -638,7 +644,9 @@ Object.assign(PANEL, {
         const granos = A.bol.gr,
           semanal = semanas(granos.h.slice(-104), 100 / Motor.paridadDeExportacion(A)),
           puntos = Object.values({ 0: semanal })[0];
-        const hoy = `<p>${haySociosDelGrano() ? 'Lo que la aceitera le paga hoy a la estancia' : 'El precio del grano hoy'}: <b>${cifra((granos.p / Motor.paridadDeExportacion(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
+        if (!haySociosDelGrano())
+          return '<p class="mut">Acá no hay trato entre quien vende y quien compra el grano: lo que falta se trae de afuera y lo que sobra se exporta.</p>';
+        const hoy = `<p>Lo que la aceitera le paga hoy a la estancia: <b>${cifra((granos.p / Motor.paridadDeExportacion(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
         const adelantado = granos.fwd
           ? ` La cosecha está vendida por adelantado: faltan ${granos.fwd.left} meses a ${cifra((granos.fwd.p / Motor.paridadDeExportacion(A)) * 100)}.`
           : '';

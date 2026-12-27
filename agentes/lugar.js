@@ -47,6 +47,8 @@ const NEGACIONES = [
   'no tengan',
   'no existe',
   'no existen',
+  'no exista',
+  'no existan',
   'no hubo',
   'no queda',
   'no quedan',
@@ -193,7 +195,7 @@ function citaQueNiega(cita, texto) {
   // «No hay banco. Ni cine.»: una oración que empieza con «ni» sigue a la anterior
   if (buscada.startsWith(' ni ')) return ultimaNegacionVale(traeNegacion(antes) ? antes : `${oraciones[cual - 1] || ''} ${antes}`);
   const negacion = NEGACIONES.find(frase => buscada.startsWith(` ${frase} `));
-  return Boolean(negacion) && ultimaNegacionVale(antes + negacion);
+  return Boolean(negacion) && ultimaNegacionVale(antes + buscada);
 }
 
 function lugaresQueFaltan(pedidos, texto) {

@@ -1771,7 +1771,7 @@ function agregaHechosDeGrupo(agrega, aQuienes) {
     'A un grupo',
     'dieta',
     'Cambio de dieta',
-    'Cambia qué se compra en el súper.',
+    'Cambia qué se compra para comer.',
     [aQuienes(), campoOpciones('d', 'Dieta', oDieta(), 'veg')],
     v => viveHecho('canasta', v.q, v.d)
   );
@@ -1997,7 +1997,7 @@ function agregaFeriados(agrega) {
     'Feriados',
     'feria',
     'Poner un feriado',
-    'Ese día no abren las oficinas, la escuela, las obras ni las fábricas, y el sueldo es el mismo. El súper, la salud, el transporte y el campo siguen.',
+    'Ese día no abren las oficinas, la escuela, las obras ni las fábricas, y el sueldo es el mismo. Los comercios, la salud, el transporte y el campo siguen.',
     [
       campoOpciones('k', 'Cuál', [...libres.map(k => [k, `${nombraFeriado(k)}, ${fechaFeriado(k)}`]), ['otra', 'Otra fecha']]),
       { k: 'd', l: 'Si es otra, qué día', t: 'date', v: fechaISO(A.day + 30), a: fechaISO(A.day + 1) }
