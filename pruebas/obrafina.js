@@ -35,7 +35,8 @@ const rotulo = `semilla ${semilla}${GENTE ? `, ${GENTE} personas` : ''}${SIN.len
 const FICHA = (() => {
   const fuente = fs.readFileSync(path.join(RAIZ, 'pantalla/tableros.js'), 'utf8'),
     cuenta = fuente.match(/anota\('Cuotas que faltan', ([^]+?)\);\s*anota\('Estado'/),
-    formato = fuente.match(/^const cifra = ([^]+?);$/m);
+    formatos = fs.readFileSync(path.join(RAIZ, 'agentes/nombres.js'), 'utf8'),
+    formato = formatos.match(/^const cifra = ([^]+?);$/m);
   if (!cuenta || !formato) return null;
   return new Function('cuenta', `const cifra = ${formato[1].replace(/;\s*$/, '')}; return ${cuenta[1]};`);
 })();
