@@ -617,6 +617,11 @@ function ponVertices(sombreado, extra, propio) {
     .replace('#include <begin_vertex>', 'vec3 transformed = (mH_ * vec4(panza_(pC_, nC_), 1.)).xyz;');
 }
 
+// Con el sol detrás, el canto del cuerpo y del pelo se enciende y separa a la persona del fondo. La luz ya trae la sombra descontada
+const LUZ_DE_BORDE = `
+	float canto_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.) * smoothstep(-.1, .9, dot(-geometryViewDir, directLight.direction));
+	reflectedLight.directDiffuse += canto_ * directLight.color * BRDF_Lambert(material.diffuseColor * 1.6 + .10);`;
+
 function ponFragmentos(THREE, sombreado, extra, cerca, propio) {
   sombreado.fragmentShader = sombreado.fragmentShader
     .replace('#include <common>', '#include <common>\n' + (extra.frag || FRAG))
@@ -634,8 +639,8 @@ function ponFragmentos(THREE, sombreado, extra, cerca, propio) {
       THREE.ShaderChunk.lights_physical_pars_fragment.replace(
         'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
         propio
-          ? 'if (piel_ > .5) { float nl_ = dot(geometryNormal, directLight.direction); vec3 w_ = vec3(.34, .13, .07); irradiance = clamp((nl_ + w_) / (1. + w_), 0., 1.) * directLight.color; } reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );'
-          : 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );'
+          ? 'if (piel_ > .5) { float nl_ = dot(geometryNormal, directLight.direction); vec3 w_ = vec3(.34, .13, .07); irradiance = clamp((nl_ + w_) / (1. + w_), 0., 1.) * directLight.color; } reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );' + LUZ_DE_BORDE
+          : 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );' + LUZ_DE_BORDE
       )
     )
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= luzp; reflectedLight.indirectSpecular *= luzp * luzp;');

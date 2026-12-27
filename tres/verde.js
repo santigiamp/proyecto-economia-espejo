@@ -178,6 +178,15 @@ function texturaDeCorteza(suerte) {
   );
 }
 
+// La luz que atraviesa la hoja: algo siempre, más del lado de la sombra, y mucho más si se mira hacia el sol a través de la copa
+const LUZ_A_TRAVES_DE_LA_HOJA = `
+#if NUM_DIR_LIGHTS>0
+vec3 haciaElSol=directionalLights[0].direction;
+float aContraluz=pow(max(0.,dot(-normalize(vViewPosition),haciaElSol)),4.);
+vec3 atraviesa=vec3(1.1,1.15,.5)*(.35+max(0.,dot(-normal,haciaElSol)))+vec3(1.1,1.05,.95)*1.1*aContraluz;
+outgoingLight+=diffuseColor.rgb*.13*directionalLights[0].color*atraviesa;
+#endif`;
+
 function creaFollaje(aire, textura, fuerza, opciones = {}) {
   const material = new THREE.MeshLambertMaterial({
     map: textura,
@@ -206,7 +215,7 @@ function creaFollaje(aire, textura, fuerza, opciones = {}) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight+=diffuseColor.rgb*uAm*(.62+.38*normal.y);\n#if NUM_DIR_LIGHTS>0\noutgoingLight+=diffuseColor.rgb*vec3(1.1,1.15,.5)*.13*directionalLights[0].color*(.35+max(0.,dot(-normal,directionalLights[0].direction)));\n#endif\n#include <opaque_fragment>'
+          'outgoingLight+=diffuseColor.rgb*uAm*(.62+.38*normal.y);' + LUZ_A_TRAVES_DE_LA_HOJA + '\n#include <opaque_fragment>'
         );
   };
   material.customProgramCacheKey = () => 'hojas' + fuerza;
