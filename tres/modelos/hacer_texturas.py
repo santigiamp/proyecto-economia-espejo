@@ -4,7 +4,7 @@ Uso: python3 hacer_texturas.py <carpeta con los .jpg bajados> <carpeta de salida
 
 Cada una deja tres láminas: color, relieve y aspecto (sombra de rendijas en el rojo, rugosidad en el verde).
 La de tierra deja solo el color, que es lo único que usa el terreno.
-El color se lleva al promedio de `TONO`, para que cada casa conserve la pintura que le eligió el juego.
+El color se lleva al promedio que dice `TEXTURAS`, para que cada casa conserve la pintura que le eligió el juego.
 """
 import os
 import sys

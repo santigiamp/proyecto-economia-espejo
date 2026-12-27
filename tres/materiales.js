@@ -1,5 +1,5 @@
 /* Economía Espejo · materiales del pueblo en 3D.
-   Todas las texturas se calculan acá, con su relieve y su rugosidad, y se repiten: el uv de las piezas está en metros.
+   Las texturas de METROS_DE_FOTO se bajan de texturas/ y las demás se calculan acá, con su relieve y su rugosidad. Se repiten: el uv de las piezas está en metros.
    El color de cada pieza va en sus vértices y multiplica a la textura, así una sola textura sirve para muchos colores. */
 import * as THREE from 'three';
 
