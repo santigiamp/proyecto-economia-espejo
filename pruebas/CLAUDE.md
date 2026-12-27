@@ -1,0 +1,5 @@
+# Pruebas
+Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CLAUDE.md` de la raíz.
+
+- **Después de cada edición: `node pruebas/calidad.js`** (un segundo; las normas están en `docs/CODIGO.md`).
+- **Al terminar un cambio: `node pruebas/todas.js`** (unos quince minutos). Lee cada archivo, busca nombres repetidos o que no existen, corre un año del motor con dos semillas, cada punto de partida, las rutinas, un hecho cualquiera, un día de calle, un día dentro de cada casa, el servidor local con proveedores simulados y el juego abierto en Chrome con una IA simulada. Ojo con las funciones: dos `function` con el mismo nombre no dan error, la segunda pisa a la primera; `mapa.js --revisa` lo avisa. `pantalla.js --hecho`, `--juego`, `--hacer`, `--repite`, `--caja` o `--fondo` corre solo esa parte. `situaciones.js` arma veinte situaciones con las piezas de `revisa` y dice cuál falta: al sumar una pieza general, actualizar ahí las que ahora se arman. Una conducta nueva suma su prueba en `pruebas/`, y si cambia una fórmula o un supuesto principal, se actualiza `docs/MOTOR.md`. `libro.js` muestra qué cobró y pagó alguien, para seguir la plata.
