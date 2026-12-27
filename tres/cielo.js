@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · El cielo y la luz: sol y luna según la hora y la época del año, nubes, estrellas y el reflejo del ambiente. */
 import * as T from 'three';
-import { RUIDO, cl, mezcla, suave } from './util.js';
+import { RUIDO, acota, mezcla, suave } from './util.js';
 
 export function cielo(ren, esc) {
   const U = {
@@ -69,9 +69,9 @@ export function cielo(ren, esc) {
         u = (h - s0) / largo,
         top = mezcla(0.62, 0.96, (largo - 9.8) / 4.4),
         al = u > -0.12 && u < 1.12 ? Math.sin(u * Math.PI) * top : -0.4,
-        a = cl(u, -0.1, 1.1) * Math.PI;
+        a = acota(u, -0.1, 1.1) * Math.PI;
       const x = Math.cos(a),
-        alt = Math.asin(cl(al, -0.5, 0.99));
+        alt = Math.asin(acota(al, -0.5, 0.99));
       dir
         .set(x * 0.92, 0, 0.46 + 0.1 * x)
         .normalize()

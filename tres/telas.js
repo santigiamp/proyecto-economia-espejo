@@ -84,9 +84,9 @@ const borra = (h, n, r) => {
   }
   return b;
 };
-export const cl = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x),
+export const acota = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x),
   sua = (a, b, x) => {
-    x = cl((x - a) / (b - a));
+    x = acota((x - a) / (b - a));
     return x * x * (3 - 2 * x);
   };
 export const dado = (a, b, s = 0) => {
@@ -110,11 +110,11 @@ export const lamina = (n, S, fn, { som = 1, rad = 0.02 } = {}) => {
       fn(O, k, (x / n) * S, (y / n) * S);
       H[k] = O.h;
       const i = k * 4;
-      A[i] = cl(O.r) * 255;
-      A[i + 1] = cl(O.g) * 255;
-      A[i + 2] = cl(O.b) * 255;
+      A[i] = acota(O.r) * 255;
+      A[i + 1] = acota(O.g) * 255;
+      A[i + 2] = acota(O.b) * 255;
       A[i + 3] = 255;
-      Z[i + 1] = cl(O.ru) * 255;
+      Z[i + 1] = acota(O.ru) * 255;
       Z[i + 2] = 255;
       Z[i + 3] = 255;
     }
@@ -130,7 +130,7 @@ export const lamina = (n, S, fn, { som = 1, rad = 0.02 } = {}) => {
       V[i + 1] = (-dy * l * 0.5 + 0.5) * 255;
       V[i + 2] = (l * 0.5 + 0.5) * 255;
       V[i + 3] = 255;
-      Z[i] = cl(1 - ((B[k] - H[k]) / rad) * 3.2 * som, 0.15, 1) * 255;
+      Z[i] = acota(1 - ((B[k] - H[k]) / rad) * 3.2 * som, 0.15, 1) * 255;
     }
   return { n, S, A, V, Z };
 };

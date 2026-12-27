@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Lo que se señala: el lugar o la persona elegida, y lo que cada uno paga o cobra. */
 import * as T from 'three';
-import { M6, cl } from './util.js';
+import { METROS, acota } from './util.js';
 export function lazos(esc, D, S, sobre) {
   const c = sobre.getContext('2d'),
     FONT = '"Nunito Sans", system-ui, sans-serif';
@@ -77,12 +77,12 @@ export function lazos(esc, D, S, sobre) {
       cx = b.x + b.w / 2,
       cy = b.y + b.d / 2,
       c = F(cx, cy),
-      hw = (b.w * M6) / 2,
-      hd = (b.d * M6) / 2,
+      hw = (b.w * METROS) / 2,
+      hd = (b.d * METROS) / 2,
       j = e && e.caja,
       [x0, x1, z0, z1] = j || [-hw, hw, -hd, hd],
       sep = l ? 0 : 0.3;
-    const an = cl(Math.hypot(c[0] - cam.position.x, cam.position.y, c[2] - cam.position.z) * 0.011, 0.4, 3.2),
+    const an = acota(Math.hypot(c[0] - cam.position.x, cam.position.y, c[2] - cam.position.z) * 0.011, 0.4, 3.2),
       k = [id, an.toFixed(2), x0, x1, z0, z1].join();
     r.m.visible = true;
     if (k === r.k) return;
@@ -110,7 +110,7 @@ export function lazos(esc, D, S, sobre) {
           v3.set(x, 0.2, z).applyMatrix4(e.M);
           p.setXYZ(i * nf + f, v3.x, 0.2, v3.z);
         } else {
-          const w = F(cx + x / M6, cy + z / M6);
+          const w = F(cx + x / METROS, cy + z / METROS);
           p.setXYZ(i * nf + f, w[0], 0.2, w[2]);
         }
       }

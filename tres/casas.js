@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Pone cada edificio en su terreno. Junta por material todo lo de una misma zona, así se dibuja rápido, y rehace solo la zona que cambió. */
 import * as T from 'three';
-import { M6, cl, lin, suave } from './util.js';
+import { METROS, acota, lin, suave } from './util.js';
 import { materiales } from './materiales.js';
 import { edificio } from './edificios.js';
 
@@ -37,7 +37,7 @@ export async function casas(ren, esc, D0, S) {
         lc && lc.cer ? 1 : ''
       ].join();
     },
-    avance = o => cl(1 - (o.left || 0) / 14, 0, 1);
+    avance = o => acota(1 - (o.left || 0) / 14, 0, 1);
   const corta = id => {
     const b = D.PLACES[id];
     if (b.t !== 'casa' || b.k === 'villa' || b.vx) return b;
@@ -51,7 +51,7 @@ export async function casas(ren, esc, D0, S) {
     const M = matriz(id, b),
       p = v3.setFromMatrixPosition(M),
       k = Math.floor(p.x / ZON) + '|' + Math.floor(p.z / ZON);
-    E[id] = { id, b, M, I: M.clone().invert(), x: p.x, z: p.z, k, w: (b.w * M6) / 2, d: (b.d * M6) / 2, alto: b.h * 2.6 };
+    E[id] = { id, b, M, I: M.clone().invert(), x: p.x, z: p.z, k, w: (b.w * METROS) / 2, d: (b.d * METROS) / 2, alto: b.h * 2.6 };
     if (!Z.has(k)) Z.set(k, { ids: [], g: [null, null], c: null });
     Z.get(k).ids.push(id);
   };

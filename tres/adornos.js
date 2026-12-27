@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Lo que se mueve o aparece según el día: el agua de la fuente, la espuma de la represa, las flores y el árbol de la plaza. */
 import * as T from 'three';
-import { Malla, azar, cl, lin, mezcla } from './util.js';
+import { Malla, azar, acota, lin, mezcla } from './util.js';
 
 export function adornos(esc, D, S, V) {
   const gr = new T.Group(),
@@ -339,7 +339,7 @@ export function adornos(esc, D, S, V) {
             for (let i = 0; i < 150; i++)
               puntas.setColorAt(
                 i,
-                kc.copy(TL[i % 4]).multiplyScalar(f0 * (0.45 + 0.55 * cl(Math.sin(t * 1.4 + (i % 4) * 1.57) * 1.4 + 0.6, 0, 1)))
+                kc.copy(TL[i % 4]).multiplyScalar(f0 * (0.45 + 0.55 * acota(Math.sin(t * 1.4 + (i % 4) * 1.57) * 1.4 + 0.6, 0, 1)))
               );
             puntas.instanceColor.needsUpdate = true;
             foco.emissiveIntensity = n * 2.2;

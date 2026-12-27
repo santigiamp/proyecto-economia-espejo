@@ -5,7 +5,7 @@
    Cada edificio se escribe una sola vez: con detalle 0, el mismo dibujo se queda solo con los volúmenes. */
 import * as T from 'three';
 import { azar, cartelUV } from './materiales.js';
-export const M6 = 6;
+export const METROS = 6;
 const { PI, sin, cos, abs, min, max, floor, round, hypot, sqrt } = Math;
 
 // ───── color ─────
@@ -2392,9 +2392,9 @@ const fila = (n, x0, x1, fn) =>
 const PUERTAS = ['#5a3d2b', '#39524d', '#6b3129', '#3b4d61', '#4a3a2c', '#54603f'],
   MUROS = ['#dccfb4', '#d9c1a8', '#e2dccf', '#c9cfcb', '#e4dcc9', '#cfc9b2', '#d8c6b6', '#d2c7ae'];
 const medidas = b => {
-  const w = b.w * M6,
-    d = b.d * M6;
-  return { w, d, i: b.i || 0, px: (b.w * 0.42 + 0.15 - b.w / 2) * M6, gx: (b.w / 2 - 0.33) * M6 };
+  const w = b.w * METROS,
+    d = b.d * METROS;
+  return { w, d, i: b.i || 0, px: (b.w * 0.42 + 0.15 - b.w / 2) * METROS, gx: (b.w / 2 - 0.33) * METROS };
 };
 const pileta = (t, x, z, w, d) => {
   const c = { col: '#d3c9b6' };
@@ -3502,8 +3502,8 @@ const obraCasa = (t, b, f) => {
   }
 };
 const loteLibre = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     P = [
       [-w / 2, -d / 2],
       [w / 2, -d / 2],
@@ -3817,8 +3817,8 @@ const palmera = (t, x, y, z, h, s = 1) => {
 
 TIPO.gob = (t, b) => {
   // de revoque rosado, con arco central, galerías, pabellones con mansarda y dos patios
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     RO = '#cf9a8c',
     RC = '#b98275',
     BL = '#e6ddcd',
@@ -4097,8 +4097,8 @@ TIPO.gob = (t, b) => {
 
 TIPO.cong = (t, b) => {
   // escalinata, pórtico con frontón, alas simétricas y gran cúpula de cobre
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     ST = '#cfc6b3',
     TR = '#e2dac8',
     BA = '#b5ab98',
@@ -4532,8 +4532,8 @@ TIPO.cong = (t, b) => {
 
 TIPO.bc = (t, b) => {
   // templo de la moneda: gran columnata, bloque ático y cúpula rebajada
-  const w = b.w * M6,
-    d = b.d * M6 - 1.6,
+  const w = b.w * METROS,
+    d = b.d * METROS - 1.6,
     ST = '#d2c8b2',
     TR = '#e3dbc8',
     H = 8.6;
@@ -4637,8 +4637,8 @@ TIPO.bc = (t, b) => {
 };
 TIPO.banco = (t, b) => {
   // sucursal moderna: norte, vidrio y panel azulado; sur, piedra rojiza y parasoles
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     norte = b.s === '#1c6b74',
     cs = norte ? '#2b5d66' : '#8a4636',
     H = 9.6,
@@ -4701,8 +4701,8 @@ TIPO.banco = (t, b) => {
 };
 TIPO.bolsa = (t, b) => {
   // esquina con ochava, tres plantas y cúpula sobre el ángulo
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     ST = '#d6cab0',
     TR = '#e6dec9',
     H = 11.2,
@@ -4905,8 +4905,8 @@ TIPO.bolsa = (t, b) => {
 TIPO.igl = (t, b) => {
   // de piedra: torre única al frente con arcada, rosetón, campanario, reloj y aguja; nave alta con arbotantes, naves laterales y crucero. El frente mira al este (+x)
   const k = b.esc || 1,
-    L = (b.w * M6) / k,
-    A = (b.d * M6) / k,
+    L = (b.w * METROS) / k,
+    A = (b.d * METROS) / k,
     ST = '#d6cab2',
     TR = '#e3d9c4',
     SL = '#8b949b',
@@ -5571,8 +5571,8 @@ TIPO.igl = (t, b) => {
 // ───── comercios ─────
 const comercio = (t, b, q) => {
   // vidriera a la izquierda, puerta a la derecha; cambia el remate, el revestimiento y la seña del oficio
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     p2 = q.pisos === 2,
     h1 = 4.1,
     H = p2 ? 7.4 : h1 + 0.1,
@@ -5908,7 +5908,7 @@ TIPO.local = (t, b, o = {}) => {
   const k = o.rubro,
     f = LOCAL[k || t.id];
   if (o.cerrado) comercio(t, b, { col: natural('#bdb8ac', 0.5), sc: '#77736a', tx: 'CERRADO', tv: 2, p: 0.6 });
-  else if (f) f(t, b, b.w * M6, b.d * M6);
+  else if (f) f(t, b, b.w * METROS, b.d * METROS);
   else if (k === 'farm') TIPO.farm(t, b);
   else if (DE_BARRIO[k]) comercio(t, b, { ...DE_BARRIO[k], col: natural(DE_BARRIO[k].col, 0.6) });
   else
@@ -5921,8 +5921,8 @@ TIPO.local = (t, b, o = {}) => {
     });
 };
 TIPO.farm = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6;
+  const w = b.w * METROS,
+    d = b.d * METROS;
   comercio(t, b, { col: '#dfe3d8', sc: '#2f6b48', tx: 'FARMACIA', toldo: 1, p: 0.9, cop: '#2f6b48', marco: '#d9dcd6' });
   t.en(w / 2 - 0.3, 0, d / 2 + 0.1, 0, () => {
     t.caja('metal', 0.0, 3.15, 0.35, 0.1, 0.1, 0.9, { col: HIERRO, piso: 1 });
@@ -5946,8 +5946,8 @@ TIPO.farm = (t, b) => {
   for (const s of [0, PI]) t.en(-1, 7.15, 0, s, () => t.dibujo('cruz', 0, 0, 0.15, 1.9, '#2f7d4f'));
 };
 TIPO.inmo = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6;
+  const w = b.w * METROS,
+    d = b.d * METROS;
   comercio(t, b, {
     col: '#d0a857',
     sc: '#2f4a50',
@@ -5971,8 +5971,8 @@ TIPO.inmo = (t, b) => {
   });
 };
 TIPO.tele = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6;
+  const w = b.w * METROS,
+    d = b.d * METROS;
   comercio(t, b, {
     pisos: 2,
     col: '#d3cedb',
@@ -6032,8 +6032,8 @@ TIPO.tele = (t, b) => {
   vigia(t, x, 21, z);
 };
 TIPO.clin = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#cfdcd9',
     v = '#2f6d66',
     H = 10,
@@ -6099,8 +6099,8 @@ TIPO.clin = (t, b) => {
 };
 TIPO.hosp = (t, b) => {
   // cuatro plantas, rampa con alero para la ambulancia, cruz y sala de máquinas
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#dcdfdb',
     rj = '#a33a32',
     H = 13.2,
@@ -6175,8 +6175,8 @@ TIPO.hosp = (t, b) => {
 };
 TIPO.esc = (t, b) => {
   // una planta larga con techo de tejas, cuerpo central con frontón y campana, y patio al frente
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#ddd3b8',
     z = '#4f7a80',
     T = '#e8e2d2',
@@ -6258,8 +6258,8 @@ TIPO.esc = (t, b) => {
 };
 TIPO.super = (t, b) => {
   // caja grande con frente vidriado, alero, cajones de fruta y changos
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#d9d4c6',
     rj = '#a5402f',
     H = 5.6;
@@ -6378,8 +6378,8 @@ TIPO.super = (t, b) => {
 };
 TIPO.dist = (t, b) => {
   // depósito de chapa con tres dársenas en alto
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#9aa9aa',
     v = '#35575c',
     H = 7;
@@ -6447,8 +6447,8 @@ TIPO.dist = (t, b) => {
 
 TIPO.inst = (t, b) => {
   // laboratorio con cúpula de observatorio, paneles e invernadero
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#d8dcd6',
     v = '#3c7f7a',
     H = 7.6,
@@ -6588,8 +6588,8 @@ TIPO.inst = (t, b) => {
 };
 TIPO.tecno = (t, b) => {
   // caja oscura con gran vidriera, artefactos y un auto en exposición
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#4c5459',
     v = '#3f8f8a',
     H = 6.4,
@@ -6649,8 +6649,8 @@ TIPO.tecno = (t, b) => {
 };
 TIPO.bar = (t, b) => {
   // hotel arriba, bar en la esquina con mesas en la vereda
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#c98a5a',
     T = '#e8decb',
     H = 10.6,
@@ -6764,8 +6764,8 @@ TIPO.bar = (t, b) => {
 };
 TIPO.trans = (t, b) => {
   // terminal: cuerpo vidriado con reloj y un gran alero sobre las plataformas
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#d6d0c2',
     v = '#3f5f8a',
     H = 5.4,
@@ -6881,8 +6881,8 @@ TIPO.trans = (t, b) => {
 };
 TIPO.fab = (t, b) => {
   // nave de ladrillo con techo en diente de sierra y chimenea
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     H = 5.6,
     n = 4,
     sw = w / n,
@@ -7053,8 +7053,8 @@ const ladrillos = (t, x, z, n = 2, col = '#ffffff', mat = 'ladrillo') => {
 };
 TIPO.obra = (t, b) => {
   // oficina de la constructora con grúa torre y acopio
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     or = '#c0672f',
     W = 5,
     E = 4.2,
@@ -7174,8 +7174,8 @@ TIPO.obra = (t, b) => {
 };
 TIPO.obr2 = (t, b) => {
   // la otra constructora: galpón azul, excavadora y acopio
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     az = '#3f6284',
     W = 5.6,
     E = 5,
@@ -7253,8 +7253,8 @@ const rueda = (t, x, y, z, r = 0.33, e = 0.22) => {
 };
 TIPO.tall = (t, b) => {
   // taller mecánico: dos portones, uno abierto con la fosa a la vista, y cubiertas apiladas
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#c7bfae',
     v = '#8f3b2c',
     H = 5;
@@ -7310,8 +7310,8 @@ TIPO.tall = (t, b) => {
 };
 TIPO.acei = (t, b) => {
   // planta alta, batería de silos, noria con cinta y chimenea
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#b9beb8',
     v = '#a8872f',
     W = 8.4,
@@ -7446,8 +7446,8 @@ TIPO.acei = (t, b) => {
 };
 TIPO.hidro = (t, b) => {
   // yacimiento: torre de perforación, balancín, tanques y galpón
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     ro = '#9c4a34';
   t.poli(
     'grava',
@@ -7608,8 +7608,8 @@ TIPO.hidro = (t, b) => {
 };
 TIPO.cant = (t, b) => {
   // cantera: frente de roca escalonado, horno de ladrillos, excavadora y pilas
-  const w = b.w * M6,
-    d = b.d * M6;
+  const w = b.w * METROS,
+    d = b.d * METROS;
   t.poli(
     'tierra',
     [
@@ -7773,8 +7773,8 @@ TIPO.cant = (t, b) => {
 };
 TIPO.corr = (t, b) => {
   // tinglado de materiales: acopio de ladrillo, bloque, tirantes, arena y piedra
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     ro = '#a3473a',
     W = 9,
     E = 5.4,
@@ -7963,8 +7963,8 @@ const fardos = (t, x, z, n) => {
     );
 };
 TIPO.coop = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6;
+  const w = b.w * METROS,
+    d = b.d * METROS;
   t.poli(
     'tierra',
     [
@@ -8005,8 +8005,8 @@ TIPO.coop = (t, b) => {
     );
 };
 TIPO.estan = (t, b) => {
-  const w = b.w * M6,
-    d = b.d * M6;
+  const w = b.w * METROS,
+    d = b.d * METROS;
   t.poli(
     'tierra',
     [
@@ -8103,8 +8103,8 @@ TIPO.estan = (t, b) => {
 };
 TIPO.luz = (t, b) => {
   // casa de máquinas de la represa: tres ventanales altos, transformadores y torre de salida
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#c9c5b8',
     E = d - 3,
     Z = d / 2 - E / 2,
@@ -8233,8 +8233,8 @@ TIPO.luz = (t, b) => {
 };
 TIPO.agua = (t, b) => {
   // planta potabilizadora: piletas, edificio de filtros y tanque elevado
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     c = '#cdd6d4',
     v = '#3c6f86';
   pisoVereda(t, w, d, '#bdb9ae', 0.06, 'hormigon');
@@ -8403,8 +8403,8 @@ TIPO.agua = (t, b) => {
 };
 TIPO.gas = (t, b) => {
   // dos esferas sobre patas, tubos horizontales y casilla
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     ro = '#a83c2f';
   t.poli(
     'grava',
@@ -8584,8 +8584,8 @@ TIPO.gas = (t, b) => {
 };
 TIPO.aero = (t, b) => {
   // terminal vidriada con techo curvo y torre de control
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     W = w - 4,
     X = -w / 2 + W / 2,
     c = '#d9dbd6',
@@ -8814,8 +8814,8 @@ TIPO.aero = (t, b) => {
 };
 TIPO.puerto = (t, b) => {
   // muelle con contenedores y grúa pórtico
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     ro = '#a8402f';
   t.caja('hormigon', 0, -1.2, 0, w, 1.35, d, { col: '#bdb9ae', fijo: 1 });
   t.puerta = [-w / 2 + 2, -d / 2 + 0.5];
@@ -8940,7 +8940,7 @@ TIPO.puerto = (t, b) => {
 };
 TIPO.ext = (t, b) => {
   // cartel de ruta sobre pórtico, atravesado al camino que sale del pueblo
-  const L = b.d * M6;
+  const L = b.d * METROS;
   t.puerta = [0, 0];
   for (const s of [-1, 1]) {
     t.caja('hormigon', 0, 0, (s * L) / 2, 0.8, 0.4, 0.8, { col: '#b3afa6', fijo: 1 });
@@ -8963,8 +8963,8 @@ TIPO.ext = (t, b) => {
 };
 TIPO.plaza = (t, b) => {
   // caminos en cruz, fuente de tres platos, bancos y faroles. Los árboles los pone el terreno
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     y = 0.1,
     pg = [[2.2, w / 2 - 1.2, 2.2, d / 2 - 1.2]];
   t.puerta = [0, 5.4];
@@ -9131,8 +9131,8 @@ TIPO.plaza = (t, b) => {
 };
 // el terreno de la casa: medianeras a los costados y al fondo, patio de baldosas atrás y lo que hay en un fondo (galponcito, parrilla, huerta, soga de la ropa o pileta, según la casa)
 const fondoCasa = (t, b, pelado) => {
-  const w = b.w * M6,
-    d = b.d * M6,
+  const w = b.w * METROS,
+    d = b.d * METROS,
     [iz, de, fo] = b.lt,
     x0 = -iz + 0.09,
     x1 = de - 0.09,
@@ -9231,7 +9231,7 @@ export function edificio(id, b, o = {}) {
   const t = new Taller(o.detalle === 0 ? 0 : 1, abs(s) + 7);
   t.id = id;
   t.oscuras = !!o.vacia;
-  t.puerta = [0, (b.d * M6) / 2 + 0.2];
+  t.puerta = [0, (b.d * METROS) / 2 + 0.2];
   if (b.t === 'casa' && o.lote === 'libre') loteLibre(t, b);
   else if (b.t === 'casa' && o.obra !== undefined && o.obra < 1) {
     obraCasa(t, b, max(0, o.obra));

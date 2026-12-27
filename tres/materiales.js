@@ -3,7 +3,7 @@
    El color de cada pieza va en sus vértices y multiplica a la textura, así una sola textura sirve para muchos colores. */
 import * as T from 'three';
 
-import { azar, fbm, lamina, dado, sua, cl, tela } from './telas.js';
+import { azar, fbm, lamina, dado, sua, acota, tela } from './telas.js';
 export { azar };
 const lamas = ({ n, S, A, V, Z }) => {
   const t = (d, c) => {
@@ -390,7 +390,7 @@ export async function materiales(ren) {
       C = [fbm(n, 6, 6, 5, 1), fbm(n, 9, 9, 5, 2), fbm(n, 24, 24, 3, 3)],
       d = new Uint8Array(n * n * 4).fill(255);
     C.forEach((c, j) => {
-      for (let i = 0; i < n * n; i++) d[i * 4 + j] = cl((c[i] - 0.5) * 1.7 + 0.5) * 255;
+      for (let i = 0; i < n * n; i++) d[i * 4 + j] = acota((c[i] - 0.5) * 1.7 + 0.5) * 255;
     });
     const t = new T.DataTexture(d, n, n, T.RGBAFormat);
     t.wrapS = t.wrapT = T.RepeatWrapping;

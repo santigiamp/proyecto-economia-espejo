@@ -1,9 +1,9 @@
 /* Economía Espejo en 3D · Herramientas comunes: azar con semilla, texturas dibujadas por código y mallas que se juntan por material. */
 import * as T from 'three';
-export const M6 = 6; // metros que mide cada casilla del mapa
-export const cl = (x, a, b) => Math.max(a, Math.min(b, x)),
+export const METROS = 6; // metros que mide cada casilla del mapa
+export const acota = (x, a, b) => Math.max(a, Math.min(b, x)),
   suave = (a, b, x) => {
-    x = cl((x - a) / (b - a), 0, 1);
+    x = acota((x - a) / (b - a), 0, 1);
     return x * x * (3 - 2 * x);
   },
   mezcla = (a, b, t) => a + (b - a) * t;

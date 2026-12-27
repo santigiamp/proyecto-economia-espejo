@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Lo que crece: árboles por especie y estación, cercos, pasto que acompaña a la cámara y cultivos. */
 import * as T from 'three';
-import { M6, Malla, azar, cl, lin, lienzo, relieve, textura } from './util.js';
+import { METROS, Malla, azar, acota, lin, lienzo, relieve, textura } from './util.js';
 
 export function verde(D, S) {
   const gr = new T.Group(),
@@ -175,7 +175,7 @@ export function verde(D, S) {
           v = V(0, 0, 0).crossVectors(a, u).addScaledVector(a, entre(-0.6, 0.6)).normalize(),
           s = t * entre(0.75, 1.2),
           N = V(p.x - centro[0], (p.y - centro[1]) * 1.15 + ry * 0.3, p.z - centro[2]).normalize(),
-          som = cl(0.42 + (0.42 * (k - 0.42)) / 0.6 + 0.3 * (y * 0.5 + 0.5), 0.3, 1.12),
+          som = acota(0.42 + (0.42 * (k - 0.42)) / 0.6 + 0.3 * (y * 0.5 + 0.5), 0.3, 1.12),
           b = g.p.length / 3;
         for (const [x, z] of [
           [-1, -1],
@@ -836,10 +836,10 @@ export function verde(D, S) {
     cuadro(t, cam, R = 75) {
       viento.value = t;
       uP.uC.value.set(cam.x + (cam.dx || 0), cam.z + (cam.dz || 0));
-      const h = solo ? 1 - cl((cam.y - 7) / 8, 0, 1) : 1;
+      const h = solo ? 1 - acota((cam.y - 7) / 8, 0, 1) : 1;
       uP.uH.value = h;
       IP.visible = cam.y < 60 && h > 0.1;
-      IP.count = Math.round((IP.userData.n || NP) * cl(1.5 - cam.y / 45, 0.2, 1));
+      IP.count = Math.round((IP.userData.n || NP) * acota(1.5 - cam.y / 45, 0.2, 1));
       reparte(cam, R);
     },
     corteza,

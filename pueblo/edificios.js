@@ -54,7 +54,7 @@
     gob: ['#a8655f', '#f3ded6']
   };
   function plano(lug, W, M) {
-    // `ordenDelGrupo` es el lugar del mapa; si es un lugar de barrio, por dentro es como los de su rubro
+    // `lug` es el lugar del mapa; si es un lugar de barrio, por dentro es como los de su rubro
     const id = W.sed && W.sed[lug] ? M.rubro(W.sed[lug]) : lug,
       t = TIPO[id],
       L = [],

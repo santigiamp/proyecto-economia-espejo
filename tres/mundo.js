@@ -1,7 +1,7 @@
 /* Economía Espejo en 3D · El pueblo entero. No decide nada: en cada cuadro lee de `Pueblo` quién va adónde y lo dibuja.
    Partes: suelo.js, verde.js, cielo.js, efectos.js, adornos.js, edificios.js y materiales.js, gente.js, vehiculos.js. */
 import * as T from 'three';
-import { M6, Malla, cl, lin, mezcla, suave } from './util.js';
+import { METROS, Malla, acota, lin, mezcla, suave } from './util.js';
 import { suelo, texturas, AGUA } from './suelo.js';
 import { verde } from './verde.js';
 import { cielo } from './cielo.js';
@@ -156,13 +156,13 @@ export async function abre(cv, sobre, Pb, op = {}) {
       sgT = 5;
       sgA -= dx * 0.0055;
       ob.a -= dx * 0.0055;
-      sgE = cl(sgE + dy * 0.0045, 0.03, 1.4);
-      ob.e = cl(ob.e + dy * 0.0045, 0.03, 1.4);
+      sgE = acota(sgE + dy * 0.0045, 0.03, 1.4);
+      ob.e = acota(ob.e + dy * 0.0045, 0.03, 1.4);
     } else if (pie()) {
       const o = ojo(ob),
         v = { ...ob };
       ob.a += dx * 0.0045;
-      ob.e = cl(ob.e - dy * 0.0035, -0.9, 0.8);
+      ob.e = acota(ob.e - dy * 0.0035, -0.9, 0.8);
       const c = Math.cos(ob.e) * ob.r;
       ob.x = o[0] - Math.sin(ob.a) * c;
       ob.z = o[2] - Math.cos(ob.a) * c;
@@ -170,7 +170,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
       for (const i in cu) cu[i] += ob[i] - v[i];
     } else {
       ob.a -= dx * 0.0055;
-      ob.e = cl(ob.e + dy * 0.0045, 0.04, 1.45);
+      ob.e = acota(ob.e + dy * 0.0045, 0.04, 1.45);
     }
   };
   const rayo = new T.Raycaster(),
@@ -185,24 +185,24 @@ export async function abre(cv, sobre, Pb, op = {}) {
   const zoom = (k, px, py) => {
     viaje = null;
     if (sg !== null) {
-      ob.r = cl(ob.r * k, 3, 90);
+      ob.r = acota(ob.r * k, 3, 90);
       return;
     }
     const v = { ...ob },
-      n = cl(ob.r * k, 6, 520),
+      n = acota(ob.r * k, 6, 520),
       q = n / ob.r;
     if (q < 1 && px !== undefined) {
       const ra = tira(px, py);
       llano.constant = -ob.y;
       if (ra.intersectPlane(llano, hit) && hit.distanceTo(cam.position) < ob.r * 4) {
-        ob.x = cl(hit.x + (ob.x - hit.x) * q, LIM[0], LIM[1]);
-        ob.z = cl(hit.z + (ob.z - hit.z) * q, LIM[2], LIM[3]);
+        ob.x = acota(hit.x + (ob.x - hit.x) * q, LIM[0], LIM[1]);
+        ob.z = acota(hit.z + (ob.z - hit.z) * q, LIM[2], LIM[3]);
       }
     }
     ob.r = n;
-    if (q !== 1) ob.y += (1.6 + n * 0.012 - ob.y) * cl(Math.abs(1 - q) * 2.5, 0, 1);
-    if (q < 1 && n < 60) ob.e += (0.09 - ob.e) * cl((1 - q) * 2.4 * (1 - n / 75), 0, 1);
-    if (q > 1 && n > 9) ob.e = Math.max(ob.e, cl((n - 9) * 0.012, 0, 0.48));
+    if (q !== 1) ob.y += (1.6 + n * 0.012 - ob.y) * acota(Math.abs(1 - q) * 2.5, 0, 1);
+    if (q < 1 && n < 60) ob.e += (0.09 - ob.e) * acota((1 - q) * 2.4 * (1 - n / 75), 0, 1);
+    if (q > 1 && n > 9) ob.e = Math.max(ob.e, acota((n - 9) * 0.012, 0, 0.48));
     if (ojo(ob)[1] < 1.5) ob.y += 1.5 - ojo(ob)[1];
     if (choca(ojo(ob)) && !choca(ojo(v))) Object.assign(ob, v);
   };
@@ -219,8 +219,8 @@ export async function abre(cv, sobre, Pb, op = {}) {
         [0, dz]
       ]) {
         const v = { ...ob };
-        ob.x = cl(ob.x + x, LIM[0], LIM[1]);
-        ob.z = cl(ob.z + z, LIM[2], LIM[3]);
+        ob.x = acota(ob.x + x, LIM[0], LIM[1]);
+        ob.z = acota(ob.z + z, LIM[2], LIM[3]);
         if (ya || !choca(ojo(ob))) return;
         Object.assign(ob, v);
       }
@@ -311,7 +311,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
     let q = p.rumbo + Math.PI + sgA + plan[0] - ob.a;
     q = Math.atan2(Math.sin(q), Math.cos(q));
     ob.a += q * Math.min(1, dt * 1.4);
-    ob.e += (cl(sgE + plan[1], 0.03, 1.4) - ob.e) * Math.min(1, dt * 1.7);
+    ob.e += (acota(sgE + plan[1], 0.03, 1.4) - ob.e) * Math.min(1, dt * 1.7);
   };
   const va = (p, r, e) => {
       viaje = { x: p.x, z: p.z, y: Math.min(4, p.y || 1.6) + 1.4, r, e };
@@ -323,7 +323,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
       if (!ad && !la) return;
       suelta();
       const h = ojo(ob)[1],
-        v = (cl(2.6 + (h - 2) * 0.62, 2.6, 90) * (TEC.has('ShiftLeft') || TEC.has('ShiftRight') ? 2.5 : 1) * dt) / Math.hypot(ad, la);
+        v = (acota(2.6 + (h - 2) * 0.62, 2.6, 90) * (TEC.has('ShiftLeft') || TEC.has('ShiftRight') ? 2.5 : 1) * dt) / Math.hypot(ad, la);
       mueve(ad * v, la * v);
     };
 
@@ -359,8 +359,8 @@ export async function abre(cv, sobre, Pb, op = {}) {
     if (techo) return techo.id;
     llano.constant = 0;
     if (!ra.intersectPlane(llano, hit) || hit.distanceTo(cam.position) > 1500) return null;
-    const X0 = hit.x / M6,
-      Y0 = hit.z / M6;
+    const X0 = hit.x / METROS,
+      Y0 = hit.z / METROS;
     return D.sueloDe(...D.plano(X0, Y0));
   }
   const dedos = new Map();
@@ -460,7 +460,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
       'wheel',
       e => {
         e.preventDefault();
-        zoom(Math.exp(cl(e.deltaMode ? e.deltaY * 32 : e.deltaY, -120, 120) * 0.0013), ...at(e));
+        zoom(Math.exp(acota(e.deltaMode ? e.deltaY * 32 : e.deltaY, -120, 120) * 0.0013), ...at(e));
       },
       { passive: false }
     ),
@@ -563,7 +563,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
     const ce = Math.cos(cu.e),
       r = cu.r;
     cam.position.set(cu.x + Math.sin(cu.a) * ce * r, Math.max(1.05, cu.y + Math.sin(cu.e) * r), cu.z + Math.cos(cu.a) * ce * r);
-    const nr = cl(r * 0.02, 0.25, 3);
+    const nr = acota(r * 0.02, 0.25, 3);
     if (Math.abs(cam.near - nr) > 0.02) {
       cam.near = nr;
       cam.updateProjectionMatrix();
@@ -587,7 +587,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
     A.cuadro(t, dt, D, C, ch * esca * Math.min(devicePixelRatio || 1, tope), cam, v.cloud);
     Z.cuadro(dt, v, cam, G, K, enPant, t, C);
     const s = C.sol.shadow.camera,
-      R = cl(r * 0.78, 38, 185),
+      R = acota(r * 0.78, 38, 185),
       q = ((R * 2) / C.sol.shadow.mapSize.x) * 8,
       fx = cu.x - Math.sin(cu.a) * R * 0.25,
       fz = cu.z - Math.cos(cu.a) * R * 0.25,
@@ -619,7 +619,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
     F.lluvia.value = gris;
     F.dia.value = C.dia;
     F.nub.value = C.U.nub.value;
-    F.ray.value = nivel > 1 ? (0.16 + 0.84 * C.oro) * C.dia * (1 - gris) * cl(C.dir.y * 12, 0, 1) : 0;
+    F.ray.value = nivel > 1 ? (0.16 + 0.84 * C.oro) * C.dia * (1 - gris) * acota(C.dir.y * 12, 0, 1) : 0;
     ren.info.reset();
     X.dibuja(esc, cam);
     ritmo(dt);
@@ -754,7 +754,7 @@ export async function abre(cv, sobre, Pb, op = {}) {
       const q = enPant(p.x, p.y + 1, p.z),
         R = cw - Pb.inset[0];
       if (!cerca && q && q[0] > R * 0.12 && q[0] < R * 0.88 && q[1] > ch * 0.16 && q[1] < ch * 0.84 && ob.r < 230) return;
-      va(p, cerca ? r : cl(ob.r, r, 150), cl(ob.e, 0.32, 0.62));
+      va(p, cerca ? r : acota(ob.r, r, 150), acota(ob.e, 0.32, 0.62));
     },
     get cam() {
       return { ...ob };

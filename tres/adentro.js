@@ -4,9 +4,9 @@
    El sol entra por las ventanas de verdad: el techo y las paredes bajas igual dan sombra. */
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { cl, lin, mezcla, suave } from './util.js';
-import { MAXL, MAXV, U, habita, materialesDeCasa } from './pisos.js';
-import { MU, RED, despensa, firmaDespensa, firmaSuper, respaldo, silla, taller, tono } from './muebles.js';
+import { acota, lin, mezcla, suave } from './util.js';
+import { MAXL, MAXV, UNIFORMES, habita, materialesDeCasa } from './pisos.js';
+import { MUEBLES, RED, despensa, firmaDespensa, firmaSuper, respaldo, silla, taller, tono } from './muebles.js';
 
 const PI = Math.PI,
   S = Math.sin,
@@ -996,12 +996,12 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       if (o.n === 'dorso' || (o.n === 'silla' && o.par)) continue;
       if (o.n === 'alacena') {
         K.alac = o;
-        MU.alacena(t, o);
+        MUEBLES.alacena(t, o);
       } else if (ed && p.ed === 'super' && /^(gond|helad)$/.test(o.n)) RED[o.n](tE, o, e);
-      else if (ed ? RED[o.n] && RED[o.n](t, o, e) !== false : MU[o.n]) {
-        if (!ed) MU[o.n](t, o, e);
+      else if (ed ? RED[o.n] && RED[o.n](t, o, e) !== false : MUEBLES[o.n]) {
+        if (!ed) MUEBLES[o.n](t, o, e);
       } else if (o.n === 'silla') silla(t, o.x + 0.0, o.y, o.col, 1);
-      else if (ed && MU[o.n]) MU[o.n](t, o, e);
+      else if (ed && MUEBLES[o.n]) MUEBLES[o.n](t, o, e);
       else if (E[o.n]) R.dibuja(E, o);
       if (o.n === 'cama') K.fraz.push(frazada(o, raiz));
     }
@@ -1089,13 +1089,13 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
         return rect(r);
       };
     K.rect = junto;
-    U.nLa.value = Math.min(MAXL, lam.length);
+    UNIFORMES.nLa.value = Math.min(MAXL, lam.length);
     lam.slice(0, MAXL).forEach((l, i) => {
-      U.laP.value[i].set(l[0], l[2], l[1], 0);
-      U.laR.value[i].set(...junto(l[3]));
+      UNIFORMES.laP.value[i].set(l[0], l[2], l[1], 0);
+      UNIFORMES.laR.value[i].set(...junto(l[3]));
     });
     const vs = [...ven, ed ? { ...pu, z: 0.7, al: 1.4 } : null].filter(Boolean).slice(0, MAXV);
-    U.nVe.value = vs.length;
+    UNIFORMES.nVe.value = vs.length;
     vs.forEach((v, i) => {
       const l = v.l,
         x = l === 0 || l === 2 ? v.m : l === 1 ? 0 : An,
@@ -1106,9 +1106,9 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
           [0, -1],
           [-1, 0]
         ][l];
-      U.veP.value[i].set(x, v.z + v.al / 2, y, v.an);
-      U.veN.value[i].set(n[0], n[1], v.al, ed ? 0.5 : 1);
-      U.veR.value[i].set(...junto(sala(cl(x, 0.1, An - 0.1), cl(y, 0.1, D - 0.1))));
+      UNIFORMES.veP.value[i].set(x, v.z + v.al / 2, y, v.an);
+      UNIFORMES.veN.value[i].set(n[0], n[1], v.al, ed ? 0.5 : 1);
+      UNIFORMES.veR.value[i].set(...junto(sala(acota(x, 0.1, An - 0.1), acota(y, 0.1, D - 0.1))));
     });
     uR.value.set(An / 2, D / 2, An / 2, D / 2);
     const q = Math.hypot(An, D) / 2 + 0.6,
@@ -1271,7 +1271,7 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       if (cerca()) {
         const o = ojo(ob);
         ob.a += dx * 0.0045;
-        ob.e = cl(ob.e - dy * 0.0035, -0.9, 0.9);
+        ob.e = acota(ob.e - dy * 0.0035, -0.9, 0.9);
         const c = C(ob.e) * ob.r,
           v = { ...ob };
         ob.x = o[0] - S(ob.a) * c;
@@ -1282,15 +1282,15 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
         cu.e = ob.e;
       } else {
         ob.a -= dx * 0.0055;
-        ob.e = cl(ob.e + dy * 0.0045, 0.06, 1.5);
+        ob.e = acota(ob.e + dy * 0.0045, 0.06, 1.5);
       }
     };
   const lim = () => {
-      ob.x = cl(ob.x, -0.5, P.An + 0.5);
-      ob.z = cl(ob.z, -0.5, P.D + 0.5);
+      ob.x = acota(ob.x, -0.5, P.An + 0.5);
+      ob.z = acota(ob.z, -0.5, P.D + 0.5);
     },
     zoom = (k, px, py) => {
-      const n = cl(ob.r * k, 1.1, fit * 1.35),
+      const n = acota(ob.r * k, 1.1, fit * 1.35),
         q = n / ob.r;
       if (q < 1 && px !== undefined) {
         nd.set((px / cw) * 2 - 1, 1 - (py / ch) * 2);
@@ -1301,14 +1301,14 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
           ob.z = hit.z + (ob.z - hit.z) * q;
         }
       } else if (q > 1) {
-        const t = cl((n - ob.r) / Math.max(0.5, fit - ob.r + n - ob.r), 0, 1);
+        const t = acota((n - ob.r) / Math.max(0.5, fit - ob.r + n - ob.r), 0, 1);
         ob.x += (P.An / 2 - ob.x) * t;
         ob.z += (P.D / 2 - ob.z) * t;
       }
       ob.r = n;
       ob.y = mezcla(1.45, 0.45, suave(1.2, 6, n));
-      if (q < 1 && n < 5) ob.e += (0.16 - ob.e) * cl((1 - q) * 2.2 * (1 - n / 6), 0, 1);
-      if (q > 1 && n > 2) ob.e = Math.max(ob.e, cl(n * 0.06, 0, 0.6));
+      if (q < 1 && n < 5) ob.e += (0.16 - ob.e) * acota((1 - q) * 2.2 * (1 - n / 6), 0, 1);
+      if (q > 1 && n > 2) ob.e = Math.max(ob.e, acota(n * 0.06, 0, 0.6));
       lim();
     };
   const corre = (dx, dy) => {
@@ -1401,7 +1401,7 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
     else if (n === 'contextmenu') e.preventDefault();
     else if (n === 'wheel') {
       e.preventDefault();
-      zoom(Math.exp(cl(e.deltaMode ? e.deltaY * 32 : e.deltaY, -120, 120) * 0.0013), ...at(e));
+      zoom(Math.exp(acota(e.deltaMode ? e.deltaY * 32 : e.deltaY, -120, 120) * 0.0013), ...at(e));
     } else if (n === 'dblclick') {
       if (!que(...at(e))) zoom(0.5, ...at(e));
     } else if (n === 'keydown') {
@@ -1456,11 +1456,11 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       dia = CI.dia,
       oro = CI.oro,
       de = n < 0.5;
-    U.hab.value = 1;
-    U.dirN.value = de ? 0 : 1;
-    U.cieC.value.setRGB(mezcla(0.24, 3.5 + 1.3 * oro, dia), mezcla(0.33, 3.8 - 0.5 * oro, dia), mezcla(0.56, 4.2 - 1.9 * oro, dia));
+    UNIFORMES.hab.value = 1;
+    UNIFORMES.dirN.value = de ? 0 : 1;
+    UNIFORMES.cieC.value.setRGB(mezcla(0.24, 3.5 + 1.3 * oro, dia), mezcla(0.33, 3.8 - 0.5 * oro, dia), mezcla(0.56, 4.2 - 1.9 * oro, dia));
     const ba = ed ? 1.45 : 2.0;
-    U.basC.value.setRGB(
+    UNIFORMES.basC.value.setRGB(
       mezcla(ed ? 0.24 : 0.15, ba, dia),
       mezcla(ed ? 0.29 : 0.185, ba * 0.97, dia),
       mezcla(ed ? 0.42 : 0.28, ba * 0.93 - oro * 0.12, dia)
@@ -1471,14 +1471,14 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       sol.intensity = dir.y > 0 ? CI.sol.intensity * 1.15 * (1 - suave(0.2, 0.5, n)) : 0;
     } else {
       V.set(0.22, 1, 0.16).normalize();
-      sol.color.copy(U.laC.value);
+      sol.color.copy(UNIFORMES.laC.value);
       sol.intensity = 1.15 * suave(0.5, 0.8, n);
     }
     K.solo.visible = de;
     sol.target.position.set(p.An / 2, 0, p.D / 2);
     sol.position.copy(sol.target.position).addScaledVector(V, 26);
     K.lam.forEach((l, i) => {
-      if (i < MAXL) U.laP.value[i].w = (LZ[l[3]] || 0) * l[4] * (ed ? 0.8 : 1);
+      if (i < MAXL) UNIFORMES.laP.value[i].w = (LZ[l[3]] || 0) * l[4] * (ed ? 0.8 : 1);
     });
     for (const m of K.lums) m.emissiveIntensity = (LZ[m.userData.r] || 0) * 2.6 + (ed ? 0.5 * dia : 0);
     const tv = LZ.tv ? 1 : 0;
@@ -1486,11 +1486,11 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
     if (K.tele) {
       const t = p.L.find(o => o.n === 'tele'),
         a = 0.8 + 0.2 * S(v.T * 2.1) * S(v.T * 5.3);
-      U.tvP.value.set(t.x + 0.12, t.z + 0.3, t.y + 0.5, mTele.uniforms.on.value * a);
-      U.tvC.value.setRGB(0.3, 0.42, 0.75).multiplyScalar(0.55 + n * 0.75);
-    } else U.tvP.value.w = 0;
+      UNIFORMES.tvP.value.set(t.x + 0.12, t.z + 0.3, t.y + 0.5, mTele.uniforms.on.value * a);
+      UNIFORMES.tvC.value.setRGB(0.3, 0.42, 0.75).multiplyScalar(0.55 + n * 0.75);
+    } else UNIFORMES.tvP.value.w = 0;
     esc.environmentIntensity = 1;
-    U.brE.value = 1.15;
+    UNIFORMES.brE.value = 1.15;
     uF.value.copy(CI.niebla).multiplyScalar(mezcla(0.55, 0.42, dia));
     uF.value.r += 0.02 * dia;
     uF.value.g += 0.045 * dia;
@@ -1766,7 +1766,7 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
         la = TEC.has('KeyD') - TEC.has('KeyA');
       if (ad || la) {
         Pb.sigue !== null && Pb.sigue !== undefined && (Pb.sigue = null);
-        const k = (cl(ob.r * 0.5, 1.3, 5) * (TEC.has('ShiftLeft') || TEC.has('ShiftRight') ? 2 : 1) * dt) / Math.hypot(ad, la),
+        const k = (acota(ob.r * 0.5, 1.3, 5) * (TEC.has('ShiftLeft') || TEC.has('ShiftRight') ? 2 : 1) * dt) / Math.hypot(ad, la),
           c = C(ob.a),
           s = S(ob.a);
         ob.x += (la * c - ad * s) * k;
@@ -1794,13 +1794,13 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       for (const c in cu) cu[c] += (ob[c] - cu[c]) * k;
     }
     vista();
-    const nr = cl(cu.r * 0.03, 0.04, 0.4);
+    const nr = acota(cu.r * 0.03, 0.04, 0.4);
     if (Math.abs(cam.near - nr) > 0.01) {
       cam.near = nr;
       cam.updateProjectionMatrix();
     }
     pon(cu);
-    U.cMa.value.copy(cam.matrixWorld);
+    UNIFORMES.cMa.value.copy(cam.matrixWorld);
     // paredes: se baja la que tapa
     const c = cam.position,
       den = c.x > 0 && c.x < p.An && c.z > 0 && c.z < p.D && c.y < H;
@@ -1828,7 +1828,7 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
     F.lluvia.value = 0;
     F.nA.value = 0;
     F.ojo.value.copy(cam.position);
-    X.radio.value = cl(cu.r * 0.055, 0.16, 0.45);
+    X.radio.value = acota(cu.r * 0.055, 0.16, 0.45);
     X.brillo.strength = mezcla(0.1, 0.26, n);
     F.expo.value = mezcla(1.2, 1.5, Math.max(n, 1 - dia)) * suave(0, 0.45, tR);
     if (nc++ % 2 === 0) ren.shadowMap.needsUpdate = true;
@@ -1879,7 +1879,7 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       padre.add(VE.grupo);
       vA = null;
     }
-    U.hab.value = 0;
+    UNIFORMES.hab.value = 0;
     suelta();
     P = null;
     cas = null;
@@ -1920,7 +1920,7 @@ export async function adentro(ren, X, G, CI, sobre, aire, VE) {
       esc,
       cam,
       M,
-      U,
+      U: UNIFORMES,
       sol,
       ob,
       cu,

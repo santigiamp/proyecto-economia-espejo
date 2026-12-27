@@ -1,7 +1,7 @@
 /* Economía Espejo en 3D · El suelo: terreno con el cauce del río, calles, veredas, plaza, campos, puerto y represa.
    Sale de los datos de `pueblo.js` (`Pueblo.datos3()`): si allá se mueve una calle, acá también. */
 import * as T from 'three';
-import { M6, Malla, manchas, azar, cl, lin, lienzo, relieve, suave, textura } from './util.js';
+import { METROS, Malla, manchas, azar, acota, lin, lienzo, relieve, suave, textura } from './util.js';
 
 export const AGUA = -1.15,
   FONDO = -3.2;
@@ -269,11 +269,11 @@ export function suelo(D, tex) {
     { orilla, lejos, ISLAS, RX, RY, CAL, TIE, SENDA, WEST, VY, HW, CO, LOTS, PLACES, RIG } = D,
     m3 = (x, y, h = 0) => {
       const [a, b] = D.doblar(x, y);
-      return [a * M6, h, b * M6];
+      return [a * METROS, h, b * METROS];
     },
     enR = (id, x, y, h = 0) => {
       const [a, b] = D.enc3(id, x, y);
-      return [a * M6, h, b * M6];
+      return [a * METROS, h, b * METROS];
     };
   let cerca,
     tCerca,
@@ -298,7 +298,7 @@ export function suelo(D, tex) {
       if (b < 1.2) h = Math.max(h, FONDO * suave(-0.3, 1.2, b));
       for (const [p, q, u, v] of ISLAS) {
         const e = 1 - Math.sqrt(((x - p) / (u * 1.08)) ** 2 + ((y - q) / (v * 1.12)) ** 2);
-        if (e > -0.35) h = Math.max(h, AGUA + cl(e * 5.5, -2, 1.25));
+        if (e > -0.35) h = Math.max(h, AGUA + acota(e * 5.5, -2, 1.25));
       }
       return h;
     };
@@ -340,7 +340,7 @@ export function suelo(D, tex) {
           h = fondoDe(x, y),
           d = y - orilla(x),
           e = lejos(x) - y,
-          an = 0.16 + 0.55 * cl(Math.sin(x * 0.33 + 2.4) * 1.6, 0, 1) + 0.06 * Math.sin(x * 3.1);
+          an = 0.16 + 0.55 * acota(Math.sin(x * 0.33 + 2.4) * 1.6, 0, 1) + 0.06 * Math.sin(x * 3.1);
         p.push(a, h, c);
         are.push(h < -0.04 || (!muelle(x) && d > -an && d < 1) ? 1 : e < 0.3 && e > -0.4 ? 0.8 : 0);
         uv.push(x, y);
@@ -1114,10 +1114,10 @@ export function suelo(D, tex) {
       k.caja(x, 1.6, z, 2.2, 3, 3, lin('#7d97a3'));
       k.caja(x, 4.6, z, 2.7, 0.18, 3.5, lin('#5c6a70'));
       const [u, , v] = m3(x0 + w + 0.05, a + (i + 0.5) * h);
-      de('fierro').caja(u, -1.4, v, 0.16, 1.9, h * M6 * 0.62, lin('#50666f'));
+      de('fierro').caja(u, -1.4, v, 0.16, 1.9, h * METROS * 0.62, lin('#50666f'));
     }
     gr.userData.salida = [2, 3, 4, 5, 6].map(i => m3(x0 + w + 0.2, a + (i + 0.5) * h, AGUA + 0.06));
-    gr.userData.pasoSalida = h * M6 * 0.6;
+    gr.userData.pasoSalida = h * METROS * 0.6;
   }
   // aeropuerto: pista, plataforma y sus marcas
   {
@@ -1361,7 +1361,7 @@ export function suelo(D, tex) {
   // ───── el río ─────
   const agua = new T.Mesh(
     (() => {
-      const g = new T.PlaneGeometry(260 * M6, 40 * M6, 1, 1).rotateX(-Math.PI / 2);
+      const g = new T.PlaneGeometry(260 * METROS, 40 * METROS, 1, 1).rotateX(-Math.PI / 2);
       return g;
     })(),
     matAgua(tex)

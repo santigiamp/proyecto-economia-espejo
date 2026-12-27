@@ -2,7 +2,7 @@
    Las medidas son las de la planta que arma `Interior`: x a la derecha, y hacia el frente, z para arriba, en metros. Cada pieza se suma a una malla por material.
    Lo que no tiene acá su propio modelo se arma con las mismas cajas con que lo dibuja el plano (`respaldo`), así ningún mueble queda sin ver. */
 import * as T from 'three';
-import { Malla, cl, lin } from './util.js';
+import { Malla, acota, lin } from './util.js';
 
 const PI = Math.PI,
   S = Math.sin,
@@ -121,7 +121,7 @@ export function taller() {
             q[a] = s * H[a];
             q[u] = e(i) * H[u];
             q[v] = e(j) * H[v];
-            const o = q.map((t, l) => cl(t, -(H[l] - R), H[l] - R)),
+            const o = q.map((t, l) => acota(t, -(H[l] - R), H[l] - R)),
               N = q.map((t, l) => t - o[l]),
               l = Math.hypot(...N) || 1,
               p = o.map((t, l2) => t + (N[l2] / l) * R),
@@ -358,7 +358,7 @@ export function monitor(k, x, y, z, w = 0.62, h = 0.37) {
 }
 
 /* cada función recibe las herramientas, el mueble y { pan: pantallas que se prenden, lum: suma una pantalla de lámpara, niv } */
-export const MU = {
+export const MUEBLES = {
   cama(k, o) {
     const m = o.mad,
       y0 = o.y;
@@ -1733,7 +1733,7 @@ export const RED = {
   },
   pila(k, o, e) {
     if (!o.tubo) return false;
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) MU.garrafa(k, { x: o.x + 0.04 + i * 0.35, y: o.y + 0.04 + j * 0.33 });
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) MUEBLES.garrafa(k, { x: o.x + 0.04 + i * 0.35, y: o.y + 0.04 + j * 0.33 });
   },
   silla(k, o, e) {
     const s = e.lugar(o.x + 0.2, o.y + 0.2),
@@ -1845,10 +1845,10 @@ export const RED = {
   },
   dorso() {},
   resp(k, o) {
-    MU.resp(k, o);
+    MUEBLES.resp(k, o);
   },
   cama(k, o) {
-    MU.cama(k, o);
+    MUEBLES.cama(k, o);
   },
   sagrario(k, o) {
     // donde se guarda la Eucaristía: detrás del altar, con la lámpara siempre encendida

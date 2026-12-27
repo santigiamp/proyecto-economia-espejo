@@ -7,7 +7,7 @@ import { pideTela } from './materiales.js';
 export const MAXL = 10,
   MAXV = 12;
 const v4 = n => ({ value: Array.from({ length: n }, () => new T.Vector4()) });
-export const U = {
+export const UNIFORMES = {
   hab: { value: 0 },
   cMa: { value: new T.Matrix4() },
   nLa: { value: 0 },
@@ -54,7 +54,7 @@ export function habita(m, clave = '') {
   m.userData.hab = 1;
   m.onBeforeCompile = function (s, r) {
     a.call(m, s, r);
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, UNIFORMES);
     let c = T.ShaderChunk.lights_fragment_begin;
     const marca = 'getDirectionalLightInfo( directionalLight, directLight );';
     c = c.split(marca).join(marca + 'directLight.color*=dirK_;');

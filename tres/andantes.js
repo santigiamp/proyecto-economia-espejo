@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Todo lo que se mueve: lee dónde está cada uno en `Pueblo` y se lo pasa a gente.js y vehiculos.js en metros. */
 import * as T from 'three';
-import { M6, cl } from './util.js';
+import { METROS, acota } from './util.js';
 import { AGUA } from './suelo.js';
 
 const PI = Math.PI,
@@ -53,7 +53,7 @@ export async function andantes(ren, esc, D0, S) {
       rv = p.r;
     if (d > 0.004 && v > 0.12) p.r = gira(p.r, Math.atan2(dx, dz), q);
     else if (r0 !== undefined && v < 0.05) p.r = gira(p.r, r0, q * 0.5);
-    p.g = dt > 0 ? p.g + (cl(Math.atan2(Math.sin(p.r - rv), Math.cos(p.r - rv)) / dt, -2, 2) - p.g) * Math.min(1, dt * 6) : 0;
+    p.g = dt > 0 ? p.g + (acota(Math.atan2(Math.sin(p.r - rv), Math.cos(p.r - rv)) / dt, -2, 2) - p.g) * Math.min(1, dt * 6) : 0;
     p.v += (v - p.v) * Math.min(1, dt * 6);
     p.x = x;
     p.y += (y - p.y) * Math.min(1, dt * 9);
@@ -84,7 +84,7 @@ export async function andantes(ren, esc, D0, S) {
       p = z || { r, v: 0, g: 0 };
     if (!z) prev.set(k, p);
     if (dt > 0) {
-      p.g += (cl(Math.atan2(Math.sin(r - p.r), Math.cos(r - p.r)) / dt, -2, 2) - p.g) * Math.min(1, dt * 6);
+      p.g += (acota(Math.atan2(Math.sin(r - p.r), Math.cos(r - p.r)) / dt, -2, 2) - p.g) * Math.min(1, dt * 6);
       p.v += ((o.sp || 0) - p.v) * Math.min(1, dt * 6);
     }
     p.r = r;
