@@ -492,16 +492,16 @@ function armaPantallas(interior) {
 }
 function armaObjetosDeMano(interior) {
   const { materiales, escena } = interior;
-  const suelto = arma_ => {
-    const taller_ = taller();
-    arma_(taller_);
+  const suelto = daForma => {
+    const construccion = taller();
+    daForma(construccion);
     const grupo = new THREE.Group();
-    for (const nombre in taller_.J) {
-      const malla_ = new THREE.Mesh(taller_.J[nombre].geo(), materiales[nombre]);
-      malla_.castShadow = nombre !== 'vidrio' && nombre !== 'llama';
-      malla_.receiveShadow = true;
-      malla_.matrixAutoUpdate = true;
-      grupo.add(malla_);
+    for (const nombre in construccion.J) {
+      const mallaNueva = new THREE.Mesh(construccion.J[nombre].geo(), materiales[nombre]);
+      mallaNueva.castShadow = nombre !== 'vidrio' && nombre !== 'llama';
+      mallaNueva.receiveShadow = true;
+      mallaNueva.matrixAutoUpdate = true;
+      grupo.add(mallaNueva);
     }
     return grupo;
   };
@@ -577,14 +577,14 @@ function armaEstadoDeLaCasa(interior) {
     escena.remove(interior.armada.raiz);
     interior.armada = null;
   };
-  const malla = (taller_, padre, sombra = true) => {
-    for (const nombre in taller_.J) {
-      const malla_ = new THREE.Mesh(taller_.J[nombre].geo(), materiales[nombre]);
-      malla_.name = nombre;
-      malla_.castShadow = sombra && !/vidrio|llama/.test(nombre);
-      malla_.receiveShadow = nombre !== 'llama';
-      if (nombre === 'vidrio') malla_.renderOrder = 5;
-      padre.add(malla_);
+  const malla = (construccion, padre, sombra = true) => {
+    for (const nombre in construccion.J) {
+      const mallaNueva = new THREE.Mesh(construccion.J[nombre].geo(), materiales[nombre]);
+      mallaNueva.name = nombre;
+      mallaNueva.castShadow = sombra && !/vidrio|llama/.test(nombre);
+      mallaNueva.receiveShadow = nombre !== 'llama';
+      if (nombre === 'vidrio') mallaNueva.renderOrder = 5;
+      padre.add(mallaNueva);
     }
     return padre;
   };
@@ -680,10 +680,10 @@ function armaGiro(interior) {
         const mirada = ojoDe(meta);
         meta.a += correX * 0.0045;
         meta.e = acota(meta.e - correY * 0.0035, -0.9, 0.9);
-        const llano_ = coseno(meta.e) * meta.r,
+        const distanciaEnElPiso = coseno(meta.e) * meta.r,
           antes = { ...meta };
-        meta.x = mirada[0] - seno(meta.a) * llano_;
-        meta.z = mirada[2] - coseno(meta.a) * llano_;
+        meta.x = mirada[0] - seno(meta.a) * distanciaEnElPiso;
+        meta.z = mirada[2] - coseno(meta.a) * distanciaEnElPiso;
         meta.y = mirada[1] - seno(meta.e) * meta.r;
         for (const i of ['x', 'y', 'z']) actual[i] += meta[i] - antes[i];
         actual.a = meta.a;
@@ -1074,13 +1074,13 @@ function ubicaAberturas(obra) {
 // cuánto se aleja hacia afuera (cerca_ y lejos); negativo es hacia adentro
 function armaTramo(obra) {
   const { fondoCasa, anchoCasa } = obra;
-  const tramo = (taller_, lado, desde, hasta, desdeZ, hastaZ, mat, color, cerca_ = 0, lejos = GRUESO) => {
+  const tramo = (construccion, lado, desde, hasta, desdeZ, hastaZ, mat, color, desdeElBorde = 0, lejos = GRUESO) => {
     if (hasta - desde < 0.004 || hastaZ - desdeZ < 0.004) return;
-    const destino = taller_.b(mat),
+    const destino = construccion.b(mat),
       ancho = hasta - desde,
       medio = (desde + hasta) / 2,
-      fuera = (cerca_ + lejos) / 2,
-      espesor = lejos - cerca_;
+      fuera = (desdeElBorde + lejos) / 2,
+      espesor = lejos - desdeElBorde;
     if (lado === 0) destino.caja(medio, desdeZ, -fuera, ancho, hastaZ - desdeZ, espesor, color);
     else if (lado === 1) destino.caja(-fuera, desdeZ, medio, espesor, hastaZ - desdeZ, ancho, color);
     else if (lado === 2) destino.caja(medio, desdeZ, fondoCasa + fuera, ancho, hastaZ - desdeZ, espesor, color);
@@ -1110,10 +1110,10 @@ function armaPliegue(PLIEGUES, desdeU, hastaU, hueco, i, telaAbajo, telaArriba, 
     tela.map(z => z * brillo)
   );
 }
-function armaCortina(obra, cuarto, taller_, hastaZ, desdeZ, lado, desde, hasta, hueco) {
+function armaCortina(obra, cuarto, construccion, hastaZ, desdeZ, lado, desde, hasta, hueco) {
   const { plano, fondoCasa, anchoCasa } = obra;
   const tela = lin(['#b9634f', '#6388a0', '#cdb27c'][plano.salas.indexOf(cuarto) % 3]),
-    barra = taller_.b('cortina'),
+    barra = construccion.b('cortina'),
     telaArriba = hastaZ + 0.16,
     telaAbajo = cuarto.t === 'bano' ? desdeZ - 0.1 : desdeZ - 0.22;
   const puntoTela = (aLoLargo, z, saliente) =>
@@ -1134,9 +1134,9 @@ function armaCortina(obra, cuarto, taller_, hastaZ, desdeZ, lado, desde, hasta, 
   }
   const puntaUno = puntoTela(desde - 0.26, telaArriba + 0.015, 0.092),
     puntaDos = puntoTela(hasta + 0.26, telaArriba + 0.015, 0.092);
-  taller_.b('metal').tubo(puntaUno, puntaDos, 0.011, 0.011, 10, lin('#a88a52'));
+  construccion.b('metal').tubo(puntaUno, puntaDos, 0.011, 0.011, 10, lin('#a88a52'));
   for (const punta of [puntaUno, puntaDos])
-    taller_
+    construccion
       .b('metal')
       .tubo(
         [punta[0] - 0.02 * (lado % 2 ? 0 : 1), punta[1], punta[2] - 0.02 * (lado % 2)],
@@ -1147,28 +1147,28 @@ function armaCortina(obra, cuarto, taller_, hastaZ, desdeZ, lado, desde, hasta, 
         lin('#a88a52')
       );
 }
-function armaPuerta(obra, desde, hasta, taller_, lado, hastaZ, marco, hueco) {
+function armaPuerta(obra, desde, hasta, construccion, lado, hastaZ, marco, hueco) {
   const { tramo, esEdificio, plano, fondoCasa } = obra;
-  for (const [jamba, jamba2] of [
+  for (const [desdeJamba, hastaJamba] of [
     [desde, desde + 0.05],
     [hasta - 0.05, hasta]
   ])
-    tramo(taller_, lado, jamba, jamba2, 0, hastaZ, 'liso', marco, -0.02, GRUESO + 0.01);
-  tramo(taller_, lado, desde, hasta, hastaZ - 0.05, hastaZ, 'liso', marco, -0.02, GRUESO + 0.01);
+    tramo(construccion, lado, desdeJamba, hastaJamba, 0, hastaZ, 'liso', marco, -0.02, GRUESO + 0.01);
+  tramo(construccion, lado, desde, hasta, hastaZ - 0.05, hastaZ, 'liso', marco, -0.02, GRUESO + 0.01);
   if (esEdificio) {
-    tramo(taller_, lado, desde + 0.05, hasta - 0.05, 0.01, hastaZ - 0.05, 'vidrio', lin('#cfe3e8'), 0.06, 0.072);
-    tramo(taller_, lado, hueco.m - 0.025, hueco.m + 0.025, 0, hastaZ - 0.05, 'liso', marco, 0.04, 0.09);
+    tramo(construccion, lado, desde + 0.05, hasta - 0.05, 0.01, hastaZ - 0.05, 'vidrio', lin('#cfe3e8'), 0.06, 0.072);
+    tramo(construccion, lado, hueco.m - 0.025, hueco.m + 0.025, 0, hastaZ - 0.05, 'liso', marco, 0.04, 0.09);
   } else {
-    tramo(taller_, lado, desde + 0.05, hasta - 0.05, 0.01, hastaZ - 0.05, 'mueble', lin(plano.mad), 0.04, 0.085);
+    tramo(construccion, lado, desde + 0.05, hasta - 0.05, 0.01, hastaZ - 0.05, 'mueble', lin(plano.mad), 0.04, 0.085);
     for (const [franjaA, franjaB] of [
       [0.15, 0.95],
       [1.1, 1.85]
     ])
-      tramo(taller_, lado, desde + 0.17, hasta - 0.17, franjaA, franjaB, 'mueble', tono(plano.mad, 1.15), 0.03, 0.05);
-    taller_.ci('metal', hasta - 0.13, fondoCasa + 0.012, 0.98, 1.02, 0.018, 0.018, '#d0b25e');
+      tramo(construccion, lado, desde + 0.17, hasta - 0.17, franjaA, franjaB, 'mueble', tono(plano.mad, 1.15), 0.03, 0.05);
+    construccion.ci('metal', hasta - 0.13, fondoCasa + 0.012, 0.98, 1.02, 0.018, 0.018, '#d0b25e');
   }
 }
-function armaMarcoDeVentana(obra, desde, hasta, desdeZ, hastaZ, hueco, taller_, lado, marco) {
+function armaMarcoDeVentana(obra, desde, hasta, desdeZ, hastaZ, hueco, construccion, lado, marco) {
   const { tramo } = obra;
   for (const [desdeX, hastaX, desdeY, hastaY] of [
     [desde, hasta, desdeZ, desdeZ + 0.05],
@@ -1178,17 +1178,17 @@ function armaMarcoDeVentana(obra, desde, hasta, desdeZ, hastaZ, hueco, taller_, 
     [hueco.m - 0.02, hueco.m + 0.02, desdeZ, hastaZ],
     [desde, hasta, desdeZ + hueco.al * 0.5 - 0.015, desdeZ + hueco.al * 0.5 + 0.015]
   ])
-    tramo(taller_, lado, desdeX, hastaX, desdeY, hastaY, 'liso', marco, 0.045, 0.095);
-  tramo(taller_, lado, desde - 0.07, desde, desdeZ - 0.07, hastaZ + 0.07, 'liso', marco, -0.014, 0);
-  tramo(taller_, lado, hasta, hasta + 0.07, desdeZ - 0.07, hastaZ + 0.07, 'liso', marco, -0.014, 0);
-  tramo(taller_, lado, desde, hasta, hastaZ, hastaZ + 0.07, 'liso', marco, -0.014, 0);
-  tramo(taller_, lado, desde - 0.1, hasta + 0.1, desdeZ - 0.04, desdeZ, 'liso', marco, -0.05, 0.02);
+    tramo(construccion, lado, desdeX, hastaX, desdeY, hastaY, 'liso', marco, 0.045, 0.095);
+  tramo(construccion, lado, desde - 0.07, desde, desdeZ - 0.07, hastaZ + 0.07, 'liso', marco, -0.014, 0);
+  tramo(construccion, lado, hasta, hasta + 0.07, desdeZ - 0.07, hastaZ + 0.07, 'liso', marco, -0.014, 0);
+  tramo(construccion, lado, desde, hasta, hastaZ, hastaZ + 0.07, 'liso', marco, -0.014, 0);
+  tramo(construccion, lado, desde - 0.1, hasta + 0.1, desdeZ - 0.04, desdeZ, 'liso', marco, -0.05, 0.02);
   if (hueco.vit) {
     const colores = ['#c9543f', '#3f78a8', '#e0b440', '#4c9468', '#8a5aa0', '#d98a3a'];
     for (let i = 0; i < 3; i++)
       for (let j = 0; j < 5; j++)
         tramo(
-          taller_,
+          construccion,
           lado,
           desde + 0.05 + (i * (hueco.an - 0.1)) / 3,
           desde + 0.05 + ((i + 1) * (hueco.an - 0.1)) / 3,
@@ -1199,7 +1199,7 @@ function armaMarcoDeVentana(obra, desde, hasta, desdeZ, hastaZ, hueco, taller_, 
           0.06,
           0.07
         );
-  } else tramo(taller_, lado, desde + 0.05, hasta - 0.05, desdeZ + 0.05, hastaZ - 0.05, 'vidrio', lin('#cfe6ee'), 0.066, 0.072);
+  } else tramo(construccion, lado, desde + 0.05, hasta - 0.05, desdeZ + 0.05, hastaZ - 0.05, 'vidrio', lin('#cfe6ee'), 0.066, 0.072);
 }
 function cortaPared(obra, lado) {
   const { fondoCasa, anchoCasa, ventanas, puerta, plano } = obra;
@@ -1255,7 +1255,7 @@ function armaSegmentos(obra, cortes, lado, huecos, alta, baja) {
       tramo(baja, lado, desdeCorte, hastaCorte, 0.12, 0.128, 'liso', lin('#efe9de'));
     }
     if (!(hueco && hueco.pu) && (plano.niv || esEdificio))
-      for (const taller_ of [alta, baja]) tramo(taller_, lado, desde, hasta, 0, 0.09, 'liso', lin('#f1ede4'), -0.014, 0);
+      for (const construccion of [alta, baja]) tramo(construccion, lado, desde, hasta, 0, 0.09, 'liso', lin('#f1ede4'), -0.014, 0);
     if (cuarto.t === 'bano' && plano.niv && !hueco) tramo(alta, lado, desde, hasta, 0.09, 1.2, 'azulejo', lin('#dce9ea'), -0.008, 0);
   }
 }
@@ -1267,15 +1267,15 @@ function armaHuecos(obra, huecos, alta, lado) {
       desdeZ = hueco.z,
       hastaZ = hueco.z + hueco.al,
       marco = lin(villa ? '#8a7558' : esEdificio ? '#4a5256' : '#f4f1ea'),
-      taller_ = alta;
+      construccion = alta;
     if (hueco.pu) {
-      armaPuerta(obra, desde, hasta, taller_, lado, hastaZ, marco, hueco);
+      armaPuerta(obra, desde, hasta, construccion, lado, hastaZ, marco, hueco);
       continue;
     }
-    armaMarcoDeVentana(obra, desde, hasta, desdeZ, hastaZ, hueco, taller_, lado, marco);
+    armaMarcoDeVentana(obra, desde, hasta, desdeZ, hastaZ, hueco, construccion, lado, marco);
     const cuarto = plano.salas[lado === 0 ? salaEn(hueco.m, 0.1) : lado === 1 ? salaEn(0.1, hueco.m) : plano.salas.length - 1];
     if (plano.niv && !esEdificio && cuarto.t !== 'cocina') {
-      armaCortina(obra, cuarto, taller_, hastaZ, desdeZ, lado, desde, hasta, hueco);
+      armaCortina(obra, cuarto, construccion, hastaZ, desdeZ, lado, desde, hasta, hueco);
     }
   }
 }
@@ -1305,9 +1305,19 @@ function juntaTrozos(obra, trozos, espesor, A, color, B) {
         if (hasta > desde) {
           A.b(materialPared).caja((desde + hasta) / 2, 2.05, desdeY, hasta - desde, altoPared - 2.05, espesor, color);
           sombraTaller.b('liso').caja((desde + hasta) / 2, 2.05, desdeY, hasta - desde, altoPared - 2.05, espesor, color);
-          for (const taller_ of [A, B])
+          for (const construccion of [A, B])
             for (const canto of [desde, hasta])
-              taller_.bo('mueble', canto - 0.03, desdeY - 0.065, 0, 0.06, 0.13, taller_ === A ? 2.08 : 0.31, tono(plano.mad, 1.1), 0.006);
+              construccion.bo(
+                'mueble',
+                canto - 0.03,
+                desdeY - 0.065,
+                0,
+                0.06,
+                0.13,
+                construccion === A ? 2.08 : 0.31,
+                tono(plano.mad, 1.1),
+                0.006
+              );
           A.bo('mueble', desde - 0.03, desdeY - 0.065, 2.03, hasta - desde + 0.06, 0.13, 0.05, tono(plano.mad, 1.1), 0.006);
         }
         x = hasta;
@@ -1330,11 +1340,11 @@ function armaTabiques(obra, interior) {
     B.b(materialPared).caja(x + ancho / 2, 0, y + fondo / 2, ancho, 0.3, fondo, color);
     B.bo('liso', x - 0.004, y - 0.004, 0.3, ancho + 0.008, fondo + 0.008, 0.012, '#f7f3ea', 0.003);
     if (plano.niv)
-      for (const taller_ of [A, B])
+      for (const construccion of [A, B])
         for (const lado of [0, 1])
           alLargo
-            ? taller_.bo('liso', x, y - 0.012 + lado * (fondo + 0.002), 0, ancho, 0.01, 0.09, '#f1ede4', 0.002)
-            : taller_.bo('liso', x - 0.012 + lado * (ancho + 0.002), y, 0, 0.01, fondo, 0.09, '#f1ede4', 0.002);
+            ? construccion.bo('liso', x, y - 0.012 + lado * (fondo + 0.002), 0, ancho, 0.01, 0.09, '#f1ede4', 0.002)
+            : construccion.bo('liso', x - 0.012 + lado * (ancho + 0.002), y, 0, 0.01, fondo, 0.09, '#f1ede4', 0.002);
   }
   const grupoAlta = grupo(),
     grupoBaja = grupo();
@@ -1370,8 +1380,8 @@ function preparaLamparas(interior, obra) {
   const lamparas = [],
     cablesTaller = taller(),
     pantallaDeLuz = (cuarto, x, y, z, perfil) => {
-      const taller_ = taller();
-      taller_.to('liso', x, y, z, perfil, '#ffffff', 22);
+      const construccion = taller();
+      construccion.to('liso', x, y, z, perfil, '#ffffff', 22);
       const material = new THREE.MeshStandardMaterial({
         color: '#efe4cc',
         roughness: 0.8,
@@ -1382,9 +1392,9 @@ function preparaLamparas(interior, obra) {
       habita(material);
       material.userData.r = cuarto;
       interior.armada.lums.push(material);
-      const malla_ = new THREE.Mesh(taller_.J.liso.geo(), material);
-      malla_.receiveShadow = true;
-      raiz.add(malla_);
+      const mallaNueva = new THREE.Mesh(construccion.J.liso.geo(), material);
+      mallaNueva.receiveShadow = true;
+      raiz.add(mallaNueva);
     };
   Object.assign(obra, { lamparas, cablesTaller, pantallaDeLuz });
 }
@@ -1462,18 +1472,18 @@ function preparaMuebles(obra) {
     delPlano = esEdificio ? window.Edificios.muebles(dibujo.u) : {};
   dibujo.u.kx = decoLado;
   dibujo.u.ky = decoFondo;
-  const plano_ = (grupo, x, y, z, ancho, alto, giro, mat) => {
-      const malla_ = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), mat);
-      malla_.position.set(x, z + alto / 2, y);
-      malla_.rotation.y = giro;
-      grupo.add(malla_);
-      return malla_;
+  const ponLamina = (grupo, x, y, z, ancho, alto, giro, mat) => {
+      const mallaNueva = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), mat);
+      mallaNueva.position.set(x, z + alto / 2, y);
+      mallaNueva.rotation.y = giro;
+      grupo.add(mallaNueva);
+      return mallaNueva;
     },
     asientos = [...(plano.sl.vis || []), ...(plano.sl.trab || [])];
-  Object.assign(obra, { plano_, asientos, mueblesTaller, delPlano, dibujo });
+  Object.assign(obra, { ponLamina, asientos, mueblesTaller, delPlano, dibujo });
 }
 function preparaExtras(obra, interior) {
-  const { W, plano, pantallaDeLuz, plano_, raiz, asientos } = obra;
+  const { W, plano, pantallaDeLuz, ponLamina, raiz, asientos } = obra;
   const { pantallaOff, mTele } = interior;
   const estantesTaller = taller(),
     extras = {
@@ -1498,11 +1508,11 @@ function preparaExtras(obra, interior) {
       pan: (mueble, hueco) => {
         interior.armada.pan.push({
           o: mueble,
-          m: plano_(raiz, hueco.x + hueco.w / 2, hueco.y, hueco.z, hueco.w, hueco.h, MEDIA_VUELTA, pantallaOff)
+          m: ponLamina(raiz, hueco.x + hueco.w / 2, hueco.y, hueco.z, hueco.w, hueco.h, MEDIA_VUELTA, pantallaOff)
         });
       },
       tele: hueco => {
-        interior.armada.tele = plano_(raiz, hueco.x, hueco.y + hueco.d / 2, hueco.z, hueco.d, hueco.h, MEDIA_VUELTA / 2, mTele);
+        interior.armada.tele = ponLamina(raiz, hueco.x, hueco.y + hueco.d / 2, hueco.z, hueco.d, hueco.h, MEDIA_VUELTA / 2, mTele);
       },
       lugar: (x, y) => {
         let mejor = null,
@@ -1558,23 +1568,23 @@ function llamasDeHornalla(interior, obra, horno) {
   interior.armada.olla = [horno.x + 0.16, horno.h + 0.2, horno.y + 0.45];
 }
 function cuadrosDeLaCasa(obra) {
-  const { plano, fondoCasa, decoI } = obra;
+  const { plano, fondoCasa, decoLado } = obra;
   for (let i = 0; i < plano.niv; i++) {
     const y = fondoCasa - 0.75 - i * 0.95;
     if ((plano.niv === 2 || fondoCasa - y < 1) && y > plano.yi + 2.9) {
-      decoI.bo('mueble', 0, y, 1.35, 0.022, 0.55, 0.6, '#5b4030', 0.006);
-      decoI.fx('papel', 0.0235, y + 0.045, 1.395, 0.46, 0.51, '#f3efe4');
-      decoI.fx('papel', 0.0242, y + 0.1, 1.45, 0.35, 0.4, ['#d8b46a', '#7fa3a0'][i]);
-      decoI.fx('papel', 0.0248, y + 0.1, 1.45, 0.35, 0.15, ['#8a6a3f', '#4f7270'][i]);
+      decoLado.bo('mueble', 0, y, 1.35, 0.022, 0.55, 0.6, '#5b4030', 0.006);
+      decoLado.fx('papel', 0.0235, y + 0.045, 1.395, 0.46, 0.51, '#f3efe4');
+      decoLado.fx('papel', 0.0242, y + 0.1, 1.45, 0.35, 0.4, ['#d8b46a', '#7fa3a0'][i]);
+      decoLado.fx('papel', 0.0248, y + 0.1, 1.45, 0.35, 0.15, ['#8a6a3f', '#4f7270'][i]);
     }
   }
 }
 function detallesDeCasa(obra, interior) {
-  const { plano, decoI } = obra;
+  const { plano, decoLado } = obra;
   const bacha = plano.L.find(o => o.n === 'bacha'),
     horno = plano.L.find(o => o.n === 'horno');
   if (bacha && horno && plano.niv) {
-    decoI
+    decoLado
       .b('azulejo')
       .caja(
         0.004,
@@ -1592,14 +1602,14 @@ function detallesDeCasa(obra, interior) {
   cuadrosDeLaCasa(obra);
 }
 function cierraMuebles(obra, interior) {
-  const { plano, decoI, decoF, grupo, estantesTaller, W, extras, mueblesTaller } = obra;
+  const { plano, decoLado, decoFondo, grupo, estantesTaller, W, extras, mueblesTaller } = obra;
   const { malla } = interior;
   if (plano.deco)
     for (const [cara, aLoLargo, z, ancho, alto, color] of plano.deco)
       if (cara === 'x') {
         if (plano.ed !== 'iglesia')
-          decoI.fx('pinta', 0.02 + (interior.armada.dz = (interior.armada.dz || 0) + 0.0004), aLoLargo, z, ancho, alto, color);
-      } else decoF.fy('pinta', 0.02 + (interior.armada.dz = (interior.armada.dz || 0) + 0.0004), aLoLargo, z, ancho, alto, color);
+          decoLado.fx('pinta', 0.02 + (interior.armada.dz = (interior.armada.dz || 0) + 0.0004), aLoLargo, z, ancho, alto, color);
+      } else decoFondo.fy('pinta', 0.02 + (interior.armada.dz = (interior.armada.dz || 0) + 0.0004), aLoLargo, z, ancho, alto, color);
   if (plano.ed === 'super') {
     interior.armada.gon = grupo();
     malla(estantesTaller, interior.armada.gon, false);
@@ -1608,8 +1618,8 @@ function cierraMuebles(obra, interior) {
     interior.armada.eG = extras;
   }
   malla(mueblesTaller, grupo());
-  malla(decoF, interior.armada.muros[0].alta, false);
-  malla(decoI, interior.armada.muros[1].alta, false);
+  malla(decoFondo, interior.armada.muros[0].alta, false);
+  malla(decoLado, interior.armada.muros[1].alta, false);
 }
 function ponSillas(obra, interior) {
   const { plano, grupo } = obra;
@@ -1625,9 +1635,9 @@ function ponSillas(obra, interior) {
       }
       const grupoSilla = grupo();
       for (const [nombre, geometria] of interior.armada[clave]) {
-        const malla_ = new THREE.Mesh(geometria, materiales[nombre]);
-        malla_.castShadow = malla_.receiveShadow = true;
-        grupoSilla.add(malla_);
+        const mallaNueva = new THREE.Mesh(geometria, materiales[nombre]);
+        mallaNueva.castShadow = mallaNueva.receiveShadow = true;
+        grupoSilla.add(mallaNueva);
       }
       grupoSilla.rotation.y = sitio.silla.f ? 0 : MEDIA_VUELTA;
       interior.armada.sillas.push([sitio.silla, grupoSilla]);
@@ -1676,63 +1686,29 @@ function ajustaLuces(obra, interior) {
   camaraSol.updateProjectionMatrix();
 }
 function arma(interior, vivos) {
-  const obra = {};
-  const { malla, encuadra, meta, actual, gente } = interior;
-
-  Object.assign(obra, { vivos });
+  // obra: lo que las partes de la casa se van pasando mientras se arma
+  const { malla, encuadra, meta, actual, gente } = interior,
+    obra = { vivos, sombraTaller: taller(), soloSombra: new THREE.Group(), decoFondo: taller(), decoLado: taller() };
   empiezaLaObra(interior, obra);
   const { raiz, plano, anchoCasa, fondoCasa, esEdificio } = obra;
   armaPisos(obra, interior);
-  const { grupo } = obra;
   // ventanas y puerta: agujeros en las paredes. Lado: 0 fondo, 1 izquierda, 2 frente, 3 derecha
   ubicaAberturas(obra);
   armaTramo(obra);
-
-  const soloSombra = new THREE.Group(),
-    sombraTaller = taller();
-  raiz.add(soloSombra);
-  const decoF = taller(),
-    decoI = taller(),
-    decoLado = decoI,
-    decoFondo = decoF;
-  Object.assign(obra, { sombraTaller });
+  raiz.add(obra.soloSombra);
   armaParedes(obra, interior);
-  // tabiques con el hueco de cada puerta
-  {
-    Object.assign(obra, { sombraTaller });
-    armaTabiques(obra, interior);
-  }
-  {
-    Object.assign(obra, { soloSombra, sombraTaller });
-    armaTecho(obra, interior);
-  }
+  armaTabiques(obra, interior); // con el hueco de cada puerta
+  armaTecho(obra, interior);
   // lámparas: una por ambiente en una casa, varias en un edificio
   preparaLamparas(interior, obra);
-  const { lamparas, cablesTaller } = obra;
-  if (esEdificio) {
-    lamparasDeEdificio(obra, interior);
-  } else
-    plano.salas.forEach((cuarto, i) => {
-      lamparaDeAmbiente(obra, cuarto, i);
-    });
-  malla(cablesTaller, grupo(), false);
-  interior.armada.lam = lamparas;
-  // muebles
-  Object.assign(obra, { decoLado, decoFondo });
+  if (esEdificio) lamparasDeEdificio(obra, interior);
+  else plano.salas.forEach((cuarto, i) => lamparaDeAmbiente(obra, cuarto, i));
+  malla(obra.cablesTaller, obra.grupo(), false);
+  interior.armada.lam = obra.lamparas;
   preparaMuebles(obra);
   preparaExtras(obra, interior);
-  for (const mueble of plano.L) {
-    ponUnMueble(interior, obra, mueble);
-  }
-  if (!esEdificio) {
-    for (const mueble of plano.L)
-      if (mueble.n === 'silla' && !mueble.par) {
-        /* ya está */
-      }
-    Object.assign(obra, { decoI });
-    detallesDeCasa(obra, interior);
-  }
-  Object.assign(obra, { decoI, decoF });
+  for (const mueble of plano.L) ponUnMueble(interior, obra, mueble);
+  if (!esEdificio) detallesDeCasa(obra, interior);
   cierraMuebles(obra, interior);
   ponSillas(obra, interior);
   // la luz: por dónde entra y de dónde sale
@@ -1848,7 +1824,7 @@ function posturaDe(paso, persona) {
   return { sen, sitio, baja, pose, enTrabajo };
 }
 function andanteDe(paso, interior, sen, sitio, baja, persona, pose, enTrabajo) {
-  const { plano, vivos, esEdificio } = paso;
+  const { plano, vivos } = paso;
   const sofa = sen && sitio && sitio.giro === 0.75 ? baja : 0,
     andante = {
       id: persona.id,
@@ -1859,7 +1835,7 @@ function andanteDe(paso, interior, sen, sitio, baja, persona, pose, enTrabajo) {
       v: 0,
       pose: pose,
       asp: persona.asp,
-      oficio: persona.pijama ? 'pijama' : enTrabajo ? oficioDe(persona, vivos) : persona.k === 'cocina' && !esEdificio ? '' : '',
+      oficio: persona.pijama ? 'pijama' : enTrabajo ? oficioDe(persona, vivos) : '',
       asiento: pose === 'piso' ? 0.02 : pose === 'arrodilla' ? 0.155 : 0.455,
       duerme: persona.duerme,
       lecho: persona.cama ? persona.lecho - (persona.lecho > 0.4 ? 0.035 : 0) : 0,
@@ -1901,7 +1877,7 @@ function anotaTocable(interior, persona, pose, sen, baja) {
               : (sen && baja > 0.3) || pose === 'arrodilla'
                 ? estatura * 0.8
                 : estatura + 0.06),
-        pose === 'acuesta' ? persona.y : persona.y
+        persona.y
       ]
     });
   }
@@ -1931,7 +1907,7 @@ function ponLaGente(paso, interior) {
 }
 function sostieneElLibro(interior, quien, manos, giro) {
   const { toma } = interior;
-  const cosa = toma(quien.hace === 'estudia' ? 'libro' : 'libro', quien.id);
+  const cosa = toma('libro', quien.id);
   cosa.position.set(
     (manos.d[0] + manos.i[0]) / 2 + coseno(manos.rumbo) * 0.045,
     (manos.d[1] + manos.i[1]) / 2 + 0.03,
@@ -2088,11 +2064,11 @@ function revisaLaDespensa(interior, paso) {
         interior.armada.des.children.forEach(m => m.geometry.dispose());
         interior.armada.raiz.remove(interior.armada.des);
       }
-      const taller_ = taller();
-      despensa(taller_, interior.armada.alac, cuenta, window.Motor, COSA);
+      const construccion = taller();
+      despensa(construccion, interior.armada.alac, cuenta, window.Motor, COSA);
       interior.armada.des = new THREE.Group();
       interior.armada.raiz.add(interior.armada.des);
-      malla(taller_, interior.armada.des);
+      malla(construccion, interior.armada.des);
     }
   }
 }
@@ -2129,11 +2105,11 @@ function revisaLasGondolas(interior, paso) {
     if (firma !== interior.armada.fG) {
       interior.armada.fG = firma;
       interior.armada.eG.W = vivos.W;
-      for (const malla_ of interior.armada.gon.children) malla_.geometry.dispose();
+      for (const mallaNueva of interior.armada.gon.children) mallaNueva.geometry.dispose();
       interior.armada.gon.clear();
-      const taller_ = taller();
-      for (const mueble of plano.L) if (/^(gond|helad)$/.test(mueble.n)) RED[mueble.n](taller_, mueble, interior.armada.eG);
-      malla(taller_, interior.armada.gon, false);
+      const construccion = taller();
+      for (const mueble of plano.L) if (/^(gond|helad)$/.test(mueble.n)) RED[mueble.n](construccion, mueble, interior.armada.eG);
+      malla(construccion, interior.armada.gon, false);
     }
   }
 }
@@ -2164,9 +2140,9 @@ function sigueAUno(interior, paso) {
   const { vivos, segundos } = paso;
   const seguido = puebloJuego.sigue !== null && puebloJuego.sigue !== undefined && vivos.gente.find(g => g.id === puebloJuego.sigue);
   if (seguido) {
-    const acerca_ = 1 - Math.exp(-segundos * 1.6);
-    meta.x += (seguido.x - meta.x) * acerca_;
-    meta.z += (seguido.y - meta.z) * acerca_;
+    const cuantoSeAcerca = 1 - Math.exp(-segundos * 1.6);
+    meta.x += (seguido.x - meta.x) * cuantoSeAcerca;
+    meta.z += (seguido.y - meta.z) * cuantoSeAcerca;
     if (!interior.armada.seg) {
       interior.armada.seg = 1;
       interior.quieta = 0;
@@ -2197,8 +2173,8 @@ function mueveLaCamara(paso, interior) {
     limita();
   }
   sigueAUno(interior, paso);
-  const suave_ = 1 - Math.exp(-segundos * 5);
-  for (const campo in actual) actual[campo] += (meta[campo] - actual[campo]) * suave_;
+  const cuantoSuaviza = 1 - Math.exp(-segundos * 5);
+  for (const campo in actual) actual[campo] += (meta[campo] - actual[campo]) * cuantoSuaviza;
 }
 // paredes: se baja la que tapa
 function bajaLasParedes(interior, paso) {
@@ -2259,57 +2235,49 @@ function dibujaLaImagen(interior, paso) {
   efectos.radio.value = previo.ra;
 }
 function cuadro(interior, segundos, TEC, esca) {
-  const paso = {};
-  const { datosInterior, actual, uReloj, cielo, escena, gente, usados, camara, vista, apunta, flecha } = interior;
-
-  const vivos = datosInterior.vivos3();
+  const { datosInterior, actual, uReloj, cielo, escena, gente, usados, camara, vista, apunta, flecha } = interior,
+    vivos = datosInterior.vivos3();
   if (!vivos) return false;
-  Object.assign(paso, { vivos });
-  cambiaDeCasa(interior, paso);
+  cambiaDeCasa(interior, { vivos });
   interior.armada.on = vivos.on;
   interior.tiempoCasa += segundos;
   uReloj.value = vivos.T;
-  const plano = interior.planta,
-    altoPared = interior.armada.H,
-    noche = cielo.noche,
-    esEdificio = !!plano.ed,
-    luces = vivos.LZ;
-  Object.assign(paso, { escena, gente });
+  const plano = interior.planta;
+  // paso: lo que las partes de este cuadro se pasan entre sí
+  const paso = {
+    vivos,
+    segundos,
+    TEC,
+    escena,
+    gente,
+    plano,
+    altoPared: interior.armada.H,
+    noche: cielo.noche,
+    esEdificio: !!plano.ed,
+    luces: vivos.LZ,
+    lista: [],
+    cosas: [],
+    acu: new Map()
+  };
   sumaLaGente(interior, paso);
   // luz del día y de las lámparas
-  Object.assign(paso, { noche, esEdificio });
   pintaElCielo(interior, paso);
-  Object.assign(paso, { plano, luces, esEdificio, segundos, vivos, noche });
   prendeLasLamparas(interior, paso);
-  // gente
-  const lista = [],
-    cosas = [];
   for (const clave in usados) usados[clave] = 0;
-  const acu = new Map();
   interior.tocables = [];
-  Object.assign(paso, { vivos, esEdificio, plano, lista, cosas, acu });
   ponLaGente(paso, interior);
-  gente.pon(lista);
-  gente.cuadro(vivos.still ? 0 : Math.min(segundos, 0.05), camara, noche);
-  Object.assign(paso, { acu });
+  gente.pon(paso.lista);
+  gente.cuadro(vivos.still ? 0 : Math.min(segundos, 0.05), camara, paso.noche);
   acomodaCamasYSillas(interior, paso);
   // lo que tienen en la mano y lo que hay en la mesa
-  Object.assign(paso, { cosas, esEdificio, plano });
   ponLosObjetos(paso, interior);
-  Object.assign(paso, { vivos, noche });
   ponPantallasYHumo(interior, paso);
-  Object.assign(paso, { segundos, vivos });
   revisaLaDespensa(interior, paso);
   tocableDeDespensa(interior);
-  Object.assign(paso, { segundos, vivos, plano });
   revisaLasGondolas(interior, paso);
-  Object.assign(paso, { vivos, segundos });
   ponLosAutos(interior, paso);
   // cámara: teclas, seguir a alguien, suavizado
-  {
-    Object.assign(paso, { TEC, segundos, vivos });
-    mueveLaCamara(paso, interior);
-  }
+  mueveLaCamara(paso, interior);
   vista();
   const cercano = acota(actual.r * 0.03, 0.04, 0.4);
   if (Math.abs(camara.near - cercano) > 0.01) {
@@ -2318,11 +2286,7 @@ function cuadro(interior, segundos, TEC, esca) {
   }
   apunta(actual);
   UNIFORMES.cMa.value.copy(camara.matrixWorld);
-  // paredes: se baja la que tapa
-  Object.assign(paso, { plano, altoPared });
-  bajaLasParedes(interior, paso);
-  // la imagen
-  Object.assign(paso, { noche });
+  bajaLasParedes(interior, paso); // se baja la que tapa
   dibujaLaImagen(interior, paso);
   flecha(esca, vivos.T);
   return true;

@@ -141,7 +141,7 @@ const VESTIR = {
   jean: '#3a4a60',
   verde: '#4a5a44'
 };
-const luz_ = color => {
+const claridadDe = color => {
   const numero = parseInt(color.slice(1), 16);
   return ((numero >> 16) * 0.3 + ((numero >> 8) & 255) * 0.55 + (numero & 255) * 0.15) / 255;
 };
@@ -173,7 +173,7 @@ function arrancaRopa(persona) {
     barba: A.barba && !mujer ? 1 : !mujer && edad > 17 && sorteo(2) < 0.35 ? 0.45 : 0,
     r: rubroOficio,
     apaga: 1,
-    luz: luz_(A.piel || '#e2b088')
+    luz: claridadDe(A.piel || '#e2b088')
   };
   return {
     persona,
@@ -219,7 +219,7 @@ function ponePeloYGorro(caso) {
     PEINADOS = {
       corto: ['short02', 'short01', 'short04', 'short02'],
       raya: ['short03', 'short04', 'short04'],
-      rulos: [luz_(ropa.tono) < 0.3 ? 'afro01' : 'short01', 'short01'],
+      rulos: [claridadDe(ropa.tono) < 0.3 ? 'afro01' : 'short01', 'short01'],
       largo: ['long01'],
       melena: ['bob02', 'bob01', 'bob02'],
       cola: ['ponytail01', 'ponytail01', 'braid01'],
@@ -2124,9 +2124,9 @@ function mideCadera(ahora) {
 function poneTronco(ahora) {
   const { persona, datos, M, medidas, tramos, REPOSO, actual, giroCadera } = ahora;
   const cad = [actual.sx * medidas.r, actual.hy, actual.sen * -0.05];
-  const ap_ = actual.ap + (actual.inc || 0),
-    giroPecho = giro(actual.pec, ap_, actual.rp),
-    giroMedio = giro((actual.cad + actual.pec) / 2, ap_ * 0.5 + actual.ai * actual.sen * 0.4, (actual.roll + actual.rp) / 2),
+  const inclinaElPecho = actual.ap + (actual.inc || 0),
+    giroPecho = giro(actual.pec, inclinaElPecho, actual.rp),
+    giroMedio = giro((actual.cad + actual.pec) / 2, inclinaElPecho * 0.5 + actual.ai * actual.sen * 0.4, (actual.roll + actual.rp) / 2),
     giroCabeza = giro(actual.pec * 0.5 + actual.cab, actual.ac, actual.rc),
     giroCuello = giro(actual.pec * 0.7 + actual.cab * 0.45, mix(actual.ap + 0.02, actual.ac, 0.45), actual.rc * 0.5);
   const col = mas(cad, aplica(giroCadera, tramos.cc)),
@@ -2290,7 +2290,7 @@ function poneEnLaMano(ahora) {
 // párpados, boca, sonrisa y hacia dónde van los ojos
 function mueveCara(ahora) {
   const { persona, segundos, datos, pose, tiempo } = ahora;
-  const pa_ = ((tiempo * 0.9 + persona.sem * 1.7) % (3.1 + azar(persona.sem + 18) * 2.4)) / 0.2,
+  const parpadeo = ((tiempo * 0.9 + persona.sem * 1.7) % (3.1 + azar(persona.sem + 18) * 2.4)) / 0.2,
     boca =
       persona.pose === 'charla'
         ? acota(Math.sin(tiempo * 9.1 + persona.sem) * 0.5 + Math.sin(tiempo * 5.3 + persona.sem * 2) * 0.4, 0, 1) *
@@ -2304,7 +2304,7 @@ function mueveCara(ahora) {
           ? suave(0.7, 0.98, Math.sin(tiempo * 1.15 + persona.sem)) * 0.4
           : 0;
   datos[(persona.fila * ANCHO + PROP + 4) * 4 + 3] =
-    persona.duerme || persona.pose === 'reza' ? 1 : pa_ < 1 ? Math.sin(MEDIA_VUELTA * pa_) : 0;
+    persona.duerme || persona.pose === 'reza' ? 1 : parpadeo < 1 ? Math.sin(MEDIA_VUELTA * parpadeo) : 0;
   datos[(persona.fila * ANCHO + PROP + 10) * 4 + 2] = boca;
   {
     const sonrie =
@@ -2326,11 +2326,15 @@ function orientaCuerpo(ahora, matrizCuerpo) {
     const acostado = (yace * MEDIA_VUELTA) / 2,
       cosAtras = Math.cos(acostado),
       senAtras = Math.sin(acostado),
-      hy2 = actual.hy,
+      altoDeCadera = actual.hy,
       corrido = medidas.alto - (medidas.pierna + 0.02) - 0.16 * medidas.r,
       centroX = mix(persona.x, persona.x + senoAn * corrido, yace),
       centroZ = mix(persona.z, persona.z + cosAn * corrido, yace),
-      centroY = mix(persona.y + hy2, persona.y + (persona.lecho || 0.43) + 0.105 * medidas.S[0][2] * Math.min(1, medidas.r + 0.1), yace),
+      centroY = mix(
+        persona.y + altoDeCadera,
+        persona.y + (persona.lecho || 0.43) + 0.105 * medidas.S[0][2] * Math.min(1, medidas.r + 0.1),
+        yace
+      ),
       arriba = [-senAtras * senoAn, cosAtras, -senAtras * cosAn];
     matrizCuerpo.set([
       cosAn,
@@ -2345,9 +2349,9 @@ function orientaCuerpo(ahora, matrizCuerpo) {
       senAtras,
       cosAtras * cosAn,
       0,
-      centroX - arriba[0] * hy2,
-      centroY - arriba[1] * hy2,
-      centroZ - arriba[2] * hy2,
+      centroX - arriba[0] * altoDeCadera,
+      centroY - arriba[1] * altoDeCadera,
+      centroZ - arriba[2] * altoDeCadera,
       1
     ]);
   } else matrizCuerpo.set([cosAn, 0, -senoAn, 0, 0, 1, 0, 0, senoAn, 0, cosAn, 0, persona.x, persona.y, persona.z, 1]);
@@ -2444,7 +2448,7 @@ function pideCapa(mundo, persona) {
 // reparte los cuerpos en las mallas según la distancia
 function cargaMallas(mundo, grupos, soloSombra) {
   const { piezas } = mundo;
-  let pr_ = 0;
+  let conDetalle = 0;
   for (const persona of grupos[0]) pideCapa(mundo, persona);
   for (const persona of grupos[1]) pideCapa(mundo, persona);
   for (const persona of grupos[1]) {
@@ -2453,7 +2457,7 @@ function cargaMallas(mundo, grupos, soloSombra) {
     if (cosa) cosa.suma(persona.M, persona.fila);
   }
   for (const persona of grupos[0]) {
-    for (const malla of persona.g > 0.42 && pr_++ < 16 ? persona.p3 : persona.p0) malla.suma(persona.M, persona.fila);
+    for (const malla of persona.g > 0.42 && conDetalle++ < 16 ? persona.p3 : persona.p0) malla.suma(persona.M, persona.fila);
     const cosa = herramienta(piezas, persona, 0);
     if (cosa) cosa.suma(persona.M, persona.fila);
   }

@@ -2428,8 +2428,9 @@
   const estaCerca = (andante, x, y, radio) => Math.abs(x - andante.X) < radio && Math.abs(y - andante.Y) < radio;
   function miraLoFijo(andante, inmoviles) {
     // lo fijo se vuelve a mirar cada tres metros
-    const lejos_ = !andante.ced || andante.cF !== inmoviles || andante.cT !== andante.tr || !estaCerca(andante, andante.cX, andante.cY, 3);
-    if (!lejos_) return;
+    const tocaMirar =
+      !andante.ced || andante.cF !== inmoviles || andante.cT !== andante.tr || !estaCerca(andante, andante.cX, andante.cY, 3);
+    if (!tocaMirar) return;
     andante.cF = inmoviles;
     andante.cT = andante.tr;
     andante.cX = andante.X;
