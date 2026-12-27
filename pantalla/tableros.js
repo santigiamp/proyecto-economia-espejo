@@ -1,65 +1,79 @@
 /* Economía Espejo · tableros: los indicadores propios de cada persona, hogar, empresa, banco, entidad o lugar */
 const $ = i => document.getElementById(i);
-const cifra = (x, d = 0) =>
-  (Object.is(x, -0) || Math.abs(x) < 0.5 / 10 ** d ? 0 : x).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const cifra = (x, decimales = 0) =>
+  (Object.is(x, -0) || Math.abs(x) < 0.5 / 10 ** decimales ? 0 : x).toLocaleString('es-AR', {
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales
+  });
 const montoEnPesos = x => (x * Motor.PESO < -0.5 ? '−$\u00a0' : '$\u00a0') + plataAbreviada(Math.abs(x)).replace(' ', '\u00a0'),
   montoConSigno = x => (x * Motor.PESO > 0.5 ? '+' : '') + montoEnPesos(x),
-  conSigno = (x, d = 1) => (x > 0.5 / 10 ** d ? '+' : x < -0.5 / 10 ** d ? '−' : '') + cifra(Math.abs(x), d);
+  conSigno = (x, decimales = 1) =>
+    (x > 0.5 / 10 ** decimales ? '+' : x < -0.5 / 10 ** decimales ? '−' : '') + cifra(Math.abs(x), decimales);
 const enDolares = x => {
-    const v = x * Motor.USDK,
-      a = Math.abs(v);
+    const dolares = x * Motor.USDK,
+      magnitud = Math.abs(dolares);
     return (
-      (v < -0.5 ? '−' : '') + 'US$ ' + (a >= 1e6 ? cifra(a / 1e6, a < 1e7 ? 1 : 0) + ' M' : a >= 1e4 ? cifra(a / 1e3) + ' mil' : cifra(a))
+      (dolares < -0.5 ? '−' : '') +
+      'US$ ' +
+      (magnitud >= 1e6
+        ? cifra(magnitud / 1e6, magnitud < 1e7 ? 1 : 0) + ' M'
+        : magnitud >= 1e4
+          ? cifra(magnitud / 1e3) + ' mil'
+          : cifra(magnitud))
     );
   },
   cotizacion = x => '$ ' + cifra((x * Motor.DOLAR) / 10),
-  porciento = d => v => cifra(v, d) + '%',
-  cifraEntera = v => cifra(v);
-const clone = o => JSON.parse(JSON.stringify(o)),
+  porciento = decimales => valor => cifra(valor, decimales) + '%',
+  cifraEntera = valor => cifra(valor);
+const clone = objeto => JSON.parse(JSON.stringify(objeto)),
   REGLA_POR_ID = Object.fromEntries(Motor.LEVERS.map(l => [l.id, l])),
-  iniciaEnMinuscula = s => (/^[A-ZÁÉÍÓÚÑ]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1)),
-  iniciaEnMayuscula = s => s[0].toUpperCase() + s.slice(1);
+  iniciaEnMinuscula = texto => (/^[A-ZÁÉÍÓÚÑ]{2}/.test(texto) ? texto : texto[0].toLowerCase() + texto.slice(1)),
+  iniciaEnMayuscula = texto => texto[0].toUpperCase() + texto.slice(1);
 let A = null,
   B = null; // A: tu pueblo · B: el que siguió igual (null si todavía no cambiaste nada)
 
-const fechaCorta = d => {
-    const c = Motor.cal(Math.max(1, Math.ceil(d - 1e-6)));
-    return `${c.d} ${Motor.MES[c.m].slice(0, 3)}`;
+const fechaCorta = dia => {
+    const fecha = Motor.cal(Math.max(1, Math.ceil(dia - 1e-6)));
+    return `${fecha.d} ${Motor.MES[fecha.m].slice(0, 3)}`;
   },
-  fechaConAno = d => `${fechaCorta(d)} ${Motor.cal(Math.max(1, Math.ceil(d - 1e-6))).y}`,
-  fechaCompleta = d => {
-    const c = Motor.cal(d);
-    return `${Motor.DIA[c.wd]} ${c.d} de ${Motor.MES[c.m]} de ${c.y}`;
+  fechaConAno = dia => `${fechaCorta(dia)} ${Motor.cal(Math.max(1, Math.ceil(dia - 1e-6))).y}`,
+  fechaCompleta = dia => {
+    const fecha = Motor.cal(dia);
+    return `${Motor.DIA[fecha.wd]} ${fecha.d} de ${Motor.MES[fecha.m]} de ${fecha.y}`;
   },
-  mesConParte = d => {
-    const c = Motor.cal(d);
-    return c.n + (c.d - 1) / 31;
+  mesConParte = dia => {
+    const fecha = Motor.cal(dia);
+    return fecha.n + (fecha.d - 1) / 31;
   },
-  mesYAno = n => {
-    const z = Motor.mesDe(n);
+  mesYAno = mes => {
+    const z = Motor.mesDe(mes);
     return `${Motor.MES[z.m].slice(0, 3)} ${z.y}`;
   };
-const fechaISO = d => {
-  const c = Motor.cal(d);
-  return `${c.y}-${String(c.m + 1).padStart(2, '0')}-${String(c.d).padStart(2, '0')}`;
+const fechaISO = dia => {
+  const fecha = Motor.cal(dia);
+  return `${fecha.y}-${String(fecha.m + 1).padStart(2, '0')}-${String(fecha.d).padStart(2, '0')}`;
 };
 const alive = id => (A.a[id].k !== 'hogar' ? !A.a[id].shut : A.a[id].np > 0),
-  nombreCompleto = p => (p.n + ' ' + p.ap).trim(),
-  dondeTrabaja = p => {
-    const k = Motor.place(p);
-    return Pueblo.LABEL[k] || A.a[p.job].n;
+  nombreCompleto = persona => (persona.n + ' ' + persona.ap).trim(),
+  dondeTrabaja = persona => {
+    const lugar = Motor.place(persona);
+    return Pueblo.LABEL[lugar] || A.a[persona.job].n;
   };
 const dueAuto = id => {
-  const h = id.slice(5),
-    q = Pueblo.autoDe(h);
-  return q.drv ? `Lo maneja ${nombreCompleto(q.drv)}` : q.at === h ? 'Está en la casa' : `Estacionado: ${Pueblo.LABEL[q.at] || NAME(q.at)}`;
+  const casa = id.slice(5),
+    auto = Pueblo.autoDe(casa);
+  return auto.drv
+    ? `Lo maneja ${nombreCompleto(auto.drv)}`
+    : auto.at === casa
+      ? 'Está en la casa'
+      : `Estacionado: ${Pueblo.LABEL[auto.at] || NAME(auto.at)}`;
 };
 const CAMPO = { vacas: 'Campo con vacas', granos: 'Campo de granos', huerta: 'Huerta' };
 const NAME = id => {
   if (/^auto_/.test(id)) return `Auto de ${A.a[id.slice(5)].n}`;
   if (/^p\d+$/.test(id)) {
-    const p = persona(id);
-    return p ? nombreCompleto(p) : 'Alguien que ya no está';
+    const habitante = persona(id);
+    return habitante ? nombreCompleto(habitante) : 'Alguien que ya no está';
   }
   if (/^vaca/.test(id)) return 'Una vaca';
   if (/^lote/.test(id)) return `${CAMPO[Pueblo.lotUse(loteDe(id))]}, lote ${loteDe(id) + 1}`;
@@ -101,54 +115,58 @@ const QUE = {
 // ───── muestras semanales, para comparar trayectorias ─────
 const todasLasCuentas = () => Object.keys(A.a);
 function foto(W) {
-  const act = W.p.filter(p => p.t === 'activo'),
-    emp = act.filter(p => p.job),
-    L = Motor.hogaresHabitados(W),
-    h = W.hist.at(-1),
-    r = x => Math.round(x * 10) / 10,
-    n = {};
-  for (const p of W.p) if (p.job) n[p.job] = (n[p.job] || 0) + 1;
-  let ah = 0;
-  for (const x of L) {
-    const a = W.a[x];
-    ah += a.dep + (a.cash || 0) + (a.froz || 0) + (a.usd || 0) * W.tc;
+  const activos = W.p.filter(p => p.t === 'activo'),
+    ocupados = activos.filter(p => p.job),
+    casas = Motor.hogaresHabitados(W),
+    mes = W.hist.at(-1),
+    redondea = x => Math.round(x * 10) / 10,
+    plantel = {};
+  for (const persona of W.p) if (persona.job) plantel[persona.job] = (plantel[persona.job] || 0) + 1;
+  let ahorro = 0;
+  for (const x of casas) {
+    const cuenta = W.a[x];
+    ahorro += cuenta.dep + (cuenta.cash || 0) + (cuenta.froz || 0) + (cuenta.usd || 0) * W.tc;
   }
-  const e = [];
+  const datos = [];
   for (const id in W.a) {
-    const a = W.a[id];
-    e.push(
-      ...(a.k === 'empresa'
-        ? [a.rev || 0, n[id] || 0, a.dep]
-        : a.k === 'hogar'
-          ? [a.y || 0, a.dep + (a.cash || 0) + (a.froz || 0) + (a.usd || 0) * W.tc, a.loan + a.hipo + (a.card || 0)]
-          : a.k === 'banco'
-            ? [a.deps, a.loans, a.res]
-            : a.k === 'gob'
-              ? [a.cta, h.res, W.a.bn.bonos + W.a.bs.bonos + a.adel]
-              : a.k === 'bc'
-                ? [a.usd, W.tc, W.a.bn.red + W.a.bs.red]
-                : a.k === 'ext'
-                  ? [h.exp, h.imp, h.neto]
-                  : [a.dep, W.fon ? W.fon.x : 0, L.filter(x => W.a[x].cat).length]
-      ).map(r)
+    const cuenta = W.a[id];
+    datos.push(
+      ...(cuenta.k === 'empresa'
+        ? [cuenta.rev || 0, plantel[id] || 0, cuenta.dep]
+        : cuenta.k === 'hogar'
+          ? [
+              cuenta.y || 0,
+              cuenta.dep + (cuenta.cash || 0) + (cuenta.froz || 0) + (cuenta.usd || 0) * W.tc,
+              cuenta.loan + cuenta.hipo + (cuenta.card || 0)
+            ]
+          : cuenta.k === 'banco'
+            ? [cuenta.deps, cuenta.loans, cuenta.res]
+            : cuenta.k === 'gob'
+              ? [cuenta.cta, mes.res, W.a.bn.bonos + W.a.bs.bonos + cuenta.adel]
+              : cuenta.k === 'bc'
+                ? [cuenta.usd, W.tc, W.a.bn.red + W.a.bs.red]
+                : cuenta.k === 'ext'
+                  ? [mes.exp, mes.imp, mes.neto]
+                  : [cuenta.dep, W.fon ? W.fon.x : 0, casas.filter(x => W.a[x].cat).length]
+      ).map(redondea)
     );
   }
-  const p = {};
-  for (const q of W.p) if (q.age >= 18) p[q.id] = r(q.w);
+  const sueldos = {};
+  for (const persona of W.p) if (persona.age >= 18) sueldos[persona.id] = redondea(persona.w);
   return {
     d: W.day,
     g: [
-      h.gdpR,
+      mes.gdpR,
       Motor.basic(W),
-      (1 - emp.length / Math.max(1, act.length)) * 100,
-      Motor.sum(emp.map(q => q.w)) / Math.max(1, emp.length),
-      ah / L.length,
+      (1 - ocupados.length / Math.max(1, activos.length)) * 100,
+      Motor.sum(ocupados.map(q => q.w)) / Math.max(1, ocupados.length),
+      ahorro / casas.length,
       W.a.bc.usd,
       W.tc,
-      h.gini * 100
+      mes.gini * 100
     ].map(x => Math.round(x * 100) / 100),
-    e,
-    p
+    e: datos,
+    p: sueldos
   };
 }
 function muestra(W) {
@@ -158,8 +176,8 @@ function muestra(W) {
 }
 const HOYF = new WeakMap(),
   semanal = W => {
-    const u = W.sem.at(-1);
-    if (u && u.d === W.day) return W.sem;
+    const ultima = W.sem.at(-1);
+    if (ultima && ultima.d === W.day) return W.sem;
     let z = HOYF.get(W);
     if (!z || z.d !== W.day || performance.now() - z.t > 700) {
       z = { d: W.day, t: performance.now(), s: foto(W) };
@@ -176,7 +194,7 @@ const GRAL = [
   ['Ahorro promedio por hogar', montoEnPesos, 1],
   ['Reservas en dólares', enDolares, 1],
   ['Precio del dólar', cotizacion, 1],
-  ['Desigualdad de ingresos (Gini × 100)', v => cifra(v), 2]
+  ['Desigualdad de ingresos (Gini × 100)', valor => cifra(valor), 2]
 ];
 const ENT = {
   hogar: [
@@ -216,274 +234,386 @@ const ENT = {
   ]
 };
 const entidad = id => {
-  const t = tipo(id);
-  return t === 'auto'
+  const clase = tipo(id);
+  return clase === 'auto'
     ? id.slice(5)
-    : t === 'bolsa'
+    : clase === 'bolsa'
       ? null
-      : t === 'lote' || t === 'vaca'
+      : clase === 'lote' || clase === 'vaca'
         ? rodeoDe(loteDe(id))
-        : ['inst', 'esc', 'hosp', 'comi', 'censo', 'cong', 'calle'].includes(t)
+        : ['inst', 'esc', 'hosp', 'comi', 'censo', 'cong', 'calle'].includes(clase)
           ? 'gob'
-          : ['puerto', 'aero'].includes(t)
+          : ['puerto', 'aero'].includes(clase)
             ? 'ext'
-            : t === 'plaza'
+            : clase === 'plaza'
               ? null
-              : t === 'terreno' || t === 'obra' || t === 'vacia' || t === 'finde'
+              : clase === 'terreno' || clase === 'obra' || clase === 'vacia' || clase === 'finde'
                 ? A.a[id].prop
                 : id;
 };
 function series(id) {
   // las tres cosas propias de quien se tocó: [nombre, formato, modo, serie de un mundo]
-  const e = entidad(id);
-  if (!e) return [];
-  if (/^p\d+$/.test(e)) {
-    const k = +e.slice(1),
-      p = persona(e),
-      o = [
+  const propia = entidad(id);
+  if (!propia) return [];
+  if (/^p\d+$/.test(propia)) {
+    const numero = +propia.slice(1),
+      habitante = persona(propia),
+      sueldo = [
         [
-          `Sueldo de ${p ? p.n : 'esa persona'}`,
+          `Sueldo de ${habitante ? habitante.n : 'esa persona'}`,
           montoEnPesos,
           1,
           W =>
             semanal(W)
-              .filter(s => s.p[k] !== undefined)
-              .map(s => [s.d, s.p[k]])
+              .filter(s => s.p[numero] !== undefined)
+              .map(s => [s.d, s.p[numero]])
         ]
       ];
-    return p ? [...o, ...series(p.h).slice(0, 2)] : [];
+    return habitante ? [...sueldo, ...series(habitante.h).slice(0, 2)] : [];
   }
-  const i = todasLasCuentas().indexOf(e) * 3,
-    a = A.a[e];
-  return i < 0 || !ENT[a.k]
+  const i = todasLasCuentas().indexOf(propia) * 3,
+    cuenta = A.a[propia];
+  return i < 0 || !ENT[cuenta.k]
     ? []
-    : ENT[a.k].map(([n, f, m], j) => [`${n}: ${a.k === 'hogar' ? a.s || a.n : a.n}`, f, m, W => semanal(W).map(s => [s.d, s.e[i + j]])]);
+    : ENT[cuenta.k].map(([nombre, escribe, modo], j) => [
+        `${nombre}: ${cuenta.k === 'hogar' ? cuenta.s || cuenta.n : cuenta.n}`,
+        escribe,
+        modo,
+        W => semanal(W).map(s => [s.d, s.e[i + j]])
+      ]);
 }
 const gral = i => [GRAL[i][0], GRAL[i][1], GRAL[i][2], W => semanal(W).map(s => [s.d, s.g[i]])];
 
 // ───── gráficos ─────
 const GRAFICOS = new Map();
 let graficoApuntado = null; // series dibujadas y dónde está el puntero
-const cerca = (s, x) => {
-  if (!s || !s.length) return null;
-  let b = s[0];
-  for (const p of s) if (Math.abs(p[0] - x) < Math.abs(b[0] - x)) b = p;
-  return b;
+const cerca = (serie, x) => {
+  if (!serie || !serie.length) return null;
+  let mejor = serie[0];
+  for (const punto of serie) if (Math.abs(punto[0] - x) < Math.abs(mejor[0] - x)) mejor = punto;
+  return mejor;
 };
-const difer = (a, b, m) => {
-  if (a === undefined || b === undefined) return '';
-  const d = a - b,
-    q = m === 1 ? (d / Math.max(1e-9, Math.abs(b))) * 100 : d;
-  if (m === 1 && (Math.abs(b) < 1 || b < 0 || a < 0)) return Math.abs(d) < 1 ? 'igual' : montoConSigno(d);
-  /* con números negativos un porcentaje confunde */ if (Math.abs(q) < (m === 1 ? 0.1 : m === 2 ? 0.5 : 0.5)) return 'igual';
-  return m === 1
-    ? Math.abs(q) > 999
-      ? montoConSigno(d)
-      : conSigno(q, Math.abs(q) < 10 ? 1 : 0) + '%'
-    : m === 2
-      ? conSigno(q, Math.abs(q) < 10 ? 1 : 0) + ' pts'
-      : conSigno(d);
+const difer = (mio, otro, modo) => {
+  if (mio === undefined || otro === undefined) return '';
+  const resta = mio - otro,
+    cambio = modo === 1 ? (resta / Math.max(1e-9, Math.abs(otro))) * 100 : resta;
+  if (modo === 1 && (Math.abs(otro) < 1 || otro < 0 || mio < 0)) return Math.abs(resta) < 1 ? 'igual' : montoConSigno(resta);
+  /* con números negativos un porcentaje confunde */ if (Math.abs(cambio) < (modo === 1 ? 0.1 : modo === 2 ? 0.5 : 0.5)) return 'igual';
+  return modo === 1
+    ? Math.abs(cambio) > 999
+      ? montoConSigno(resta)
+      : conSigno(cambio, Math.abs(cambio) < 10 ? 1 : 0) + '%'
+    : modo === 2
+      ? conSigno(cambio, Math.abs(cambio) < 10 ? 1 : 0) + ' pts'
+      : conSigno(resta);
 };
-function linea(key, { a, b, f, m = 1, d0, br, w = 170, h = 52, fecha = fechaConAno, marks, cero, big: g0, cu, hoy, med }) {
+// lo que se sabe de un gráfico, con lo que falta puesto
+function completaGrafico({
+  a: mia,
+  b: otra,
+  f: escribe,
+  m: modo = 1,
+  d0: primerDia,
+  br: diaCambio,
+  w: ancho = 170,
+  h: alto = 52,
+  fecha = fechaConAno,
+  marks,
+  cero,
+  big: grande,
+  cu: rotuloCambio,
+  hoy,
+  med: alMedio
+}) {
+  return {
+    a: mia,
+    b: otra,
+    f: escribe,
+    m: modo,
+    d0: primerDia,
+    br: diaCambio,
+    w: ancho,
+    h: alto,
+    fecha,
+    marks,
+    cero,
+    big: grande,
+    cu: rotuloCambio,
+    hoy,
+    med: alMedio
+  };
+}
+function linea(clave, datos) {
   // a: tu pueblo; b: el que siguió igual; br: día en que se separan
-  const G0 = { a, b, f, m, d0, br, w, h, fecha, marks, cero, big: g0, cu, hoy, med };
-  GRAFICOS.set(key, G0);
-  const A1 = a.filter(p => p[0] >= d0),
-    b0 = b
+  const grafico = completaGrafico(datos);
+  GRAFICOS.set(clave, grafico);
+  const { w: ancho, h: alto } = grafico,
+    { visibles, otras } = recortaSeries(grafico);
+  if (visibles.length < (grafico.med ? 1 : 2))
+    return (
+      `<svg viewBox="0 0 ${ancho} ${alto}" style="aspect-ratio:${ancho}/${alto}" aria-hidden="true">` +
+      `<line x1="0" x2="${ancho}" y1="${alto / 2}" y2="${alto / 2}" class="eje"/></svg>`
+    );
+  const escala = armaEscala(grafico, visibles, otras);
+  grafico.x0 = escala.desdeX;
+  grafico.x1 = escala.hastaX;
+  const apuntado = graficoApuntado && graficoApuntado.key === clave ? cerca(visibles, graficoApuntado.x) : null,
+    punta = visibles.at(-1),
+    puntaOtra = otras.at(-1);
+  // ejes, el día en que se abre y el nombre de cada mundo al final de su línea
+  const ejes = grafico.big ? dibujaEjes(grafico, escala, punta, puntaOtra, otras) : '';
+  return (
+    `<svg viewBox="0 0 ${ancho} ${alto}" style="aspect-ratio:${ancho}/${alto}" data-g="${clave}" aria-hidden="true">` +
+    ejes +
+    dibujaMarcas(grafico, escala, otras) +
+    dibujaCurvas(escala, visibles, otras) +
+    dibujaPuntos(grafico, escala, punta, puntaOtra, apuntado) +
+    '</svg>'
+  );
+}
+function recortaSeries({ a: mia, b: otra, d0: primerDia, br: diaCambio }) {
+  const visibles = mia.filter(p => p[0] >= primerDia),
+    desde = otra
       ? Math.max(
           0,
-          b.findLastIndex(p => p[0] <= br)
+          otra.findLastIndex(p => p[0] <= diaCambio)
         )
       : 0,
-    B1 = b ? b.slice(b0).filter(p => p[0] >= d0) : [];
-  if (A1.length < (med ? 1 : 2))
-    return `<svg viewBox="0 0 ${w} ${h}" style="aspect-ratio:${w}/${h}" aria-hidden="true"><line x1="0" x2="${w}" y1="${h / 2}" y2="${h / 2}" class="eje"/></svg>`;
-  const big = GRAFICOS.get(key).big,
-    [ml, mr, mb] = big ? [8, 118, 22] : [3, 5, 3],
-    mt = big ? 20 : 3,
-    mit = med ? Math.max(fecha === mesYAno ? 1 : 0.5, hoy - A1[0][0]) : 0,
-    x0 = med ? hoy - mit : d0,
-    x1 = med ? hoy + mit : Math.max(A1.at(-1)[0], hoy || 0),
-    ys = [...A1, ...B1].map(p => p[1]);
-  let lo = Math.min(...ys),
-    hi = Math.max(...ys);
+    otras = otra ? otra.slice(desde).filter(p => p[0] >= primerDia) : [];
+  return { visibles, otras };
+}
+// de qué día a qué día, entre qué valores, y dónde cae cada punto en el dibujo
+function armaEscala(grafico, visibles, otras) {
+  const { w: ancho, h: alto, d0: primerDia, fecha, cero, big, hoy, med: alMedio } = grafico,
+    [margenIzq, margenDer, margenAbajo] = big ? [8, 118, 22] : [3, 5, 3],
+    margenArriba = big ? 20 : 3,
+    medio = alMedio ? Math.max(fecha === mesYAno ? 1 : 0.5, hoy - visibles[0][0]) : 0,
+    desdeX = alMedio ? hoy - medio : primerDia,
+    hastaX = alMedio ? hoy + medio : Math.max(visibles.at(-1)[0], hoy || 0),
+    valores = [...visibles, ...otras].map(p => p[1]);
+  let minimo = Math.min(...valores),
+    maximo = Math.max(...valores);
   if (cero) {
-    lo = Math.min(0, lo);
-    hi = Math.max(0, hi);
+    minimo = Math.min(0, minimo);
+    maximo = Math.max(0, maximo);
   }
-  const pd = Math.max((hi - lo) * 0.1, Math.abs(hi) * 0.02, 0.01);
-  if (!(cero && lo === 0)) lo -= pd;
-  hi += pd;
-  G0.x0 = x0;
-  G0.x1 = x1;
-  const X = x => ml + ((x - x0) / Math.max(med ? 1e-6 : 1, x1 - x0)) * (w - ml - mr),
-    Y = y => h - mb - ((y - lo) / (hi - lo)) * (h - mb - mt),
-    ln = s => s.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
-  const Ab = A1.filter(p => B1.length && p[0] >= B1[0][0]),
-    fill =
-      B1.length > 1 && Ab.length > 1
-        ? `<path class="dif" d="${ln(Ab)}${B1.slice()
-            .reverse()
-            .map(p => 'L' + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1))
-            .join('')}Z"/>`
-        : '',
-    hv = graficoApuntado && graficoApuntado.key === key ? cerca(A1, graficoApuntado.x) : null,
-    E = A1.at(-1),
-    F = B1.at(-1);
-  let ex = '';
-  if (big) {
-    // ejes, el día en que se abre y el nombre de cada mundo al final de su línea
-    for (let i = 0; i < 4; i++) {
-      const v = lo + ((hi - lo) * (i + 0.5)) / 4,
-        y = Y(v);
-      ex += `<line class="eje" x1="${ml}" x2="${w - mr}" y1="${y}" y2="${y}"/><text class="tx" x="${ml}" y="${y - 4}">${f(v)}</text>`;
-    }
-    const nt = med || w < 420 ? 2 : 3;
-    for (let i = 0; i <= nt; i++) {
-      const v = x0 + ((x1 - x0) * i) / nt;
-      ex += `<text class="tx" x="${X(v)}" y="${h - 5}" text-anchor="${i === 0 ? 'start' : i === nt ? 'end' : 'middle'}">${i === (med ? 1 : nt) && hoy ? 'Hoy, ' + fechaCorta(A.day) : med && v < d0 - 1e-6 ? '' : fecha(v)}</text>`;
-    }
-    let ya = Y(E[1]),
-      yb = F ? Y(F[1]) : 0;
-    if (F && Math.abs(ya - yb) < 34) {
-      const c = (ya + yb) / 2,
-        s = ya <= yb ? -1 : 1;
-      ya = c + s * 17;
-      yb = c - s * 17;
-    }
-    if (F) {
-      const a0 = mt + 4,
-        b0 = h - mb - 16,
-        mv = Math.max(0, a0 - Math.min(ya, yb)) - Math.max(0, Math.max(ya, yb) - b0);
-      ya += mv;
-      yb += mv;
-    }
-    const lab = (y, t, v, k) => {
-      y = clampY(y, mt + 4, h - mb - 16);
-      return `<text class="tn ${k}" x="${w - mr + 10}" y="${y}">${t}</text><text class="tv" x="${w - mr + 10}" y="${y + 15}">${v}</text>`;
-    };
-    ex +=
-      lab(ya, F ? 'Tu pueblo' : fecha === mesYAno ? iniciaEnMayuscula(mesYAno(E[0])) : 'Hoy', f(E[1]), 'a') +
-      (F ? lab(yb, 'Sin el cambio', f(F[1]), 'b') : '');
-    if (B1.length && br >= d0) {
-      const x = X(br),
-        fin = x > w * 0.55;
-      ex += `<text class="tx" x="${x + (fin ? -5 : 5)}" y="12" text-anchor="${fin ? 'end' : 'start'}">El cambio, ${cu || fecha(br)}</text>`;
-    }
-  }
-  return `<svg viewBox="0 0 ${w} ${h}" style="aspect-ratio:${w}/${h}" data-g="${key}" aria-hidden="true">${ex}${lo < 0 && hi > 0 ? `<line class="eje" x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}"/>` : ''}${(
-    marks || []
-  )
-    .filter(x => x >= x0 && x <= x1)
-    .map(x => `<line class="mk" x1="${X(x)}" x2="${X(x)}" y1="2" y2="${h - 2}"/>`)
-    .join(
-      ''
-    )}${B1.length && br > x0 + 1e-6 ? `<line class="mk" x1="${X(br)}" x2="${X(br)}" y1="2" y2="${h - 2}"/>` : ''}${hoy ? `<line class="hoyl" x1="${X(med ? hoy : x1)}" x2="${X(med ? hoy : x1)}" y1="2" y2="${h - mb}"/>` : ''}${fill}${B1.length > 1 ? `<path class="lb" d="${ln(B1)}"/>` : ''}<path class="la" d="${ln(A1)}"/>${F ? `<circle class="pb" cx="${X(F[0])}" cy="${Y(F[1])}" r="2.6"/>` : ''}<circle class="pa" cx="${X(E[0])}" cy="${Y(E[1])}" r="3.2"/>${hv ? `<line class="hv" x1="${X(hv[0])}" x2="${X(hv[0])}" y1="0" y2="${h}"/><circle class="pa" cx="${X(hv[0])}" cy="${Y(hv[1])}" r="3.2"/>` : ''}</svg>`;
+  const aire = Math.max((maximo - minimo) * 0.1, Math.abs(maximo) * 0.02, 0.01);
+  if (!(cero && minimo === 0)) minimo -= aire;
+  maximo += aire;
+  const enX = x => margenIzq + ((x - desdeX) / Math.max(alMedio ? 1e-6 : 1, hastaX - desdeX)) * (ancho - margenIzq - margenDer),
+    enY = y => alto - margenAbajo - ((y - minimo) / (maximo - minimo)) * (alto - margenAbajo - margenArriba),
+    traza = serie => serie.map((p, i) => (i ? 'L' : 'M') + enX(p[0]).toFixed(1) + ' ' + enY(p[1]).toFixed(1)).join('');
+  return { margenIzq, margenDer, margenAbajo, margenArriba, desdeX, hastaX, minimo, maximo, enX, enY, traza };
 }
-function leer(key) {
+function dibujaEjes(grafico, escala, punta, puntaOtra, otras) {
+  return (
+    dibujaValores(grafico, escala) +
+    dibujaDias(grafico, escala) +
+    rotulaPuntas(grafico, escala, punta, puntaOtra) +
+    rotulaCambio(grafico, escala, otras)
+  );
+}
+function dibujaValores({ w: ancho, f: escribe }, { margenIzq, margenDer, minimo, maximo, enY }) {
+  let ejes = '';
+  for (let i = 0; i < 4; i++) {
+    const valor = minimo + ((maximo - minimo) * (i + 0.5)) / 4,
+      y = enY(valor);
+    ejes +=
+      `<line class="eje" x1="${margenIzq}" x2="${ancho - margenDer}" y1="${y}" y2="${y}"/>` +
+      `<text class="tx" x="${margenIzq}" y="${y - 4}">${escribe(valor)}</text>`;
+  }
+  return ejes;
+}
+function dibujaDias({ w: ancho, h: alto, d0: primerDia, fecha, hoy, med: alMedio }, { desdeX, hastaX, enX }) {
+  const tramos = alMedio || ancho < 420 ? 2 : 3;
+  let ejes = '';
+  for (let i = 0; i <= tramos; i++) {
+    const dia = desdeX + ((hastaX - desdeX) * i) / tramos;
+    const ancla = i === 0 ? 'start' : i === tramos ? 'end' : 'middle';
+    const rotulo = i === (alMedio ? 1 : tramos) && hoy ? 'Hoy, ' + fechaCorta(A.day) : alMedio && dia < primerDia - 1e-6 ? '' : fecha(dia);
+    ejes += `<text class="tx" x="${enX(dia)}" y="${alto - 5}" text-anchor="${ancla}">${rotulo}</text>`;
+  }
+  return ejes;
+}
+// el nombre y el último valor de cada mundo, separados para que no se pisen
+function rotulaPuntas({ w: ancho, h: alto, f: escribe, fecha }, { margenDer, margenAbajo, margenArriba, enY }, punta, puntaOtra) {
+  let altoMio = enY(punta[1]),
+    altoOtro = puntaOtra ? enY(puntaOtra[1]) : 0;
+  if (puntaOtra && Math.abs(altoMio - altoOtro) < 34) {
+    const centro = (altoMio + altoOtro) / 2,
+      sentido = altoMio <= altoOtro ? -1 : 1;
+    altoMio = centro + sentido * 17;
+    altoOtro = centro - sentido * 17;
+  }
+  if (puntaOtra) {
+    const techo = margenArriba + 4,
+      piso = alto - margenAbajo - 16,
+      corre = Math.max(0, techo - Math.min(altoMio, altoOtro)) - Math.max(0, Math.max(altoMio, altoOtro) - piso);
+    altoMio += corre;
+    altoOtro += corre;
+  }
+  const rotula = (y, titulo, valor, clase) => {
+    y = clampY(y, margenArriba + 4, alto - margenAbajo - 16);
+    return (
+      `<text class="tn ${clase}" x="${ancho - margenDer + 10}" y="${y}">${titulo}</text>` +
+      `<text class="tv" x="${ancho - margenDer + 10}" y="${y + 15}">${valor}</text>`
+    );
+  };
+  const titulo = puntaOtra ? 'Tu pueblo' : fecha === mesYAno ? iniciaEnMayuscula(mesYAno(punta[0])) : 'Hoy';
+  return rotula(altoMio, titulo, escribe(punta[1]), 'a') + (puntaOtra ? rotula(altoOtro, 'Sin el cambio', escribe(puntaOtra[1]), 'b') : '');
+}
+function rotulaCambio({ w: ancho, d0: primerDia, br: diaCambio, fecha, cu: rotuloCambio }, { enX }, otras) {
+  if (!(otras.length && diaCambio >= primerDia)) return '';
+  const x = enX(diaCambio),
+    fin = x > ancho * 0.55;
+  return (
+    `<text class="tx" x="${x + (fin ? -5 : 5)}" y="12" text-anchor="${fin ? 'end' : 'start'}">` +
+    `El cambio, ${rotuloCambio || fecha(diaCambio)}</text>`
+  );
+}
+// la línea del cero, las de tus cambios, la del día en que se separan y la de hoy
+function dibujaMarcas(grafico, escala, otras) {
+  const { w: ancho, h: alto, br: diaCambio, marks, hoy, med: alMedio } = grafico,
+    { margenAbajo, desdeX, hastaX, minimo, maximo, enX, enY } = escala;
+  const vertical = (clase, x, hasta) => `<line class="${clase}" x1="${x}" x2="${x}" y1="2" y2="${hasta}"/>`;
+  const cero = minimo < 0 && maximo > 0 ? `<line class="eje" x1="0" x2="${ancho}" y1="${enY(0)}" y2="${enY(0)}"/>` : '';
+  const cambios = (marks || [])
+    .filter(x => x >= desdeX && x <= hastaX)
+    .map(x => vertical('mk', enX(x), alto - 2))
+    .join('');
+  const separacion = otras.length && diaCambio > desdeX + 1e-6 ? vertical('mk', enX(diaCambio), alto - 2) : '';
+  const lineaDeHoy = hoy ? vertical('hoyl', enX(alMedio ? hoy : hastaX), alto - margenAbajo) : '';
+  return cero + cambios + separacion + lineaDeHoy;
+}
+// lo que separa a los dos mundos, sombreado, y una línea por cada uno
+function dibujaCurvas({ enX, enY, traza }, visibles, otras) {
+  const sobre = visibles.filter(p => otras.length && p[0] >= otras[0][0]);
+  let relleno = '';
+  if (otras.length > 1 && sobre.length > 1) {
+    const vuelta = otras
+      .slice()
+      .reverse()
+      .map(p => 'L' + enX(p[0]).toFixed(1) + ' ' + enY(p[1]).toFixed(1))
+      .join('');
+    relleno = `<path class="dif" d="${traza(sobre)}${vuelta}Z"/>`;
+  }
+  return relleno + (otras.length > 1 ? `<path class="lb" d="${traza(otras)}"/>` : '') + `<path class="la" d="${traza(visibles)}"/>`;
+}
+function dibujaPuntos({ h: alto }, { enX, enY }, punta, puntaOtra, apuntado) {
+  const otro = puntaOtra ? `<circle class="pb" cx="${enX(puntaOtra[0])}" cy="${enY(puntaOtra[1])}" r="2.6"/>` : '';
+  const mio = `<circle class="pa" cx="${enX(punta[0])}" cy="${enY(punta[1])}" r="3.2"/>`;
+  const puntero = apuntado
+    ? `<line class="hv" x1="${enX(apuntado[0])}" x2="${enX(apuntado[0])}" y1="0" y2="${alto}"/>` +
+      `<circle class="pa" cx="${enX(apuntado[0])}" cy="${enY(apuntado[1])}" r="3.2"/>`
+    : '';
+  return otro + mio + puntero;
+}
+function leer(clave) {
   // lo que dice el gráfico donde está el puntero, o al final
-  const g = GRAFICOS.get(key);
-  if (!g) return ['', ''];
-  const x = graficoApuntado && graficoApuntado.key === key ? graficoApuntado.x : 1e9,
-    p = cerca(g.a, x),
-    q = g.b && p && p[0] >= g.br ? cerca(g.b, p[0]) : null;
-  if (!p) return ['s/d', ''];
-  const on = graficoApuntado && graficoApuntado.key === key;
-  return [
-    g.f(p[1]),
-    `${on ? g.fecha(p[0]) + (q ? ': ' : '') : ''}${q ? (z => (z === 'igual' ? 'igual sin el cambio' : `<b>${z}</b>, sin el cambio ${g.f(q[1])}`))(difer(p[1], q[1], g.m)) : ''}`
-  ];
+  const grafico = GRAFICOS.get(clave);
+  if (!grafico) return ['', ''];
+  const x = graficoApuntado && graficoApuntado.key === clave ? graficoApuntado.x : 1e9,
+    punto = cerca(grafico.a, x),
+    puntoOtro = grafico.b && punto && punto[0] >= grafico.br ? cerca(grafico.b, punto[0]) : null;
+  if (!punto) return ['s/d', ''];
+  const apuntado = graficoApuntado && graficoApuntado.key === clave;
+  const cuando = apuntado ? grafico.fecha(punto[0]) + (puntoOtro ? ': ' : '') : '';
+  return [grafico.f(punto[1]), `${cuando}${puntoOtro ? comparaConElOtro(grafico, punto, puntoOtro) : ''}`];
 }
-const clampY = (v, a, b) => Math.max(a, Math.min(b, v));
+function comparaConElOtro(grafico, punto, puntoOtro) {
+  const diferencia = difer(punto[1], puntoOtro[1], grafico.m);
+  return diferencia === 'igual' ? 'igual sin el cambio' : `<b>${diferencia}</b>, sin el cambio ${grafico.f(puntoOtro[1])}`;
+}
+const clampY = (valor, minimo, maximo) => Math.max(minimo, Math.min(maximo, valor));
 // Un dato por mes se conoce recién cuando el mes cierra: su punto va al último día de ese mes. El gráfico llega siempre hasta hoy, la fecha de la barra de arriba.
 const FIN = 30 / 31,
-  alHoy = o => {
-    const f = o.fecha || fechaConAno;
-    if (f === mesYAno) {
-      const s = l => l && l.map(p => [p[0] + FIN, p[1]]);
-      return { ...o, a: s(o.a), b: s(o.b), d0: o.d0 + FIN, hoy: mesConParte(A.day) };
+  alHoy = grafico => {
+    const formato = grafico.fecha || fechaConAno;
+    if (formato === mesYAno) {
+      const corre = serie => serie && serie.map(p => [p[0] + FIN, p[1]]);
+      return { ...grafico, a: corre(grafico.a), b: corre(grafico.b), d0: grafico.d0 + FIN, hoy: mesConParte(A.day) };
     }
-    return f === fechaConAno ? { ...o, hoy: o.med ? ahora() : A.day } : o;
+    return formato === fechaConAno ? { ...grafico, hoy: grafico.med ? ahora() : A.day } : grafico;
   };
-const periodo = o => {
-  const l = o.a.filter(p => p[0] >= o.d0);
-  if (o.med && l.length) {
-    const f = o.fecha || fechaConAno;
-    return o.big
+const periodo = grafico => {
+  const puntos = grafico.a.filter(p => p[0] >= grafico.d0);
+  if (grafico.med && puntos.length) {
+    const formato = grafico.fecha || fechaConAno;
+    return grafico.big
       ? ''
-      : `<div class="pe med"><span>${ahora() - o.d0 > 1 || f === mesYAno ? (f === mesYAno ? f(l[0][0]) : fechaCorta(l[0][0] + 0.01)) : ''}</span><span>hoy</span></div>`;
+      : `<div class="pe med"><span>${ahora() - grafico.d0 > 1 || formato === mesYAno ? (formato === mesYAno ? formato(puntos[0][0]) : fechaCorta(puntos[0][0] + 0.01)) : ''}</span><span>hoy</span></div>`;
   }
-  if (l.length < 2) return '';
-  const f = o.fecha || fechaConAno,
-    z = f(l[0][0]),
-    u = f(l.at(-1)[0]);
-  if (!o.hoy) return `<div class="pe"><span>${z}</span><span>${u}</span></div>`;
-  return o.big
-    ? `<p class="per">De ${z} a hoy, ${fechaConAno(A.day)}. ${f === mesYAno ? `Cada punto es un mes cerrado; el último es ${u}.` : 'Cada punto es una semana, y el último es hoy.'}</p>`
+  if (puntos.length < 2) return '';
+  const formato = grafico.fecha || fechaConAno,
+    z = formato(puntos[0][0]),
+    ultimo = formato(puntos.at(-1)[0]);
+  if (!grafico.hoy) return `<div class="pe"><span>${z}</span><span>${ultimo}</span></div>`;
+  return grafico.big
+    ? `<p class="per">De ${z} a hoy, ${fechaConAno(A.day)}. ${formato === mesYAno ? `Cada punto es un mes cerrado; el último es ${ultimo}.` : 'Cada punto es una semana, y el último es hoy.'}</p>`
     : `<div class="pe"><span>${z}</span><span>hoy, ${fechaCorta(A.day)}</span></div>`;
 };
-const figura = (key, t, o0) => {
-  const o = alHoy(o0),
-    s = linea(key, o),
-    [v, d] = leer(key);
-  return `<figure class="fg" data-k="${key}"><figcaption><span>${t}</span><b>${v}</b></figcaption>${s}${periodo(o)}${d || o.b ? `<small>${d || '&nbsp;'}</small>` : ''}</figure>`;
+const figura = (clave, titulo, datos) => {
+  const grafico = alHoy(datos),
+    dibujo = linea(clave, grafico),
+    [valor, detalle] = leer(clave);
+  return `<figure class="fg" data-k="${clave}"><figcaption><span>${titulo}</span><b>${valor}</b></figcaption>${dibujo}${periodo(grafico)}${detalle || grafico.b ? `<small>${detalle || '&nbsp;'}</small>` : ''}</figure>`;
 };
 const queAbarca = () => {
-  const r = B && separados[interfaz.vs];
-  return `<p class="abarca">Empiezan el <b>${fechaConAno(inicio() + 0.01)}</b>, ${r ? 'el día de tu cambio' : 'cuando empezaste a jugar'}${enVivo() ? ', y hoy está en el medio' : ''}. Suman un punto por cada mes que cierra.${r ? ' La línea gris es el pueblo sin el cambio.' : ''}</p>`;
+  const ramal = B && separados[interfaz.vs];
+  return `<p class="abarca">Empiezan el <b>${fechaConAno(inicio() + 0.01)}</b>, ${ramal ? 'el día de tu cambio' : 'cuando empezaste a jugar'}${enVivo() ? ', y hoy está en el medio' : ''}. Suman un punto por cada mes que cierra.${ramal ? ' La línea gris es el pueblo sin el cambio.' : ''}</p>`;
 };
 const cierre = () => {
-  const m = A.hist.at(-1).m;
-  return `<p class="mut cie">Lo que no tiene gráfico se mide al cerrar el mes; es de ${mesYAno(m)}.</p>`;
+  const mes = A.hist.at(-1).m;
+  return `<p class="mut cie">Lo que no tiene gráfico se mide al cerrar el mes; es de ${mesYAno(mes)}.</p>`;
 };
-document.addEventListener('pointermove', e => {
-  const s = e.target.closest && e.target.closest('svg[data-g]'),
-    k = s && s.dataset.g;
-  if (!s) {
+document.addEventListener('pointermove', evento => {
+  const dibujo = evento.target.closest && evento.target.closest('svg[data-g]'),
+    clave = dibujo && dibujo.dataset.g;
+  if (!dibujo) {
     if (graficoApuntado) {
-      const o = graficoApuntado.key;
+      const anterior = graficoApuntado.key;
       graficoApuntado = null;
-      pinta(o);
+      pinta(anterior);
     }
     return;
   }
-  const g = GRAFICOS.get(k);
-  if (!g) return;
-  const r = s.getBoundingClientRect(),
-    x1 = g.x1,
-    u = (((e.clientX - r.left) / r.width) * g.w - (g.big ? 8 : 3)) / (g.w - (g.big ? 126 : 8)),
-    old = graficoApuntado && graficoApuntado.key;
-  graficoApuntado = { key: k, x: g.x0 + u * (x1 - g.x0) };
-  if (old && old !== k) pinta(old);
-  pinta(k);
+  const grafico = GRAFICOS.get(clave);
+  if (!grafico) return;
+  const caja = dibujo.getBoundingClientRect(),
+    hastaX = grafico.x1,
+    parte = (((evento.clientX - caja.left) / caja.width) * grafico.w - (grafico.big ? 8 : 3)) / (grafico.w - (grafico.big ? 126 : 8)),
+    anterior = graficoApuntado && graficoApuntado.key;
+  graficoApuntado = { key: clave, x: grafico.x0 + parte * (hastaX - grafico.x0) };
+  if (anterior && anterior !== clave) pinta(anterior);
+  pinta(clave);
 });
-function pinta(k) {
-  const f = document.querySelector(`[data-k="${k}"]`),
-    g = GRAFICOS.get(k);
-  if (!f || !g) return;
-  const [v, d] = leer(k);
-  f.querySelector('svg').outerHTML = linea(k, g);
-  f.querySelector('b').innerHTML = v;
-  const s = f.querySelector('small');
-  if (s) s.innerHTML = d || '&nbsp;';
-  else if (d) f.querySelector('figcaption span').title = d;
+function pinta(clave) {
+  const figuraDom = document.querySelector(`[data-k="${clave}"]`),
+    grafico = GRAFICOS.get(clave);
+  if (!figuraDom || !grafico) return;
+  const [valor, detalle] = leer(clave);
+  figuraDom.querySelector('svg').outerHTML = linea(clave, grafico);
+  figuraDom.querySelector('b').innerHTML = valor;
+  const chico = figuraDom.querySelector('small');
+  if (chico) chico.innerHTML = detalle || '&nbsp;';
+  else if (detalle) figuraDom.querySelector('figcaption span').title = detalle;
 }
 
 // ───── tablero por tipo ─────
 // cada casilla: [nombre, valor escrito, serie mensual de un mundo o null, formato, modo]
 const deEh = (id, i) => W => {
-    const l = W.eh[id] || [],
-      n = W.hist.at(-1).m;
-    return l.map((r, j) => [n - l.length + 1 + j, r[i]]);
+    const lista = W.eh[id] || [],
+      mes = W.hist.at(-1).m;
+    return lista.map((r, j) => [mes - lista.length + 1 + j, r[i]]);
   },
   dePh = (id, i) => W => {
-    const l = W.ph[id] || [],
-      n = W.hist.at(-1).m;
-    return l.map((r, j) => [n - l.length + 1 + j, r[i]]);
+    const lista = W.ph[id] || [],
+      mes = W.hist.at(-1).m;
+    return lista.map((r, j) => [mes - lista.length + 1 + j, r[i]]);
   },
-  deH = f => W => W.hist.map(h => [h.m, f(h)]);
-const filaDePrecios = f => ['Sus precios, contra el comienzo', conSigno((A.px[f] - 1) * 100, 0) + '%'];
-const barrio = h => ({ country: 'Country', villa: 'Villa' })[(Pueblo.PLACES[h] || {}).k] || '';
+  deH = saca => W => W.hist.map(h => [h.m, saca(h)]);
+const filaDePrecios = empresa => ['Sus precios, contra el comienzo', conSigno((A.px[empresa] - 1) * 100, 0) + '%'];
+const barrio = casa => ({ country: 'Country', villa: 'Villa' })[(Pueblo.PLACES[casa] || {}).k] || '';
 const LUGAR = {
   igl: 'la iglesia',
   plaza: 'la plaza',
@@ -520,7 +650,7 @@ const LUGAR = {
   limp: 'la empresa de limpieza',
   trans: 'el transporte'
 };
-const nomBarr = f => Motor.BARRIAL[Motor.rubro(f)] || Motor.PUBLICO[f],
+const nomBarr = empresa => Motor.BARRIAL[Motor.rubro(empresa)] || Motor.PUBLICO[empresa],
   lugarDe = x =>
     A.sed && A.sed[x]
       ? A.a[A.sed[x]] && A.a[A.sed[x]].lug
@@ -529,676 +659,787 @@ const nomBarr = f => Motor.BARRIAL[Motor.rubro(f)] || Motor.PUBLICO[f],
           nomBarr(A.sed[x]).toLowerCase() +
           ' del barrio'
       : LUGAR[x] || Pueblo.LABEL[x] || (A.a[x] ? A.a[x].n : NAME(x));
-function haciendo(p) {
+function haciendo(persona) {
   // lo mismo que se ve en el mapa, dicho en palabras
-  const q = Pueblo.que(p.id);
-  if (!q || q.away) return q ? 'De viaje' : 'En casa';
-  const w = p.job && Motor.puesto(A, p),
-    en = x =>
-      x === p.h
-        ? 'En casa: ' + iniciaEnMinuscula(Interior.toca(p).t)
-        : x === w
+  const paso = Pueblo.que(persona.id);
+  if (!paso || paso.away) return paso ? 'De viaje' : 'En casa';
+  const puesto = persona.job && Motor.puesto(A, persona),
+    dondeEsta = x =>
+      x === persona.h
+        ? 'En casa: ' + iniciaEnMinuscula(Interior.toca(persona).t)
+        : x === puesto
           ? 'Trabajando en ' + lugarDe(x)
-          : x === 'esc' && p.t === 'menor'
+          : x === 'esc' && persona.t === 'menor'
             ? 'En la escuela'
             : 'En ' + lugarDe(x);
-  if (!q.to) return en(q.at);
+  if (!paso.to) return dondeEsta(paso.at);
   return (
-    (q.to === p.h
-      ? q.bag
+    (paso.to === persona.h
+      ? paso.bag
         ? 'Vuelve a casa con la compra'
         : 'Vuelve a casa'
-      : q.to === 'igl' && p.job !== 'igl'
+      : paso.to === 'igl' && persona.job !== 'igl'
         ? 'Va a la iglesia'
-        : q.to === q.err
-          ? 'Va a comprar a ' + lugarDe(q.to)
-          : q.to === w
-            ? 'Va a trabajar a ' + lugarDe(q.to)
-            : 'Va a ' + lugarDe(q.to)
-    ).replace(/ a el /, ' al ') + (q.car ? ', en auto' : ', a pie')
+        : paso.to === paso.err
+          ? 'Va a comprar a ' + lugarDe(paso.to)
+          : paso.to === puesto
+            ? 'Va a trabajar a ' + lugarDe(paso.to)
+            : 'Va a ' + lugarDe(paso.to)
+    ).replace(/ a el /, ' al ') + (paso.car ? ', en auto' : ', a pie')
   );
 }
 function alacena(id) {
   // qué hay en la casa y para cuántos días alcanza
-  const a = A.a[id];
-  if (!a || !a.np || !a.al) return '<p class="mut">Todavía no hicieron la primera compra.</p>';
-  const L = Motor.GOODS.map((g, i) => ({ g, i, d: Motor.diasDe(a, i) })).filter(x => a.rit[x.i] > 1e-6),
-    t = (ordenDeCasa(id) - (A.day % 7) + 7) % 7 || 7;
-  return `<p class="mut">Próxima compra: en ${t} ${t > 1 ? 'días' : 'día'}. Lo que se termina antes, falta hasta entonces.</p><ul class="rows">${L.map(({ g, i, d }) => `<li><span>${g.n}</span><span class="r"><b>${cifra(a.al[i], a.al[i] < 10 ? 1 : 0)} ${unidadesEnPlural(g.u, a.al[i])}</b> <small class="mut">${a.al[i] < 0.02 ? 'se terminó' : d < 1 ? 'para hoy' : `para ${cifra(d, 0)} ${Math.round(d) === 1 ? 'día' : 'días'}`}</small></span></li>`).join('')}</ul>`;
+  const casa = A.a[id];
+  if (!casa || !casa.np || !casa.al) return '<p class="mut">Todavía no hicieron la primera compra.</p>';
+  const productos = Motor.GOODS.map((g, i) => ({ g, i, d: Motor.diasDe(casa, i) })).filter(x => casa.rit[x.i] > 1e-6),
+    faltan = (ordenDeCasa(id) - (A.day % 7) + 7) % 7 || 7;
+  const proxima = `<p class="mut">Próxima compra: en ${faltan} ${faltan > 1 ? 'días' : 'día'}. Lo que se termina antes, falta hasta entonces.</p>`;
+  return `${proxima}<ul class="rows">${productos.map(producto => filaDeAlacena(casa, producto)).join('')}</ul>`;
+}
+function filaDeAlacena(casa, { g: producto, i, d: dias }) {
+  const queda = casa.al[i];
+  const alcanza = queda < 0.02 ? 'se terminó' : dias < 1 ? 'para hoy' : `para ${cifra(dias, 0)} ${Math.round(dias) === 1 ? 'día' : 'días'}`;
+  return (
+    `<li><span>${producto.n}</span><span class="r"><b>${cifra(queda, queda < 10 ? 1 : 0)} ${unidadesEnPlural(producto.u, queda)}</b> ` +
+    `<small class="mut">${alcanza}</small></span></li>`
+  );
 }
 const ordenDeCasa = id => Motor.hogares(A).indexOf(id) % 7,
-  unidadesEnPlural = (u, x) => ({ docena: 'docenas', pan: 'panes', rollo: 'rollos' })[u] || u;
-function tablero(id) {
-  const t = tipo(id),
-    a = A.a[id],
-    h = A.hist.at(-1),
-    T = [],
-    K = [],
-    c = (n, v, s, f, m = 1, cero) => T.push([n, v, s, f, m, cero, AHORA[n] ? { g: n } : null]),
-    k = (n, v) => K.push([n, v]),
-    e = (n, i, f, m, z) => {
-      const s = deEh(id, i),
-        v = (A.eh[id] || []).at(-1);
-      c(n, v ? f(v[i]) : 's/d', s, f, m, z);
-      T.at(-1)[6] = { i };
+  unidadesEnPlural = (unidad, x) => ({ docena: 'docenas', pan: 'panes', rollo: 'rollos' })[unidad] || unidad;
+// lo que comparten las casillas de arriba y los datos de abajo de un tablero
+function armaFicha(id) {
+  const clase = tipo(id),
+    cuenta = A.a[id],
+    mes = A.hist.at(-1),
+    casillas = [],
+    datos = [],
+    casilla = (nombre, valor, serie, escribe, modo = 1, cero) =>
+      casillas.push([nombre, valor, serie, escribe, modo, cero, AHORA[nombre] ? { g: nombre } : null]),
+    anota = (nombre, valor) => datos.push([nombre, valor]),
+    delMes = (nombre, i, escribe, modo, z) => {
+      const serie = deEh(id, i),
+        valor = (A.eh[id] || []).at(-1);
+      casilla(nombre, valor ? escribe(valor[i]) : 's/d', serie, escribe, modo, z);
+      casillas.at(-1)[6] = { i };
     };
-  if (t === 'persona') {
-    const p = persona(id);
-    if (!p) return { T, K };
-    const q = A.a[p.h],
-      can = Motor.sum(Motor.GOODS.map((g, i) => g.q * Motor.wants(p, i) * A.ps[i]));
-    if (p.job === 'igl') k('Sueldo', 'No cobra. Vive de las donaciones, con lo mínimo');
-    else if (p.age >= 18) c('Sueldo', p.job ? montoEnPesos(p.w) : 'Sin sueldo', dePh(p.id, 0), montoEnPesos, 1, 1);
-    if (p.age >= 18 && p.job !== 'igl') T.at(-1)[6] = { p: p.id };
-    c('Instrucción, de 0 a 100', cifra(p.edu), dePh(p.id, 1), cifraEntera, 3);
-    k('Ocupación', p.job ? `${p.pos}, ${dondeTrabaja(p)}` : p.pos);
-    if (p.job && p.of) {
-      const z = (A.tra || {})[p.of];
-      if (z) k('Sueldo medio de su oficio', montoEnPesos(z.w || 0));
-      k('En ese puesto desde', p.since > 365 ? mesYAno(mesConParte(p.since)) : 'antes de empezar');
-    }
-    if (p.t === 'activo' && !p.job) {
-      k('Busca trabajo hace', `${p.un || 0} meses`);
-      k('Aceptaría desde', montoEnPesos(p.rw || 0));
-    }
-    k('Ahora', haciendo(p));
-    const s = estado(p);
-    if (s) k('Además', s);
-    {
-      const z = Object.keys(Motor.lleva(A, p));
-      if (z.length) k('Lleva encima', mayus(z.join(', ')));
-    }
-    k('Su canasta en el súper, por mes', montoEnPesos(can));
-    k('Alimentación', iniciaEnMinuscula(Motor.DIETS[p.diet || 'nor'][0]));
-    k('Vive en', `<button class="lk" data-ir="${p.h}">${q.n}</button>`);
-  } else if (t === 'auto') {
-    const h = id.slice(5),
-      q = Pueblo.autoDe(h),
-      o = A.a[h],
-      d = A.p.filter(p => p.h === h && p.age >= 18);
-    k('Dueño', `<button class="lk" data-ir="${h}">${o.n}</button>`);
-    if (q.drv) {
-      k('Va adentro', `<button class="lk" data-ir="p${q.drv.id}">${nombreCompleto(q.drv)}</button>`);
-      k('Va a', Pueblo.LABEL[q.to] || NAME(q.to));
-    } else k('Está', q.at === h ? 'en la casa' : 'estacionado en ' + (Pueblo.LABEL[q.at] || NAME(q.at)));
-    k('Lo pueden usar', d.map(p => p.n).join(', '));
-    c('Vale, a otro vecino', montoEnPesos(Motor.usedP(A, o)));
-    c('Un auto usado en el comercio', montoEnPesos(Motor.durP(A, 'auto')));
-    k('Estado', o.da > 1 ? 'Roto, arreglo por ' + montoEnPesos(o.da) : 'Anda');
-    k('Seguro', Motor.COVER[Motor.cover(A, o)]);
-  } else if (t === 'bolsa') {
-    const l = Object.keys(A.bol.on).filter(f => Motor.listed(A, f));
-    c(
-      'Índice de acciones (100 al comienzo)',
-      cifra(h.ix),
-      deH(x => x.ix),
+  return { id, clase, cuenta, mes, casillas, datos, casilla, anota, delMes };
+}
+function llenaPersona({ id, casillas, casilla, anota }) {
+  const habitante = persona(id);
+  if (!habitante) return;
+  const casa = A.a[habitante.h],
+    canasta = Motor.sum(Motor.GOODS.map((g, i) => g.q * Motor.wants(habitante, i) * A.ps[i]));
+  if (habitante.job === 'igl') anota('Sueldo', 'No cobra. Vive de las donaciones, con lo mínimo');
+  else if (habitante.age >= 18)
+    casilla('Sueldo', habitante.job ? montoEnPesos(habitante.w) : 'Sin sueldo', dePh(habitante.id, 0), montoEnPesos, 1, 1);
+  if (habitante.age >= 18 && habitante.job !== 'igl') casillas.at(-1)[6] = { p: habitante.id };
+  casilla('Instrucción, de 0 a 100', cifra(habitante.edu), dePh(habitante.id, 1), cifraEntera, 3);
+  anota('Ocupación', habitante.job ? `${habitante.pos}, ${dondeTrabaja(habitante)}` : habitante.pos);
+  if (habitante.job && habitante.of) {
+    const z = (A.tra || {})[habitante.of];
+    if (z) anota('Sueldo medio de su oficio', montoEnPesos(z.w || 0));
+    anota('En ese puesto desde', habitante.since > 365 ? mesYAno(mesConParte(habitante.since)) : 'antes de empezar');
+  }
+  if (habitante.t === 'activo' && !habitante.job) {
+    anota('Busca trabajo hace', `${habitante.un || 0} meses`);
+    anota('Aceptaría desde', montoEnPesos(habitante.rw || 0));
+  }
+  anota('Ahora', haciendo(habitante));
+  const como = estado(habitante);
+  if (como) anota('Además', como);
+  {
+    const z = Object.keys(Motor.lleva(A, habitante));
+    if (z.length) anota('Lleva encima', mayus(z.join(', ')));
+  }
+  anota('Su canasta en el súper, por mes', montoEnPesos(canasta));
+  anota('Alimentación', iniciaEnMinuscula(Motor.DIETS[habitante.diet || 'nor'][0]));
+  anota('Vive en', `<button class="lk" data-ir="${habitante.h}">${casa.n}</button>`);
+}
+function llenaAuto({ id, casilla, anota }) {
+  const casa = id.slice(5),
+    auto = Pueblo.autoDe(casa),
+    cuenta = A.a[casa],
+    mayores = A.p.filter(p => p.h === casa && p.age >= 18);
+  anota('Dueño', `<button class="lk" data-ir="${casa}">${cuenta.n}</button>`);
+  if (auto.drv) {
+    anota('Va adentro', `<button class="lk" data-ir="p${auto.drv.id}">${nombreCompleto(auto.drv)}</button>`);
+    anota('Va a', Pueblo.LABEL[auto.to] || NAME(auto.to));
+  } else anota('Está', auto.at === casa ? 'en la casa' : 'estacionado en ' + (Pueblo.LABEL[auto.at] || NAME(auto.at)));
+  anota('Lo pueden usar', mayores.map(p => p.n).join(', '));
+  casilla('Vale, a otro vecino', montoEnPesos(Motor.usedP(A, cuenta)));
+  casilla('Un auto usado en el comercio', montoEnPesos(Motor.durP(A, 'auto')));
+  anota('Estado', cuenta.da > 1 ? 'Roto, arreglo por ' + montoEnPesos(cuenta.da) : 'Anda');
+  anota('Seguro', Motor.COVER[Motor.cover(A, cuenta)]);
+}
+function llenaBolsa({ mes, casilla, anota }) {
+  const cotizan = Object.keys(A.bol.on).filter(f => Motor.listed(A, f));
+  casilla(
+    'Índice de acciones (100 al comienzo)',
+    cifra(mes.ix),
+    deH(x => x.ix),
+    cifraEntera,
+    1
+  );
+  casilla(
+    'Se compró y vendió en el mes',
+    montoEnPesos(mes.vb),
+    deH(x => x.vb),
+    montoEnPesos,
+    1,
+    1
+  );
+  anota(
+    'Empresas que cotizan',
+    cotizan.length ? cotizan.map(f => `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`).join(', ') : 'ninguna'
+  );
+  anota('El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.parity(A) - 1) * 100, 0) + '%');
+  if (A.bol.gr.fwd) anota('Cosecha vendida por adelantado', `${A.bol.gr.fwd.left} meses`);
+  if (A.pro.reg !== 'priv') anota('Rueda de acciones', 'Suspendida');
+}
+function llenaInstituto({ mes, casilla, anota }) {
+  const equipo = A.p.filter(p => Motor.place(p) === 'inst'),
+    ciencia = A.sci;
+  anota('Investigan', cifra(equipo.length));
+  anota('Sueldos por mes', montoEnPesos(Motor.sum(equipo.map(p => p.w))));
+  anota('Equipos y materiales, último mes', montoEnPesos(ciencia.g));
+  anota('Avances logrados', cifra(ciencia.l.length));
+  if (ciencia.l.length) anota('El último', iniciaEnMinuscula(Motor.AVA[ciencia.l.at(-1).k][0]));
+  casilla(
+    'Avances en uso o en camino',
+    cifra(mes.ava),
+    deH(x => x.ava),
+    cifraEntera,
+    3,
+    1
+  );
+}
+function llenaHogar(ficha) {
+  const { delMes } = ficha;
+  delMes('Ingreso del mes', 1, montoEnPesos, 1, 1);
+  delMes('Gasto del mes', 2, montoEnPesos, 1, 1);
+  delMes('Ahorros', 0, montoEnPesos, 1, 1);
+  delMes('Deudas', 4, montoEnPesos, 1, 1);
+  delMes('Patrimonio', 5, montoEnPesos, 1, 1);
+  delMes('Hizo su compra de siempre', 3, porciento(0), 2);
+  anotaDespensa(ficha);
+  anotaVivienda(ficha);
+  anotaFamiliaYBienes(ficha);
+}
+function anotaDespensa({ id, cuenta, anota }) {
+  if (!cuenta.al) return;
+  const comidas = Motor.GOODS.map((g, i) => i).filter(i => cuenta.rit[i] > 1e-6),
+    alcanzan = comidas.map(i => Motor.diasDe(cuenta, i));
+  {
+    const promedio = Math.round(Motor.sum(alcanzan) / alcanzan.length);
+    anota('En la despensa', promedio < 1 ? 'casi nada' : `para ${promedio} ${promedio > 1 ? 'días' : 'día'}`);
+  }
+  const compra = Pueblo.trae(id);
+  if (compra) anota('La compra de hoy', compra);
+  const z = comidas.filter(i => cuenta.al[i] < 0.02);
+  if (z.length)
+    anota(
+      'Se quedó sin',
+      z
+        .slice(0, 4)
+        .map(i => iniciaEnMinuscula(Motor.GOODS[i].n))
+        .join(', ') + (z.length > 4 ? ` y ${z.length - 4} más` : '')
+    );
+}
+function anotaVivienda({ id, cuenta, anota }) {
+  const zona = barrio(id);
+  if (zona) anota('Barrio', zona);
+  if (cuenta.sin) {
+    anota('Tierra', 'Del Estado, sin escritura');
+    anota('Luz', 'Enganchada a la red, sin medidor');
+    anota('Agua', 'De la canilla pública');
+    anota('Gas', 'En garrafa');
+    if (cuenta.urb) anota('Urbanización', `En obra, faltan ${cuenta.urb} meses`);
+  } else
+    anota(
+      'Vivienda',
+      cuenta.alq
+        ? `Alquila a ${nombreDelDueno(cuenta.alq)}`
+        : cuenta.hipo > 1
+          ? 'Propia, con hipoteca'
+          : cuenta.prop !== id && A.a[cuenta.prop]
+            ? 'De ' + nombreDelDueno(cuenta.prop)
+            : 'Propia'
+    );
+  if (cuenta.alq) anota('Alquiler', montoEnPesos(Motor.rentOf(A, cuenta)));
+  anota('Vale', montoEnPesos(Motor.valorDeCasa(A, id)));
+  if (cuenta.dc > 1) anota('Daños sin arreglar', montoEnPesos(cuenta.dc));
+  anota(
+    'Auto',
+    cuenta.dur.auto
+      ? (cuenta.da > 1 ? 'Roto, arreglo por ' + montoEnPesos(cuenta.da) : 'Anda') + `. ${Motor.COVER[Motor.cover(A, cuenta)]}`
+      : 'No tiene'
+  );
+  anota('Seguro de la casa', Motor.homeS(A, cuenta) ? 'Sí' : 'No');
+  if (cuenta.vaca) anota('Vaca', 'Una: toman la leche y venden la que sobra');
+}
+function anotaFamiliaYBienes({ id, cuenta, anota }) {
+  {
+    const fieles = A.p.filter(p => p.h === id && p.fe);
+    anota('Van a la iglesia', id === 'h19' ? 'Vive acá el sacerdote' : fieles.length ? fieles.map(p => p.n).join(', ') : 'Nadie');
+  }
+  if (Math.abs(cuenta.fc || 0) > 0.5)
+    anota(cuenta.fc > 0 ? 'Recibió del fondo común' : 'Puso en el fondo común', montoEnPesos(Math.abs(cuenta.fc)));
+  const tiene = [
+    ...Object.keys(cuenta.dur)
+      .filter(x => x !== 'auto')
+      .map(x => iniciaEnMinuscula(Motor.DUR[x][0])),
+    ...(cuenta.prep ? ['prepaga'] : [])
+  ];
+  if (tiene.length) anota('Tiene', tiene.join(', '));
+  anota('Banco', A.a[cuenta.bank].n);
+}
+function llenaSinHogar({ id, clase, cuenta, mes, casilla, anota }) {
+  anota('Dueño', nombreDelDueno(cuenta.prop));
+  if (cuenta.obr) {
+    anota('La paga', A.a[cuenta.obr.who].n);
+    anota('La construye', A.a[cuenta.obr.f].n);
+    anota('Cuotas que faltan', cifra(Math.ceil(cuenta.obr.left - 1e-9)) + ' de 14');
+    anota('Estado', cuenta.obr.st ? 'Frenada: no llega a pagarla' : 'En marcha');
+  } else if (clase === 'terreno') {
+    anota('El terreno vale', montoEnPesos(0.15 * A.hp));
+    anota('Construir cuesta', montoEnPesos(Motor.costoDeObra(A)));
+  } else anota('Vale', montoEnPesos(Motor.valorDeCasa(A, id)));
+  casilla(
+    'Precio de una casa común',
+    montoEnPesos(A.hp),
+    deH(x => x.hp),
+    montoEnPesos,
+    1
+  );
+  casilla(
+    'Casas nuevas y viejas',
+    cifra(mes.viv),
+    deH(x => x.viv),
+    cifraEntera,
+    3
+  );
+}
+function llenaEmpresa(ficha) {
+  const { id, delMes, anota } = ficha;
+  if (id === 'super' || id === 'dist' || id === 'coop') anotaStock(ficha);
+  delMes('Ventas del mes', 1, montoEnPesos, 1, 1);
+  delMes('Costos del mes', 2, montoEnPesos, 1, 1);
+  delMes('Resultado', 5, montoEnPesos, 1, 1);
+  delMes('En caja', 0, montoEnPesos, 1, 1);
+  delMes('Empleados', 3, cifraEntera, 3, 1);
+  delMes('Uso de su capacidad', 4, porciento(0), 2);
+  anotaLocales(ficha);
+  anotaRubro(ficha); // la empresa es una sola: estos son sus lugares. Un negocio de barrio es otra empresa
+  anotaNegocio(ficha, Motor.hogaresHabitados(A));
+  if (A.falS[id] > 0.005) anota('Pedidos que no pudo atender', porciento(0)(A.falS[id] * 100));
+  anotaProduccion(ficha);
+  anotaCapital(ficha);
+}
+function anotaStock({ id, cuenta, anota }) {
+  const demanda = id === 'super' ? A.dem : cuenta.dem,
+    productos = Motor.GOODS.map((g, i) => i).filter(i => id !== 'coop' || Motor.GOODS[i].o === 'L');
+  anota('Stock', cifra(Motor.sum(productos.map(i => cuenta.st[i]))) + ' unidades');
+  anota(
+    'Alcanza para',
+    cifra(
+      Motor.sum(productos.map(i => cuenta.st[i] * Motor.PRECIO_DE_PRODUCTOR[i])) /
+        Math.max(0.01, Motor.sum(productos.map(i => demanda[i] * Motor.PRECIO_DE_PRODUCTOR[i]))),
+      0
+    ) + ' días de venta'
+  );
+}
+function anotaLocales({ id, anota }) {
+  const locales = Motor.locales(A, id),
+    cerrados = Motor.cerrados(A).filter(x => x.f === id).length;
+  if (locales.length > 1 || cerrados) {
+    anota(
+      'Locales',
+      'El del centro y ' +
+        (locales.length - 1) +
+        ' en los barrios' +
+        (cerrados ? '. ' + (cerrados === 1 ? 'Cerró uno' : 'Cerraron ' + cerrados) : '')
+    );
+    locales.forEach((local, i) =>
+      anota(
+        local.centro ? 'En el centro' : 'Local de barrio ' + i,
+        local.emp +
+          (local.emp === 1 ? ' empleado' : ' empleados') +
+          ', le compran ' +
+          local.casas +
+          ' casas' +
+          (local.mes > 0.5 ? ', vendió ' + montoEnPesos(local.mes) + ' este mes' : '')
+      )
+    );
+  }
+}
+function anotaRubro({ id, cuenta, anota }) {
+  const vecinos = Motor.delRubro(A, Motor.rubro(id)).filter(f => f !== id && !A.a[f].shut).length;
+  if (vecinos)
+    anota('Del mismo rubro', vecinos === 1 ? 'Hay otro negocio en el pueblo' : 'Hay otros ' + vecinos + ' negocios en el pueblo');
+  if (cuenta.lug) anota('Dónde', 'En un local de barrio');
+}
+function anotaAseguradora({ mes, anota, casas }) {
+  const autos = casas.filter(x => A.a[x].dur.auto);
+  anota('Autos asegurados', `${autos.filter(x => Motor.cover(A, A.a[x])).length} de ${autos.length}`);
+  anota('Con todo riesgo', cifra(autos.filter(x => Motor.cover(A, A.a[x]) === 2).length));
+  anota('Casas aseguradas', `${casas.filter(x => Motor.homeS(A, A.a[x])).length} de ${casas.length}`);
+  anota('Pagó por siniestros el mes pasado', montoEnPesos(mes.sin || 0));
+  anota('Reclamos en espera', cifra((A.pend || []).length));
+  anota('Precio de los seguros, contra el comienzo', conSigno((Motor.tarifa(A) - 1) * 100, 0) + '%');
+}
+function anotaInmobiliaria({ mes, anota }) {
+  anota('Casas que alquila', cifra(Motor.hogares(A).filter(x => A.a[x].np && A.a[x].alq === 'inmo').length));
+  anota('Precio de una casa común', montoEnPesos(A.hp));
+  anota('Casas vendidas en el mes', cifra(mes.hs));
+  anota('Lo que rinde alquilar, por año', cifra(Motor.yieldH(A) * 100, 1) + '%');
+}
+function anotaConstructora({ id, anota }) {
+  anota('Casas en construcción', cifra(Motor.hogares(A).filter(x => A.a[x].obr && A.a[x].obr.f === id).length));
+  if (A.lic) {
+    anota(
+      'Última licitación',
+      A.lic.l.map((z, i) => `${i ? 'obra chica' : 'obra grande'}: ${z.w === id ? 'ganó' : 'la ganó la otra'}`).join('; ')
+    );
+  }
+  anota(...filaDePrecios(id));
+}
+function anotaRepresa({ id, casilla, anota }) {
+  const x = A.luz;
+  casilla(
+    'Agua en el embalse',
+    porciento(0)(x.emb * 100),
+    deH(z => z.emb),
+    porciento(0),
+    3
+  );
+  anota('Genera por mes, contra lo que se usa', x.dem ? porciento(0)((x.gen / x.dem) * 100) : 's/d');
+  anota('Compra afuera', porciento(0)((x.imp || 0) * 100));
+  anota('Luz que falta', porciento(0)(x.cut * 100));
+  anota('Factura de una casa de tres', montoEnPesos(Motor.consumoDeServicio(A, { ae: 2.5 }, 0) * Motor.casaU(A, 'luz')));
+  if (x.rot) anota('Turbina rota, faltan', cifra(x.rot) + ' días');
+  if (x.lin) anota('Sin línea de afuera, faltan', cifra(x.lin) + ' días');
+  if (id === 'luz' && A.luz.per > 1) anota('Luz que no se cobra, en el mes', montoEnPesos(A.luz.per));
+}
+function anotaPlantaDeAgua({ casilla, anota }) {
+  const x = A.agua;
+  casilla(
+    'Calidad del agua',
+    porciento(0)(x.q * 100),
+    deH(z => z.aq),
+    porciento(0),
+    3
+  );
+  anota('Agua que falta', porciento(0)(x.cut * 100));
+  anota('Factura de una casa de tres', montoEnPesos(Motor.consumoDeServicio(A, { ae: 2.5 }, 1) * Motor.casaU(A, 'agua')));
+  anota('Personas enfermas', cifra(A.p.filter(p => p.sick).length));
+  if (x.rot) anota('Bomba rota, faltan', cifra(x.rot) + ' días');
+  if (x.suc) anota('Río contaminado, faltan', cifra(x.suc) + ' días');
+}
+function anotaPlantaDeGas({ casilla, anota }) {
+  const x = A.gnl;
+  casilla(
+    'Gas en los tanques, en meses de uso',
+    cifra(x.st / Math.max(1, x.d), 1),
+    deH(z => z.gst),
+    v => cifra(v, 1),
+    1
+  );
+  anota('Gas que falta', porciento(0)(x.cut * 100));
+  anota('Factura de una casa de tres este mes', montoEnPesos(Motor.consumoDeServicio(A, { ae: 2.5 }, 2) * Motor.casaU(A, 'gas')));
+  anota('Precio internacional, contra lo normal', porciento(0)(A.r.wgn));
+  if (x.nave > 0) anota('Barco demorado', 'Sí');
+}
+const NEGOCIO_PROPIO = {
+  aseg: anotaAseguradora,
+  inmo: anotaInmobiliaria,
+  obra: anotaConstructora,
+  obr2: anotaConstructora,
+  luz: anotaRepresa,
+  agua: anotaPlantaDeAgua,
+  gas: anotaPlantaDeGas
+};
+function anotaNegocio(ficha, casas) {
+  const anotaLoSuyo = NEGOCIO_PROPIO[ficha.id];
+  if (anotaLoSuyo) anotaLoSuyo({ ...ficha, casas });
+}
+function anotaProduccion({ id, anota }) {
+  const casas = Motor.hogaresHabitados(A);
+  if (id === 'hidro') {
+    anota('Litro de nafta', '$ ' + cifra((A.pf * Motor.PESO) / 19.1));
+  }
+  if (id === 'tele') anota('Hogares conectados', `${casas.filter(x => A.a[x].net).length} de ${casas.length}`);
+  if (id === 'tecno') anota('Auto usado', montoEnPesos(Motor.durP(A, 'auto')));
+  if (id === 'estan' || id === 'coop') anota('Cabezas de ganado', cifra(A.herd[id]));
+  if (id === 'clin') anota('En tratamiento', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
+  if (A.px[id] !== undefined && !['obra', 'obr2', 'aseg'].includes(id)) anota(...filaDePrecios(id));
+}
+function anotaCapital({ id, cuenta, anota }) {
+  anota('Préstamos', montoEnPesos(cuenta.loan));
+  if (cuenta.froz > 1) anota('Retenido en el banco', montoEnPesos(cuenta.froz));
+  anota('Vale entera', montoEnPesos(Motor.firmVal(A, id)) + (Motor.listed(A, id) ? ', según la Bolsa' : ''));
+  {
+    const x = Motor.rendimientoTecnico(A, id);
+    if (x > 1.001) anota('Rinde más por los avances', conSigno((x - 1) * 100, 1) + '%');
+  }
+  anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
+  if (cuenta.op)
+    anota('Busca', `${cuenta.op === 1 ? 'una persona' : cuenta.op + ' personas'}, ofrece ${montoEnPesos(Motor.HIRE[id][0] * cuenta.of)}`);
+}
+function llenaBanco({ id, cuenta, anota, delMes }) {
+  if (cuenta.shut) {
+    anota('Estado', 'Cerrado');
+    return;
+  }
+  delMes('Depósitos', 0, montoEnPesos, 1, 1);
+  delMes('Préstamos', 1, montoEnPesos, 1, 1);
+  delMes('Reservas en el Central', 2, montoEnPesos, 1, 1);
+  delMes('Resultado del mes', 5, montoEnPesos, 1, 1);
+  delMes('Le debe al Central', 3, montoEnPesos, 1, 1);
+  delMes('Empleados', 4, cifraEntera, 3, 1);
+  const corrida = A.runs.banco;
+  anota('Clientes', cifra(Motor.hogaresHabitados(A).filter(x => A.a[x].bank === id).length) + ' hogares');
+  anota('Reservas sobre depósitos', cifra((cuenta.res / Math.max(1, cuenta.deps)) * 100) + '%');
+  anota('Encaje obligatorio', cifra(effective('enc', id)) + '%');
+  anota('Todavía puede prestar', montoEnPesos(Motor.cupoDeCredito(A, id)));
+  anota('Patrimonio', montoEnPesos(Motor.patrimonioFinanciero(A, id)));
+  if (cuenta.bonos > 1) anota('Bonos públicos', montoEnPesos(cuenta.bonos));
+  if (corrida) {
+    anota('Billetes en la ventanilla', cuenta.seco ? 'Se terminaron' : montoEnPesos(Math.max(0, corrida.caja[id])));
+    anota('Hogares en la corrida', `${Object.keys(corrida.l).length} de ${corrida.tot}`);
+  }
+}
+function llenaGobierno({ cuenta, anota, delMes }) {
+  delMes('Recaudación del mes', 1, montoEnPesos, 1, 1);
+  delMes('Gasto del mes', 2, montoEnPesos, 1, 1);
+  delMes('Resultado', 5, montoEnPesos, 1, 1);
+  delMes('En caja', 0, montoEnPesos, 1, 1);
+  delMes('Deuda en pesos', 3, montoEnPesos, 1, 1);
+  delMes('Empleados públicos', 4, cifraEntera, 3, 1);
+  if (cuenta.fx > 0.5) anota('Debe al organismo internacional', enDolares(cuenta.fx));
+  anota('Jubilaciones que paga', cifra(A.p.filter(p => p.t === 'jubilado').length));
+  anota('Obra pública por mes', montoEnPesos(A.r.obp));
+  if (A.qb > 1) anota('Bonos que circulan', montoEnPesos(A.qb));
+}
+function llenaBancoCentral({ cuenta, mes, casilla, anota, delMes }) {
+  delMes('Reservas', 0, enDolares, 1, 1);
+  delMes('Precio del dólar', 1, cotizacion, 1);
+  casilla(
+    'Dinero que emitió',
+    montoEnPesos(mes.base),
+    deH(x => x.base),
+    montoEnPesos,
+    1
+  );
+  casilla(
+    'Tasa anual',
+    porciento(0)(A.r.tasa),
+    deH(x => x.tasa),
+    porciento(0),
+    2
+  );
+  delMes('Prestado a los bancos', 2, montoEnPesos, 1, 1);
+  anota('Billetes en las casas', montoEnPesos(Motor.cashed(A)));
+  if (cuenta.shut) anota('Estado', 'Cerrado');
+}
+function llenaExterior({ mes, casilla, anota }) {
+  casilla(
+    'Vendido afuera en el mes',
+    montoEnPesos(mes.exp),
+    deH(x => x.exp),
+    montoEnPesos,
+    1,
+    1
+  );
+  casilla(
+    'Comprado afuera en el mes',
+    montoEnPesos(mes.imp),
+    deH(x => x.imp),
+    montoEnPesos,
+    1,
+    1
+  );
+  casilla(
+    'Saldo',
+    montoEnPesos(mes.neto),
+    deH(x => x.neto),
+    montoEnPesos,
+    1,
+    1
+  );
+  const mayor = (lista, montos) => lista.map((z, i) => [z[1], montos[i]]).sort((x, y) => y[1] - x[1])[0],
+    x = mayor(Motor.EXPORTACIONES, mes.tb.x),
+    y = mayor(Motor.IMPORTACIONES, mes.tb.m);
+  anota('Lo que más sale', `${x[0]}, ${montoEnPesos(x[1])}`);
+  anota('Lo que más entra', `${y[0]}, ${montoEnPesos(y[1])}`);
+  anota('Empresas en manos de afuera', porciento(0)(mes.own));
+}
+function llenaIglesia({ cuenta, anota, delMes }) {
+  delMes('Recibió en el mes', 1, montoEnPesos, 1, 1);
+  delMes('Repartió en el mes', 2, montoEnPesos, 1, 1);
+  delMes('Fondo común', 4, montoEnPesos, 1, 1);
+  delMes('Hogares con ayuda en la semana', 3, cifraEntera, 3, 1);
+  anota('Personas en la comunidad', cifra(A.p.filter(p => p.fe || p.job === 'igl').length));
+  anota('Hogares en la comunidad', `${Motor.hogaresHabitados(A).filter(x => A.a[x].cat).length} de ${Motor.hogaresHabitados(A).length}`);
+  anota('Hogares que ayudó en el mes', cifra(cuenta.nay || 0));
+  if (A.fon) {
+    anota('Ponen en el fondo', cifra(A.fon.put || 0));
+    anota('Reciben del fondo', cifra(A.fon.get || 0));
+  }
+  anota('Hogares que el sacerdote conoce', cifra(Motor.hogaresHabitados(A).filter(x => Motor.known(A, x)).length));
+  anota('En caja', montoEnPesos(cuenta.dep));
+}
+function llenaCampo({ id, clase, mes, casilla, anota }) {
+  const lote = loteDe(id),
+    quien = rodeoDe(lote),
+    dueno = A.land.o[lote],
+    uso = Pueblo.lotUse(lote);
+  if (clase === 'vaca' || uso === 'vacas') {
+    casilla(
+      'Cabezas de ganado del pueblo',
+      cifra(mes.herd),
+      deH(x => x.herd),
       cifraEntera,
-      1
+      3
     );
-    c(
-      'Se compró y vendió en el mes',
-      montoEnPesos(h.vb),
-      deH(x => x.vb),
+    anota('Cada animal vale', montoEnPesos(Motor.headPrice(A)));
+    const i = Motor.GOODS.findIndex(g => /Asado/.test(g.n));
+    casilla(
+      'Kilo de asado en el súper',
+      montoEnPesos(A.ps[i]),
+      deH(x => x.gp[i]),
       montoEnPesos,
-      1,
       1
     );
-    k('Empresas que cotizan', l.length ? l.map(f => `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`).join(', ') : 'ninguna');
-    k('El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.parity(A) - 1) * 100, 0) + '%');
-    if (A.bol.gr.fwd) k('Cosecha vendida por adelantado', `${A.bol.gr.fwd.left} meses`);
-    if (A.pro.reg !== 'priv') k('Rueda de acciones', 'Suspendida');
-  } else if (t === 'inst') {
-    const g = A.p.filter(p => Motor.place(p) === 'inst'),
-      S = A.sci;
-    k('Investigan', cifra(g.length));
-    k('Sueldos por mes', montoEnPesos(Motor.sum(g.map(p => p.w))));
-    k('Equipos y materiales, último mes', montoEnPesos(S.g));
-    k('Avances logrados', cifra(S.l.length));
-    if (S.l.length) k('El último', iniciaEnMinuscula(Motor.AVA[S.l.at(-1).k][0]));
-    c(
-      'Avances en uso o en camino',
-      cifra(h.ava),
-      deH(x => x.ava),
+  } else
+    casilla(
+      'Precio de un lote',
+      montoEnPesos(A.land.p),
+      deH(x => x.lp),
+      montoEnPesos,
+      1
+    );
+  anota('Uso', iniciaEnMayuscula(uso));
+  anota('La tierra es de', `<button class="lk" data-ir="${dueno}">${nombreDelDueno(dueno)}</button>`);
+  anota('Lo trabaja', faltaLugar(quien) ? 'Nadie' : `<button class="lk" data-ir="${quien}">${A.a[quien].n}</button>`);
+  if (!faltaLugar(quien)) anota('Arriendo por mes', dueno === quien ? 'No paga: es suyo' : montoEnPesos(Motor.plotRent(A, lote)));
+  anota('Rinde contra lo normal', porciento(0)((A.yl[quien] || 1) * (A.shock.sequia ? 0.4 : 1) * 100));
+  anota('El lote vale', montoEnPesos(A.land.p));
+}
+function llenaServicio({ clase, mes, casilla, anota }) {
+  const personal = A.p.filter(p => p.job === 'gob' && Motor.place(p) === clase),
+    chicos = A.p.filter(p => p.t === 'menor' && p.age >= 5).length;
+  anota('Personal', cifra(personal.length));
+  anota('Sueldos por mes', montoEnPesos(Motor.sum(personal.map(p => p.w))));
+  {
+    const locales = Motor.locales(A, clase);
+    if (locales.length > 1)
+      locales.forEach((local, i) =>
+        anota(
+          local.centro ? 'En el centro' : Motor.PUBLICO[clase] + ' de barrio ' + i,
+          local.emp + ' de personal, para ' + local.casas + ' casas'
+        )
+      );
+  }
+  if (clase === 'esc') {
+    anota('Alumnos', cifra(chicos));
+    anota('Alumnos por docente', personal.length ? cifra(chicos / personal.length) : 's/d');
+    casilla(
+      'Instrucción de quienes trabajan, de 0 a 100',
+      cifra(mes.edu),
+      deH(x => x.edu),
+      cifraEntera,
+      3
+    );
+  }
+  if (clase === 'hosp') {
+    casilla(
+      'Personas enfermas',
+      cifra(mes.sick),
+      deH(x => x.sick),
       cifraEntera,
       3,
       1
     );
-  } else if (t === 'hogar') {
-    e('Ingreso del mes', 1, montoEnPesos, 1, 1);
-    e('Gasto del mes', 2, montoEnPesos, 1, 1);
-    e('Ahorros', 0, montoEnPesos, 1, 1);
-    e('Deudas', 4, montoEnPesos, 1, 1);
-    e('Patrimonio', 5, montoEnPesos, 1, 1);
-    e('Hizo su compra de siempre', 3, porciento(0), 2);
-    if (a.al) {
-      const d = Motor.GOODS.map((g, i) => i).filter(i => a.rit[i] > 1e-6),
-        v = d.map(i => Motor.diasDe(a, i));
-      {
-        const n = Math.round(Motor.sum(v) / v.length);
-        k('En la despensa', n < 1 ? 'casi nada' : `para ${n} ${n > 1 ? 'días' : 'día'}`);
-      }
-      const tr = Pueblo.trae(id);
-      if (tr) k('La compra de hoy', tr);
-      const z = d.filter(i => a.al[i] < 0.02);
-      if (z.length)
-        k(
-          'Se quedó sin',
-          z
-            .slice(0, 4)
-            .map(i => iniciaEnMinuscula(Motor.GOODS[i].n))
-            .join(', ') + (z.length > 4 ? ` y ${z.length - 4} más` : '')
-        );
-    }
-    const ba = barrio(id);
-    if (ba) k('Barrio', ba);
-    if (a.sin) {
-      k('Tierra', 'Del Estado, sin escritura');
-      k('Luz', 'Enganchada a la red, sin medidor');
-      k('Agua', 'De la canilla pública');
-      k('Gas', 'En garrafa');
-      if (a.urb) k('Urbanización', `En obra, faltan ${a.urb} meses`);
-    } else
-      k(
-        'Vivienda',
-        a.alq
-          ? `Alquila a ${nombreDelDueno(a.alq)}`
-          : a.hipo > 1
-            ? 'Propia, con hipoteca'
-            : a.prop !== id && A.a[a.prop]
-              ? 'De ' + nombreDelDueno(a.prop)
-              : 'Propia'
-      );
-    if (a.alq) k('Alquiler', montoEnPesos(Motor.rentOf(A, a)));
-    k('Vale', montoEnPesos(Motor.valorDeCasa(A, id)));
-    if (a.dc > 1) k('Daños sin arreglar', montoEnPesos(a.dc));
-    k(
-      'Auto',
-      a.dur.auto ? (a.da > 1 ? 'Roto, arreglo por ' + montoEnPesos(a.da) : 'Anda') + `. ${Motor.COVER[Motor.cover(A, a)]}` : 'No tiene'
-    );
-    k('Seguro de la casa', Motor.homeS(A, a) ? 'Sí' : 'No');
-    if (a.vaca) k('Vaca', 'Una: toman la leche y venden la que sobra');
-    {
-      const n = A.p.filter(p => p.h === id && p.fe);
-      k('Van a la iglesia', id === 'h19' ? 'Vive acá el sacerdote' : n.length ? n.map(p => p.n).join(', ') : 'Nadie');
-    }
-    if (Math.abs(a.fc || 0) > 0.5) k(a.fc > 0 ? 'Recibió del fondo común' : 'Puso en el fondo común', montoEnPesos(Math.abs(a.fc)));
-    const has = [
-      ...Object.keys(a.dur)
-        .filter(x => x !== 'auto')
-        .map(x => iniciaEnMinuscula(Motor.DUR[x][0])),
-      ...(a.prep ? ['prepaga'] : [])
-    ];
-    if (has.length) k('Tiene', has.join(', '));
-    k('Banco', A.a[a.bank].n);
-  } else if (t === 'vacia' || t === 'finde' || t === 'obra' || t === 'terreno') {
-    k('Dueño', nombreDelDueno(a.prop));
-    if (a.obr) {
-      k('La paga', A.a[a.obr.who].n);
-      k('La construye', A.a[a.obr.f].n);
-      k('Cuotas que faltan', cifra(Math.ceil(a.obr.left - 1e-9)) + ' de 14');
-      k('Estado', a.obr.st ? 'Frenada: no llega a pagarla' : 'En marcha');
-    } else if (t === 'terreno') {
-      k('El terreno vale', montoEnPesos(0.15 * A.hp));
-      k('Construir cuesta', montoEnPesos(Motor.costoDeObra(A)));
-    } else k('Vale', montoEnPesos(Motor.valorDeCasa(A, id)));
-    c(
-      'Precio de una casa común',
-      montoEnPesos(A.hp),
-      deH(x => x.hp),
-      montoEnPesos,
-      1
-    );
-    c(
-      'Casas nuevas y viejas',
-      cifra(h.viv),
-      deH(x => x.viv),
+    casilla(
+      'Esperando turno',
+      cifra(mes.esp),
+      deH(x => x.esp),
       cifraEntera,
-      3
-    );
-  } else if (t === 'empresa') {
-    if (id === 'super' || id === 'dist' || id === 'coop') {
-      const d = id === 'super' ? A.dem : a.dem,
-        L = Motor.GOODS.map((g, i) => i).filter(i => id !== 'coop' || Motor.GOODS[i].o === 'L');
-      k('Stock', cifra(Motor.sum(L.map(i => a.st[i]))) + ' unidades');
-      k(
-        'Alcanza para',
-        cifra(
-          Motor.sum(L.map(i => a.st[i] * Motor.PRECIO_DE_PRODUCTOR[i])) /
-            Math.max(0.01, Motor.sum(L.map(i => d[i] * Motor.PRECIO_DE_PRODUCTOR[i]))),
-          0
-        ) + ' días de venta'
-      );
-    }
-    e('Ventas del mes', 1, montoEnPesos, 1, 1);
-    e('Costos del mes', 2, montoEnPesos, 1, 1);
-    e('Resultado', 5, montoEnPesos, 1, 1);
-    e('En caja', 0, montoEnPesos, 1, 1);
-    e('Empleados', 3, cifraEntera, 3, 1);
-    e('Uso de su capacidad', 4, porciento(0), 2);
-    {
-      const ls = Motor.locales(A, id),
-        cs = Motor.cerrados(A).filter(x => x.f === id).length;
-      if (ls.length > 1 || cs) {
-        k(
-          'Locales',
-          'El del centro y ' + (ls.length - 1) + ' en los barrios' + (cs ? '. ' + (cs === 1 ? 'Cerró uno' : 'Cerraron ' + cs) : '')
-        );
-        ls.forEach((l, i) =>
-          k(
-            l.centro ? 'En el centro' : 'Local de barrio ' + i,
-            l.emp +
-              (l.emp === 1 ? ' empleado' : ' empleados') +
-              ', le compran ' +
-              l.casas +
-              ' casas' +
-              (l.mes > 0.5 ? ', vendió ' + montoEnPesos(l.mes) + ' este mes' : '')
-          )
-        );
-      }
-    }
-    {
-      const nb = Motor.delRubro(A, Motor.rubro(id)).filter(f => f !== id && !A.a[f].shut).length;
-      if (nb) k('Del mismo rubro', nb === 1 ? 'Hay otro negocio en el pueblo' : 'Hay otros ' + nb + ' negocios en el pueblo');
-      if (a.lug) k('Dónde', 'En un local de barrio');
-    } // la empresa es una sola: estos son sus lugares. Un negocio de barrio es otra empresa
-    const L = Motor.hogaresHabitados(A),
-      aut = L.filter(x => A.a[x].dur.auto);
-    if (id === 'aseg') {
-      k('Autos asegurados', `${aut.filter(x => Motor.cover(A, A.a[x])).length} de ${aut.length}`);
-      k('Con todo riesgo', cifra(aut.filter(x => Motor.cover(A, A.a[x]) === 2).length));
-      k('Casas aseguradas', `${L.filter(x => Motor.homeS(A, A.a[x])).length} de ${L.length}`);
-      k('Pagó por siniestros el mes pasado', montoEnPesos(h.sin || 0));
-      k('Reclamos en espera', cifra((A.pend || []).length));
-      k('Precio de los seguros, contra el comienzo', conSigno((Motor.tarifa(A) - 1) * 100, 0) + '%');
-    }
-    if (id === 'inmo') {
-      k('Casas que alquila', cifra(Motor.hogares(A).filter(x => A.a[x].np && A.a[x].alq === 'inmo').length));
-      k('Precio de una casa común', montoEnPesos(A.hp));
-      k('Casas vendidas en el mes', cifra(h.hs));
-      k('Lo que rinde alquilar, por año', cifra(Motor.yieldH(A) * 100, 1) + '%');
-    }
-    if (id === 'obra' || id === 'obr2') {
-      k('Casas en construcción', cifra(Motor.hogares(A).filter(x => A.a[x].obr && A.a[x].obr.f === id).length));
-      if (A.lic) {
-        k(
-          'Última licitación',
-          A.lic.l.map((z, i) => `${i ? 'obra chica' : 'obra grande'}: ${z.w === id ? 'ganó' : 'la ganó la otra'}`).join('; ')
-        );
-      }
-      k(...filaDePrecios(id));
-    }
-    if (id === 'luz') {
-      const x = A.luz;
-      c(
-        'Agua en el embalse',
-        porciento(0)(x.emb * 100),
-        deH(z => z.emb),
-        porciento(0),
-        3
-      );
-      k('Genera por mes, contra lo que se usa', x.dem ? porciento(0)((x.gen / x.dem) * 100) : 's/d');
-      k('Compra afuera', porciento(0)((x.imp || 0) * 100));
-      k('Luz que falta', porciento(0)(x.cut * 100));
-      k('Factura de una casa de tres', montoEnPesos(Motor.consumoDeServicio(A, { ae: 2.5 }, 0) * Motor.casaU(A, 'luz')));
-      if (x.rot) k('Turbina rota, faltan', cifra(x.rot) + ' días');
-      if (x.lin) k('Sin línea de afuera, faltan', cifra(x.lin) + ' días');
-    }
-    if (id === 'luz' && A.luz.per > 1) k('Luz que no se cobra, en el mes', montoEnPesos(A.luz.per));
-    if (id === 'agua') {
-      const x = A.agua;
-      c(
-        'Calidad del agua',
-        porciento(0)(x.q * 100),
-        deH(z => z.aq),
-        porciento(0),
-        3
-      );
-      k('Agua que falta', porciento(0)(x.cut * 100));
-      k('Factura de una casa de tres', montoEnPesos(Motor.consumoDeServicio(A, { ae: 2.5 }, 1) * Motor.casaU(A, 'agua')));
-      k('Personas enfermas', cifra(A.p.filter(p => p.sick).length));
-      if (x.rot) k('Bomba rota, faltan', cifra(x.rot) + ' días');
-      if (x.suc) k('Río contaminado, faltan', cifra(x.suc) + ' días');
-    }
-    if (id === 'gas') {
-      const x = A.gnl;
-      c(
-        'Gas en los tanques, en meses de uso',
-        cifra(x.st / Math.max(1, x.d), 1),
-        deH(z => z.gst),
-        v => cifra(v, 1),
-        1
-      );
-      k('Gas que falta', porciento(0)(x.cut * 100));
-      k('Factura de una casa de tres este mes', montoEnPesos(Motor.consumoDeServicio(A, { ae: 2.5 }, 2) * Motor.casaU(A, 'gas')));
-      k('Precio internacional, contra lo normal', porciento(0)(A.r.wgn));
-      if (x.nave > 0) k('Barco demorado', 'Sí');
-    }
-    if (A.falS[id] > 0.005) k('Pedidos que no pudo atender', porciento(0)(A.falS[id] * 100));
-    if (id === 'hidro') {
-      k('Litro de nafta', '$ ' + cifra((A.pf * Motor.PESO) / 19.1));
-    }
-    if (id === 'tele') k('Hogares conectados', `${L.filter(x => A.a[x].net).length} de ${L.length}`);
-    if (id === 'tecno') k('Auto usado', montoEnPesos(Motor.durP(A, 'auto')));
-    if (id === 'estan' || id === 'coop') k('Cabezas de ganado', cifra(A.herd[id]));
-    if (id === 'clin') k('En tratamiento', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
-    if (A.px[id] !== undefined && !['obra', 'obr2', 'aseg'].includes(id)) k(...filaDePrecios(id));
-    k('Préstamos', montoEnPesos(a.loan));
-    if (a.froz > 1) k('Retenido en el banco', montoEnPesos(a.froz));
-    k('Vale entera', montoEnPesos(Motor.firmVal(A, id)) + (Motor.listed(A, id) ? ', según la Bolsa' : ''));
-    {
-      const x = Motor.rendimientoTecnico(A, id);
-      if (x > 1.001) k('Rinde más por los avances', conSigno((x - 1) * 100, 1) + '%');
-    }
-    k('Asegurada', a.asg === false ? 'No' : 'Sí');
-    if (a.op) k('Busca', `${a.op === 1 ? 'una persona' : a.op + ' personas'}, ofrece ${montoEnPesos(Motor.HIRE[id][0] * a.of)}`);
-  } else if (t === 'banco') {
-    if (a.shut) {
-      k('Estado', 'Cerrado');
-      return { T, K };
-    }
-    e('Depósitos', 0, montoEnPesos, 1, 1);
-    e('Préstamos', 1, montoEnPesos, 1, 1);
-    e('Reservas en el Central', 2, montoEnPesos, 1, 1);
-    e('Resultado del mes', 5, montoEnPesos, 1, 1);
-    e('Le debe al Central', 3, montoEnPesos, 1, 1);
-    e('Empleados', 4, cifraEntera, 3, 1);
-    const r = A.runs.banco;
-    k('Clientes', cifra(Motor.hogaresHabitados(A).filter(x => A.a[x].bank === id).length) + ' hogares');
-    k('Reservas sobre depósitos', cifra((a.res / Math.max(1, a.deps)) * 100) + '%');
-    k('Encaje obligatorio', cifra(effective('enc', id)) + '%');
-    k('Todavía puede prestar', montoEnPesos(Motor.cupoDeCredito(A, id)));
-    k('Patrimonio', montoEnPesos(Motor.patrimonioFinanciero(A, id)));
-    if (a.bonos > 1) k('Bonos públicos', montoEnPesos(a.bonos));
-    if (r) {
-      k('Billetes en la ventanilla', a.seco ? 'Se terminaron' : montoEnPesos(Math.max(0, r.caja[id])));
-      k('Hogares en la corrida', `${Object.keys(r.l).length} de ${r.tot}`);
-    }
-  } else if (t === 'gob') {
-    e('Recaudación del mes', 1, montoEnPesos, 1, 1);
-    e('Gasto del mes', 2, montoEnPesos, 1, 1);
-    e('Resultado', 5, montoEnPesos, 1, 1);
-    e('En caja', 0, montoEnPesos, 1, 1);
-    e('Deuda en pesos', 3, montoEnPesos, 1, 1);
-    e('Empleados públicos', 4, cifraEntera, 3, 1);
-    if (a.fx > 0.5) k('Debe al organismo internacional', enDolares(a.fx));
-    k('Jubilaciones que paga', cifra(A.p.filter(p => p.t === 'jubilado').length));
-    k('Obra pública por mes', montoEnPesos(A.r.obp));
-    if (A.qb > 1) k('Bonos que circulan', montoEnPesos(A.qb));
-  } else if (t === 'bc') {
-    e('Reservas', 0, enDolares, 1, 1);
-    e('Precio del dólar', 1, cotizacion, 1);
-    c(
-      'Dinero que emitió',
-      montoEnPesos(h.base),
-      deH(x => x.base),
-      montoEnPesos,
+      3,
       1
     );
-    c(
-      'Tasa anual',
-      porciento(0)(A.r.tasa),
-      deH(x => x.tasa),
-      porciento(0),
-      2
-    );
-    e('Prestado a los bancos', 2, montoEnPesos, 1, 1);
-    k('Billetes en las casas', montoEnPesos(Motor.cashed(A)));
-    if (a.shut) k('Estado', 'Cerrado');
-  } else if (t === 'ext' || t === 'puerto') {
-    c(
-      'Vendido afuera en el mes',
-      montoEnPesos(h.exp),
-      deH(x => x.exp),
-      montoEnPesos,
-      1,
-      1
-    );
-    c(
-      'Comprado afuera en el mes',
-      montoEnPesos(h.imp),
-      deH(x => x.imp),
-      montoEnPesos,
-      1,
-      1
-    );
-    c(
-      'Saldo',
-      montoEnPesos(h.neto),
-      deH(x => x.neto),
-      montoEnPesos,
-      1,
-      1
-    );
-    const top = (l, n) => l.map((z, i) => [z[1], n[i]]).sort((x, y) => y[1] - x[1])[0],
-      x = top(Motor.EXPORTACIONES, h.tb.x),
-      y = top(Motor.IMPORTACIONES, h.tb.m);
-    k('Lo que más sale', `${x[0]}, ${montoEnPesos(x[1])}`);
-    k('Lo que más entra', `${y[0]}, ${montoEnPesos(y[1])}`);
-    k('Empresas en manos de afuera', porciento(0)(h.own));
-  } else if (t === 'iglesia') {
-    e('Recibió en el mes', 1, montoEnPesos, 1, 1);
-    e('Repartió en el mes', 2, montoEnPesos, 1, 1);
-    e('Fondo común', 4, montoEnPesos, 1, 1);
-    e('Hogares con ayuda en la semana', 3, cifraEntera, 3, 1);
-    k('Personas en la comunidad', cifra(A.p.filter(p => p.fe || p.job === 'igl').length));
-    k('Hogares en la comunidad', `${Motor.hogaresHabitados(A).filter(x => A.a[x].cat).length} de ${Motor.hogaresHabitados(A).length}`);
-    k('Hogares que ayudó en el mes', cifra(a.nay || 0));
-    if (A.fon) {
-      k('Ponen en el fondo', cifra(A.fon.put || 0));
-      k('Reciben del fondo', cifra(A.fon.get || 0));
-    }
-    k('Hogares que el sacerdote conoce', cifra(Motor.hogaresHabitados(A).filter(x => Motor.known(A, x)).length));
-    k('En caja', montoEnPesos(a.dep));
-  } else if (t === 'lote' || t === 'vaca') {
-    const n = loteDe(id),
-      f = rodeoDe(n),
-      o = A.land.o[n],
-      u = Pueblo.lotUse(n);
-    if (t === 'vaca' || u === 'vacas') {
-      c(
-        'Cabezas de ganado del pueblo',
-        cifra(h.herd),
-        deH(x => x.herd),
-        cifraEntera,
-        3
-      );
-      k('Cada animal vale', montoEnPesos(Motor.headPrice(A)));
-      const i = Motor.GOODS.findIndex(g => /Asado/.test(g.n));
-      c(
-        'Kilo de asado en el súper',
-        montoEnPesos(A.ps[i]),
-        deH(x => x.gp[i]),
-        montoEnPesos,
-        1
-      );
-    } else
-      c(
-        'Precio de un lote',
-        montoEnPesos(A.land.p),
-        deH(x => x.lp),
-        montoEnPesos,
-        1
-      );
-    k('Uso', iniciaEnMayuscula(u));
-    k('La tierra es de', `<button class="lk" data-ir="${o}">${nombreDelDueno(o)}</button>`);
-    k('Lo trabaja', faltaLugar(f) ? 'Nadie' : `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`);
-    if (!faltaLugar(f)) k('Arriendo por mes', o === f ? 'No paga: es suyo' : montoEnPesos(Motor.plotRent(A, n)));
-    k('Rinde contra lo normal', porciento(0)((A.yl[f] || 1) * (A.shock.sequia ? 0.4 : 1) * 100));
-    k('El lote vale', montoEnPesos(A.land.p));
-  } else if (t === 'esc' || t === 'hosp' || t === 'comi') {
-    const g = A.p.filter(p => p.job === 'gob' && Motor.place(p) === t),
-      kids = A.p.filter(p => p.t === 'menor' && p.age >= 5).length;
-    k('Personal', cifra(g.length));
-    k('Sueldos por mes', montoEnPesos(Motor.sum(g.map(p => p.w))));
-    {
-      const ls = Motor.locales(A, t);
-      if (ls.length > 1)
-        ls.forEach((l, i) =>
-          k(l.centro ? 'En el centro' : Motor.PUBLICO[t] + ' de barrio ' + i, l.emp + ' de personal, para ' + l.casas + ' casas')
-        );
-    }
-    if (t === 'esc') {
-      k('Alumnos', cifra(kids));
-      k('Alumnos por docente', g.length ? cifra(kids / g.length) : 's/d');
-      c(
-        'Instrucción de quienes trabajan, de 0 a 100',
-        cifra(h.edu),
-        deH(x => x.edu),
-        cifraEntera,
-        3
-      );
-    }
-    if (t === 'hosp') {
-      c(
-        'Personas enfermas',
-        cifra(h.sick),
-        deH(x => x.sick),
-        cifraEntera,
-        3,
-        1
-      );
-      c(
-        'Esperando turno',
-        cifra(h.esp),
-        deH(x => x.esp),
-        cifraEntera,
-        3,
-        1
-      );
-      k('En tratamiento acá', cifra(A.p.filter(p => p.tx && p.tx.at === 'hosp').length));
-      k('En tratamiento en la clínica', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
-    }
-    if (t === 'comi') {
-      c(
-        'Autos en el pueblo',
-        cifra(h.aut),
-        deH(x => x.aut),
-        cifraEntera,
-        3
-      );
-      k('Multa por andar sin seguro', A.r.sob + '% de control');
-    }
-  } else if (t === 'censo') {
-    c(
-      'Habitantes',
-      cifra(A.p.length),
-      deH(x => x.pers),
-      cifraEntera,
-      3
-    );
-    c(
-      'Hogares con computadora e internet',
-      porciento(0)(h.compu),
-      deH(x => x.compu),
-      porciento(0),
-      2
-    );
-    k('Hogares', cifra(Motor.hogaresHabitados(A).length));
-    k('Nacieron', cifra(A.born));
-    k('Murieron', cifra(A.dead.length));
-    k('Se fueron', cifra(A.gone));
-  } else if (t === 'cong') {
-    k('Leyes vigentes', cifra(A.laws.length + Motor.leyesHoy(A).length));
-    k('Sancionadas y derogadas', cifra(A.acts.length));
-  } else if (t === 'aero') {
-    k('De viaje hoy', cifra(A.p.filter(p => p.away).length));
-    k('Viajes reservados', cifra(A.trips.length));
-    c(
-      'Dólares que se van por ganancias, viajes y ahorro',
-      enDolares(h.giro),
-      deH(x => x.giro),
-      enDolares,
-      1,
-      1
-    );
-  } else if (t === 'calle') {
-    k('Estado de las calles', porciento(0)(A.infra * 100));
-    k('Autos que andan', cifra(Motor.hogaresHabitados(A).filter(x => Motor.autoAnda(A.a[x])).length));
-    k('Obra pública por mes', montoEnPesos(A.r.obp));
-    c(
-      'Daños sin arreglar en casas y autos',
-      montoEnPesos(h.dan || 0),
-      deH(x => x.dan || 0),
-      montoEnPesos,
-      1,
-      1
-    );
-    if (A.lic) k('Última licitación', A.lic.l.map((z, i) => `${i ? 'chica' : 'grande'}, ${A.a[z.w].n}`).join('; '));
-  } else if (t === 'plaza') {
-    c(
-      'Producto del mes',
-      montoEnPesos(h.gdpR),
-      deH(x => x.gdpR),
-      montoEnPesos,
-      1
-    );
-    c(
-      'Índice de precios',
-      cifra(h.cpi),
-      deH(x => x.cpi),
-      cifraEntera,
-      1
-    );
-    c(
-      'Desempleo',
-      porciento(0)(h.un),
-      deH(x => x.un),
-      porciento(0),
-      2,
-      1
-    );
-    c(
-      'Sueldo promedio, a precios del comienzo',
-      montoEnPesos(h.wr),
-      deH(x => x.wr),
-      montoEnPesos,
-      1
-    );
-    c(
-      'Dinero en cuentas',
-      montoEnPesos(h.m2),
-      deH(x => x.m2),
-      montoEnPesos,
-      1
-    );
-    c(
-      'Desigualdad de ingresos (Gini)',
-      cifra(h.gini, 2),
-      deH(x => x.gini * 100),
-      v => cifra(v / 100, 2),
-      2
-    );
-    c(
-      'Resultado del Estado',
-      montoEnPesos(h.res),
-      deH(x => x.res),
-      montoEnPesos,
-      1,
-      1
-    );
-    c(
-      'Precio del dólar',
-      cotizacion(A.tc),
-      deH(x => x.tc),
-      cotizacion,
-      1
-    );
-    k('Habitantes', cifra(A.p.length));
-    k('Hogares', cifra(Motor.hogaresHabitados(A).length));
-    k('Empresas y bancos', cifra([...Motor.firmas(A), ...Motor.BANKS].filter(f => !A.a[f].shut).length));
-    k('Puestos sin cubrir', cifra(h.vac));
-    filasDeLoQueFalta(k);
+    anota('En tratamiento acá', cifra(A.p.filter(p => p.tx && p.tx.at === 'hosp').length));
+    anota('En tratamiento en la clínica', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
   }
-  return { T, K };
+  if (clase === 'comi') {
+    casilla(
+      'Autos en el pueblo',
+      cifra(mes.aut),
+      deH(x => x.aut),
+      cifraEntera,
+      3
+    );
+    anota('Multa por andar sin seguro', A.r.sob + '% de control');
+  }
 }
-const estado = p =>
-  p.away
+function llenaCenso({ mes, casilla, anota }) {
+  casilla(
+    'Habitantes',
+    cifra(A.p.length),
+    deH(x => x.pers),
+    cifraEntera,
+    3
+  );
+  casilla(
+    'Hogares con computadora e internet',
+    porciento(0)(mes.compu),
+    deH(x => x.compu),
+    porciento(0),
+    2
+  );
+  anota('Hogares', cifra(Motor.hogaresHabitados(A).length));
+  anota('Nacieron', cifra(A.born));
+  anota('Murieron', cifra(A.dead.length));
+  anota('Se fueron', cifra(A.gone));
+}
+function llenaCongreso({ anota }) {
+  anota('Leyes vigentes', cifra(A.laws.length + Motor.leyesHoy(A).length));
+  anota('Sancionadas y derogadas', cifra(A.acts.length));
+}
+function llenaAeropuerto({ mes, casilla, anota }) {
+  anota('De viaje hoy', cifra(A.p.filter(p => p.away).length));
+  anota('Viajes reservados', cifra(A.trips.length));
+  casilla(
+    'Dólares que se van por ganancias, viajes y ahorro',
+    enDolares(mes.giro),
+    deH(x => x.giro),
+    enDolares,
+    1,
+    1
+  );
+}
+function llenaCalles({ mes, casilla, anota }) {
+  anota('Estado de las calles', porciento(0)(A.infra * 100));
+  anota('Autos que andan', cifra(Motor.hogaresHabitados(A).filter(x => Motor.autoAnda(A.a[x])).length));
+  anota('Obra pública por mes', montoEnPesos(A.r.obp));
+  casilla(
+    'Daños sin arreglar en casas y autos',
+    montoEnPesos(mes.dan || 0),
+    deH(x => x.dan || 0),
+    montoEnPesos,
+    1,
+    1
+  );
+  if (A.lic) anota('Última licitación', A.lic.l.map((z, i) => `${i ? 'chica' : 'grande'}, ${A.a[z.w].n}`).join('; '));
+}
+function llenaPlaza({ mes, casilla, anota }) {
+  casilla(
+    'Producto del mes',
+    montoEnPesos(mes.gdpR),
+    deH(x => x.gdpR),
+    montoEnPesos,
+    1
+  );
+  casilla(
+    'Índice de precios',
+    cifra(mes.cpi),
+    deH(x => x.cpi),
+    cifraEntera,
+    1
+  );
+  casilla(
+    'Desempleo',
+    porciento(0)(mes.un),
+    deH(x => x.un),
+    porciento(0),
+    2,
+    1
+  );
+  casilla(
+    'Sueldo promedio, a precios del comienzo',
+    montoEnPesos(mes.wr),
+    deH(x => x.wr),
+    montoEnPesos,
+    1
+  );
+  casilla(
+    'Dinero en cuentas',
+    montoEnPesos(mes.m2),
+    deH(x => x.m2),
+    montoEnPesos,
+    1
+  );
+  casilla(
+    'Desigualdad de ingresos (Gini)',
+    cifra(mes.gini, 2),
+    deH(x => x.gini * 100),
+    v => cifra(v / 100, 2),
+    2
+  );
+  casilla(
+    'Resultado del Estado',
+    montoEnPesos(mes.res),
+    deH(x => x.res),
+    montoEnPesos,
+    1,
+    1
+  );
+  casilla(
+    'Precio del dólar',
+    cotizacion(A.tc),
+    deH(x => x.tc),
+    cotizacion,
+    1
+  );
+  anota('Habitantes', cifra(A.p.length));
+  anota('Hogares', cifra(Motor.hogaresHabitados(A).length));
+  anota('Empresas y bancos', cifra([...Motor.firmas(A), ...Motor.BANKS].filter(f => !A.a[f].shut).length));
+  anota('Puestos sin cubrir', cifra(mes.vac));
+  filasDeLoQueFalta(anota);
+}
+const TABLERO_POR_CLASE = {
+  persona: llenaPersona,
+  auto: llenaAuto,
+  bolsa: llenaBolsa,
+  inst: llenaInstituto,
+  hogar: llenaHogar,
+  vacia: llenaSinHogar,
+  finde: llenaSinHogar,
+  obra: llenaSinHogar,
+  terreno: llenaSinHogar,
+  empresa: llenaEmpresa,
+  banco: llenaBanco,
+  gob: llenaGobierno,
+  bc: llenaBancoCentral,
+  ext: llenaExterior,
+  puerto: llenaExterior,
+  iglesia: llenaIglesia,
+  lote: llenaCampo,
+  vaca: llenaCampo,
+  esc: llenaServicio,
+  hosp: llenaServicio,
+  comi: llenaServicio,
+  censo: llenaCenso,
+  cong: llenaCongreso,
+  aero: llenaAeropuerto,
+  calle: llenaCalles,
+  plaza: llenaPlaza
+};
+function tablero(id) {
+  const ficha = armaFicha(id),
+    llena = TABLERO_POR_CLASE[ficha.clase];
+  if (llena) llena(ficha);
+  return { T: ficha.casillas, K: ficha.datos };
+}
+const estado = persona =>
+  persona.away
     ? 'De viaje'
-    : p.tx
-      ? `${p.tx.at ? 'En tratamiento en ' + (p.tx.at === 'hosp' ? 'el hospital' : 'la clínica') : 'Esperando turno'} por ${Motor.ILL[p.tx.k][0]}, faltan ${p.tx.n} semanas`
-      : p.sick
-        ? `${p.acc ? 'Recuperándose de un accidente' : 'Enfermedad'}, ${Math.ceil(p.sick / 30)} mes(es) más`
-        : p.leave
+    : persona.tx
+      ? `${persona.tx.at ? 'En tratamiento en ' + (persona.tx.at === 'hosp' ? 'el hospital' : 'la clínica') : 'Esperando turno'} por ${Motor.ILL[persona.tx.k][0]}, faltan ${persona.tx.n} semanas`
+      : persona.sick
+        ? `${persona.acc ? 'Recuperándose de un accidente' : 'Enfermedad'}, ${Math.ceil(persona.sick / 30)} mes(es) más`
+        : persona.leave
           ? 'De licencia'
           : '';
 // ───── los lugares que el pueblo no tiene, y lo que se quiso comprar ahí desde que empezó la partida ─────

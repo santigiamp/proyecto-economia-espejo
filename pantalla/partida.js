@@ -3,27 +3,27 @@
 
 // ───── hacer nacer un pueblo ─────
 const NACIDOS = new Map(),
-  claveN = (n, L) =>
+  claveN = (condiciones, lugar) =>
     Object.keys(Motor.CONDS)
-      .map(k => n[k] || 0)
-      .join('') + (L ? JSON.stringify(Motor.lugar(L)) : '');
+      .map(k => condiciones[k] || 0)
+      .join('') + (lugar ? JSON.stringify(Motor.lugar(lugar)) : '');
 let NACE = null; // los que ya se armaron en esta pantalla, y el que se está armando
-function cuna(ep, d1, L) {
-  const [e, d] = ep ? [ep, d1] : Motor.arranque();
-  Motor.ponFecha(e);
-  const W = Motor.create(7, true, 'pais', L);
+function cuna(epoca, diaFinal, lugar) {
+  const [era, dia] = epoca ? [epoca, diaFinal] : Motor.arranque();
+  Motor.ponFecha(era);
+  const W = Motor.create(7, true, 'pais', lugar);
   W.marks = [];
   W.sem = [];
-  return [W, d];
+  return [W, dia];
 }
-function vive(W, n, d1) {
-  Motor.previa(W, n, d1);
+function vive(W, condiciones, diaFinal) {
+  Motor.previa(W, condiciones, diaFinal);
   Motor.step(W);
   W.ev = [];
-  if (W.day > d1 - 65 && W.day % 7 === 0) muestra(W);
+  if (W.day > diaFinal - 65 && W.day % 7 === 0) muestra(W);
 }
-function nacido(W, n, k) {
-  Motor.previa(W, n, W.day);
+function nacido(W, condiciones, partida) {
+  Motor.previa(W, condiciones, W.day);
   Motor.doceJustos(W);
   muestra(W);
   W.v0 = W.day;
@@ -31,8 +31,8 @@ function nacido(W, n, k) {
   W.news = [];
   delete W.nohay;
   /* lo que no se consiguió se cuenta desde que empieza la partida */ W.par = {
-    k,
-    n: { ...n },
+    k: partida,
+    n: { ...condiciones },
     d0: W.day,
     e: Motor.situacion(W),
     r: clone(W.r),
@@ -40,28 +40,28 @@ function nacido(W, n, k) {
   };
   return W;
 }
-function nacerYa(n, k, L) {
-  const [W, d1] = cuna(0, 0, L);
-  while (W.day < d1) vive(W, n, d1);
-  return nacido(W, n, k);
+function nacerYa(condiciones, partida, lugar) {
+  const [W, diaFinal] = cuna(0, 0, lugar);
+  while (W.day < diaFinal) vive(W, condiciones, diaFinal);
+  return nacido(W, condiciones, partida);
 }
-function nacer(n, k, fin, de, L) {
+function nacer(condiciones, partida, alTerminar, desde, lugar) {
   // de a tandas cortas, para que la pantalla no se trabe
-  const [W, d1] = cuna(...(de || [0, 0]), L),
-    t = (NACE = { W, d1 }),
-    go = () => {
-      if (NACE !== t) return;
+  const [W, diaFinal] = cuna(...(desde || [0, 0]), lugar),
+    tanda = (NACE = { W, d1: diaFinal }),
+    avanza = () => {
+      if (NACE !== tanda) return;
       const z = performance.now();
-      while (W.day < d1 && performance.now() - z < 40) vive(W, n, d1);
-      if (W.day < d1) {
+      while (W.day < diaFinal && performance.now() - z < 40) vive(W, condiciones, diaFinal);
+      if (W.day < diaFinal) {
         refresh();
-        setTimeout(go);
+        setTimeout(avanza);
       } else {
         NACE = null;
-        fin(nacido(W, n, k));
+        alTerminar(nacido(W, condiciones, partida));
       }
     };
-  setTimeout(go);
+  setTimeout(avanza);
 }
 function ponPueblo(W) {
   A = W;
@@ -73,30 +73,30 @@ function ponPueblo(W) {
   Interior.world = A;
   GRAFICOS.clear();
 }
-const nombreP = k => (Motor.PARTIDAS.find(p => p[0] === k) || [0, 'Armado por vos'])[1],
-  cualP = n => (Motor.PARTIDAS.find(p => claveN(p[3]) === claveN(n)) || ['mio'])[0];
-function armaP(n) {
+const nombreP = partida => (Motor.PARTIDAS.find(p => p[0] === partida) || [0, 'Armado por vos'])[1],
+  cualP = condiciones => (Motor.PARTIDAS.find(p => claveN(p[3]) === claveN(condiciones)) || ['mio'])[0];
+function armaP(condiciones) {
   // arma el pueblo con esas condiciones, o trae el que ya estaba armado
-  const k = cualP(n),
-    L = interfaz.lug,
-    c = claveN(n, L);
-  interfaz.pp = { ...n };
+  const partida = cualP(condiciones),
+    lugar = interfaz.lug,
+    clave = claveN(condiciones, lugar);
+  interfaz.pp = { ...condiciones };
   NACE = null;
-  if (A.par && claveN(A.par.n, A.lug) === c) {
+  if (A.par && claveN(A.par.n, A.lug) === clave) {
     render();
     return;
   }
   const listo = W => {
-    NACIDOS.set(c, W);
-    if (NACIDOS.size > 4) NACIDOS.delete([...NACIDOS.keys()].find(x => x !== c));
+    NACIDOS.set(clave, W);
+    if (NACIDOS.size > 4) NACIDOS.delete([...NACIDOS.keys()].find(x => x !== clave));
     ponPueblo(W);
     render();
   };
-  if (NACIDOS.has(c)) listo(NACIDOS.get(c));
+  if (NACIDOS.has(clave)) listo(NACIDOS.get(clave));
   else {
     render();
     setTimeout(() => {
-      nacer(n, k, listo, null, L);
+      nacer(condiciones, partida, listo, null, lugar);
       render();
     }, 30);
   }
@@ -122,35 +122,36 @@ function eligeP() {
 const subeP = x =>
   Math.abs(x) < 0.5 ? 'casi no se movieron' : `${x > 0 ? 'subieron' : 'bajaron'} ${cifra(Math.abs(x), Math.abs(x) < 10 ? 1 : 0)}%`;
 const HECHO = {
-  tra: e => `${e.tr} personas trabajan. ${e.un ? `${e.un} ${e.un > 1 ? 'buscan' : 'busca'} trabajo.` : 'Nadie busca trabajo.'}`,
-  pre: e => `En los últimos tres meses ${subeP(e.sube)}.`,
-  dol: e => `El Banco Central tiene ${enDolares(e.usd)}. El dólar está a ${cotizacion(e.tc)}.`,
-  est: e =>
-    `${e.deuda > 1 ? `Debe ${montoEnPesos(e.deuda)}.` : 'No debe nada.'} El último mes le ${e.res < 0 ? 'faltaron' : 'sobraron'} ${montoEnPesos(Math.abs(e.res))}.`,
-  cas: e => `${montoEnPesos(e.aho)} por casa, en promedio.`,
-  mat: e => `De ${e.casas} casas, ${e.hela} tienen heladera, ${e.compu} computadora y ${e.auto} auto.`
+  tra: estado =>
+    `${estado.tr} personas trabajan. ${estado.un ? `${estado.un} ${estado.un > 1 ? 'buscan' : 'busca'} trabajo.` : 'Nadie busca trabajo.'}`,
+  pre: estado => `En los últimos tres meses ${subeP(estado.sube)}.`,
+  dol: estado => `El Banco Central tiene ${enDolares(estado.usd)}. El dólar está a ${cotizacion(estado.tc)}.`,
+  est: estado =>
+    `${estado.deuda > 1 ? `Debe ${montoEnPesos(estado.deuda)}.` : 'No debe nada.'} El último mes le ${estado.res < 0 ? 'faltaron' : 'sobraron'} ${montoEnPesos(Math.abs(estado.res))}.`,
+  cas: estado => `${montoEnPesos(estado.aho)} por casa, en promedio.`,
+  mat: estado => `De ${estado.casas} casas, ${estado.hela} tienen heladera, ${estado.compu} computadora y ${estado.auto} auto.`
 };
 const SIGUE = {
   // cómo se sigue cada condición: [nombre, cuánto, formato, si es una cuenta o un porcentaje]
   tra: [
-    ['Buscan trabajo', e => e.un, cifraEntera],
-    ['Tienen trabajo', e => e.tr, cifraEntera],
-    ['Viven en el pueblo', e => e.pers, cifraEntera]
+    ['Buscan trabajo', estado => estado.un, cifraEntera],
+    ['Tienen trabajo', estado => estado.tr, cifraEntera],
+    ['Viven en el pueblo', estado => estado.pers, cifraEntera]
   ],
-  pre: [['Precios, en tres meses', e => e.sube, x => conSigno(x, 1) + '%']],
+  pre: [['Precios, en tres meses', estado => estado.sube, x => conSigno(x, 1) + '%']],
   dol: [
-    ['Dólares del Banco Central', e => e.usd, enDolares],
-    ['Precio del dólar', e => e.tc, cotizacion]
+    ['Dólares del Banco Central', estado => estado.usd, enDolares],
+    ['Precio del dólar', estado => estado.tc, cotizacion]
   ],
   est: [
-    ['Deuda del Estado', e => e.deuda, montoEnPesos],
-    ['Le sobra o le falta en el mes', e => e.res, montoEnPesos]
+    ['Deuda del Estado', estado => estado.deuda, montoEnPesos],
+    ['Le sobra o le falta en el mes', estado => estado.res, montoEnPesos]
   ],
-  cas: [['Ahorro por casa, sin inflación', e => e.aho, montoEnPesos]],
+  cas: [['Ahorro por casa, sin inflación', estado => estado.aho, montoEnPesos]],
   mat: [
-    ['Casas con heladera', e => e.hela, cifraEntera],
-    ['Casas con computadora', e => e.compu, cifraEntera],
-    ['Casas con auto', e => e.auto, cifraEntera]
+    ['Casas con heladera', estado => estado.hela, cifraEntera],
+    ['Casas con computadora', estado => estado.compu, cifraEntera],
+    ['Casas con auto', estado => estado.auto, cifraEntera]
   ]
 };
 const conProblema = () => (A.par ? Object.keys(Motor.CONDS).filter(k => A.par.n[k]) : []);
@@ -160,10 +161,10 @@ let SOLO = null,
   soloA = 0;
 function siNada() {
   // devuelve la copia si ya está al día; si no, la pone al día de a poco
-  const q = A.par;
-  if (!q || interfaz.ini || interfaz.modo === 'libre' || !A.marks.length) return null;
-  const N = paralelos.nunca,
-    al = W => {
+  const partida = A.par;
+  if (!partida || interfaz.ini || interfaz.modo === 'libre' || !A.marks.length) return null;
+  const nunca = paralelos.nunca,
+    alDia = W => {
       if (W.day === A.day) return W;
       if (W.day < A.day && !soloA && !faltan) {
         soloA = 1;
@@ -174,51 +175,57 @@ function siNada() {
       }
       return null;
     };
-  if (N && separados.nunca && !separados.nunca.lib && separados.nunca.d === A.marks[0].d && N.day <= A.day) return al(N);
-  if (SOLO && SOLO.par.d0 === q.d0 && claveN(SOLO.par.n, SOLO.lug) === claveN(q.n, A.lug) && SOLO.ep === A.ep && SOLO.day <= A.day)
-    return al(SOLO);
+  if (nunca && separados.nunca && !separados.nunca.lib && separados.nunca.d === A.marks[0].d && nunca.day <= A.day) return alDia(nunca);
+  if (
+    SOLO &&
+    SOLO.par.d0 === partida.d0 &&
+    claveN(SOLO.par.n, SOLO.lug) === claveN(partida.n, A.lug) &&
+    SOLO.ep === A.ep &&
+    SOLO.day <= A.day
+  )
+    return alDia(SOLO);
   if (!NACE && !faltan) {
-    const ep = A.ep;
+    const epoca = A.ep;
     nacer(
-      q.n,
-      q.k,
+      partida.n,
+      partida.k,
       W => {
         W.log = false;
         SOLO = W;
         refresh();
       },
-      [ep, q.d0],
+      [epoca, partida.d0],
       A.lug
     );
   }
   return null;
 }
-function tablaP(L) {
+function tablaP(claves) {
   // al empezar, hoy y si no tocabas nada
-  const e0 = A.par.e,
-    e = Motor.situacion(A),
+  const alEmpezar = A.par.e,
+    hoy = Motor.situacion(A),
     W = siNada(),
-    s = W && Motor.situacion(W),
-    tres = interfaz.modo !== 'libre' && A.marks.length;
-  return `<table class="xt"><thead><tr><th></th><th>Al empezar</th><th>Hoy</th>${tres ? '<th>Sin tus cambios</th>' : ''}</tr></thead><tbody>${L.flatMap(
-    k => SIGUE[k]
-  )
+    sinTocar = W && Motor.situacion(W),
+    hayTres = interfaz.modo !== 'libre' && A.marks.length;
+  return `<table class="xt"><thead><tr><th></th><th>Al empezar</th><th>Hoy</th>${hayTres ? '<th>Sin tus cambios</th>' : ''}</tr></thead><tbody>${claves
+    .flatMap(k => SIGUE[k])
     .map(
-      ([t, v, f]) => `<tr><td>${t}</td><td>${f(v(e0))}</td><td><b>${f(v(e))}</b></td>${tres ? `<td>${s ? f(v(s)) : '…'}</td>` : ''}</tr>`
+      ([rotulo, mide, escribe]) =>
+        `<tr><td>${rotulo}</td><td>${escribe(mide(alEmpezar))}</td><td><b>${escribe(mide(hoy))}</b></td>${hayTres ? `<td>${sinTocar ? escribe(mide(sinTocar)) : '…'}</td>` : ''}</tr>`
     )
     .join('')}</tbody></table>`;
 }
 function retoP(chico) {
   // el problema con el que empezó y cómo va
-  const L = conProblema();
-  if (!L.length) return '';
+  const problemas = conProblema();
+  if (!problemas.length) return '';
   if (chico) {
-    const [t, v, f] = SIGUE[L[0]][0],
-      a = v(A.par.e),
-      b = v(Motor.situacion(A));
-    return `<div class="reto"><b>Empezó así: ${iniciaEnMinuscula(nombreP(A.par.k))}</b><span>${t}: ${f(a)} al empezar, ${f(b)} hoy.</span><button class="lk" data-p="partida">Ver cómo va</button></div>`;
+    const [rotulo, mide, escribe] = SIGUE[problemas[0]][0],
+      antes = mide(A.par.e),
+      hoy = mide(Motor.situacion(A));
+    return `<div class="reto"><b>Empezó así: ${iniciaEnMinuscula(nombreP(A.par.k))}</b><span>${rotulo}: ${escribe(antes)} al empezar, ${escribe(hoy)} hoy.</span><button class="lk" data-p="partida">Ver cómo va</button></div>`;
   }
-  return `<h3>El problema del comienzo</h3>${tablaP(L)}`;
+  return `<h3>El problema del comienzo</h3>${tablaP(problemas)}`;
 }
 
 // ───── el panel: antes de empezar se elige; después se mira cómo va ─────
@@ -226,18 +233,21 @@ PANEL.partida = {
   t: 'Punto de partida',
   html: () => {
     if (interfaz.ini) {
-      const n = interfaz.pp || {};
+      const elegidas = interfaz.pp || {};
       return `${htmlLugar()}<h3>Así empieza</h3><p>${cifraEntera(Motor.lugar(interfaz.lug).gente)} personas. Cada una es única: el juego le da familia, casa, trabajo y forma de ser.</p><ul class="conds">${Object.entries(
         Motor.CONDS
       )
-        .map(([c, [t, N]]) => `<li><b>${t}</b><b>${N[n[c] || 0]}</b><span class="mut" data-d="h_${c}"></span></li>`)
+        .map(
+          ([condicion, [titulo, niveles]]) =>
+            `<li><b>${titulo}</b><b>${niveles[elegidas[condicion] || 0]}</b><span class="mut" data-d="h_${condicion}"></span></li>`
+        )
         .join(
           ''
         )}</ul>${LEX.length ? htmlGuardados() : ''}${huecoVivo('previa')}<div class="pie"><button class="pri ancho" data-pgo${NACE ? ' disabled' : ''}>${NACE ? 'Armando el pueblo…' : 'Empezar con este pueblo'}</button></div>`;
     }
     if (!A.par) return '<p>Esta partida empezó antes de que se pudiera elegir el punto de partida.</p>';
-    const L = conProblema(),
-      R = Object.keys(Motor.CONDS).filter(k => !L.includes(k));
+    const problemas = conProblema(),
+      demas = Object.keys(Motor.CONDS).filter(k => !problemas.includes(k));
     return `<p class="xn"><b>${nombreP(A.par.k)}</b></p>${huecoVivo('reto')}${huecoVivo('resto')}${Motor.quePaso(A.par.n).length ? desplegable('pp_antes', 'Qué había pasado antes', antesP(A.par.n)) : ''}${
       A.marks.length
         ? `<h3>Lo que fuiste cambiando</h3><ul class="rows">${A.marks
@@ -258,24 +268,26 @@ PANEL.partida = {
             : '',
       reto: () => retoP(),
       resto: () => {
-        const L = conProblema(),
-          R = Object.keys(Motor.CONDS).filter(k => !L.includes(k));
-        return `<h3>${L.length ? 'El resto del pueblo' : 'Cómo empezó y cómo está'}</h3>${tablaP(R)}`;
+        const problemas = conProblema(),
+          demas = Object.keys(Motor.CONDS).filter(k => !problemas.includes(k));
+        return `<h3>${problemas.length ? 'El resto del pueblo' : 'Cómo empezó y cómo está'}</h3>${tablaP(demas)}`;
       }
     },
-    Object.fromEntries(Object.keys(HECHO).map(c => ['h_' + c, () => (NACE ? '…' : HECHO[c](A.par ? A.par.e : Motor.situacion(A)))]))
+    Object.fromEntries(
+      Object.keys(HECHO).map(condicion => ['h_' + condicion, () => (NACE ? '…' : HECHO[condicion](A.par ? A.par.e : Motor.situacion(A)))])
+    )
   )
 };
-const antesP = n =>
-  `<ul class="rows">${Motor.quePaso(n)
+const antesP = condiciones =>
+  `<ul class="rows">${Motor.quePaso(condiciones)
     .map(
-      ([d, t]) =>
-        `<li><span>${t}</span><span class="mut">${!d ? 'anoche' : d < 45 ? `${d} días antes` : `${Math.round(d / 30)} meses antes`}</span></li>`
+      ([dias, texto]) =>
+        `<li><span>${texto}</span><span class="mut">${!dias ? 'anoche' : dias < 45 ? `${dias} días antes` : `${Math.round(dias / 30)} meses antes`}</span></li>`
     )
     .join('')}</ul>`;
-function tocaP(d) {
+function tocaP(datos) {
   // el botón del punto de partida; devuelve true si era ese
-  if ('pgo' in d) {
+  if ('pgo' in datos) {
     if (!NACE) comienza();
   } else return false;
   return true;
