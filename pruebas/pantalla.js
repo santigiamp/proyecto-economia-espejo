@@ -188,7 +188,7 @@ const PARTES_DE_LA_IA_FALSA = [
   iaFalsaDecide
 ];
 const OTRODIA = FECHA
-  ? `{ const D = Date, off = new D('${FECHA}T12:00:00').getTime() - D.now(); window.Date = class extends D { function Object() { [native code] }(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; } `
+  ? `{ const D = Date, off = new D('${FECHA}T12:00:00').getTime() - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; } `
   : '';
 const ANTES =
   OTRODIA +
