@@ -20,6 +20,8 @@ Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CL
 - **Cada casa tiene su rutina** (`motor/rutina.js`). El día del súper, los oficios, la farmacia y el bar salen de quién trabaja, qué días le quedan y su costumbre (`diaSuper`, `saleA`, `alBar`), y la hora, de `horaSalida`. Nadie sale con tormenta (`malTiempo`), y al otro día no van todos juntos. No poner compras de todo el pueblo en un día fijo del mes.
 - **Fiesta y feriado son cosas distintas.** La fiesta es una costumbre que cada casa decide; el feriado, una norma del Gobierno. Misa: domingos y fiestas a las 11, prioridad máxima para los fieles. Cada uno sale y llega en su turno (`saleMisa`), y se van de a uno. El resto del pueblo hace su vida: pasea, visita a los suyos o se queda en casa (`paseo`).
 
+- **No recorrer a todo el pueblo por cada persona.** Quién vive en una casa se pregunta con `deCasa(W, casa)`, y los vínculos de alguien, con `lazosDePersona` o `lazosDeCasa` (`comunidad.js`). Son índices que se rehacen solos y no se guardan en `W`. Quien cambia a alguien de casa (`p.h`) tiene que llamar a `mudo(W)`. Lo comprueba `node pruebas/indices.js`.
+
 ## El dólar y la fecha
 - **El dólar arranca flotando** (`flota` en `dia.js`): sube y baja con la misma fuerza según los dólares que hay. El Gobierno o el Banco Central pueden dejarlo flotar, fijarle un precio o hacerlo subir de a poco (`Motor.dolar`).
 - La partida nueva empieza hoy, con el año anterior ya vivido: `Motor.arranque` da la época (`W.ep`) y el día. Al abrir un experimento guardado, primero `ponFecha(W.ep)` y `completa(W, A)` (con `A` para que las copias tengan las mismas fichas), que agrega lo que ese pueblo no tenía, y recién después `revisaLasCuentas`.

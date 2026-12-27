@@ -340,9 +340,8 @@ const lotesLibres = W => {
 const capitalNeg = (W, suRubro) =>
   Math.max(PUESTO_POR_EMPRESA[suRubro][0] * 4, (4 * (W.a[suRubro].costM || 0)) / Math.max(1, empleadosDe(W, suRubro).length)); // con qué se abre: dos meses de gastos de un negocio de dos personas, a lo que le cuesta hoy al del centro (estimado)
 const primeroN = (W, casa, suRubro) => {
-  const adultos = W.p.filter(
+  const adultos = deCasa(W, casa).filter(
     persona =>
-      persona.h === casa &&
       persona.age >= 18 &&
       !persona.away &&
       !persona.fijo &&
