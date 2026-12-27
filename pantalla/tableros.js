@@ -1273,7 +1273,7 @@ function llenaServicio({ clase, mes, casilla, anota }) {
       1
     );
     anota('En tratamiento acá', cifra(A.p.filter(p => p.tx && p.tx.at === 'hosp').length));
-    anota('En tratamiento en la clínica', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
+    if (!faltaLugar(Motor.PAPEL.clinica)) anota('En tratamiento en la clínica', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
   }
   if (clase === 'comi') {
     casilla(

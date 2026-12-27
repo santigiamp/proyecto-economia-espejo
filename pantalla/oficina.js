@@ -158,7 +158,7 @@ function enSolapas(panel, clave, titulos) {
   secciones[0].before(barra);
 }
 function bifurca() {
-  const id = claveDe(interfaz.dq || 'plaza'),
+  const id = claveDe(interfaz.dq && !faltaLugar(interfaz.dq) ? interfaz.dq : 'plaza'),
     lista = medidas(id),
     medida = lista.find(x => x.n === interfaz.dm) || lista[0];
   if (!medida) return '<p class="mut">De esto no hay una medida para comparar.</p>';
@@ -523,7 +523,7 @@ Object.assign(PANEL, {
       `<p>Si piden más de lo que hay, algo se tiene que mover. Por precio: sube hasta que alcanza, y compra quien puede pagarlo. Por cantidad: el precio no reacciona a lo que falta, y alguien se queda sin comprar. Los costos pasan al precio igual.</p><p class="mut">${B ? 'Los cambios son contra el otro mundo.' : 'Los cambios son contra tres meses atrás.'}</p><h3>Productos</h3><p class="mut">Todos a la vez</p>${todosAj('g')}${huecoVivo('g')}<h3>Servicios</h3><p class="mut">Todos a la vez</p>${todosAj('s')}${huecoVivo('s')}<p class="mut">La luz tiene tarifa del Estado: si elegís precio, lo que cuesta comprar energía afuera pasa a la factura. El agua no está porque su tarifa la fija el Estado.</p>`,
     din: {
       g: () => filasAj(Motor.AJUSTES_POSIBLES.goods()),
-      s: () => filasAj(Motor.AJUSTES_POSIBLES.serv().map(f => [f, Pueblo.LABEL[f] || A.a[f].n]))
+      s: () => filasAj(Motor.AJUSTES_POSIBLES.serv().filter(f => !faltaLugar(f)).map(f => [f, Pueblo.LABEL[f] || A.a[f].n]))
     }
   },
   gente: {

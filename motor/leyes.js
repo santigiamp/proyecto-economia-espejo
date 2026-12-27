@@ -13,7 +13,7 @@ const LEYES_DE_PRODUCTO = {
 const LEYES_DE_REGLA = {
   giro: ['Prohibir girar ganancias al exterior', 'Los dueños de afuera no pueden llevarse dividendos.', 'cue', 0],
   cepo: ['Prohibir la compra de dólares a las personas', 'Ni viajes, ni compras afuera, ni ahorro en dólares.', 'cup', 0],
-  cong: ['Congelar todos los precios de góndola', 'Ningún precio del súper puede subir.', 'tope', 1],
+  cong: ['Congelar todos los precios de góndola', 'Ningún precio de góndola puede subir.', 'tope', 1],
   here: ['Impuesto a la herencia del 30%', 'Sobre la plata que deja un hogar cuando se queda sin nadie.', 'her', 30],
   tier: ['Prohibir la venta de tierras a extranjeros', 'Nadie de afuera puede comprar un lote.', 'tie', 1],
   sind: ['Derogar el salario mínimo', 'Cada sueldo se arregla sin piso legal.', 'min', 0],
