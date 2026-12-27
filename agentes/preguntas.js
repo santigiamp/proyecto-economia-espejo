@@ -687,7 +687,7 @@ const leeRegla = regla => {
   return pieza
     ? pieza.dice(regla, {
         q: quienes,
-        Q: mayus(quienes),
+        Q: iniciaEnMayuscula(quienes),
         s: siT(regla.si),
         nomQ,
         nomM,
@@ -696,7 +696,7 @@ const leeRegla = regla => {
         nf: cifra,
         $$: montoEnPesos,
         enFila,
-        mayus,
+        mayus: iniciaEnMayuscula,
         prods,
         val: textoDelValor
       })

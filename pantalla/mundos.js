@@ -7,12 +7,12 @@ const mundos = () => interfaz.x.ms || [],
   nomC = ajuste => {
     if (ajuste.k === 'num') {
       const regla = REGLA_POR_ID[ajuste.id],
-        antes = interfaz.x.mb ? valorDePartida(ajuste.id) : A.r[ajuste.id];
+        antes = interfaz.x.mb ? Motor.valorDePartida(A, ajuste.id) : A.r[ajuste.id];
       return regla.u === 'on'
         ? `${regla.l}: ${iniciaEnMinuscula(textoDelValor(regla, ajuste.v))}`
         : `${regla.l}: de ${textoDelValor(regla, antes)} a ${textoDelValor(regla, ajuste.v)}`;
     }
-    return EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[1];
+    return Motor.situacionArmada(ajuste.e)[1];
   };
 const nomMu = ajustes => ajustes.map(nomC).join(' + '),
   actual = () => (interfaz.x.k === 'num' ? { k: 'num', id: interfaz.x.id, v: interfaz.x.v } : { k: 'sit', e: interfaz.x.e }),
@@ -60,7 +60,7 @@ function tocaMundo(datos) {
     armados = (x.ms = mundos());
   if (datos.mmas) {
     const nuevo = actual();
-    if (nuevo.k === 'num' && nuevo.v === (x.mb ? valorDePartida(nuevo.id) : A.r[nuevo.id])) {
+    if (nuevo.k === 'num' && nuevo.v === (x.mb ? Motor.valorDePartida(A, nuevo.id) : A.r[nuevo.id])) {
       aviso('Ya es así: ese mundo sería igual al que no se toca.');
       return true;
     }
@@ -107,14 +107,14 @@ function correMundos(dias) {
   frena();
   ponEnMarcha(false);
   const salida = copia(A);
-  if (interfaz.x.mb) reglas0(salida);
+  if (interfaz.x.mb) Motor.vuelveALasReglasDePartida(salida);
   const pueblos = [salida];
   for (const ajustes of armados) {
     const copiado = copia(salida);
     let posible = true;
     for (const ajuste of ajustes) {
       if (ajuste.k === 'num') Motor.ponRegla(copiado, ajuste.id, ajuste.v);
-      else if (EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[3](copiado) === false) posible = false;
+      else if (Motor.situacionArmada(ajuste.e)[3](copiado) === false) posible = false;
     }
     if (!posible) {
       aviso(`Ahora no se puede: ${nomMu(ajustes)}.`);
@@ -171,7 +171,7 @@ function lanza() {
           continue;
         }
         Motor.pasaUnDia(z.w);
-        z.w.ev = [];
+        Motor.olvidaLosPagos(z.w);
       }
       if (pendientes.length) setTimeout(avanza);
     };

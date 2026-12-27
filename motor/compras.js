@@ -258,12 +258,13 @@ function montoParaElSuper(W, id, cuenta, plan, semana, ausentes) {
 function listaDeCompras(W, cuenta, monto, semana, estante) {
   // cuánto querría llevar de cada producto, según los precios que encuentra
   const ratio = acotaEntre(monto / Math.max(0.01, canastaRecordada(cuenta) * semana), 0.2, 6),
+    encarecio = encarecimiento(cuenta),
     pedidos = PRODUCTOS_DEL_PUEBLO.map(
       (producto, i) =>
         consumoMensual(cuenta, i) *
         semana *
         Math.pow(ratio, producto.el) *
-        Math.pow((estante ? estante.p[i] : W.ps[i]) / producto.p / encarecimiento(cuenta), -0.4)
+        Math.pow((estante ? estante.p[i] : W.ps[i]) / producto.p / encarecio, -0.4)
     );
   if (estante)
     pedidos.forEach((x, i) => {

@@ -22,7 +22,7 @@ PIEZAS (campo "v"):
 ${piezasTxt(1)}
 
 SITUACIONES (id: qué es):
-${EXPS.flatMap(g => g[1])
+${Motor.SITUACIONES.flatMap(g => g[1])
   .map(e => `${e[0]}: ${e[1]}`)
   .join('\n')}
 
@@ -45,7 +45,7 @@ function armaSuceso(parte, txt) {
         .trim()
         .slice(0, 300) || txt.slice(0, 300),
     ve: ['puerta', 'todos', 'les'].includes(parte.ve) ? parte.ve : 'todos',
-    lu: parte.lu && Pueblo.puerta(parte.lu) && (parte.lu === 'plaza' || (A.a[parte.lu] && A.a[parte.lu].k !== 'hogar')) ? parte.lu : '',
+    lu: parte.lu && enchufesIA.estaEnElMapa(parte.lu) && (parte.lu === 'plaza' || (A.a[parte.lu] && A.a[parte.lu].k !== 'hogar')) ? parte.lu : '',
     a: [].concat(parte.a || []).filter(s => Motor.valeQ(A, s))
   };
 }
@@ -118,7 +118,7 @@ function entiende(respuesta, txt) {
     }
     if (parte.que === 'hecho') entiendeSuceso(entendido, armado, parte, txt);
     else if (parte.que === 'regla' && REGLA_POR_ID[parte.id]) entiendeValorDeRegla(entendido, armado, parte);
-    else if (parte.que === 'situacion' && EXPS.some(g => g[1].some(e => e[0] === parte.id))) {
+    else if (parte.que === 'situacion' && Motor.situacionArmada(parte.id)) {
       entendido.k = 'sit';
       armado.e = parte.id;
     } else if (parte.que === 'ley') entendido.k = 'ley';
@@ -129,13 +129,12 @@ function entiende(respuesta, txt) {
 }
 const leerProbar = txt => {
   estadoIA.leo = 1;
-  interfaz.x.lee = null;
+  enchufesIA.entendioPrueba(null);
   return conCalma('Leyendo lo que querés probar…', async () => {
     const respuesta = await pide(pedidoProbar(txt));
     if (!respuesta || typeof respuesta !== 'object' || Array.isArray(respuesta)) throw { code: 'invalid_json' };
     const [entendido, armado] = entiende(respuesta, txt);
-    interfaz.x.lee = entendido;
-    if (entendido.k && entendido.k !== 'ley') Object.assign(interfaz.x, armado, { k: entendido.k });
+    enchufesIA.entendioPrueba(entendido, armado);
     if (entendido.k === 'ley') estadoIA.txt = txt;
   });
 };

@@ -25,6 +25,7 @@ try {
   process.exit(2);
 }
 
+const { escriturasDeAfuera } = require('./escrituras.js');
 const RAIZ = path.join(__dirname, '..'),
   lee = archivo => fs.readFileSync(path.join(RAIZ, archivo), 'utf8');
 const clasicos = [...lee('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !/^http/.test(f)),
@@ -350,9 +351,11 @@ function pinta(usos, tope = 40) {
 }
 
 function fronteras() {
-  // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan; la copia que corre aparte abre los mismos archivos
+  // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan ni usan nada de la pantalla ni del mapa; la copia que corre aparte abre los mismos archivos
   const faltas = new Set(),
     motor = archivo => archivo.startsWith('motor/'),
+    LO_QUE_SE_VE = /^(pantalla|pueblo|tres)\//,
+    DEL_MAPA = new Set(['Pueblo', 'Interior', 'Edificios']),
     DOM = /^(document|window|localStorage|fetch|navigator|location)$/,
     TAG = /<\/?(p|b|div|button|form|h[1-6]|li|ul|small|span|label|input|textarea|select|dl|dt|dd|pre)\b[^>]*>/;
   for (const uso of USO) {
@@ -360,6 +363,11 @@ function fronteras() {
     if (motor(uso.f) && !uso.va && !uso.local && DOM.test(uso.n))
       faltas.add(`${donde(uso)}: el motor usa «${uso.n}», que es del navegador`);
   }
+  const deAgentes = uso => uso.f.startsWith('agentes/');
+  for (const uso of USO.concat(CAMPO).filter(deAgentes))
+    if (uso.va && LO_QUE_SE_VE.test(uso.va.f)) faltas.add(`${donde(uso)}: los agentes usan «${uso.n}», que es de ${uso.va.f}`);
+  for (const uso of USO.filter(deAgentes))
+    if (!uso.local && DEL_MAPA.has(uso.n)) faltas.add(`${donde(uso)}: los agentes usan «${uso.n}», que es del mapa`);
   for (const archivo of clasicos.filter(f => f.startsWith('agentes/')))
     lee(archivo)
       .split('\n')
@@ -367,6 +375,9 @@ function fronteras() {
         const hallado = TAG.exec(renglon) || /\$\('|\bdocument\./.exec(renglon);
         if (hallado) faltas.add(`${archivo}:${i + 1}: los agentes no dibujan («${hallado[0].slice(0, 40)}»)`);
       });
+  const deAfuera = [...clasicos.filter(archivo => !motor(archivo)), ...sueltos, ...modulos];
+  for (const { f, l } of escriturasDeAfuera(acorn, RAIZ, deAfuera))
+    faltas.add(`${f}:${l}: escribe en el pueblo desde afuera del motor. Va en una función de motor/ (cambios.js o libreta.js)`);
   const A = clasicos.filter(motor).join(),
     B = [...(/importScripts\(\s*\.\.\.\[([^\]]+)\]/.exec(lee('pantalla/futuros.js')) || ['', ''])[1].matchAll(/'([^']+)'/g)]
       .map(m => 'motor/' + m[1] + '.js')

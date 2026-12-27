@@ -71,19 +71,9 @@ const pulso = W => {
   for (const clave in AHORA) pueblo[clave] = Math.round(AHORA[clave](W) * 100) / 100;
   return { t: ahora(), e: agentes, p: sueldos, g: pueblo };
 };
-const raleo = (lista, tope) => {
-  while (lista.length > tope) {
-    const corte = lista.length - Math.floor(tope / 3);
-    lista = lista.filter((x, i) => i === 0 || i >= corte || i % 2 === 0);
-  }
-  return lista;
-}; // lo viejo queda más espaciado
 function graba(W) {
   if (!W) return;
-  const z = pulso(W);
-  W.viv = (W.viv || []).filter(x => x.t < z.t - 1e-6);
-  W.viv.push(z);
-  if (W.viv.length > 240) W.viv = raleo(W.viv, 200);
+  Motor.anotaInstante(W, pulso(W));
 }
 const enVivo = () => !B || interfaz.modo === 'libre' || interfaz.x.paso === 'vivo',
   inicio = () =>

@@ -115,6 +115,18 @@ Sin IA, con las reglas del juego, en una computadora común de 6 GB. Diciembre d
 | 500 | sin medir | 5,5 segundos | 35 |
 | 1.000 | 248 | 25 segundos | 24 |
 
+**Lo que tarda el motor, antes y después de dejar de recorrer a todos.** Un año entero, tres semillas (7, 11 y 23), en otra computadora que la de la tabla de arriba (un servidor de 2,1 GHz, una sola tarea a la vez): estos números se comparan entre sí, no con aquellos. 27 de diciembre de 2026.
+
+| Personas | Antes, por día del juego | Ahora | Un año, ahora |
+|---|---|---|---|
+| 157 | 5,5 milésimas de segundo | 4,5 | 1,6 segundos |
+| 500 | 19,4 | 12,1 | 4,4 segundos |
+| 1.000 | 54,4 | 26,5 | 9,7 segundos |
+
+Antes, con seis veces más gente el día tardaba diez veces más: para saber si alguien conocía a otro en una empresa, o a quién podía pedirle una mano, se miraban todos los vínculos del pueblo. Ahora cada persona tiene a mano los suyos, y el tiempo crece casi igual que la gente. **El pueblo da exactamente lo mismo**: el estado completo se comparó cada treinta días y al final del año, con las tres semillas y los tres tamaños, y no cambió ni un número. Nada de eso se guarda en el pueblo (`node pruebas/indices.js`).
+
+Lo que todavía crece más rápido que la gente, con 1.000 personas: las amistades nuevas, que una vez por mes comparan a todos con todos (3,8 milésimas de segundo por día en promedio, un 12%), y contar los empleados de cada lugar (0,8). Hasta 1.000 no se nota; con 5.000 sí.
+
 Un pueblo de 1.000 ocupa unos 5 MB al guardarse. Cuánto consume la IA con esa gente está al final, en «Cuánto consume».
 
 **La calle.** Cada persona y cada auto mira solo lo que tiene cerca, así que el costo crece con la gente que anda y no con el tamaño del pueblo. Con 1.000 personas, de 7 a 10 de la mañana (hasta 249 caminando a la vez), calcular la calle pasó de 12 a 6 milésimas de segundo por cuadro, y el pueblo se mueve exactamente igual que antes del cambio. Un día entero con 1.000 personas y la semilla 7: nadie se toca, ningún viaje se corta (`node pruebas/calles.js 7 1 1000`, unos cinco minutos). El pueblo de 157 pasa lo mismo con las semillas 3, 5, 7, 11 y 23.

@@ -66,10 +66,11 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 | `tres/` | El dibujo en 3D. No decide nada | `pueblo/CLAUDE.md`, si es sobre calles, casas o movimiento |
 | `pruebas/` | El mapa del código y las pruebas. El juego no los usa | |
 
+- Quién depende de quién y cómo sigue la separación del motor: `docs/ARQUITECTURA.md`.
 - 1 casilla del mapa = 6 metros. x va al este, z al sur, y hacia arriba.
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
-- **Fronteras:** el motor no sabe que existen la IA ni la pantalla, y `agentes/` no toca la pantalla. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`). Las que faltan están en `docs/PIEZAS.md`: al sumar una, se saca de ahí.
+- **Fronteras:** el motor no sabe que existen la IA ni la pantalla, `agentes/` anda sin pantalla y solo `motor/` escribe en el pueblo. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`). Las que faltan están en `docs/PIEZAS.md`: al sumar una, se saca de ahí.
 - **Lo ajeno se anota.** Un modelo, una imagen, una tipografía o una biblioteca que no se hizo acá va con su origen y su permiso en `docs/CREDITOS.md`, en el mismo cambio.
 - **El motor no nombra a los lugares de este pueblo.** No se escribe `'bar'` ni `W.a.super`, sino `PAPEL.bar` y `W.a[PAPEL.super]`. Los datos de cada empresa van en `motor/datos.js`.
 - Un archivo nuevo del motor va en `index.html` y en la lista de `pantalla/futuros.js`, en el mismo orden.

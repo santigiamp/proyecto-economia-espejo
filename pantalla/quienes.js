@@ -1,8 +1,6 @@
 /* Economía Espejo · Quién es cada persona y cómo se vive en el pueblo: la ficha, cómo se edita y el panel de cultura.
    Lo que dice sale de motor/ficha.js; acá solo se muestra y se cambia. */
-const NIVEL = ['Casi nadie', 'Pocos', 'Como hoy', 'Muchos', 'Casi todos'],
-  CULT = motor => motor.LISTA_DE_PALANCAS.filter(l => l.a === 'cul');
-const punto = texto => (texto ? mayus(texto) + (/[.!?]$/.test(texto) ? '' : '.') : '');
+const punto = texto => (texto ? iniciaEnMayuscula(texto) + (/[.!?]$/.test(texto) ? '' : '.') : '');
 function htmlQuien(id) {
   // la ficha, en palabras. Sin puntajes
   const vecino = persona(id),
@@ -36,7 +34,7 @@ function editaQuien(vecino, retrato) {
     guardado = vecino.fi,
     armaSelector = (clave, titulo, pares, elegido) =>
       `<div><label for="fq_${clave}">${titulo}</label><select id="fq_${clave}" name="${clave}" data-v="${elegido}">${opcionesHtml(
-        pares.map(([a, b]) => [a, mayus(b)]),
+        pares.map(([a, b]) => [a, iniciaEnMayuscula(b)]),
         elegido
       )}</select></div>`,
     ninguno = [['', 'Ninguno']];
@@ -125,8 +123,7 @@ function guardaCultura(formulario) {
     return;
   }
   cambio('Cambió la cultura del pueblo', 'plaza', 'culx', () => {
-    if (texto) A.culx = texto;
-    else delete A.culx;
+    Motor.escribeLaCultura(A, texto);
     return true;
   });
   aviso('Listo. Lo van a tener en cuenta la próxima vez que decidan con IA.');

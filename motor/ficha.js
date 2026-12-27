@@ -749,8 +749,8 @@ const Ficha = (() => {
   const casa = (W, idCasa, rasgo) => {
     let total = 0,
       cuantos = 0;
-    for (const persona of W.p)
-      if (persona.h === idCasa && persona.age >= 18 && persona.fi) {
+    for (const persona of deCasa(W, idCasa))
+      if (persona.age >= 18 && persona.fi) {
         total += hoy(W, persona, rasgo);
         cuantos++;
       }
@@ -759,8 +759,8 @@ const Ficha = (() => {
   const gasto = (W, idCasa) => {
     let total = 0,
       cuantos = 0;
-    for (const persona of W.p)
-      if (persona.h === idCasa && persona.age >= 18 && persona.fi) {
+    for (const persona of deCasa(W, idCasa))
+      if (persona.age >= 18 && persona.fi) {
         total += (W.fm.plata - hoy(W, persona, 'plata')) * 0.0016 + (persona.an ? persona.an.v * 0.0003 : 0);
         cuantos++;
       }
@@ -851,8 +851,8 @@ const Ficha = (() => {
     if (adulto && hogar.loan + hogar.hipo * 0.1 + (hogar.card || 0) > 4 * (hogar.fijo || 400)) siente(W, persona, -3, '');
     if (persona.sick) siente(W, persona, -6, 'está mal de salud');
     if (culturaTrabajo > 0 && persona.job) estado.v -= 1.6 * culturaTrabajo * permeable;
-    for (const bebe of W.p)
-      if (bebe.h === persona.h && bebe.age === 0 && bebe.pa && bebe.pa.includes(persona.id) && W.day - bebe.since < 32)
+    for (const bebe of deCasa(W, persona.h))
+      if (bebe.age === 0 && bebe.pa && bebe.pa.includes(persona.id) && W.day - bebe.since < 32)
         siente(W, persona, 30, 'nació ' + bebe.n);
   }
   function promediaIngresos(W) {
@@ -887,7 +887,7 @@ const Ficha = (() => {
     }
     for (const persona of W.p)
       if (persona.an && persona.an.v < -35 && persona.fi.d === 'enojo')
-        for (const otro of W.p) if (otro.h === persona.h && otro !== persona) siente(W, otro, -3, '');
+        for (const otro of deCasa(W, persona.h)) if (otro !== persona) siente(W, otro, -3, '');
     gustosCasa(W);
   }
   function flaquea(W, persona, estado, cuantosLazos) {
@@ -965,8 +965,8 @@ const Ficha = (() => {
   const tapa = (W, idCasa) => {
     const gastos = [],
       hogar = W.a[idCasa];
-    for (const persona of W.p)
-      if (persona.h === idCasa && persona.an && persona.an.be) {
+    for (const persona of deCasa(W, idCasa))
+      if (persona.an && persona.an.be) {
         const x = Math.min(Math.max(hogar.y, 0) * 0.1, (hogar.fijo || 400) * 0.3) * persona.an.be;
         if (x > 0.5)
           gastos.push([

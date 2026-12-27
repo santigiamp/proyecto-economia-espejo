@@ -1,8 +1,7 @@
 /* Economía Espejo · Probar un hecho escrito con palabras: quién se enteró, quién se lo contó a quién y qué hizo cada uno, al lado del mismo pueblo donde eso no pasó. */
 'use strict';
 
-const DIASE = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
-  esHecho = () => !!(separados.antes && separados.antes.hc && A.he && A.he.d === separados.antes.d);
+const esHecho = () => !!(separados.antes && separados.antes.hc && A.he && A.he.d === separados.antes.d);
 function pasanPor(id) {
   // quiénes van ahí o pasan caminando por la puerta en su camino de todos los días: al trabajo, a la escuela o a la plaza
   const [x, y] = Pueblo.puerta(id),
@@ -23,46 +22,6 @@ function pasanPor(id) {
     .map(p => p.id);
 }
 
-// ───── lo que cada uno sabe cuando se le pregunta: qué pasó, cómo se enteró y qué queda en su casa ─────
-function porHecho(vecino) {
-  const hecho = A.he,
-    noticia = hecho.v[vecino.id],
-    relato = `«${hecho.txt}»${hecho.dura ? ` Va hasta el ${DIASE[Motor.fechaDelDia(hecho.d1).wd]} ${fechaCorta(hecho.d1)}` : ''}`,
-    quienConto = noticia && typeof noticia.de === 'number' && persona('p' + noticia.de),
-    lugar = hecho.lu ? NAME(hecho.lu) : '';
-  if (!noticia) return '';
-  const comoSupo = quienConto
-    ? `${quienConto.n} ${quienConto.ap} le contó esto: `
-    : noticia.de === 'super'
-      ? 'fue a comprar y vio esto: '
-      : noticia.de === 'trabaja'
-        ? `trabaja en ${lugar} y vio esto: `
-        : noticia.de === 'puerta'
-          ? `pasó caminando (${lugar}) y vio esto: `
-          : '';
-  return ` LO QUE PASÓ HOY: ${comoSupo}${relato}.`;
-}
-const quedaTxt = (casa, i) => {
-  const producto = Motor.PRODUCTOS_DEL_PUEBLO[i],
-    x = (A.a[casa].al || [])[i] || 0;
-  return `${iniciaEnMinuscula(producto.n)}, ${cifra(x, 1)} ${producto.u}`;
-};
-function superTxt(casa) {
-  if (!A.he.g.length) return '';
-  const cuenta = A.a[casa],
-    hace = cuenta.us === undefined ? null : A.day - cuenta.us,
-    dia = DIASE[Motor.diaSuper(A, casa)];
-  const ultimaCompra = hace === null ? '' : `; la última compra fue ${hace ? `hace ${hace} ${hace > 1 ? 'días' : 'día'}` : 'hoy'}`;
-  const costumbre = faltaLugar(Motor.PAPEL.super) ? 'Suelen comprar los' : 'AL SÚPER suelen ir los';
-  return ` ${costumbre} ${dia}${dia.endsWith('s') ? '' : 's'}${ultimaCompra}. LES QUEDA: ${A.he.g.map(i => quedaTxt(casa, i)).join('; ')}.`;
-}
-const sabeHecho =
-  () => `super: va ${faltaLugar(Motor.PAPEL.super) ? 'a comprar' : 'al súper'} un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.fechaDelDia(A.day).wd]}.
-lleva:NÚMERO: cuánto compra de más de un producto. ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
-cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries(Motor.ACUENTA)
-    .map(([k, x]) => `${k} (${x})`)
-    .join(', ')}.
-`;
 
 // ───── correrlo ─────
 async function correrHecho() {
@@ -115,7 +74,7 @@ async function decidenHecho(quienes) {
     if (!error || !error.code) console.error(error);
   }
   if (respuestas) {
-    for (const vecino of quienes) A.he.v[vecino.id].q = A.day;
+    Motor.anotaQueLoPensaron(A, quienes);
     const z = aplica(respuestas, null);
     (ensayo.ia = ensayo.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2] });
   }

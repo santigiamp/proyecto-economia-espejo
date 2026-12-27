@@ -181,8 +181,8 @@ function olvida(W, id) {
     return tenia;
   }
   let borrados = 0;
-  for (const persona of W.p)
-    if (persona.h === id && persona.cri) {
+  for (const persona of deCasa(W, id))
+    if (persona.cri) {
       delete persona.cri;
       borrados++;
     }

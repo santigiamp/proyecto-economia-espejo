@@ -1,32 +1,6 @@
 /* Economía Espejo · acciones: qué se le puede hacer a cada cosa del mapa.
    ACTS(id) devuelve una lista de { id, g: grupo, l: nombre, h: explicación, f: campos, go(valores), no: por qué puede fallar, m: aparece en el menú del mapa } */
-const tipo = id => {
-  if (/^auto_/.test(id)) {
-    const cuenta = A.a[id.slice(5)];
-    return cuenta && cuenta.dur && cuenta.dur.auto && cuenta.np ? 'auto' : '';
-  }
-  if (/^p\d+$/.test(id)) return 'persona';
-  if (/^vaca/.test(id)) return 'vaca';
-  if (/^lote/.test(id)) return 'lote';
-  if (['plaza', 'calle', 'cong', 'esc', 'hosp', 'comi', 'censo', 'aero', 'puerto', 'inst', 'bolsa'].includes(id)) return id;
-  const cuenta = A.a[id];
-  if (!cuenta) return '';
-  if (cuenta.k !== 'hogar') return cuenta.k;
-  return cuenta.obr
-    ? 'obra'
-    : cuenta.lot === 3
-      ? ''
-      : cuenta.lot === 1
-        ? 'terreno'
-        : cuenta.lot === 2
-          ? 'finde'
-          : cuenta.np
-            ? 'hogar'
-            : 'vacia';
-};
-const persona = id => A.p.find(p => p.id === +id.slice(1)),
-  loteDe = id => (/^vaca/.test(id) ? +id.slice(4).split('_')[0] : +id.slice(4)),
-  rodeoDe = lote => (lote < 8 ? 'estan' : 'coop');
+const rodeoDe = lote => (lote < 8 ? 'estan' : 'coop');
 const enUnidades = x => x / Motor.PESO; // de pesos a unidades del motor
 // campos de formulario
 const campoNumero = (clave, nombre, valor, minimo, maximo, paso = 1) => ({
@@ -252,21 +226,6 @@ function agregaFinanciacion(agrega, id) {
   );
 }
 
-const MANDA = {
-  luz: 'gob',
-  agua: 'gob',
-  gas: 'gob',
-  esc: 'gob',
-  hosp: 'gob',
-  comi: 'gob',
-  inst: 'gob',
-  calle: 'gob',
-  puerto: 'gob',
-  aero: 'gob',
-  censo: 'gob',
-  bn: 'bc',
-  bs: 'bc'
-}; // quién toma las decisiones que no son propias
 // En qué orden se le cuentan a la IA (agentes/hacer.js)
 const ORDEN = [
   'Familia',
@@ -465,8 +424,7 @@ function agregaSaludDePersona(agrega, id, elegida) {
       'Vuelve a lo suyo mañana.',
       0,
       () => {
-        elegida.sick = 0;
-        delete elegida.tx;
+        Motor.curaA(elegida);
         return true;
       },
       { m: 1 }
@@ -1669,7 +1627,7 @@ function actosDeInstituto(agrega) {
       'No asegura el resultado: define cuál llega primero.',
       [campoOpciones('k', 'Tema', [['', 'Lo que vaya apareciendo'], ...temas], A.sci.foco)],
       v => {
-        A.sci.foco = v.k;
+        Motor.eligeQueInvestigar(A, v.k);
         return true;
       },
       { m: 1 }
@@ -1979,7 +1937,7 @@ function agregaTarifas(agrega) {
     'Congelado, ningún precio de la góndola puede subir.',
     0,
     () => {
-      A.r.tope = A.r.tope ? 0 : 1;
+      Motor.cambiaElCongelamiento(A);
       return true;
     }
   );

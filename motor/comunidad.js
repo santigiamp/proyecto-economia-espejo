@@ -83,9 +83,9 @@ function cambianAmistades(W) {
   for (const lazo of W.fr) for (const i of lazo) amigosDe[i] = (amigosDe[i] || 0) + 1;
   W.p.forEach((persona, i) => {
     if (persona.age >= 5)
-      for (let j = i + 1; j < W.p.length; j++) {
+      for (let j = i + 1; j < W.p.length && !((amigosDe[persona.id] || 0) > 4); j++) {
         const otra = W.p[j];
-        if (otra.h === persona.h || (amigosDe[persona.id] || 0) > 4 || (amigosDe[otra.id] || 0) > 4) continue;
+        if (otra.h === persona.h || (amigosDe[otra.id] || 0) > 4) continue;
         const chance = cercaniaEntre(W, persona, otra)
           ? 0.01
           : W.a[persona.h].niv === W.a[otra.h].niv && persona.age >= 18 && otra.age >= 18 && Math.abs(persona.age - otra.age) < 12
@@ -109,6 +109,29 @@ const GID = new WeakMap(),
     if (!z || z.n !== W.p.length) GID.set(W.p, (z = { n: W.p.length, m: new Map(W.p.map(p => [p.id, p])) }));
     return z.m;
   };
+const LAZOS = new WeakMap(); // en qué renglones de una lista de vínculos (W.fr o W.fam) está cada persona. No se guarda en el pueblo: se rehace si la lista cambia
+function renglonesPorPersona(lazos) {
+  let indice = LAZOS.get(lazos);
+  if (!indice || indice.cuantos !== lazos.length) {
+    indice = { cuantos: lazos.length, de: new Map() };
+    lazos.forEach((lazo, renglon) => {
+      for (const id of lazo) {
+        const suyos = indice.de.get(id);
+        if (suyos) suyos.push(renglon);
+        else indice.de.set(id, [renglon]);
+      }
+    });
+    LAZOS.set(lazos, indice);
+  }
+  return indice.de;
+}
+const lazosDePersona = (lazos, id) => (renglonesPorPersona(lazos).get(id) || []).map(renglon => lazos[renglon]);
+function lazosDeCasa(W, lazos, casa) {
+  // los vínculos de quienes viven en una casa, en el orden de la lista
+  const indice = renglonesPorPersona(lazos),
+    renglones = new Set(deCasa(W, casa).flatMap(persona => indice.get(persona.id) || []));
+  return [...renglones].sort((a, b) => a - b).map(renglon => lazos[renglon]);
+}
 function quienesAyudan(W, casa) {
   // hogares a los que se les puede pedir una mano: primero parientes, después amigos
   const grados = {},
@@ -117,7 +140,7 @@ function quienesAyudan(W, casa) {
     [W.fam, 1],
     [W.fr, 0]
   ])
-    for (const lazo of lazos) {
+    for (const lazo of lazosDeCasa(W, lazos, casa)) {
       const persona = porNumero.get(lazo[0]),
         otra = porNumero.get(lazo[1]);
       if (!persona || !otra || persona.h === otra.h) continue;
@@ -465,13 +488,14 @@ function perdonaLoQueDebe(W, casa) {
   W.lent = W.lent.filter(l => l.x > 0);
 }
 function conocidoEnLaEmpresa(W, empresa, persona) {
-  return W.p.find(
-    otra =>
-      otra.job === empresa &&
-      otra !== persona &&
-      (otra.h === persona.h ||
-        W.fr.some(f => f.includes(persona.id) && f.includes(otra.id)) ||
-        W.fam.some(f => f.includes(persona.id) && f.includes(otra.id)))
+  // alguien de su casa, un amigo o un pariente que trabaja ahí
+  const porNumero = porId(W),
+    trabajaAhi = otra => otra && otra !== persona && otra.job === empresa,
+    delOtroLado = lazo => porNumero.get(lazo[0] === persona.id ? lazo[1] : lazo[0]);
+  return (
+    deCasa(W, persona.h).find(trabajaAhi) ||
+    lazosDePersona(W.fr, persona.id).map(delOtroLado).find(trabajaAhi) ||
+    lazosDePersona(W.fam, persona.id).map(delOtroLado).find(trabajaAhi)
   );
 }
 const referenteDeCasa = (W, casa) => {

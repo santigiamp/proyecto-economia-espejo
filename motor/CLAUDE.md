@@ -7,6 +7,9 @@ Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CL
 | `motor/catalogo.js`, `motor/piezas/` | Todo lo que puede cambiar por una ley o un hecho. Una pieza es un archivo y trae todo lo suyo; los campos y enchufes están explicados arriba de `catalogo.js`. Lo que queda para siempre va a `W.queda`, y `rigen(W)` junta lo que vale hoy |
 | `motor/poblacion.js` | La ficha del lugar y cómo se genera la gente que se suma, de 157 a 1.000. `sin` dice qué papeles no cumple nadie: ese lugar queda cerrado (`shut`) desde el comienzo. **Antes de usar `W.a[PAPEL.x]` para darle plata, stock o gente a un lugar, preguntar `hay(W, id)`.** A un lugar cerrado `pagaA` no le paga: si vende cosas (`TRAE`, en `datos.js`) el pago va afuera (`deAfuera`); si da un servicio, no se hace. `hogares(W)` da las casas de ese pueblo: no usar `HOGARES_INICIALES`, que es solo la lista del comienzo |
 | `motor/locales.js` | Los lugares de barrio: negocios con dueño propio (`W.neg`, `rubro`, `firmas`), locales de una empresa del centro y lugares del Estado. Quién trabaja en cada uno, dónde compra cada casa, y abrir o cerrar un negocio con la partida en marcha |
+| `motor/cambios.js` | Lo que se le puede cambiar al pueblo desde afuera y no tiene lugar en otro archivo: reglas automáticas, cultura, punto de partida |
+| `motor/libreta.js` | Lo que el pueblo lleva anotado para mostrarse (`marks`, `sem`, `viv`, `ev`, `ac`). No cambia la economía; viaja con él porque los experimentos guardados lo traen adentro |
+| `motor/situaciones.js` | Situaciones ya armadas para probar («sacar el IVA», «corrida bancaria»): qué le hace cada una al pueblo. La clave se guarda en los experimentos |
 | `motor/cosas.js` | Qué cosas lleva encima la gente (el celular) |
 
 ## Los lugares y sus datos
@@ -19,6 +22,8 @@ Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CL
 - **La iglesia arranca siempre con doce fieles**, en cualquier población nueva (`Ficha.doce`, `doceJustos`). Después el número cambia solo.
 - **Cada casa tiene su rutina** (`motor/rutina.js`). El día del súper, los oficios, la farmacia y el bar salen de quién trabaja, qué días le quedan y su costumbre (`diaSuper`, `saleA`, `alBar`), y la hora, de `horaSalida`. Nadie sale con tormenta (`malTiempo`), y al otro día no van todos juntos. No poner compras de todo el pueblo en un día fijo del mes.
 - **Fiesta y feriado son cosas distintas.** La fiesta es una costumbre que cada casa decide; el feriado, una norma del Gobierno. Misa: domingos y fiestas a las 11, prioridad máxima para los fieles. Cada uno sale y llega en su turno (`saleMisa`), y se van de a uno. El resto del pueblo hace su vida: pasea, visita a los suyos o se queda en casa (`paseo`).
+
+- **No recorrer a todo el pueblo por cada persona.** Quién vive en una casa se pregunta con `deCasa(W, casa)`, y los vínculos de alguien, con `lazosDePersona` o `lazosDeCasa` (`comunidad.js`). Son índices que se rehacen solos y no se guardan en `W`. Quien cambia a alguien de casa (`p.h`) tiene que llamar a `mudo(W)`. Lo comprueba `node pruebas/indices.js`.
 
 ## El dólar y la fecha
 - **El dólar arranca flotando** (`flota` en `dia.js`): sube y baja con la misma fuerza según los dólares que hay. El Gobierno o el Banco Central pueden dejarlo flotar, fijarle un precio o hacerlo subir de a poco (`Motor.dolar`).

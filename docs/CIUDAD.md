@@ -217,7 +217,7 @@ Se corre sola, sin que nadie mire, y si falla la ficha no entra:
 
 ## 9. Cincuenta mil personas sin cincuenta mil consultas
 
-**Lo que cuesta calcular (medido).** Un día del pueblo de 157 personas tarda entre 20 y 30 milésimas de segundo, y el de 1.000, unas 250 ([Mediciones](MEDICIONES.md)). Si creciera en proporción, 50.000 personas tardarían unos 12 segundos por día y más de una hora por año. Con diez copias, es demasiado. Hay que guardar los datos en forma más compacta y repartir la ciudad en barrios que se calculen a la vez. Hasta 1.000 personas alcanza con lo de hoy.
+**Lo que cuesta calcular (medido).** Hasta diciembre de 2026 el tiempo no crecía en proporción a la gente: con seis veces más personas, el día tardaba diez veces más. Ahora sí, de 157 a 1.000: 4,5 milésimas de segundo por día con 157 personas y 26,5 con 1.000, en la misma computadora ([Mediciones](MEDICIONES.md)). **Más arriba no está medido, y no hay que suponer que siga así.** Si siguiera, 50.000 personas tardarían 1,3 segundos por día y unos 8 minutos por año. Pero una cuenta todavía compara a todos con todos, la de las amistades nuevas: cinco veces más gente le lleva veinticinco veces más tiempo, y con 50.000 ella sola pasaría de 9 segundos por día. Es lo primero que hay que cambiar para pasar de 1.000: que cada uno se cruce con su barrio, su trabajo y su escuela, y no con todo el pueblo. Eso cambia los números, así que no es solo ordenar. Con diez copias a la vez, además, hay que guardar los datos en forma más compacta y repartir la ciudad en barrios que se calculen a la vez. Hasta 1.000 personas alcanza con lo de hoy.
 
 **Lo que cuesta decidir.** Un agente de IA por persona, todo el tiempo, es imposible. Tres maneras de decidir, según lo cerca que se mire:
 

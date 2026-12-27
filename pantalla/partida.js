@@ -12,32 +12,21 @@ function cuna(epoca, diaFinal, lugar) {
   const [era, dia] = epoca ? [epoca, diaFinal] : Motor.arranque();
   Motor.ponFecha(era);
   const W = Motor.creaPueblo(7, true, 'pais', lugar);
-  W.marks = [];
-  W.sem = [];
+  Motor.ponMarcas(W, []);
+  Motor.ponSemanas(W, []);
   return [W, dia];
 }
 function vive(W, condiciones, diaFinal) {
   Motor.previa(W, condiciones, diaFinal);
   Motor.pasaUnDia(W);
-  W.ev = [];
+  Motor.olvidaLosPagos(W);
   if (W.day > diaFinal - 65 && W.day % 7 === 0) muestra(W);
 }
 function nacido(W, condiciones, partida) {
   Motor.previa(W, condiciones, W.day);
   Motor.doceJustos(W);
   muestra(W);
-  W.v0 = W.day;
-  W.viv = [];
-  W.news = [];
-  delete W.nohay;
-  /* lo que no se consiguió se cuenta desde que empieza la partida */ W.par = {
-    k: partida,
-    n: { ...condiciones },
-    d0: W.day,
-    e: Motor.situacion(W),
-    r: copiaDe(W.r),
-    ov: copiaDe(W.ov)
-  };
+  Motor.empiezaLaPartida(W, condiciones, partida);
   return W;
 }
 function nacerYa(condiciones, partida, lugar) {
@@ -190,7 +179,7 @@ function siNada() {
       partida.n,
       partida.k,
       W => {
-        W.log = false;
+        Motor.anotaCadaPago(W, false);
         SOLO = W;
         refrescaPantalla();
       },

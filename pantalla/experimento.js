@@ -50,16 +50,6 @@ const FOCO = {
   avance: 'inst'
 };
 const experimentoNuevo = () => ({ paso: 'armar', k: 'num', id: 'iva', v: 15, e: 'corrida', t: 0, q: '', seco: '' });
-const lapso = dias =>
-  dias < 45
-    ? `${dias} ${dias === 1 ? 'día' : 'días'}`
-    : dias < 345
-      ? `${cifra(dias / 30.4)} meses`
-      : dias < 380
-        ? '1 año'
-        : dias % 365 < 20
-          ? `${Math.floor(dias / 365)} años`
-          : `${cifra(dias / 365, 1)} años`;
 
 // Qué se compara al final: [clave, nombre, formato, modo, cuánto tiene que separarse para que valga mirarlo, 1 si se promedia por mes, 1 si se mide contra el producto del mes]
 const COMPARA = [
@@ -89,8 +79,6 @@ const COMPARA = [
   ['gcut', 'Gas que faltó', porciento(0), 2, 6, 1],
   ['pers', 'Habitantes', valor => cifra(valor), 3, 3]
 ];
-const dato = (mes, clave) =>
-  clave === 'expd' ? mes.exp / mes.tc : clave === 'impd' ? mes.imp / mes.tc : (mes[clave] || 0) * (clave === 'gini' ? 100 : 1); // lo que se compra y vende afuera va en dólares: en pesos, una devaluación lo infla
 const MESES = () => Math.max(1, Math.min(3, Math.floor((A.day - separados[interfaz.vs].d) / 30)));
 function propio(id) {
   // lo de quien tocaste: sus ventas, costos, caja o ingresos en los dos mundos
@@ -300,20 +288,9 @@ function rastro() {
   for (const id in huella) if (!(id in ensayo.lle) && huella[id].z * meses > 0.02 && huella[id].g > 5) ensayo.lle[id] = A.day - ensayo.d;
 }
 // El informe: frases armadas solo con lo que el motor registró en los dos pueblos. Nada se supone ni se redacta de más
-const enFila = lista =>
-  lista.length < 2 ? lista.join('') : lista.slice(0, -1).join(', ') + (/^h?i[^ae]/i.test(lista.at(-1)) ? ' e ' : ' y ') + lista.at(-1);
 const enSer = dias =>
   dias < 1 ? 'el mismo día' : dias === 1 ? 'al día siguiente' : dias < 60 ? `a los ${dias} días` : `a los ${cifra(dias / 30.4)} meses`;
-const nom = id =>
-    LUGAR[id] ||
-    (/^Familia /.test(A.a[id].n) ? 'la ' : '') +
-      (tipo(id) === 'hogar'
-        ? A.a[id].n.replace(/^Familia/, 'familia').replace(/^Casa p/, 'la casa p')
-        : 'ext' === id
-          ? 'el resto del mundo'
-          : A.a[id].n),
-  aLo = texto => ('a ' + texto).replace(/^a el /, 'al '),
-  mayus = texto => texto[0].toUpperCase() + texto.slice(1);
+const aLo = texto => ('a ' + texto).replace(/^a el /, 'al ');
 const lado = x => (Math.abs(x.di) >= Math.abs(x.dd) ? [x.di, 'i'] : [x.dd, 'o']),
   motivos = x => {
     const [diferencia, entraOSale] = lado(x);
@@ -1162,7 +1139,7 @@ async function pasaIA(ensayo, hasta) {
   {
     const quienes = x.corto || A.day !== ensayo.d ? new Map() : primeros();
     if (quienes.size) {
-      fallos = (await decidenExp(quienes)) ? 0 : 1;
+      fallos = (await decidenExp(quienes, x.d1)) ? 0 : 1;
       if (separados.antes !== ensayo) return false;
       atento.listo(quienes);
       dibujaFicha();
@@ -1174,7 +1151,7 @@ async function pasaIA(ensayo, hasta) {
     if (x.corto || A.day >= hasta) break;
     const quienes = fallos < 2 && atento.mira();
     if (!quienes) continue;
-    fallos = (await decidenExp(quienes)) ? 0 : fallos + 1;
+    fallos = (await decidenExp(quienes, x.d1)) ? 0 : fallos + 1;
     if (separados.antes !== ensayo) return false;
     atento.listo(quienes);
     dibujaFicha();
@@ -1420,7 +1397,7 @@ function empezar(conecto) {
       hecho.lu || 'plaza',
       'xhecho',
       () => {
-        delete A.he;
+        Motor.olvidaElHecho(A);
         if (!Motor.ocurre(A, { ...hecho, paso: hecho.ve === 'puerta' ? pasanPor(hecho.lu) : [] })) return false;
         Motor.contar(A, ofertas, dias);
       },
@@ -1460,7 +1437,7 @@ function empezar(conecto) {
       () => {}
     );
   } else {
-    const experimento = EXPS.flatMap(g => g[1]).find(q => q[0] === x.e);
+    const experimento = Motor.situacionArmada(x.e);
     ensayo = cambio(experimento[1], FOCO[experimento[0]] || 'plaza', 'exp' + experimento[0], () => experimento[3](A), reglasDelPunto);
   }
   if (ensayo === false) {

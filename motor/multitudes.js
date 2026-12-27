@@ -107,8 +107,8 @@ function juntaPuestosDeLaCorrida(W, corrida) {
   // en qué puestos trabajan los que ya se sumaron
   const puestos = {};
   for (const casa in corrida.l)
-    for (const persona of W.p)
-      if (persona.h === casa && persona.job) (puestos[puesto(W, persona)] = puestos[puesto(W, persona)] || new Set()).add(casa);
+    for (const persona of deCasa(W, casa))
+      if (persona.job) (puestos[puesto(W, persona)] = puestos[puesto(W, persona)] || new Set()).add(casa);
   return puestos;
 }
 function contagiaLaCorrida(W, corrida, tipo, casas, todos, puestos) {
@@ -117,8 +117,8 @@ function contagiaLaCorrida(W, corrida, tipo, casas, todos, puestos) {
     const cuenta = W.a[casa],
       ayudan = quienesAyudan(W, casa).map(z => z.h),
       colegas = new Set();
-    for (const persona of W.p)
-      if (persona.h === casa && persona.job) for (const otra of puestos[puesto(W, persona)] || []) if (otra !== casa) colegas.add(otra);
+    for (const persona of deCasa(W, casa))
+      if (persona.job) for (const otra of puestos[puesto(W, persona)] || []) if (otra !== casa) colegas.add(otra);
     const contagio = (ayudan.filter(g => corrida.l[g]).length + 0.6 * colegas.size) / Math.max(2, ayudan.length + 0.6 * colegas.size),
       banco = W.a[cuenta.bank],
       seVe = mideLoQueSeVe(W, corrida, tipo, cuenta, banco, todos);

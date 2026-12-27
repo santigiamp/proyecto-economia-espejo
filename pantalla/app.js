@@ -28,24 +28,16 @@ let interfaz = {
   x: null,
   ini: 0
 };
-let paralelos = { antes: null, nunca: null },
-  separados = { antes: null, nunca: null }; // los pueblos paralelos y el día en que se separó cada uno
 const RITMO = 0.4,
   HORA = () => (reloj < 5 || reloj >= 23.5 ? 7 : Pueblo.segHora()); // un solo ritmo, lento: cada hora del pueblo dura veintiocho segundos (`segHora`), y siete de madrugada. Para apurar, un mes o un año
 
 // ───── cambios y trayectorias ─────
-const copia = W => {
-  const copiaSinHistoria = copiaDe({ ...W, ev: [], tx: [], news: [], marks: [] });
-  copiaSinHistoria.log = false;
-  return copiaSinHistoria;
-};
 const elOtro = () =>
   interfaz.modo === 'libre' || !separados[interfaz.vs] || separados[interfaz.vs].lib ? null : paralelos[interfaz.vs] || null; // en modo libre hay un solo pueblo, el de ahora: la copia sin el cambio es cosa de los experimentos
 function cambio(texto, id, clave, hace, antes) {
   // guarda cómo venía todo, hace el cambio y deja correr los dos pueblos
   if (antes) antes();
-  const acumuladoAntes = [A.ac, A.ac0],
-    separadoAntes = separados.antes,
+  const separadoAntes = separados.antes,
     enLibre = interfaz.modo === 'libre' ? 1 : 0,
     junto =
       !antes &&
@@ -56,21 +48,18 @@ function cambio(texto, id, clave, hace, antes) {
     foto = junto ? null : copia(A),
     toco = junto && corridaEnCurso === separadoAntes,
     noticiaAntes = A.news[0];
-  if (foto) {
-    A.ac = {};
-    foto.ac = {};
-    A.ac0 = foto.ac0 = A.day;
-  }
+  const vuelveALaCuentaAnterior = foto && Motor.cuentaDesdeHoy(A);
+  if (foto) Motor.cuentaDesdeHoy(foto);
   const logrado = hace();
   if (logrado === false || logrado === 0) {
-    [A.ac, A.ac0] = acumuladoAntes;
+    if (vuelveALaCuentaAnterior) vuelveALaCuentaAnterior();
     return false;
   }
   if (toco) experimentoAbierto.mov = 1;
   if (foto) {
     frena();
     if (!foto.sem || !foto.sem.length || foto.sem.at(-1).d !== A.day) muestra(foto);
-    A.sem = copiaDe(foto.sem);
+    Motor.ponSemanas(A, copiaDe(foto.sem));
     paralelos.antes = foto;
     separados.antes = { d: A.day, z: ahora(), t: [], ids: [], key: clave, lib: enLibre };
     graba(foto);
@@ -87,10 +76,7 @@ function cambio(texto, id, clave, hace, antes) {
   separado.t = separado.t.filter(x => x[0] !== clave).concat([[clave, texto]]);
   separado.id = id;
   separado.n = texto;
-  const marca = A.marks.at(-1);
-  if (marca && marca.key === clave && A.day - marca.d <= 5) marca.t = texto;
-  else A.marks.push({ m: mesConParte(A.day), d: A.day, key: clave, t: texto });
-  if (A.marks.length > 60) A.marks.shift();
+  Motor.anotaMarca(A, clave, texto);
   B = elOtro();
   if (B && interfaz.vs === 'nunca' && B.day < A.day) ponerse(B);
   interfaz.tray = true;
@@ -106,8 +92,8 @@ function ponerse(W, fin) {
     const inicioTanda = performance.now();
     while (W.day < A.day && performance.now() - inicioTanda < 30) {
       Motor.pasaUnDia(W);
-      W.ev = [];
-      W.evh = null;
+      Motor.olvidaLosPagos(W);
+      Motor.olvidaLosPagosConHora(W);
       if (toca(W.day)) muestra(W);
       if (W.day === A.day) graba(W);
     }
@@ -168,21 +154,16 @@ const vaciaLosPagos = () => {
 };
 const MANDADO = /^(Compra en el súper|Ropa|Bar y|Peluq|Remedios|Compra de (heladera|computadora|auto)|Donativo)/;
 const horas = (W, quiet) => {
-  const cantidad = W.ev.length;
   const salidas = {};
-  W.ev.forEach((pago, i) => {
+  const horaDelPago = (pago, i, cantidad) => {
     const mandado = MANDADO.exec(pago.k),
       deCasa = mandado && W.a[pago.f] && W.a[pago.f].k === 'hogar';
-    if (!deCasa) {
-      pago.h = 8 + (11 * (i + 0.5)) / cantidad;
-      return;
-    }
+    if (!deCasa) return 8 + (11 * (i + 0.5)) / cantidad;
     const destino = /^Bar/.test(mandado[0]) ? 'bar' : /^Don/.test(mandado[0]) ? 'don' : 'dia',
       y = (salidas[pago.f + destino] = (salidas[pago.f + destino] || 0) + 1);
-    pago.h = Math.min(destino === 'bar' ? 22.6 : 19.8, Motor.horaSalida(W, pago.f, destino) + (y - 1) * 0.5);
-  });
-  W.ev.sort((a, b) => a.h - b.h);
-  W.evh = quiet ? null : W.ev.map(({ f, t, x, k, h }) => ({ f, t, x, k, h }));
+    return Math.min(destino === 'bar' ? 22.6 : 19.8, Motor.horaSalida(W, pago.f, destino) + (y - 1) * 0.5);
+  };
+  Motor.ponHoraALosPagos(W, horaDelPago, !quiet);
 }; // a qué hora se ve cada pago del día: los mandados, a la hora de cada casa
 function agenda(pagos) {
   // reparte lo que pasa en el día entre las 8 y las 19
@@ -194,10 +175,6 @@ function muestraUnPago(pago, segundos) {
 }
 function muestraPagosDelDia(pagos) {
   // si un día hay muchas del mismo tipo, muestra ocho; los mandados, todos
-  pagos.forEach((e, i) => {
-    e.i = i + 1;
-    e.de = pagos.length;
-  });
   const porTipo = {};
   for (const pago of pagos) (porTipo[pago.k + pago.d] = porTipo[pago.k + pago.d] || []).push(pago);
   const elegidos = new Set();
@@ -224,12 +201,12 @@ function dia(quiet) {
   horas(A, quiet);
   if (toca(A.day)) muestra(A);
   if (B && B.day < A.day) {
-    B.log = !quiet;
-    B.ev = [];
+    Motor.anotaCadaPago(B, !quiet);
+    Motor.olvidaLosPagos(B);
     Motor.pasaUnDia(B);
     horas(B, quiet);
-    B.log = false;
-    B.ev = [];
+    Motor.anotaCadaPago(B, false);
+    Motor.olvidaLosPagos(B);
     if (toca(B.day)) muestra(B);
   }
   rastro();
@@ -239,9 +216,10 @@ function dia(quiet) {
   }
   if (!quiet) {
     for (const pago of pagosPorMostrar) muestraUnPago(pago, 2.6);
+    Motor.numeraLosPagos(A);
     pagosPorMostrar = agenda(A.ev);
   } else Pueblo.feed(A.ev, quiet);
-  A.ev = [];
+  Motor.olvidaLosPagos(A);
   const bancoSeco = Motor.BANKS.find(b => A.a[b].seco && !secos.includes(b));
   if (bancoSeco && alFin) {
     if (!interfaz.x.seco) interfaz.x.seco = `El ${A.a[bancoSeco].n} se quedó sin billetes el ${fechaCompleta(A.day)} y nadie intervino.`;
@@ -258,7 +236,7 @@ function dia(quiet) {
 }
 function suelta() {
   Pueblo.feed(A.ev.slice(0, 60));
-  A.ev = [];
+  Motor.olvidaLosPagos(A);
 } // lo que pasó por un cambio a mano
 let alFin = null;
 const cortar = () => {
@@ -427,17 +405,7 @@ function comienza() {
   Pueblo.whole();
   dibujaFicha(true);
 }
-function reglas0(W) {
-  for (const ley of W.laws.slice()) Motor.derogaUnaLey(W, ley.id);
-  W.r = W.par ? { ...Motor.reglasIniciales(), ...W.par.r } : Motor.reglasIniciales();
-  W.fer = { ...Motor.FERIA0 };
-  for (const clave of ['tas', 'cop']) W.r[clave] = valorDePartida(clave);
-  W.ov = W.par ? copiaDe(W.par.ov) : {};
-  W.aj = {};
-  W.auto = [];
-  if (W.pro.reg !== 'priv') Motor.cambiaElRegimen(W, 'priv', 0, 'antes');
-}
-const reglasDelPunto = () => reglas0(A);
+const reglasDelPunto = () => Motor.vuelveALasReglasDePartida(A);
 
 // ───── ficha: el tablero de lo que tocaste ─────
 const escribeSiCambia = (elemento, texto) => {
@@ -863,7 +831,7 @@ function htmlDeLoQuePoneElEstado(esEstado, quien, ley) {
   return desplegable(
     'leyes_' + (esEstado ? '' : 'q'),
     'Lo que le pone el Estado',
-    `<p class="mut">${mayus(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => htmlDePalanca(...x)).join('')}`
+    `<p class="mut">${iniciaEnMayuscula(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => htmlDePalanca(...x)).join('')}`
   );
 }
 function fichaHtml(id) {
@@ -1308,10 +1276,6 @@ function ask(from, text, yes, alAceptar) {
 const NO_HAY = 'En este pueblo no hay.';
 const ES_DEL_ESTADO = ['escuela', 'hospital', 'comisaria', 'instituto'];
 
-function faltaLugar(id) {
-  if (typeof id !== 'string') return false;
-  return Boolean((A.a[id] && A.a[id].nunca) || Motor.sinLugar(A, id));
-}
 
 function hayEnBarrio(id) {
   // aunque falte el del centro, puede haber un negocio de barrio de ese rubro
@@ -1407,7 +1371,7 @@ $('ficha').addEventListener('input', evento => {
     }
   );
   caja.querySelector('output').textContent = textoDelValor(regla, valor);
-  caja.classList.toggle('mod', valor !== valorDePartida(regla.id));
+  caja.classList.toggle('mod', valor !== Motor.valorDePartida(A, regla.id));
   ponerReglas();
 });
 $('ficha').addEventListener('change', evento => {
@@ -1536,7 +1500,7 @@ function atiendeBoton(boton, datos) {
   else if (datos.of) mueveGenteDeOficio(datos.of);
   else if (datos.can) cambiaCanastaDelVecino(datos);
   else if (datos.au) {
-    A.auto.splice(+datos.au, 1);
+    Motor.sacaReglaAutomatica(A, +datos.au);
     boton.blur();
     partes();
   } else if (datos.do === 'base') vuelveALasReglasIniciales();
@@ -1667,7 +1631,8 @@ function sancionaLey(boton, pedida) {
   if (resultado === false) aviso('No se puede: revisá el valor. El máximo no puede quedar por debajo del mínimo.');
   else {
     const titulo = 'Ley: ' + Motor.nombreDeLey(A.laws.at(-1));
-    separados.antes.n = A.marks.at(-1).t = titulo;
+    separados.antes.n = titulo;
+    Motor.nombraLaUltimaMarca(A, titulo);
     aviso(resultado);
   }
   boton.blur();
@@ -1710,10 +1675,8 @@ function cambiaCanastaDelVecino(datos) {
   if (!vecino) return;
   const i = +datos.can;
   cambio(`Canasta de ${nombreCompleto(vecino)}`, interfaz.sel, 'can' + interfaz.sel, () => {
-    if (datos.can === 'todo') {
-      delete vecino.can;
-      Motor.cambiaConsumoDe(A, vecino, 0, null);
-    } else
+    if (datos.can === 'todo') Motor.vuelveASuCanasta(A, vecino);
+    else
       Motor.cambiaConsumoDe(
         A,
         vecino,
@@ -1732,7 +1695,7 @@ function agregaAutomatismo(boton) {
     valor = +$('av').value,
     x = +$('ax').value;
   if (!isFinite(valor) || !isFinite(x)) return;
-  A.auto.push({
+  Motor.agregaReglaAutomatica(A, {
     i: indicador[0],
     c: $('ac').value,
     v: valor / (indicador[2] ? indicador[2]() : 1),
