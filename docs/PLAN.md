@@ -128,6 +128,8 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 
 ## 7. Separar el pueblo del motor
 
+De qué partes está hecho el juego, cuál depende de cuál y los pasos para que el motor sea solo económico: [ARQUITECTURA.md](ARQUITECTURA.md). La frontera entre la economía y la vida de la gente es una propuesta, a decidir por el autor.
+
 **Hecho**
 - **El motor ya no nombra a ningún lugar de este pueblo.** El 26 de diciembre de 2026 los nombraba 847 veces fuera de `motor/datos.js`; hoy, ninguna. Una prueba lo vigila (`node pruebas/lugar.js`) y falla si vuelve a pasar. El pueblo da exactamente los mismos números que antes: cada paso se comprobó con la misma semilla.
 - Las tablas de datos que estaban repartidas por 16 archivos del motor (de qué rubro es cada empresa, qué consume, con qué banco trabaja, dónde compra cada casa) están juntas al final de `datos.js`.

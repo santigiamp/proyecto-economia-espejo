@@ -66,6 +66,7 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 | `tres/` | El dibujo en 3D. No decide nada | `pueblo/CLAUDE.md`, si es sobre calles, casas o movimiento |
 | `pruebas/` | El mapa del código y las pruebas. El juego no los usa | |
 
+- Quién depende de quién y cómo sigue la separación del motor: `docs/ARQUITECTURA.md`.
 - 1 casilla del mapa = 6 metros. x va al este, z al sur, y hacia arriba.
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
