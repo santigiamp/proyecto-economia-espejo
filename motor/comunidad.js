@@ -5,7 +5,7 @@ function daPlataAOtraCasa(W, quienDa, quienRecibe, x, esPrestamo, parientes) {
   const cuentaDa = W.a[quienDa],
     cuentaRecibe = W.a[quienRecibe];
   if (!cuentaDa || !cuentaRecibe || quienDa === quienRecibe || !cuentaDa.np || !cuentaRecibe.np) return 0;
-  if (parientes === undefined) parientes = quienesAyudan(W, quienDa).some(z => z.h === quienRecibe && z.kin);
+  if (parientes === undefined) parientes = preguntas.quienesAyudan(W, quienDa).some(z => z.h === quienRecibe && z.kin);
   x = pagaA(
     W,
     quienDa,
@@ -27,13 +27,13 @@ function pideAyuda(W, casa, x, motivo) {
   const cuenta = W.a[casa],
     ayudantes = [];
   if (sumaDe(W.lent.filter(l => l.t === casa).map(l => l.x)) > 1.5 * (cuenta.fijo || 400)) return 0;
-  for (const z of quienesAyudan(W, casa)) {
+  for (const z of preguntas.quienesAyudan(W, casa)) {
     if (juntado >= x - 1) break;
     const ayudante = W.a[z.h],
       puedeDar =
         ((Math.max(0, ayudante.dep - 1.3 * (ayudante.fijo || 400)) * reglaPara(W, 'mano', z.h)) / 100) *
         (z.kin ? 0.5 : 0.25) *
-        Ficha.mano(W, z.h, z.kin),
+        preguntas.cuantoDaDeMas(W, z.h, z.kin),
       y = Math.min(x - juntado, puedeDar);
     if (y < 20) continue;
     const dado = daPlataAOtraCasa(W, z.h, casa, y, !(z.kin && y < 0.06 * ayudante.dep), z.kin);
@@ -63,7 +63,7 @@ function sustento(W) {
 const ingresoPorAdulto = (W, casa) => (W.a[casa].y - (W.a[casa].fcs || 0)) / Math.max(0.3, W.a[casa].ae); // ingreso por persona adulta, sin contar el fondo
 function fondoComun(W, casas) {
   // cada mes: los que ganan más que el promedio de la comunidad aportan una parte de esa diferencia, y se reparte entre los que ganan menos, según cuánto les falta para llegar al promedio
-  const miembros = casas.filter(h => h !== 'h19' && vaAMisa(W, h) && W.a[h].np),
+  const miembros = casas.filter(h => h !== 'h19' && preguntas.esDeLaParroquia(W, h) && W.a[h].np),
     parteFondo = W.r.fon / 100;
   W.fon = { n: miembros.length, x: 0, put: 0, get: 0 };
   for (const casa of casas) W.a[casa].fc = 0;
@@ -114,7 +114,7 @@ function reparteLaComidaDeLaParroquia(W, casas) {
   let donado = 0;
   for (const casa of casas) {
     const cuenta = W.a[casa],
-      solidaria = vaAMisa(W, casa) ? reglaPara(W, 'sol', casa) / 100 : 0;
+      solidaria = preguntas.esDeLaParroquia(W, casa) ? reglaPara(W, 'sol', casa) / 100 : 0;
     if (!solidaria || cuenta.cov < 0.95 || cuenta.dep < 1.5 * (cuenta.fijo || 400)) continue;
     let x = 0;
     PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
@@ -132,7 +132,7 @@ function reparteLaComidaDeLaParroquia(W, casas) {
   }
   iglesia.don = (iglesia.don || 0) * 0.75 + donado;
   if (!elSacerdote(W)) return;
-  const necesitados = casas.filter(h => faltanteDeComida(W, h) > 0 && known(W, h)),
+  const necesitados = casas.filter(h => faltanteDeComida(W, h) > 0 && preguntas.loConoceElSacerdote(W, h)),
     hacenFalta = PRODUCTOS_DEL_PUEBLO.map((producto, i) =>
       sumaDe(necesitados.map(h => ((consumoMensual(W.a[h], i) * 7) / 30) * (1 - W.a[h].cov)))
     ),
@@ -165,7 +165,7 @@ function ayudasEntreCasas(W, casas) {
         W,
         deuda.t,
         deuda.f,
-        Math.min(deuda.x, Math.max(0, sobra), Math.max(40, deuda.x * 0.34) * Ficha.palabra(W, deuda.t)),
+        Math.min(deuda.x, Math.max(0, sobra), Math.max(40, deuda.x * 0.34) * preguntas.cumpleSuPalabra(W, deuda.t)),
         `Devolución entre ${deuda.kin ? 'familiares' : 'amigos'}`
       );
     if (y) {
@@ -182,7 +182,7 @@ function ayudasEntreCasas(W, casas) {
         W.day - (deuda.p || deuda.d) > 90 &&
         W.a[deuda.f].dep > (W.a[deuda.f].fijo || 400) * 0.8 &&
         W.a[deuda.t].dep < (W.a[deuda.t].fijo || 400) &&
-        tiraDado(W, 'per' + deuda.f + deuda.t) < 0.25 * Ficha.perdon(W, deuda.f)
+        tiraDado(W, 'per' + deuda.f + deuda.t) < 0.25 * preguntas.perdonaDeudas(W, deuda.f)
       ) {
         anotaNovedad(
           W,
@@ -201,10 +201,7 @@ function ayudasEntreCasas(W, casas) {
         `${W.a[deuda.f].n} dio por perdida la plata que le prestó a ${W.a[deuda.t].n}${deuda.kin ? '' : ', y se terminó la amistad'}.`,
         'mal'
       );
-      if (!deuda.kin) {
-        const casaDe = new Map(W.p.map(p => [p.id, p.h]));
-        W.fr = W.fr.filter(lazo => !(lazo.some(i => casaDe.get(i) === deuda.f) && lazo.some(i => casaDe.get(i) === deuda.t)));
-      }
+      if (!deuda.kin) preguntas.seTerminaLaAmistad(W, deuda.f, deuda.t);
     }
   W.lent = W.lent.filter(deuda => {
     if (deuda.x > 0.5) return true;

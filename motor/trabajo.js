@@ -235,10 +235,10 @@ function candidatosPara(W, empresa) {
         persona.job !== 'igl' &&
         persona.pos !== 'Intendente' &&
         !(persona.fijo && persona.job) &&
-        (busca(persona, empresa) ||
+        (preguntas.quiereEntrarAhi(persona, empresa) ||
           tiraDado(W, 'ent' + empresa + persona.id) <
-            (Math.max(reglas.s_ent, conocidoEnLaEmpresa(W, empresa, persona) ? reglas.s_con : 0) / 100) *
-              (persona.job ? 0.33 : Ficha.ganas(persona)) *
+            (Math.max(reglas.s_ent, preguntas.tieneUnConocidoAhi(W, empresa, persona) ? reglas.s_con : 0) / 100) *
+              (persona.job ? 0.33 : preguntas.seEnteraDeMas(persona)) *
               (persona.of === oficioDelPuesto(empresa) ? 1 : 1 - reglas.s_ofi / 100))
     )
     .map(persona => [
@@ -247,7 +247,7 @@ function candidatosPara(W, empresa) {
     ])
     .filter(([persona, sueldo]) =>
       persona.job
-        ? (busca(persona, empresa)
+        ? (preguntas.quiereEntrarAhi(persona, empresa)
             ? sueldo > persona.w * 0.85
             : sueldo > persona.w * (1 + reglas.s_mov / 100) && W.day - persona.since > 180) &&
           !(W.own[persona.job] && W.own[persona.job][persona.h] > 0.1 && !W.pro.wk[persona.job])
@@ -403,19 +403,11 @@ function trato(W, persona) {
     return 0;
   }
   const cuenta = W.a[persona.job],
-    suCaracter = caracter(W, persona),
-    delJefe = caracter(W, j),
     z = W.tra && W.tra[oficioDelPuesto(persona.job, persona)],
-    razones = [],
+    razones = preguntas.razonesDelTrato(W, persona, j).slice(),
     anota = (condicion, x, clave) => {
       if (condicion) razones.push([x, clave]);
     };
-  anota(suCaracter.includes('dice todo lo que piensa'), 7, 'pide');
-  anota(suCaracter.includes('habla poco'), -7, 'calla');
-  anota(delJefe.includes('cuida cada peso'), -7, 'cuida');
-  anota(delJefe.includes('gasta sin pensarlo mucho'), 5, 'suelta');
-  anota(delJefe.includes('se ocupa de los demás'), 6, 'atiende');
-  anota(delJefe.includes('mira primero por su casa'), -6, 'mira');
   anota(cuenta.k === 'empresa' && cuenta.pol === 'caja', -7, 'caja');
   anota(cuenta.k === 'empresa' && cuenta.pol !== 'caja' && cuenta.prof > 0, 5, 'gana');
   anota(z && z.p > 0.15, 6, 'falta');
@@ -462,13 +454,7 @@ function pideAumento(W, persona, x) {
   persona.pd = W.day;
   if (cuenta.k === 'empresa' && (cuenta.pol === 'caja' || cuenta.prof <= 0)) return niega('no está sobrando plata');
   const z = W.tra && W.tra[oficioDelPuesto(persona.job, persona)],
-    delJefe = caracter(W, j),
-    chance =
-      0.5 +
-      (z ? z.p * 0.4 : 0) +
-      (delJefe.includes('cuida cada peso') ? -0.2 : 0) +
-      (delJefe.includes('se ocupa de los demás') ? 0.15 : 0) +
-      (delJefe.includes('mira primero por su casa') ? -0.1 : 0);
+    chance = preguntas.razonesDeQuienDirige(W, j).reduce((suma, x) => suma + x, 0.5 + (z ? z.p * 0.4 : 0));
   if (tiraDado(W, 'aumento' + persona.id) > chance) return niega(z && z.p < -0.1 ? 'sobra gente que hace lo mismo' : 'por ahora queda así');
   return { x: reSueldo(W, persona, Math.min(acotaEntre(x || 10, 1, 30), 4 + 12 * acotaEntre(chance, 0, 1))), j, q: '' };
 }

@@ -48,15 +48,7 @@ const rigeHoy = (W, cuenta, criterio) =>
     const visto = MIRA[condicion.m][1](W, cuenta);
     return condicion.o === '<' ? visto < condicion.x : visto > condicion.x;
   }) || criterio; // vale la primera condición que se cumple
-const deSiempre = (W, cuenta) =>
-  acotaEntre(
-    reglaPara(W, 'mpc', cuenta.id) / 100 +
-      (0.15 * reglaPara(W, 'expe', cuenta.id)) / 100 -
-      acotaEntre(W.r.s_aho * (tasaDeposito(W, cuenta.bank) - cuenta.piE), -0.06, 0.18) +
-      Ficha.gasto(W, cuenta.id),
-    0.4,
-    1.15
-  );
+const deSiempre = (W, cuenta) => gastoComun(W, cuenta, Ficha.gasto(W, cuenta.id));
 function gastaP(W, cuenta, persona) {
   // qué parte de lo que entra y de lo guardado gastaría esa persona. Si quien juega mueve la regla después, el criterio se corre lo mismo
   const criterio = persona.cri;
@@ -70,4 +62,34 @@ function gastaP(W, cuenta, persona) {
     ),
     vale.u / 100
   ];
+}
+function gastaYGuarda(W, cuenta) {
+  // lo que hace la casa sale de lo que quiere cada uno de los que viven ahí
+  const opinan = W.cri ? deLaCasa(W, cuenta.id) : [],
+    pesoTotal = sumaDe(opinan.map(peso));
+  if (!opinan.some(p => p.cri)) return [deSiempre(W, cuenta), RIGE.usa / 100];
+  let gasta = 0,
+    ahorros = 0;
+  for (const persona of opinan) {
+    const z = gastaP(W, cuenta, persona),
+      parte = peso(persona) / pesoTotal;
+    gasta += z[0] * parte;
+    ahorros += z[1] * parte;
+  }
+  return [gasta, ahorros];
+}
+function cambiaSuCriterioDeGasto(W, id, pedido, cambios) {
+  const cuenta = W.a[id];
+  if (pedido.gasto && cuenta.k === 'hogar') {
+    const gastoAntes = gastaTot(cuenta, gastoDe(W, cuenta));
+    for (const persona of deLaCasa(W, id)) {
+      const criterio = limpiaGasto(W, id, pedido.gasto);
+      if (criterio) {
+        persona.cri = criterio;
+        W.cri = 1;
+      }
+    }
+    const gastoAhora = gastaTot(cuenta, gastoDe(W, cuenta));
+    if (Math.abs(gastoAhora - gastoAntes) >= 0.5) cambios.push(['Cuánto gasta', gastoAntes, gastoAhora, 'gto']);
+  }
 }

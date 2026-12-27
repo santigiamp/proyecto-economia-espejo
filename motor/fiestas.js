@@ -129,6 +129,14 @@ function vigilia(W, cuenta) {
     semanaSanta = desdePascua >= -7;
   return (fiel ? (semanaSanta ? 0.5 : 0.2) : semanaSanta ? 0.15 : 0) * Math.min(1, reglaPara(W, 'fie', cuenta.id) / 100);
 }
+function sinCarneEnCuaresma(W, cuenta, pedidos) {
+  const parteVigilia = vigilia(W, cuenta);
+  if (!parteVigilia) return;
+  for (const i of CARNES) pedidos[i] *= 1 - parteVigilia;
+  pedidos[PEZ] *= 1 + 6 * parteVigilia;
+  pedidos[10] *= 1 + parteVigilia;
+  pedidos[11] *= 1 + parteVigilia;
+}
 function fiestasDia(W, casas) {
   // lo que pasa los días de fiesta y los anteriores
   for (let faltan = 0; faltan < 6; faltan++)

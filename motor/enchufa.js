@@ -14,5 +14,32 @@ enchufa({
   fueAlMedico,
   esperaTurno: persona => !!persona.tx && !persona.tx.at,
   sigueEsperandoTurno: persona => !!persona.tx && !persona.tx.at && persona.tx.w > 0,
-  estaEnTratamiento: persona => !!persona.tx && !!persona.tx.at
+  estaEnTratamiento: persona => !!persona.tx && !!persona.tx.at,
+
+  comeDeMas: mesa,
+  cambiaSuLista: sinCarneEnCuaresma,
+  gastosPropios: Ficha.tapa,
+  vioLaGondola: enGondola,
+
+  gastaYGuarda,
+  cambiaSuGasto: cambiaSuCriterioDeGasto,
+
+  quienesAyudan,
+  cuantoDaDeMas: Ficha.mano,
+  cumpleSuPalabra: Ficha.palabra,
+  perdonaDeudas: Ficha.perdon,
+  seTerminaLaAmistad,
+  esDeLaParroquia: vaAMisa,
+  donaALaParroquia: dona,
+  loConoceElSacerdote: known,
+  pasaElMesEntreVecinos: W => {
+    cambianAmistades(W);
+    seAcercan(W);
+  },
+
+  tieneUnConocidoAhi: conocidoEnLaEmpresa,
+  seEnteraDeMas: Ficha.ganas,
+  quiereEntrarAhi: busca,
+  razonesDelTrato,
+  razonesDeQuienDirige
 });

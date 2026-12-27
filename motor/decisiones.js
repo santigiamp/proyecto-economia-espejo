@@ -3,6 +3,26 @@
 
 // ───────── lo que decide cada persona ─────────
 const caracter = (W, persona) => (persona.fi ? Ficha.frases(W, persona).slice(0, 4) : []); // lo más marcado de cada uno (ficha.js), corrido por la cultura en que vive
+// lo que el carácter de los dos pone en el trato por el sueldo: [de quién, qué rasgo, puntos, clave]
+const RASGOS_DEL_TRATO = [
+  ['suyo', 'dice todo lo que piensa', 7, 'pide'],
+  ['suyo', 'habla poco', -7, 'calla'],
+  ['del jefe', 'cuida cada peso', -7, 'cuida'],
+  ['del jefe', 'gasta sin pensarlo mucho', 5, 'suelta'],
+  ['del jefe', 'se ocupa de los demás', 6, 'atiende'],
+  ['del jefe', 'mira primero por su casa', -6, 'mira']
+];
+const RASGOS_DE_QUIEN_DIRIGE = { 'cuida cada peso': -0.2, 'se ocupa de los demás': 0.15, 'mira primero por su casa': -0.1 };
+function razonesDelTrato(W, persona, jefe) {
+  const rasgos = { suyo: caracter(W, persona), 'del jefe': caracter(W, jefe) };
+  return RASGOS_DEL_TRATO.filter(([deQuien, rasgo]) => rasgos[deQuien].includes(rasgo)).map(([, , puntos, clave]) => [puntos, clave]);
+}
+function razonesDeQuienDirige(W, jefe) {
+  const suyos = caracter(W, jefe);
+  return Object.keys(RASGOS_DE_QUIEN_DIRIGE)
+    .filter(rasgo => suyos.includes(rasgo))
+    .map(rasgo => RASGOS_DE_QUIEN_DIRIGE[rasgo]);
+}
 const opina = persona => persona.age >= 6,
   peso = persona => (persona.age >= 18 ? 1 : persona.age >= 13 ? 0.35 : 0.1); // cuánto pesa cada uno en lo que hace su casa
 function decidenP(W, decisiones, ley) {

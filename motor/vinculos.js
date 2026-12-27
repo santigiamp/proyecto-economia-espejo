@@ -103,6 +103,11 @@ function cambianAmistades(W) {
       }
   });
 }
+function seTerminaLaAmistad(W, unaCasa, otraCasa) {
+  const casaDe = new Map(W.p.map(p => [p.id, p.h])),
+    esEntreEllas = lazo => lazo.some(i => casaDe.get(i) === unaCasa) && lazo.some(i => casaDe.get(i) === otraCasa);
+  W.fr = W.fr.filter(lazo => !esEntreEllas(lazo));
+}
 const GID = new WeakMap(),
   porId = W => {
     let z = GID.get(W.p);

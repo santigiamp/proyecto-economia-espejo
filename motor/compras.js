@@ -121,7 +121,7 @@ function gastosFijos(W, cuenta) {
     poliza(W, cuenta) +
     pasajerosDe(W, cuenta.id) * 26 * W.px[PAPEL.colectivo] * (1 - W.r.bol / 100) +
     (cuenta.y * reglaPara(W, 'vic', cuenta.id)) / 100 +
-    Ficha.seLeVa(W, cuenta.id) +
+    sumaDe(preguntas.gastosPropios(W, cuenta.id).map(gasto => gasto[0])) +
     gastoEnCuidados(W, cuenta.id)
   );
 }
@@ -250,7 +250,7 @@ function montoParaElSuper(W, id, cuenta, plan, semana, ausentes) {
     semana *
     (0.5 + 0.5 * chanceDeTrueque(W, id)) *
     (1 - (0.8 * ausentes) / cuenta.np) *
-    mesa(W, cuenta) *
+    preguntas.comeDeMas(W, cuenta) *
     (cuenta.aco > 30 ? 1.7 : 1) *
     consumoElegido(W, id, PAPEL.super)
   );
@@ -270,13 +270,7 @@ function listaDeCompras(W, cuenta, monto, semana, estante) {
     pedidos.forEach((x, i) => {
       if (!estante.mx[i]) pedidos[i] = 0;
     });
-  const parteVigilia = vigilia(W, cuenta);
-  if (parteVigilia) {
-    for (const i of CARNES) pedidos[i] *= 1 - parteVigilia;
-    pedidos[PEZ] *= 1 + 6 * parteVigilia;
-    pedidos[10] *= 1 + parteVigilia;
-    pedidos[11] *= 1 + parteVigilia;
-  }
+  preguntas.cambiaSuLista(W, cuenta, pedidos);
   return pedidos;
 }
 function llenaElChango(W, id, cuenta, pedidos, monto, estante, sobrante, ojo) {
@@ -386,7 +380,7 @@ function compraEnElSuper(W, id) {
     hechoDeHoy = hechoHoy(W),
     ojo = W.ojo && W.day <= W.ojo.d1 ? W.ojo : null,
     sobrante = Math.max(0, cuenta.dep * 0.95 - monto);
-  if (hechoDeHoy) enGondola(W, id);
+  preguntas.vioLaGondola(W, id);
   const compra = llenaElChango(W, id, cuenta, pedidos, monto, estante, sobrante, ojo);
   if (!haySuper) compraAfuera(W, id, cuenta, compra);
   const cubierta = parteCubierta(cuenta, semana);

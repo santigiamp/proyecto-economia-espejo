@@ -4,22 +4,20 @@
 
 const RIGE = { gasta: 80, usa: 7, toma: { uso: 102, meses: 2, caja: 0.4 }, echa: { uso: 58, meses: 3 }, repone: 70, aguanta: 3 }; // la regla de siempre, para leerla con las mismas palabras
 const numeroEntre = (x, minimo, maximo) => (Number.isFinite(aNumero(x)) ? acotaEntre(aNumero(x), minimo, maximo) : undefined);
+const gastoComun = (W, cuenta, suyo) =>
+  acotaEntre(
+    reglaPara(W, 'mpc', cuenta.id) / 100 +
+      (0.15 * reglaPara(W, 'expe', cuenta.id)) / 100 -
+      acotaEntre(W.r.s_aho * (tasaDeposito(W, cuenta.bank) - cuenta.piE), -0.06, 0.18) +
+      suyo,
+    0.4,
+    1.15
+  ); // qué parte de lo que entra gasta una casa. suyo: cuánto se aparta de lo común
 function gastoDe(W, cuenta) {
-  // lo que hace la casa sale de lo que quiere cada uno de los que viven ahí
+  // qué parte de lo que entra y qué parte de lo guardado gasta la casa
   const meta = conMeta(W, cuenta);
   if (meta) return [acotaEntre((cuenta.y - meta.x) / Math.max(1, cuenta.y), 0.1, 1.1), 0]; // si le pidieron ahorrar tanto por mes, gasta el resto
-  const opinan = W.cri ? deLaCasa(W, cuenta.id) : [],
-    pesoTotal = sumaDe(opinan.map(peso));
-  if (!opinan.some(p => p.cri)) return [deSiempre(W, cuenta), RIGE.usa / 100];
-  let gasta = 0,
-    ahorros = 0;
-  for (const persona of opinan) {
-    const z = gastaP(W, cuenta, persona),
-      parte = peso(persona) / pesoTotal;
-    gasta += z[0] * parte;
-    ahorros += z[1] * parte;
-  }
-  return [gasta, ahorros];
+  return preguntas.gastaYGuarda(W, cuenta);
 }
 const gastaTot = (cuenta, z) => ((z[0] * cuenta.y + z[1] * (cuenta.dep + (cuenta.cash || 0))) / Math.max(1, cuenta.y)) * 100; // todo lo que gasta, también lo que saca de lo guardado, por cada $100 que entran: la misma cuenta que budget
 // ───────── cuándo toma gente un lugar ─────────

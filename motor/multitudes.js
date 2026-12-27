@@ -115,7 +115,7 @@ function contagiaLaCorrida(W, corrida, tipo, casas, todos, puestos) {
   for (const casa of casas) {
     if (corrida.l[casa] || casa === FIJA) continue;
     const cuenta = W.a[casa],
-      ayudan = quienesAyudan(W, casa).map(z => z.h),
+      ayudan = preguntas.quienesAyudan(W, casa).map(z => z.h),
       colegas = new Set();
     for (const persona of deCasa(W, casa))
       if (persona.job) for (const otra of puestos[puesto(W, persona)] || []) if (otra !== casa) colegas.add(otra);

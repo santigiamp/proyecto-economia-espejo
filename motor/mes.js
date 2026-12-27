@@ -660,7 +660,7 @@ function anotaBienes(W, casas) {
     co: [true, false].map(clave =>
       resumenDeGrupo(
         W,
-        casas.filter(h => vaAMisa(W, h) === clave)
+        casas.filter(h => preguntas.esDeLaParroquia(W, h) === clave)
       )
     ),
     fon: W.fon ? Math.round(W.fon.x) : 0,

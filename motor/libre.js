@@ -328,7 +328,7 @@ function decide(W, id, pedido, mudo) {
   cambiaSusPuestos(W, id, pedido, cambios);
   decideElDolar(W, id, pedido, cambios, fallos);
   cambiaSuCriterioDeTomarGente(W, id, pedido, cambios);
-  cambiaSuCriterioDeGasto(W, id, pedido, cambios);
+  preguntas.cambiaSuGasto(W, id, pedido, cambios);
   decideSobreSuGente(W, id, pedido, cambios, fallos);
   if (cuenta.k !== 'hogar') cita(W, cuenta, pedido.vuelve);
   decideSiCumpleLaLey(W, id, pedido, cambios);
@@ -411,21 +411,6 @@ function cambiaSuCriterioDeTomarGente(W, id, pedido, cambios) {
       cuenta.cri = criterio;
       cambios.push(['Cuándo toma gente', 0, 0, 'cri']);
     }
-  }
-}
-function cambiaSuCriterioDeGasto(W, id, pedido, cambios) {
-  const cuenta = W.a[id];
-  if (pedido.gasto && cuenta.k === 'hogar') {
-    const gastoAntes = gastaTot(cuenta, gastoDe(W, cuenta));
-    for (const persona of deLaCasa(W, id)) {
-      const criterio = limpiaGasto(W, id, pedido.gasto);
-      if (criterio) {
-        persona.cri = criterio;
-        W.cri = 1;
-      }
-    }
-    const gastoAhora = gastaTot(cuenta, gastoDe(W, cuenta));
-    if (Math.abs(gastoAhora - gastoAntes) >= 0.5) cambios.push(['Cuánto gasta', gastoAntes, gastoAhora, 'gto']);
   }
 }
 function decideSobreSuGente(W, id, pedido, cambios, fallos) {

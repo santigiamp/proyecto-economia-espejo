@@ -161,7 +161,7 @@ function gastaEnGustos(W, hoy) {
     if (vicio) {
       gastaAfuera(W, casa, Math.min((cuenta.y * vicio) / 100, cuenta.dep * 0.8), 'Apuestas y vicios');
     }
-    for (const [x, comercio, concepto] of Ficha.tapa(W, casa)) {
+    for (const [x, comercio, concepto] of preguntas.gastosPropios(W, casa)) {
       const y = Math.min(x, cuenta.dep * 0.5);
       if (comercio === 'ext') gastaAfuera(W, casa, y, concepto);
       else vendeAlHogar(W, casa, comercio, y, concepto);
@@ -178,9 +178,8 @@ function compraRemedios(W, hoy) {
 }
 function juntaVecinos(W, hoy) {
   const { casas } = hoy;
-  cambianAmistades(W);
-  seAcercan(W);
-  for (const casa of casas) W.a[casa].nt = quienesAyudan(W, casa).length;
+  preguntas.pasaElMesEntreVecinos(W);
+  for (const casa of casas) W.a[casa].nt = preguntas.quienesAyudan(W, casa).length;
   ayudasEntreCasas(
     W,
     casas.filter(h => W.a[h].np)
@@ -229,7 +228,7 @@ function donanALaIglesia(W, hoy) {
           casa,
           'igl',
           Math.min(
-            ((dona(W, casa) * Ficha.mano(W, casa) * reglaPara(W, 'sol', casa)) / 100) *
+            ((preguntas.donaALaParroquia(W, casa) * preguntas.cuantoDaDeMas(W, casa) * reglaPara(W, 'sol', casa)) / 100) *
               cuenta.y *
               (W.a.igl.dep > 4 * austero(W) ? 0.15 : 1) *
               (cuenta.cov < 0.9 ? 0.3 : 1),
@@ -418,7 +417,7 @@ function reparteLaParroquia(W, hoy) {
       faltanteDeComida(W, casa) +
       0.3 * Math.max(0, (W.a[casa].fijo || 400) - W.a[casa].dep) +
       (deCasa(W, casa).some(preguntas.esperaTurno) ? 120 * W.px[PAPEL.clinica] : 0),
-    apurados = elSacerdote(W) ? casas.filter(h => h !== 'h19' && apuroDe(h) > 5 && known(W, h)) : [],
+    apurados = elSacerdote(W) ? casas.filter(h => h !== 'h19' && apuroDe(h) > 5 && preguntas.loConoceElSacerdote(W, h)) : [],
     total = sumaDe(apurados.map(apuroDe)),
     sobra = Math.max(0, cuenta.dep - 1.3 * austero(W)) * 0.8,
     entrega = (casa, x, concepto) => {
@@ -432,7 +431,7 @@ function reparteLaParroquia(W, hoy) {
     humildes = !elSacerdote(W)
       ? []
       : casas
-          .filter(casa => casa !== 'h19' && casa !== FIJA && known(W, casa) && W.a[casa].dep < 3 * (W.a[casa].fijo || 400))
+          .filter(casa => casa !== 'h19' && casa !== FIJA && preguntas.loConoceElSacerdote(W, casa) && W.a[casa].dep < 3 * (W.a[casa].fijo || 400))
           .sort((x, y) => ingresoPorAdulto(W, x) - ingresoPorAdulto(W, y))
           .slice(0, 6);
   if (resto > 10) humildes.forEach((h, i) => entrega(h, (resto * (6 - i)) / 21, 'Ayuda de la parroquia')); // con lo que queda, a los que menos entra por persona de los que conoce
