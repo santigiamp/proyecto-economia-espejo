@@ -762,12 +762,14 @@ Object.assign(PANEL, {
     t: 'Contabilidad',
     w: 1,
     html: () => {
-      const empresa = A.lib[interfaz.emp] ? interfaz.emp : 'super',
+      const conLibros = Object.keys(A.lib).filter(id => !faltaLugar(id));
+      if (!conLibros.length) return '<p class="mut">En este pueblo no hay empresas.</p>';
+      const empresa = conLibros.includes(interfaz.emp) ? interfaz.emp : conLibros.includes('super') ? 'super' : conLibros[0],
         esChica = chica(empresa);
       interfaz.emp = empresa;
       if (esChica && interfaz.ct === 'may') interfaz.ct = 'res';
       return `<label class="mut" for="emp">Empresa</label><select id="emp" data-ui="emp">${opcionesHtml(
-        Object.keys(A.lib)
+        conLibros
           .map(x => [x, A.a[x].n])
           .sort((x, y) => x[1].localeCompare(y[1])),
         empresa

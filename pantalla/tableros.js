@@ -188,7 +188,7 @@ const HOYF = new WeakMap(),
 // [nombre, formato, modo de la diferencia: % o puntos]
 const GRAL = [
   ['Producto del mes', montoEnPesos, 1],
-  ['Compra de un adulto en el súper', montoEnPesos, 1],
+  ['Compra del mes de un adulto', montoEnPesos, 1],
   ['Desempleo', porciento(0), 2],
   ['Sueldo promedio', montoEnPesos, 1],
   ['Ahorro promedio por hogar', montoEnPesos, 1],
@@ -752,7 +752,7 @@ function llenaPersona({ id, casillas, casilla, anota }) {
     const z = Object.keys(Motor.lleva(A, habitante));
     if (z.length) anota('Lleva encima', mayus(z.join(', ')));
   }
-  anota('Su canasta en el súper, por mes', montoEnPesos(canasta));
+  anota('Su canasta, por mes', montoEnPesos(canasta));
   anota('Alimentación', iniciaEnMinuscula(Motor.DIETAS[habitante.diet || 'nor'][0]));
   anota('Vive en', `<button class="lk" data-ir="${habitante.h}">${casa.n}</button>`);
 }
@@ -1208,7 +1208,7 @@ function llenaCampo({ id, clase, mes, casilla, anota }) {
     anota('Cada animal vale', montoEnPesos(Motor.precioPorCabeza(A)));
     const i = Motor.PRODUCTOS_DEL_PUEBLO.findIndex(g => /Asado/.test(g.n));
     casilla(
-      'Kilo de asado en el súper',
+      'Kilo de asado',
       montoEnPesos(A.ps[i]),
       deH(x => x.gp[i]),
       montoEnPesos,

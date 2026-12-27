@@ -33,6 +33,7 @@ const PLA = [
   ['inmo', 'Inmobiliaria'],
   ['ext', 'Resto del mundo']
 ];
+const reglasDeLugaresQueHay = () => PLA.filter(([clave]) => !faltaLugar(clave));
 const textoDelValor = (regla, valor) =>
   regla.u === 'cul'
     ? NIVEL[Math.round(valor / 25)]
@@ -663,8 +664,8 @@ const PANEL = {
   exps: null, // está en experimento.js
   reglas: {
     t: 'Todas las reglas',
-    html: () => `<p class="mut">Son las mismas que aparecen al tocar cada lugar. En color, lo que cambiaste.</p>${PLA.map(([clave, titulo]) => `<details data-o="rg_${clave}" name="rg"><summary>${titulo}</summary><div>${porTema(Motor.LISTA_DE_PALANCAS.filter(l => l.a === clave).map(l => [l]))}</div></details>`).join('')}<div class="act"><button data-do="base">Volver a las reglas iniciales</button></div>
-      <h3>Reglas automáticas</h3><p class="mut">Se revisan al cierre de cada mes.</p><div class="auto"><label class="w" for="ai">Si</label><select id="ai">${opcionesHtml(IND)}</select><select id="ac" aria-label="Comparación"><option value=">">&gt;</option><option value="<">&lt;</option></select><input id="av" type="number" value="3" aria-label="Valor del indicador"><label class="w" for="al">entonces</label><select id="al">${PLA.map(
+    html: () => `<p class="mut">Son las mismas que aparecen al tocar cada lugar. En color, lo que cambiaste.</p>${reglasDeLugaresQueHay().map(([clave, titulo]) => `<details data-o="rg_${clave}" name="rg"><summary>${titulo}</summary><div>${porTema(Motor.LISTA_DE_PALANCAS.filter(l => l.a === clave).map(l => [l]))}</div></details>`).join('')}<div class="act"><button data-do="base">Volver a las reglas iniciales</button></div>
+      <h3>Reglas automáticas</h3><p class="mut">Se revisan al cierre de cada mes.</p><div class="auto"><label class="w" for="ai">Si</label><select id="ai">${opcionesHtml(IND)}</select><select id="ac" aria-label="Comparación"><option value=">">&gt;</option><option value="<">&lt;</option></select><input id="av" type="number" value="3" aria-label="Valor del indicador"><label class="w" for="al">entonces</label><select id="al">${reglasDeLugaresQueHay().map(
         ([clave, titulo]) =>
           `<optgroup label="${titulo}">${Motor.LISTA_DE_PALANCAS.filter(l => l.a === clave)
             .map(
@@ -711,7 +712,7 @@ const PANEL = {
       },
       tab: () =>
         `<div class="scroll"><table><thead><tr><th>Producto</th><th>Precio</th><th>Cambio</th>` +
-        `<th>Stock del súper</th></tr></thead><tbody>` +
+        `<th>${faltaLugar(Motor.PAPEL.super) ? 'Cómo se consigue' : 'Stock del súper'}</th></tr></thead><tbody>` +
         `${Motor.PRODUCTOS_DEL_PUEBLO.map((producto, i) => {
           const dias = A.a.super.st[i] / Math.max(0.01, A.dem[i]),
             conLey = A.laws.some(l => l.g === i);

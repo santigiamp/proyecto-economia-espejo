@@ -282,7 +282,7 @@ function preguntaDeLlevar({ casa, cuenta, renglon }) {
     quedan = cifra((cuenta.al || [])[producto] || 0, 1),
     gondola = Motor.gondola(A, casa),
     precio = gondola ? gondola.p[producto] : A.ps[producto];
-  return `cuánto de más, en ${Motor.PRODUCTOS_DEL_PUEBLO[producto].u}. En tu casa quedan ${quedan}. En el súper está a ${pesosRedondos(precio)}`;
+  return `cuánto de más, en ${Motor.PRODUCTOS_DEL_PUEBLO[producto].u}. En tu casa quedan ${quedan}. Hoy cuesta ${pesosRedondos(precio)}`;
 }
 function preguntaDeIva({ casa }) {
   const paso = Motor.pasoIVA(A, casa),

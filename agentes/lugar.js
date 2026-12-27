@@ -165,10 +165,16 @@ const textoDiceQueFalta = (papel, texto) =>
     .split(/[.;:!?\n]+/)
     .some(oracion => oracionDiceQueFalta(oracion, papel));
 
+// «sin banco ni cine»: el «ni» sigue la negación que viene de antes, salvo en «no falta banco ni cine»
+const hayNegacionAntes = texto =>
+  NEGACIONES.some(frase => !NEGACIONES_DE_FALTA.includes(frase) && texto.includes(` ${frase} `));
+
 function citaQueNiega(cita, texto) {
   // para lo que no se puede sacar: la cita está en el texto y empieza negando
-  const buscada = llana(cita);
-  if (buscada.trim().length < 3 || !llana(texto).includes(buscada)) return false;
+  const buscada = llana(cita),
+    completo = llana(texto);
+  if (buscada.trim().length < 3 || !completo.includes(buscada)) return false;
+  if (buscada.startsWith(' ni ')) return hayNegacionAntes(completo.slice(0, completo.indexOf(buscada) + 1));
   return NEGACIONES.some(frase => buscada.startsWith(` ${frase} `));
 }
 

@@ -8,7 +8,7 @@ const DESC = {
   bn: 'Toma depósitos y da préstamos. Cada préstamo crea un depósito nuevo. En la ventanilla guarda solo una parte en billetes, salvo que el encaje sea del 100%.',
   bs: 'Toma depósitos y da préstamos. Cada préstamo crea un depósito nuevo. En la ventanilla guarda solo una parte en billetes, salvo que el encaje sea del 100%.',
   super: 'Le compra a la distribuidora y les vende a los hogares.',
-  dist: 'Le compra al campo o importa, lo que le convenga, y abastece al súper.',
+  dist: 'Le compra al campo o importa, lo que le convenga, y les vende a los comercios.',
   hidro: 'Extrae petróleo, vende nafta y gasoil en el pueblo y exporta el resto. Acá no hay gas.',
   luz: 'Junta agua del río y la convierte en electricidad. Si llueve poco, compra energía afuera o hay cortes.',
   agua: 'Toma agua del río, la limpia y la reparte. Necesita luz, químicos y bombas que anden. Si algo falla, llega menos o llega mal.',
@@ -28,7 +28,7 @@ const DESC = {
   aseg: 'Asegura autos, casas, empresas y cosechas. Cobra todos los meses y paga cuando pasa algo. Si paga más de lo que cobra, sube el precio.',
   trans: 'Colectivos del pueblo y ómnibus de larga distancia.',
   acei: 'Compra granos, los muele y exporta aceite por el puerto.',
-  estan: 'Cría ganado y siembra granos. Vende hacienda a la cooperativa y granos a la aceitera.',
+  estan: 'Cría ganado y siembra granos. Vende la hacienda y los granos.',
   fab: 'Fabrica y repara máquinas. Vende acá y afuera.',
   tall: 'Repara autos, camiones y colectivos.',
   pelu: 'Corta el pelo a quien puede darse ese gasto.',
@@ -743,11 +743,14 @@ const SUGIERE = [
   'El IVA baja a 10%.',
   'La inteligencia artificial llega al trabajo: en un año, con la misma gente, cada empresa produce 30% más.',
   'Un derrumbe corta la ruta y por diez días no entra mercadería de afuera.',
-  'El súper pone un cartel en la puerta: 30% menos en asado por cinco días.',
   'Corre el rumor de que el Banco Sur no va a poder devolver los depósitos.',
   'El salario mínimo sube a 1 millón y medio de pesos.',
   'La represa se descompone y por diez días hay luz solo cuatro horas.',
-  'Durante tres días no salen los colectivos.',
-  'En un año, la mitad de la luz del pueblo sale de paneles solares.',
-  'Se rompe la heladera del súper: se pierde toda la carne y por cuatro días no se vende.'
+  'En un año, la mitad de la luz del pueblo sale de paneles solares.'
+];
+// los que hablan de un lugar que el pueblo puede no tener, con el papel de ese lugar
+const SUGIERE_CON_LUGAR = [
+  ['super', 'El súper pone un cartel en la puerta: 30% menos en asado por cinco días.'],
+  ['colectivo', 'Durante tres días no salen los colectivos.'],
+  ['super', 'Se rompe la heladera del súper: se pierde toda la carne y por cuatro días no se vende.']
 ];
