@@ -89,33 +89,36 @@ const SE_SALTEAN = new Set([
   'mecanico',
   'investigacion'
 ]);
-// Si después del nombre viene una de estas, la oración sigue hablando de un lugar que está: «…y la farmacia es grande»
-const SIGUE_HABLANDO_DEL_LUGAR = new Set([
-  'es',
-  'son',
-  'esta',
-  'estan',
-  'hay',
-  'tiene',
-  'tienen',
-  'vende',
-  'venden',
-  'anda',
-  'andan',
-  'funciona',
-  'funcionan',
-  'abre',
-  'abren',
-  'cierra',
-  'cierran',
-  'queda',
-  'quedan',
-  'sigue',
-  'siguen',
-  'da',
-  'dan',
-  'cobra',
-  'cobran'
+// Después del nombre tiene que terminar la frase o venir una de estas. Con cualquier otra no queda claro: «no hay súper barato»
+// habla de cómo es el súper, y «sin taller, la farmacia es grande», de otra cosa
+const CIERRAN_LA_FALTA = new Set([
+  'y',
+  'e',
+  'o',
+  'u',
+  'ni',
+  'pero',
+  'aunque',
+  'porque',
+  'donde',
+  'con',
+  'sin',
+  'en',
+  'para',
+  'por',
+  'de',
+  'del',
+  'desde',
+  'hasta',
+  'cerca',
+  'aca',
+  'ahi',
+  'alli',
+  'ahora',
+  'hoy',
+  'todavia',
+  'tampoco',
+  'mecanico'
 ]);
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
@@ -154,12 +157,13 @@ function estaNegado(palabras, lugarEn) {
 }
 
 function oracionDiceQueFalta(oracion, papel) {
-  const palabras = llana(oracion).trim().split(' ');
+  const palabras = llana(oracion.replace(/[,()]/g, ' y ')).trim().split(' '); // una coma separa como un «y»
   const nombres = PALABRAS_DEL_PAPEL[papel] || [];
   return palabras.some((palabra, lugarEn) => {
     if (!nombres.some(nombre => esFormaDe(palabra, nombre))) return false;
-    const loQueSigue = palabras.slice(lugarEn + 1).find(otra => !nombraAlgunLugar(otra) && otra !== 'mecanico');
-    return !SIGUE_HABLANDO_DEL_LUGAR.has(loQueSigue) && estaNegado(palabras, lugarEn);
+    const loQueSigue = palabras.slice(lugarEn + 1).find(otra => !nombraAlgunLugar(otra));
+    const terminaAhi = !loQueSigue || CIERRAN_LA_FALTA.has(loQueSigue) || /^\d/.test(loQueSigue);
+    return terminaAhi && estaNegado(palabras, lugarEn);
   });
 }
 
