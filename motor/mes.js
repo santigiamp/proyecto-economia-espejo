@@ -3,17 +3,21 @@
 
 // ───────── cierre de mes ─────────
 const wealth = (W, h) =>
-  nfw(W, h) +
-  sum(Object.keys(W.own).map(f => (W.pro.wk[f] ? 0 : (W.own[f][h] || 0) * (listed(W, f) ? W.bol.p[f] : Math.max(0, nfw(W, f)))))) +
+  patrimonioFinanciero(W, h) +
+  sum(
+    Object.keys(W.own).map(f =>
+      W.pro.wk[f] ? 0 : (W.own[f][h] || 0) * (listed(W, f) ? W.bol.p[f] : Math.max(0, patrimonioFinanciero(W, f)))
+    )
+  ) +
   W.land.o.filter(o => o === h).length * W.land.p +
-  sum(hogares(W).map(k => (W.a[k].prop === h && W.a[k].lot !== 1 && W.a[k].lot !== 3 ? hval(W, k) : 0))); // plata menos deudas, más su parte de las empresas, la tierra y las casas
+  sum(hogares(W).map(k => (W.a[k].prop === h && W.a[k].lot !== 1 && W.a[k].lot !== 3 ? valorDeCasa(W, k) : 0))); // plata menos deudas, más su parte de las empresas, la tierra y las casas
 function rich(W, l) {
   const s = l.map(h => Math.max(0, wealth(W, h))).sort((a, b) => b - a),
     t = sum(s);
   return t ? (sum(s.slice(0, Math.max(1, Math.round(l.length / 5)))) / t) * 100 : 0;
 }
 // Comercio con el exterior. Bienes y servicios que se venden y se compran afuera; el tercer dato dice si es un servicio
-const XK = [
+const EXPORTACIONES = [
   ['Exportación de petróleo', 'Petróleo y gas'],
   ['Exportación de aceite', 'Aceite'],
   ['Exportación de granos', 'Granos sin procesar'],
@@ -26,7 +30,7 @@ const XK = [
   ['Turistas', 'Turismo que llega', 1],
   ['Venta de energía afuera', 'Electricidad que sobra']
 ];
-const MK = [
+const IMPORTACIONES = [
   ['Importación', 'Productos del súper'],
   ['Insumos importados', 'Insumos para producir y mercadería de los comercios'],
   ['Insumos de escuelas y oficinas', 'Útiles y muebles para escuela y oficinas'],
@@ -67,8 +71,8 @@ function balance(W) {
     return i > 1 ? Math.min(1, o / i) : 0;
   };
   return {
-    x: XK.map(k => r(E.out[k[0]] || 0)),
-    m: MK.map(k => r(E.in[k[0]] || 0)),
+    x: EXPORTACIONES.map(k => r(E.out[k[0]] || 0)),
+    m: IMPORTACIONES.map(k => r(E.in[k[0]] || 0)),
     v: W.brv.map(r),
     l: W.loc.map(r),
     k: W.mk.map(r),
@@ -121,7 +125,7 @@ const pull = (W, e, p) => {
     q = z ? ((z.p * W.r.s_sal) / 100) * (z.p < 0 ? 1 : 0.3) : 0;
   const s = W.r.s_sal / 100,
     c = clamp(0.22 - (e.cv === undefined ? 0.22 : e.cv), -0.15, 0.22) * s * 0.6;
-  return q + c + (e.op && e.of ? clamp(e.of / own(W, e.id) - 1, 0, 0.3) * 0.15 * Math.min(1, s * 25) : 0);
+  return q + c + (e.op && e.of ? clamp(e.of / subaDeSueldos(W, e.id) - 1, 0, 0.3) * 0.15 * Math.min(1, s * 25) : 0);
 }; // un sueldo casi nunca baja en pesos, pero sube si falta gente
 // la libreta de cada uno: un renglón por mes, con lo que importa según qué es
 const BOOK = {
@@ -133,7 +137,7 @@ const BOOK = {
   ext: ['exp', 'imp', 'neto'],
   iglesia: ['dep', 'in', 'out', 'fam', 'fon']
 };
-const r2 = x => Math.round(x * 100) / 100,
+const redondeaCentavos = x => Math.round(x * 100) / 100,
   totF = o =>
     sum(
       Object.entries(o)
@@ -147,7 +151,7 @@ function libreta(W, id) {
   if (!F || (a.k === 'hogar' && !a.np)) return null;
   const i = totF(F.in),
     o = totF(F.out),
-    n = jobs(W, id).length;
+    n = empleadosDe(W, id).length;
   return a.k === 'hogar'
     ? [a.dep + (a.cash || 0) + a.usd * W.tc, i, o, a.cov * 100, a.loan + a.hipo + a.card, wealth(W, id)]
     : a.k === 'empresa'
@@ -171,13 +175,13 @@ function diary(W) {
       continue;
     }
     if (a.k === 'empresa') v[1] = a.rev || 0;
-    (W.eh[id] = W.eh[id] || []).push(v.map(r2));
+    (W.eh[id] = W.eh[id] || []).push(v.map(redondeaCentavos));
     if (W.eh[id].length > 60) W.eh[id].shift();
   }
   const g = {};
   for (const p of W.p) {
     const l = W.ph[p.id] || [];
-    l.push([r2(p.w), r2(p.edu), p.sick ? 1 : 0]);
+    l.push([redondeaCentavos(p.w), redondeaCentavos(p.edu), p.sick ? 1 : 0]);
     if (l.length > 60) l.shift();
     g[p.id] = l;
   }
@@ -194,7 +198,7 @@ function cierraMes(W) {
   learn(W);
   moves(W);
   Ficha.animos(W);
-  const HL = live(W);
+  const HL = hogaresHabitados(W);
   const R = W.r,
     act = W.p.filter(p => p.t === 'activo'),
     un = act.filter(p => !p.job).length / Math.max(1, act.length);
@@ -218,9 +222,13 @@ function cierraMes(W) {
     const a = W.a[p.h],
       e = W.a[p.job],
       home = deCasa(W, p.h).some(q => q.t === 'activo' && !q.job),
-      pi1 = a.mem1 ? seen(a) / sum(GOODS.map((g, i) => need(a, i) * a.mem1[i])) - 1 : 0; // misma canasta, precios de hoy contra los del mes pasado
+      pi1 = a.mem1 ? canastaRecordada(a) / sum(GOODS.map((g, i) => consumoMensual(a, i) * a.mem1[i])) - 1 : 0; // misma canasta, precios de hoy contra los del mes pasado
     p.w = Math.max(
-      p.w * (1 + ((pi1 * Math.max(0, ru(W, 'par', p.job) + trato(W, p))) / 100) * (pi1 > 0 ? 1 : 0.2) + pull(W, e, p) - (home ? 0.002 : 0)),
+      p.w *
+        (1 +
+          ((pi1 * Math.max(0, reglaPara(W, 'par', p.job) + trato(W, p))) / 100) * (pi1 > 0 ? 1 : 0.2) +
+          pull(W, e, p) -
+          (home ? 0.002 : 0)),
       R.min * W.gIdx
     );
   }
@@ -250,7 +258,7 @@ function cierraMes(W) {
     a.ing = x1;
     a.wPrev = W.flu[h].in.Sueldo || 0;
     a.y12 = (a.y12 || a.y) * 0.92 + a.y * 0.08;
-    a.fijo = seen(a) + care(W, h) + facturas(W, a) + rentOf(W, a); // lo que le sale su compra de siempre y sus gastos fijos
+    a.fijo = canastaRecordada(a) + gastoEnCuidados(W, h) + facturas(W, a) + rentOf(W, a); // lo que le sale su compra de siempre y sus gastos fijos
     for (const k in a.dur)
       if (--a.dur[k] <= 0) {
         delete a.dur[k];
@@ -279,22 +287,22 @@ function cierraMes(W) {
     S = W.a[PAPEL.super],
     D = W.a[PAPEL.mayorista];
   C.util = C.useA / Math.max(1, C.capA);
-  S.util = W.volS / (Math.max(0.6, lab(W, PAPEL.super)) * FIJO.capSup);
-  D.util = W.volD / (Math.max(0.6, lab(W, PAPEL.mayorista)) * FIJO.capDis);
+  S.util = W.volS / (Math.max(0.6, trabajoEfectivo(W, PAPEL.super)) * FIJO.capSup);
+  D.util = W.volD / (Math.max(0.6, trabajoEfectivo(W, PAPEL.mayorista)) * FIJO.capDis);
   D.volR = clamp(W.volD / (13000 * talla(W)), 0.3, 2);
   W.a[PAPEL.combustible].util = (R.ext / 100) * 0.85;
   W.a[PAPEL.inmobiliaria].util = 0.8;
-  for (const f of deT(W, CO))
-    if (CO[f].prod) W.a[f].util = W.a[f].rev / (Math.max(0.6, lab(W, f)) * CO[f].prod * W.px[f]);
+  for (const f of deT(W, DATOS_DE_EMPRESA))
+    if (DATOS_DE_EMPRESA[f].prod) W.a[f].util = W.a[f].rev / (Math.max(0.6, trabajoEfectivo(W, f)) * DATOS_DE_EMPRESA[f].prod * W.px[f]);
     else if (f === PAPEL.telefonia || f === PAPEL.colectivo) W.a[f].util = 0.85;
   W.a.luz.util = W.luz.gen ? W.luz.gen / (2500 * talla(W)) : 0.8;
   W.a.agua.util = clamp(0.8 / Math.max(0.3, 1 - corte(W, 'agua')), 0, 1.5);
   W.a.gas.util = 0.8;
-  for (const f of deT(W, CO))
-    if (CO[f].prod) {
+  for (const f of deT(W, DATOS_DE_EMPRESA))
+    if (DATOS_DE_EMPRESA[f].prod) {
       const a = W.a[f],
         D = W.dmd[f] || [0, 0],
-        c = Math.max(0.6, lab(W, f)) * CO[f].prod * W.px[f];
+        c = Math.max(0.6, trabajoEfectivo(W, f)) * DATOS_DE_EMPRESA[f].prod * W.px[f];
       a.ud = (a.rev + D[0] - D[1]) / c;
       W.falS[f] = D[0] > 1 ? 1 - D[1] / D[0] : 0;
       const q = Math.min(1, 1.1 / Math.max(0.01, a.ud)),
@@ -308,7 +316,7 @@ function cierraMes(W) {
     board(W, f);
     if (W.a[f].k === 'empresa') meet(W, f);
   }
-  if (!jobs(W, 'igl').length) hire(W, 'igl');
+  if (!empleadosDe(W, 'igl').length) contrata(W, 'igl');
   for (const b of BANKS) {
     // un banco agranda o achica su planta según el tamaño de su negocio
     const a = W.a[b];
@@ -325,39 +333,39 @@ function cierraMes(W) {
       a.strain = 0;
     }
   }
-  const pub = jobs(W, 'gob').length,
+  const pub = empleadosDe(W, 'gob').length,
     G0 = W.a.gob;
-  G0.op = Math.max(0, Math.min(1, R.car + ru(W, 'pla', 'gob') - pub));
+  G0.op = Math.max(0, Math.min(1, R.car + reglaPara(W, 'pla', 'gob') - pub));
   if (G0.op && !G0.of) G0.of = 1;
   if (!G0.op) {
     G0.opd = 0;
-    G0.of = own(W, 'gob');
+    G0.of = subaDeSueldos(W, 'gob');
   }
-  if (pub > R.car + ru(W, 'pla', 'gob')) fire(W, 'gob');
+  if (pub > R.car + reglaPara(W, 'pla', 'gob')) despide(W, 'gob');
   for (const e of STEADY) {
     const a = W.a[e];
     if (a.shut) continue;
-    const t = Math.max(1, a.n0 + ru(W, 'pla', e)),
-      n = jobs(W, e).length,
+    const t = Math.max(1, a.n0 + reglaPara(W, 'pla', e)),
+      n = empleadosDe(W, e).length,
       k = t - n;
-    if (k > (a.op || 0)) seek(W, e, k - (a.op || 0));
+    if (k > (a.op || 0)) abreBusqueda(W, e, k - (a.op || 0));
     else a.op = Math.max(0, k);
-    if (k < 0 && !W.pro.wk[e]) fire(W, e);
+    if (k < 0 && !W.pro.wk[e]) despide(W, e);
   }
   for (const f of firmas(W)) {
     const a = W.a[f];
     if (STEADY.includes(f)) continue;
-    const x = ru(W, 'pla', f) - (a.plx || 0);
+    const x = reglaPara(W, 'pla', f) - (a.plx || 0);
     if (x > 0) {
-      seek(W, f, x);
+      abreBusqueda(W, f, x);
       a.plx = (a.plx || 0) + x;
     } else if (x < 0) {
       if (a.op > 0) a.op--;
-      else fire(W, f);
+      else despide(W, f);
       a.plx = (a.plx || 0) - 1;
     }
-    if (!jobs(W, f).length && !a.op) {
-      seek(W, f, 1);
+    if (!empleadosDe(W, f).length && !a.op) {
+      abreBusqueda(W, f, 1);
       continue;
     }
     if (a.cri) {
@@ -365,7 +373,7 @@ function cierraMes(W) {
     }
     if (a.bad >= 3) {
       a.op = 0;
-      fire(W, f);
+      despide(W, f);
       a.bad = 0;
       a.strain = 0;
       continue;
@@ -373,18 +381,18 @@ function cierraMes(W) {
     const need = a.util > R.s_aum / 100 ? 1 : a.util < R.s_des / 100 ? -1 : 0;
     a.strain = need ? (Math.sign(a.strain) === need ? a.strain + need : need) : 0;
     if (a.strain >= 2 && !a.op && a.pol !== 'caja' && a.dep > a.costM * 0.4) {
-      seek(W, f, 1, ': no da abasto');
+      abreBusqueda(W, f, 1, ': no da abasto');
       a.strain = 0;
     }
     if (a.strain <= -3) {
       a.op = 0;
-      fire(W, f);
+      despide(W, f);
       a.strain = 0;
     }
   }
   market(W);
   landMarket(W);
-  if (inn(W)) serve(W);
+  if (esNacional(W)) serve(W);
   tenure(W);
   if (W.hist.length === 11) for (const f in W.bol.on) W.bol.p0[f] = W.bol.p[f];
   if (dice(W, 'ied') < ((FIJO.ied * (1 - risk(W)) * R.ied) / 100) * (0.25 + (0.75 * R.cue) / 100)) {
@@ -397,7 +405,7 @@ function cierraMes(W) {
     }
   }
   if (!W.p.some(p => p.pos === 'Intendente')) {
-    const p = jobs(W, 'gob').sort((a, b) => (place(b) === 'gob') - (place(a) === 'gob') || b.edu - a.edu)[0];
+    const p = empleadosDe(W, 'gob').sort((a, b) => (place(b) === 'gob') - (place(a) === 'gob') || b.edu - a.edu)[0];
     if (p) {
       p.pos = 'Intendente';
       news(W, 'gob', `${p.n} ${p.ap} asume la intendencia.`, 'regla');
@@ -414,7 +422,7 @@ function cierraMes(W) {
     const x = Math.min(A.adel, sur * 0.5);
     A.adel -= x;
     A.cta -= x;
-    if (!inn(W)) W.a.ext.cta += x;
+    if (!esNacional(W)) W.a.ext.cta += x;
     sur -= x;
     for (const b of BANKS) {
       const y = Math.min(W.a[b].bonos, sur * 0.4);
@@ -507,7 +515,7 @@ function cierraMes(W) {
     qb: W.qb,
     qv: W.qv * 100,
     club: W.club.vol,
-    froz: sum([...HH, ...firmas(W)].map(h => W.a[h].froz || 0)),
+    froz: sum([...HOGARES_INICIALES, ...firmas(W)].map(h => W.a[h].froz || 0)),
     esp: W.p.filter(p => p.tx && !p.tx.at && p.tx.w).length,
     lent: sum(W.lent.map(l => l.x)),
     gp: W.ps.map(x => +x.toFixed(2)),
@@ -518,18 +526,18 @@ function cierraMes(W) {
     co: [true, false].map(k =>
       circle(
         W,
-        HL.filter(h => goes(W, h) === k)
+        HL.filter(h => vaAMisa(W, h) === k)
       )
     ),
     fon: W.fon ? Math.round(W.fon.x) : 0,
     hp: W.hp,
     viv: hogares(W).filter(h => !W.a[h].lot).length,
-    own1: (live(W).filter(h => !W.a[h].alq).length / live(W).length) * 100,
+    own1: (hogaresHabitados(W).filter(h => !W.a[h].alq).length / hogaresHabitados(W).length) * 100,
     hs: W.hs,
     herd: W.herd[PAPEL.estancia] + W.herd[PAPEL.cooperativa],
     va: matrix(W),
     card: sum(HL.map(h => W.a[h].card)),
-    usdh: held(W),
+    usdh: dolaresGuardados(W),
     giro:
       Object.entries(W.flu.ext.in).reduce(
         (s, [k, v]) => s + (/Import|Insumos|Elementos|Software|digitales|seguro$|Compras fuera|vicios/.test(k) ? 0 : v),
@@ -586,15 +594,15 @@ function cierraMes(W) {
   W.pairs = W.pairN;
   W.pairN = {};
   W.missP = W.miss;
-  W.sale = Array(N).fill(0);
-  W.brt = Array(N).fill(0);
-  W.brv = Array(N).fill(0);
-  W.loc = Array(N).fill(0);
-  W.mk = Array(N).fill(0);
+  W.sale = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
+  W.brt = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
+  W.brv = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
+  W.loc = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
+  W.mk = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
   W.matl = MATS.map(() => 0);
   W.matx = MATS.map(() => 0);
   W.hs = 0;
-  W.miss = Array(N).fill(0);
+  W.miss = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
   W.prev = W.flu;
   W.flu = {};
   for (const id in W.a) W.flu[id] = { in: {}, out: {} };

@@ -10,7 +10,7 @@ const NEG_MAX = 20,
   RUB = {};
 for (const r of PROPIO) for (let i = 0; i < NEG_MAX; i++) RUB[r + '_' + i] = r; // los nombres de cuenta que puede haber para los negocios de barrio (PROPIO, en datos.js)
 const rubro = id => RUB[id] || id; // de qué rubro es una empresa: el suyo, o el de la del centro a la que se parece
-for (const T of [NODES, HIRE, CO, INS, RISK, NEED, BIE, USA, ...Object.values(AVA).map(a => a[2])])
+for (const T of [NODES, HIRE, DATOS_DE_EMPRESA, INS, RISK, NEED, BIE, USA, ...Object.values(AVA).map(a => a[2])])
   for (const id in RUB)
     if (T[RUB[id]] !== undefined)
       Object.defineProperty(T, id, {
@@ -165,8 +165,8 @@ function capitalLocales(W) {
     const l = (W.neg || []).filter(f => RUB[f] === r);
     if (!l.length) continue;
     const C = W.a[r],
-      nc = jobs(W, r).length,
-      n = l.map(f => jobs(W, f).length),
+      nc = empleadosDe(W, r).length,
+      n = l.map(f => empleadosDe(W, f).length),
       t = Math.max(1, nc + sum(n)),
       C0 = { dep: C.dep, costM: C.costM, prof: C.prof, rev: C.rev };
     l.forEach((f, i) => {
@@ -304,7 +304,7 @@ function mesLocales(W) {
   }
   for (const f of [...(W.neg || [])]) {
     const a = W.a[f],
-      n = jobs(W, f).length;
+      n = empleadosDe(W, f).length;
     a.roj = !n || (a.prof < 0 && a.dep < a.costM * 0.5) ? (a.roj || 0) + 1 : 0;
     if (a.roj >= (n ? 6 : 3)) cierraNegocio(W, f);
   } // respaldo sin IA: medio año perdiendo plata y sin caja, o tres meses sin nadie que atienda, y el dueño cierra
@@ -320,7 +320,7 @@ const lotesLibres = W => {
     }
   return l;
 }; // los locales de barrio que nadie ocupa: los que nunca abrieron y los de un negocio que cerró
-const capitalNeg = (W, r) => Math.max(HIRE[r][0] * 4, (4 * (W.a[r].costM || 0)) / Math.max(1, jobs(W, r).length)); // con qué se abre: dos meses de gastos de un negocio de dos personas, a lo que le cuesta hoy al del centro (estimado)
+const capitalNeg = (W, r) => Math.max(HIRE[r][0] * 4, (4 * (W.a[r].costM || 0)) / Math.max(1, empleadosDe(W, r).length)); // con qué se abre: dos meses de gastos de un negocio de dos personas, a lo que le cuesta hoy al del centro (estimado)
 const primeroN = (W, h, r) => {
   const G = W.p.filter(p => p.h === h && p.age >= 18 && !p.away && !p.fijo && p.job !== 'igl' && (p.t === 'activo' || p.job));
   return (
@@ -379,8 +379,8 @@ function abreNegocio(W, h, r, L) {
   if (W.lib) abreLibro(W, id);
   pay(W, h, id, K, 'Aporte de los dueños');
   board(W, id);
-  if (p) take(W, id, p, HIRE[r][0] * (W.a[r].oi || 1));
-  seek(W, id, p ? 1 : 2, ' para abrir');
+  if (p) ocupaElPuesto(W, id, p, HIRE[r][0] * (W.a[r].oi || 1));
+  abreBusqueda(W, id, p ? 1 : 2, ' para abrir');
   news(W, id, `${H.n} abrió un negocio: ${W.a[id].n}.`, 'bien');
   return id;
 }
@@ -391,14 +391,14 @@ function cierraNegocio(W, f) {
   const h = Object.keys(W.own[f])
     .filter(o => W.a[o] && W.a[o].k === 'hogar')
     .sort((x, y) => W.own[f][y] - W.own[f][x])[0];
-  for (const p of jobs(W, f)) {
+  for (const p of empleadosDe(W, f)) {
     p.rw = p.w * 0.97;
     p.un = 0;
     p.job = null;
     p.w = 0;
     p.pos = 'Busca trabajo';
   }
-  if (a.iva > 0) a.iva -= tax(W, f, Math.min(a.iva, a.dep), 'IVA');
+  if (a.iva > 0) a.iva -= cobraImpuesto(W, f, Math.min(a.iva, a.dep), 'IVA');
   if (a.loan > 0) {
     if (h && a.dep < a.loan) pay(W, h, f, Math.min(a.loan - a.dep, Math.max(0, W.a[h].dep - (W.a[h].fijo || 0))), 'Aporte de los dueños');
     repay(W, f, a.loan, 'loan');

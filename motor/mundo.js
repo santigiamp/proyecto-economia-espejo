@@ -60,23 +60,23 @@ function create(seed, log, border, L) {
     laws: [],
     lid: 1,
     acts: [],
-    sale: Array(N).fill(0),
-    brt: Array(N).fill(0),
+    sale: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
+    brt: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
     hp: 21500,
     hs: 0,
     built: 0,
     matl: MATS.map(() => 0),
     matx: MATS.map(() => 0),
-    brv: Array(N).fill(0),
-    loc: Array(N).fill(0),
-    mk: Array(N).fill(0),
+    brv: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
+    loc: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
+    mk: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
     dn: 0,
     tcM: TC0,
     trips: [],
     tid: 0,
     silo: 0,
     herd: { [PAPEL.estancia]: 230, [PAPEL.cooperativa]: 110 },
-    pcm: PB[12],
+    pcm: PRECIO_DE_PRODUCTOR[12],
     hosp: 1,
     escu: 1,
     oil: 0,
@@ -110,13 +110,13 @@ function create(seed, log, border, L) {
     emi: 0,
     usd0: 5000,
     ps: GOODS.map(g => g.p),
-    pd: PB.map(p => p * (1 + MD0)),
-    pc: PB.slice(),
+    pd: PRECIO_DE_PRODUCTOR.map(p => p * (1 + MD0)),
+    pc: PRECIO_DE_PRODUCTOR.slice(),
     pf: PF0,
-    scar: Array(N).fill(1),
+    scar: Array(CANTIDAD_DE_PRODUCTOS).fill(1),
     frozen: null,
-    dem: Array(N).fill(0),
-    miss: Array(N).fill(0),
+    dem: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
+    miss: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
     expAcc: 0,
     made: 0,
     fuelLeft: 0,
@@ -235,7 +235,7 @@ function create(seed, log, border, L) {
   }
   for (const [i, h] of hogares(W).entries()) {
     const a = W.a[h];
-    size(W, h);
+    actualizaHogar(W, h);
     if (a.np) despensa(W, h, i % 7 || 7);
     a.cat = a.cat0 = 0;
     a.fc = a.fcs = 0;
@@ -243,7 +243,7 @@ function create(seed, log, border, L) {
   }
   W.com = 'algunos';
   Object.assign(deCasa(W, FIJA)[0], { fijo: 1, diet: 'veg' });
-  size(W, FIJA);
+  actualizaHogar(W, FIJA);
   W.a[FIJA].n = W.a[FIJA].s = 'Santino Giampietro';
   abreLocales(W);
   friends0(W);
@@ -290,8 +290,8 @@ function create(seed, log, border, L) {
     W.dem[i] = (g.q * sum(hogares(W).map(h => W.a[h].bk[i])) * 1.45) / 30;
   });
   for (const f of [PAPEL.mayorista, PAPEL.cooperativa]) W.a[f].dem = W.dem.slice();
-  W.a[PAPEL.super].cost = PB.map(p => p * (1 + MD0));
-  W.a[PAPEL.mayorista].cost = PB.slice();
+  W.a[PAPEL.super].cost = PRECIO_DE_PRODUCTOR.map(p => p * (1 + MD0));
+  W.a[PAPEL.mayorista].cost = PRECIO_DE_PRODUCTOR.slice();
   W.a[PAPEL.super].st = W.dem.map(d => d * 13);
   W.a[PAPEL.mayorista].st = W.dem.map(d => d * 13);
   W.a[PAPEL.cooperativa].st = W.dem.map((d, i) => (GOODS[i].o === 'L' ? d * 9 : 0));
@@ -313,7 +313,7 @@ function create(seed, log, border, L) {
   W.a.ext.n = BORDERS[W.border][4];
   if (W.border !== 'pais') Object.assign(W.r, { tas: 3, cop: W.border === 'provincia' ? 25 : 32 });
   for (const id in W.a) {
-    W.a[id].cum = nfw(W, id);
+    W.a[id].cum = patrimonioFinanciero(W, id);
     W.flu[id] = { in: {}, out: {} };
   }
   W.a.gob.opd = 0;
@@ -343,28 +343,28 @@ const papelDe = id => {
   for (const k in PAPEL) if (PAPEL[k] === id) return k;
 }; // qué papel cumple ese lugar
 const seTrae = (W, id) => !hay(W, id) && TRAE.has(papelDe(id)); // no está, y lo que vendía se puede traer
-const precioAfuera = (W, i) => ((world(W, i) || (PB[i] * W.tc) / TC0) * W.r.wal) / 100; // lo que vale un producto fuera del pueblo, al por mayor
+const precioAfuera = (W, i) => ((world(W, i) || (PRECIO_DE_PRODUCTOR[i] * W.tc) / TC0) * W.r.wal) / 100; // lo que vale un producto fuera del pueblo, al por mayor
 
 // ───────── índices ─────────
-const jobs = (W, e) => W.p.filter(p => p.job === e);
-const able = (W, e) => jobs(W, e).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
+const empleadosDe = (W, e) => W.p.filter(p => p.job === e);
+const trabajanHoy = (W, e) => empleadosDe(W, e).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
 const gente = (W, e) => {
   let v = 0,
     f = 0;
-  for (const p of jobs(W, e)) {
+  for (const p of empleadosDe(W, e)) {
     const k = p.k * Ficha.brio(W, p);
     if (p.sick || p.leave || p.vac) f += k;
     else v += k;
   }
   return v + (e === PAPEL.combustible || e === 'luz' || e === 'agua' ? 1 : FIJO.cub) * Math.min(f, v * 0.5);
 }; // a quien falta un tiempo lo cubren en parte los compañeros; un pozo, la represa y la planta de agua siguen andando
-const lab = (W, e) =>
+const trabajoEfectivo = (W, e) =>
   gente(W, e) *
   habiles(W, e) *
   W.a[e].maq *
   W.infra *
   inputs(W, e) *
   zeal(W, e) *
-  tec(W, e) *
+  rendimientoTecnico(W, e) *
   grid(W, e) *
-  (W.r.tru ? 0.7 + 0.3 * mt(W) : 1); // trabajo efectivo: gente, lo que sabe, máquinas, calles e insumos
+  (W.r.tru ? 0.7 + 0.3 * chanceDeTrueque(W) : 1); // trabajo efectivo: gente, lo que sabe, máquinas, calles e insumos

@@ -2,10 +2,10 @@
 'use strict';
 
 const DIASE = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
-  esHecho = () => !!(BR.antes && BR.antes.hc && A.he && A.he.d === BR.antes.d);
+  esHecho = () => !!(separados.antes && separados.antes.hc && A.he && A.he.d === separados.antes.d);
 function pasanPor(id) {
   // quiénes van ahí o pasan caminando por la puerta en su camino de todos los días: al trabajo, a la escuela o a la plaza
-  const [x, y] = Pb.puerta(id),
+  const [x, y] = Pueblo.puerta(id),
     cerca = (a, b) => {
       const dx = b[0] - a[0],
         dy = b[1] - a[1],
@@ -16,8 +16,8 @@ function pasanPor(id) {
   return A.p
     .filter(p => p.age >= 13)
     .filter(p => {
-      const f = p.job ? M.place(p) : p.t === 'menor' ? 'esc' : 'plaza',
-        r = f !== id && Pb.camino(p.h, f);
+      const f = p.job ? Motor.place(p) : p.t === 'menor' ? 'esc' : 'plaza',
+        r = f !== id && Pueblo.camino(p.h, f);
       return f === id || (r && r.some((q, i) => i && cerca(r[i - 1], q)));
     })
     .map(p => p.id);
@@ -27,28 +27,28 @@ function pasanPor(id) {
 function porHecho(p) {
   const o = A.he,
     v = o.v[p.id],
-    t = `«${o.txt}»${o.dura ? ` Va hasta el ${DIASE[M.cal(o.d1).wd]} ${dd(o.d1)}` : ''}`,
+    t = `«${o.txt}»${o.dura ? ` Va hasta el ${DIASE[Motor.cal(o.d1).wd]} ${fechaCorta(o.d1)}` : ''}`,
     q = v && typeof v.de === 'number' && persona('p' + v.de),
     L = o.lu ? NAME(o.lu) : '';
   if (!v) return '';
   return ` LO QUE PASÓ HOY: ${q ? `${q.n} ${q.ap} le contó esto: ` : v.de === 'super' ? 'fue a comprar y vio esto: ' : v.de === 'trabaja' ? `trabaja en ${L} y vio esto: ` : v.de === 'puerta' ? `pasó caminando (${L}) y vio esto: ` : ''}${t}.`;
 }
 const quedaTxt = (h, i) => {
-  const g = M.GOODS[i],
+  const g = Motor.GOODS[i],
     x = (A.a[h].al || [])[i] || 0;
-  return `${low(g.n)}, ${nf(x, 1)} ${g.u}`;
+  return `${iniciaEnMinuscula(g.n)}, ${cifra(x, 1)} ${g.u}`;
 };
 function superTxt(h) {
   if (!A.he.g.length) return '';
   const a = A.a[h],
     n = a.us === undefined ? null : A.day - a.us,
-    d = DIASE[M.diaSuper(A, h)];
+    d = DIASE[Motor.diaSuper(A, h)];
   return ` AL SÚPER suelen ir los ${d}${d.endsWith('s') ? '' : 's'}${n === null ? '' : `; la última compra fue ${n ? `hace ${n} ${n > 1 ? 'días' : 'día'}` : 'hoy'}`}. LES QUEDA: ${A.he.g.map(i => quedaTxt(h, i)).join('; ')}.`;
 }
 const sabeHecho =
-  () => `super: va al súper un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[M.cal(A.day).wd]}.
-lleva:NÚMERO: cuánto compra de más de un producto del súper. ${M.GOODS.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
-cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries(M.ACUENTA)
+  () => `super: va al súper un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.cal(A.day).wd]}.
+lleva:NÚMERO: cuánto compra de más de un producto del súper. ${Motor.GOODS.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
+cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries(Motor.ACUENTA)
     .map(([k, x]) => `${k} (${x})`)
     .join(', ')}.
 `;
@@ -56,12 +56,12 @@ cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries
 // ───── correrlo ─────
 async function correrHecho() {
   // día por día: a quien se entera, o a quien se lo cuentan, se le pregunta ese mismo día
-  const x = ui.x,
-    r = BR.antes;
+  const x = interfaz.x,
+    r = separados.antes;
   Object.assign(x, { d0: A.day, d1: A.he.d1 + 2, seco: '', q: '', vi: 'este', corto: 0, paso: 'corre' });
   apunta(x.ia ? 'ia' : 'reglas');
   frena();
-  ui.panel = 'exps';
+  interfaz.panel = 'exps';
   playing(false);
   render(true);
   if (await pasaHecho(r, x.d1)) {
@@ -69,17 +69,17 @@ async function correrHecho() {
   }
 }
 async function pasaHecho(r, lim) {
-  const x = ui.x;
+  const x = interfaz.x;
   let mal = 0;
   while (A.day < lim) {
     await new Promise(ok => adelantar(1, ok));
-    if (BR.antes !== r) return false;
+    if (separados.antes !== r) return false;
     if (x.corto) break;
-    for (let i = 0; i < 3 && x.ia && mal < 2 && M.hechoHoy(A) && !x.corto; i++) {
-      const Q = M.recienVen(A);
+    for (let i = 0; i < 3 && x.ia && mal < 2 && Motor.hechoHoy(A) && !x.corto; i++) {
+      const Q = Motor.recienVen(A);
       if (!Q.length) break;
       mal = (await decidenHecho(Q)) ? 0 : mal + 1;
-      if (BR.antes !== r) return false;
+      if (separados.antes !== r) return false;
       render();
     }
   }
@@ -88,19 +88,19 @@ async function pasaHecho(r, lim) {
   return true;
 }
 async function decidenHecho(Q) {
-  const r = BR.antes,
+  const r = separados.antes,
     n = Q.length,
     t = n > 1 ? `Lo piensan ${n} personas que se enteraron` : 'Lo piensa una persona que se enteró';
   let D = null;
-  IA.he = 1;
-  IA.est = t;
-  IA.err = '';
-  IA.ctl = new AbortController();
+  estadoIA.he = 1;
+  estadoIA.est = t;
+  estadoIA.err = '';
+  estadoIA.ctl = new AbortController();
   render();
   try {
     D = await responden(t, new Set(Q.map(p => 'p' + p.id)));
   } catch (e) {
-    IA.err = FALLA[e && e.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.';
+    estadoIA.err = FALLA[e && e.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.';
     if (!e || !e.code) console.error(e);
   }
   if (D) {
@@ -108,16 +108,16 @@ async function decidenHecho(Q) {
     const z = aplica(D, null);
     (r.ia = r.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2] });
   }
-  IA.he = 0;
-  IA.est = '';
-  IA.ctl = null;
+  estadoIA.he = 0;
+  estadoIA.est = '';
+  estadoIA.ctl = null;
   return !!D;
 }
 
 // ───── contar lo que pasó ─────
 const listoHecho = () => {
-  const L = ui.x.lee;
-  return !!ui.x.he && !!L && L.k === 'he' && !L.falta.length;
+  const L = interfaz.x.lee;
+  return !!interfaz.x.he && !!L && L.k === 'he' && !L.falta.length;
 };
 const reglaHecho =
   '<p class="mut">Con las reglas, lo material cambia para todos, y nadie hace algo distinto por haberse enterado. Eso lo decide cada persona, con IA.</p>';
@@ -131,16 +131,16 @@ const COMOSUPO = [
 ];
 function resHecho() {
   const o = A.he,
-    V = X.antes,
+    V = paralelos.antes,
     a = A.ojo,
     b = V && V.ojo;
   if (!o || !a || !b) return '<p class="mut">Todavía no hay nada para contar.</p>';
   const v = Object.values(o.v),
     fu = o.van.filter(z => z[3]),
     n = w => Object.keys(w.h).length,
-    fila = (t, x, y, f = nn) => `<tr><td>${t}</td><td><b>${f(x)}</b></td><td>${f(y)}</td></tr>`,
+    fila = (t, x, y, f = cifraEntera) => `<tr><td>${t}</td><td><b>${f(x)}</b></td><td>${f(y)}</td></tr>`,
     no = Object.keys(a.h).filter(h => !b.h[h]).length,
-    r = BR.antes;
+    r = separados.antes;
   const cu = {};
   for (const [, id, , k] of o.cu) if (k) cu[id] = (cu[id] || 0) + k;
   const L = Object.entries(cu)
@@ -154,7 +154,7 @@ function resHecho() {
       : o.g.length
         ? ' Nadie fue al súper por eso.'
         : '';
-  return `<p>${esc(o.txt)}</p>${o.g.length ? `<table class="xt"><thead><tr><th>Mientras duró</th><th>Con esto</th><th>Sin esto</th></tr></thead><tbody>${fila('Casas que fueron al súper', n(a), n(b))}${o.g.map((i, j) => fila(`${M.GOODS[i].n}, en ${M.GOODS[i].u}`, a.q[j], b.q[j], x => nf(x, x < 100 ? 1 : 0))).join('')}${fila('Lo que vendió el súper', a.x, b.x, $$)}</tbody></table>` : ''}
+  return `<p>${escapaHtml(o.txt)}</p>${o.g.length ? `<table class="xt"><thead><tr><th>Mientras duró</th><th>Con esto</th><th>Sin esto</th></tr></thead><tbody>${fila('Casas que fueron al súper', n(a), n(b))}${o.g.map((i, j) => fila(`${Motor.GOODS[i].n}, en ${Motor.GOODS[i].u}`, a.q[j], b.q[j], x => cifra(x, x < 100 ? 1 : 0))).join('')}${fila('Lo que vendió el súper', a.x, b.x, montoEnPesos)}</tbody></table>` : ''}
     <h3>Cómo se enteraron</h3><ul class="rows">${COMOSUPO.map(([t, f]) => [t, v.filter(f).length])
       .filter(x => x[1])
       .map(([t, k]) => `<li><span>${t}</span><span>${k}</span></li>`)
@@ -165,7 +165,10 @@ function resHecho() {
             fu.length
               ? `<ul class="rows">${fu
                   .slice(0, 12)
-                  .map(([d, h, x]) => `<li><button class="lk" data-ir="${h}">${NAME(h)}</button><span>${dd(d)}, ${$$(x)}</span></li>`)
+                  .map(
+                    ([d, h, x]) =>
+                      `<li><button class="lk" data-ir="${h}">${NAME(h)}</button><span>${fechaCorta(d)}, ${montoEnPesos(x)}</span></li>`
+                  )
                   .join('')}</ul>`
               : ''
           }${
@@ -179,5 +182,5 @@ function resHecho() {
               : ''
           }${D.length ? `<h3>Qué dijo cada uno</h3>${htmlDic(D.slice(0, 60))}` : ''}`
         : reglaHecho
-    }${IA.err ? `<p class="mal" role="alert">${IA.err}</p>` : ''}${o.g.length && A.day - o.d < 25 ? '' : `<h3>Qué cambió en el pueblo</h3>${resultado()}`}`;
+    }${estadoIA.err ? `<p class="mal" role="alert">${estadoIA.err}</p>` : ''}${o.g.length && A.day - o.d < 25 ? '' : `<h3>Qué cambió en el pueblo</h3>${resultado()}`}`;
 }

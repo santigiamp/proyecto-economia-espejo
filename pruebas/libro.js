@@ -18,7 +18,7 @@ const T = { i: {}, o: {} },
     z.x += x;
     z.q.add(q);
   },
-  n0 = M.nfw(W, id),
+  n0 = M.patrimonioFinanciero(W, id),
   d0 = W.day;
 let peor = 0,
   pagos = 0;
@@ -45,7 +45,7 @@ const tabla = (t, o) => {
 console.log(`${W.a[id].n}, ${dias} días desde el día ${d0}, semilla ${s}`);
 tabla('Entró', T.i);
 tabla('Salió', T.o);
-console.log(`\nLo que tiene menos lo que debe: ${$(n0)} al empezar, ${$(M.nfw(W, id))} al terminar`);
+console.log(`\nLo que tiene menos lo que debe: ${$(n0)} al empezar, ${$(M.patrimonioFinanciero(W, id))} al terminar`);
 console.log(
   `En todo el pueblo hubo ${pagos.toLocaleString('es')} pagos. El mayor desvío entre lo que tiene cada uno y sus movimientos fue de ${(peor * M.PESO).toExponential(1)} pesos`
 );

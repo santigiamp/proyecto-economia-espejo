@@ -84,7 +84,8 @@ function mira(W, F, ev) {
       if (e.x > 0.005 && (e.f === f || e.t === f)) v.pagos.push(`${f} ${e.f === f ? 'paga' : 'cobra'} «${e.k}» ${e.x.toFixed(2)}`);
     if (!A.shut) t('está abierto');
     if (Math.abs(A.dep) > 1e-6) t(`tiene ${A.dep.toFixed(2)} en la cuenta`);
-    if (Math.abs(A.cum) > 1e-6 || Math.abs(M.nfw(W, f)) > 1e-6) t(`tiene un saldo de ${M.nfw(W, f).toFixed(2)}`);
+    if (Math.abs(A.cum) > 1e-6 || Math.abs(M.patrimonioFinanciero(W, f)) > 1e-6)
+      t(`tiene un saldo de ${M.patrimonioFinanciero(W, f).toFixed(2)}`);
     for (const [k, n] of [
       ['loan', 'un préstamo'],
       ['hipo', 'una hipoteca'],
@@ -148,7 +149,7 @@ function vive(W, F, dias, cada) {
   return R;
 }
 const come = W => {
-    const l = M.live(W).filter(h => W.a[h].al);
+    const l = M.hogaresHabitados(W).filter(h => W.a[h].al);
     return M.sum(l.map(h => W.a[h].cov)) / l.length;
   },
   ocup = W => W.p.filter(p => p.job).length / Math.max(1, W.p.filter(p => p.t === 'activo' || p.job).length),
@@ -310,7 +311,7 @@ if (va('escasez')) {
     const foto = () =>
       k === 'super'
         ? Object.fromEntries(
-            M.live(W)
+            M.hogaresHabitados(W)
               .filter(h => W.a[h].al)
               .map(h => [h, W.a[h].al.slice()])
           )
@@ -416,7 +417,7 @@ if (va('cambios')) {
       ['bolsa ' + f]: W => M.goPublic(W, f, 30),
       ['acciones nuevas ' + f]: W => M.issue(W, f, 30),
       ['capital de afuera ' + f]: W => M.invest(W, f, 'amplia', 100),
-      ['comprar acciones de ' + f]: W => M.compraAcc(W, M.live(W)[0], f, 100),
+      ['comprar acciones de ' + f]: W => M.compraAcc(W, M.hogaresHabitados(W)[0], f, 100),
       ['mandar gente a ' + f]: W => M.assign(W, alguien(W), f),
       ['préstamo a ' + f]: W => M.presta(W, f, 500),
       ['subsidio a ' + f]: W => M.ayuda(W, 'gob', f, 500),
@@ -438,7 +439,7 @@ if (va('cambios')) {
     'todos arrancan igual': W => M.level(W, true),
     'la tierra, para quien la trabaja': W => W.land.o.map((x, k) => M.expLand(W, k, 'trab', 0)).some(Boolean),
     'las casas alquiladas, para el Estado': W =>
-      M.live(W)
+      M.hogaresHabitados(W)
         .map(h => M.expHome(W, h, 'gob', 0))
         .some(Boolean)
   });

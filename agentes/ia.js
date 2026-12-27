@@ -1,7 +1,7 @@
 /* Economía Espejo · Agentes de IA. La página le pregunta a la IA que conectó quien juega (conexion.js), solo cuando se aprieta un botón.
    La IA escribe reglas y decisiones; el motor revisa que existan, que haya con qué, y hace las cuentas. Sin conexión, el juego sigue con sus reglas de siempre. */
-const IA = { fn: null, est: '', err: '', ley: null, ctl: null, txt: '', ord: {}, res: {} };
-const esc = s =>
+const estadoIA = { fn: null, est: '', err: '', ley: null, ctl: null, txt: '', ord: {}, res: {} };
+const escapaHtml = s =>
   String(s === undefined || s === null ? '' : s).replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
@@ -29,28 +29,28 @@ const FALLA = {
 };
 async function conIA() {
   // una sola espera para todas las consultas que salen juntas
-  if (!IA.fn)
-    IA.fn = (async () => {
+  if (!estadoIA.fn)
+    estadoIA.fn = (async () => {
       try {
         return globalThis.claude && claude.use ? await claude.use('sample') : null;
       } catch (e) {
         return null;
       }
     })();
-  let f = await IA.fn;
+  let f = await estadoIA.fn;
   if (!f) {
-    IA.fn = null;
+    estadoIA.fn = null;
     f = await conLocal();
   }
   if (!f) {
-    IA.fn = null;
+    estadoIA.fn = null;
     throw { code: 'sin' };
   }
   return f;
 }
 async function pide(t, tier) {
   const f = await conIA();
-  return f.json(t, { modelTier: tier || 'default', cache: false, signal: IA.ctl.signal });
+  return f.json(t, { modelTier: tier || 'default', cache: false, signal: estadoIA.ctl.signal });
 }
 // ───────── una ley: leerla, mostrarla y sancionarla ─────────
 const leeLey = (txt, modo) =>
@@ -63,13 +63,13 @@ const leeLey = (txt, modo) =>
         .map(String)
         .slice(0, 8);
     for (const r of z.reg.slice(0, 14)) {
-      const q = M.revisa(A, r);
+      const q = Motor.revisa(A, r);
       if (typeof q === 'string') no.push(`Una parte quedó afuera: ${q}.`);
       else ok.push(q);
     }
     const ctl = Math.max(0, Math.min(100, +z.ctl || 0)),
-      mul = Math.max(0, +z.mul || 0) / M.PESO;
-    IA.ley = {
+      mul = Math.max(0, +z.mul || 0) / Motor.PESO;
+    estadoIA.ley = {
       modo: MODOS[z.modo] ? z.modo : '',
       tit: String(z.tit || 'Ley nueva').slice(0, 70),
       txt,
@@ -84,12 +84,12 @@ const leeLey = (txt, modo) =>
         .slice(0, 8)
     };
   });
-const LUGARES = () => [...M.firmas(A), ...M.BANKS, 'gob', 'bc', 'igl'].filter(alive).filter(id => !IA.exp || id !== 'gob'); // en un experimento, el Gobierno hace solo lo que le pone quien juega
+const LUGARES = () => [...Motor.firmas(A), ...Motor.BANKS, 'gob', 'bc', 'igl'].filter(alive).filter(id => !estadoIA.exp || id !== 'gob'); // en un experimento, el Gobierno hace solo lo que le pone quien juega
 function grupos30(solo, f) {
   // familias enteras juntas, en grupos parejos de unas treinta personas
-  const k = h => A.p.filter(p => p.h === h && M.opina(p) && (!f || f.has(p.id))).length,
-    L = M.live(A).filter(h => k(h) && (!solo || solo.has(h))),
-    T = M.sum(L.map(k)),
+  const k = h => A.p.filter(p => p.h === h && Motor.opina(p) && (!f || f.has(p.id))).length,
+    L = Motor.hogaresHabitados(A).filter(h => k(h) && (!solo || solo.has(h))),
+    T = Motor.sum(L.map(k)),
     c = T / Math.max(1, Math.ceil(T / 32));
   const G = [];
   let n = 0;
@@ -104,8 +104,8 @@ async function piensan(l, que, solo) {
   // primero cada uno contesta lo que quiere; después, aparte, se pasa al juego. A quien la IA se saltea se le vuelve a preguntar una vez, y si igual falta, se dice
   ecos();
   const LG = LUGARES().filter(f => !solo || solo.has(f)),
-    PP = A.p.filter(p => M.opina(p) && (!solo || solo.has(p.h) || solo.has('p' + p.id))),
-    una = ui.cada === 1,
+    PP = A.p.filter(p => Motor.opina(p) && (!solo || solo.has(p.h) || solo.has('p' + p.id))),
+    una = interfaz.cada === 1,
     P = new Map(),
     F = new Map(),
     JP = new Map(),
@@ -149,7 +149,7 @@ async function piensan(l, que, solo) {
     const cosa = sola ? 'consultas' : 'grupos';
     let n = 0,
       sig = 0;
-    IA.est = `${txt} (0 de ${T.length} ${cosa})`;
+    estadoIA.est = `${txt} (0 de ${T.length} ${cosa})`;
     render();
     const turno = async () => {
       while (sig < T.length && !basta) {
@@ -166,8 +166,8 @@ async function piensan(l, que, solo) {
             basta = 1;
           }
         }
-        if (IA.est) {
-          IA.est = `${txt} (${++n} de ${T.length} ${cosa})`;
+        if (estadoIA.est) {
+          estadoIA.est = `${txt} (${++n} de ${T.length} ${cosa})`;
           if (!sola || n % 5 === 0 || n === T.length) render();
         }
       }
@@ -176,7 +176,7 @@ async function piensan(l, que, solo) {
   }; // de a ocho, y si se llega al límite no se insiste
   const faltan = () => [PP.filter(p => !P.has(p.id)), LG.filter(f => !F.has(f))],
     quedan = () => [PP.filter(p => dijo(P.get(p.id)) && !JP.has(p.id)), LG.filter(f => dijo(F.get(f)) && !JF.has(f))];
-  await tanda(arma(PP, LG, IA.he ? new Set(PP.map(p => p.id)) : undefined), que, una);
+  await tanda(arma(PP, LG, estadoIA.he ? new Set(PP.map(p => p.id)) : undefined), que, una);
   let [fp, fl] = faltan();
   if (!basta && P.size + F.size && fp.length + fl.length) {
     mal = null;
@@ -219,11 +219,11 @@ async function piensan(l, que, solo) {
     ])
       for (const [id, r] of Q) if (m.has(id) && sinNum(m.get(id)).length && !ponCuanto(m.get(id), r)) Q.delete(id);
   }
-  const no = [...fp.map(p => `${p.n} ${p.ap}`), ...fl.map(f => A.a[f].n)].map(esc),
+  const no = [...fp.map(p => `${p.n} ${p.ap}`), ...fl.map(f => A.a[f].n)].map(escapaHtml),
     nq = qp.length + ql.length,
     cr = l ? ', y si la ley les toca se toma que la cumplen' : '';
   if (no.length || nq)
-    IA.err =
+    estadoIA.err =
       `${mal && FALLA[mal.code] ? FALLA[mal.code] + ' ' : ''}${no.length ? `No ${no.length > 1 ? 'contestaron' : 'contestó'}: ${no.length > 6 ? no.slice(0, 5).join(', ') + ` y ${no.length - 5} más` : enFila(no)}. ${no.length > 1 ? 'Siguen' : 'Sigue'} como hasta ahora${cr}. ` : ''}${nq ? `Lo que ${nq > 1 ? `dijeron ${nq}` : 'dijo uno'} no se pudo pasar al juego: ${nq > 1 ? 'siguen' : 'sigue'} como hasta ahora${cr}.` : ''}`.trim();
   const une = (m, j, p) =>
     [...m].map(([id, d]) => {
@@ -242,38 +242,38 @@ function aplica({ P, F, tot }, l) {
     const p = persona('p' + d.id);
     if (p) {
       d.oy = escucha(p);
-      M.mira(A, p);
+      Motor.mira(A, p);
     }
   }
-  const R = M.decidenP(A, P, L);
+  const R = Motor.decidenP(A, P, L);
   for (const h in R) if (R[h].some(x => x[3] !== 'cum')) n++;
-  for (const d of F) if (s.has(d.id)) M.mira(A, d.id);
+  for (const d of F) if (s.has(d.id)) Motor.mira(A, d.id);
   for (const d of F)
     if (
       s.has(d.id) &&
-      M.decide(A, d.id, { ...d, cumple: l && M.alcanza(A, l, d.id) ? d.cumple : undefined, ley: L }).some(x => x[3] !== 'cum')
+      Motor.decide(A, d.id, { ...d, cumple: l && Motor.alcanza(A, l, d.id) ? d.cumple : undefined, ley: L }).some(x => x[3] !== 'cum')
     )
       n++;
   return [Math.min(tot, A.dic.filter(d => d.d === A.day && d.x).length), n, tot];
 }
 const sancionar = () => {
-  const L = IA.ley;
+  const L = estadoIA.ley;
   if (!L || !L.reg.length) return;
   conCalma('Cada persona está decidiendo qué hacer con la ley…', async () => {
     let l = null;
     const key = 'nor' + A.lid;
     if (
       cambio('Ley: ' + L.tit, 'cong', key, () => {
-        l = M.sanciona(A, L);
+        l = Motor.sanciona(A, L);
         return !!l;
       }) === false
     ) {
-      IA.err = 'No se pudo sancionar.';
+      estadoIA.err = 'No se pudo sancionar.';
       return;
     }
-    IA.ley = null;
-    IA.txt = '';
-    ui.tb.leyes = 'Decisiones';
+    estadoIA.ley = null;
+    estadoIA.txt = '';
+    interfaz.tb.leyes = 'Decisiones';
     render();
     const D = await piensan(l, 'Cada persona está decidiendo qué hacer con la ley');
     cambio('Ley: ' + l.tit, 'cong', key, () => {
@@ -283,8 +283,8 @@ const sancionar = () => {
 };
 const conNovedad = () =>
   new Set([
-    ...A.p.filter(p => M.opina(p) && (n => !n || n.length)(M.novedad(A, p))).map(p => p.h),
-    ...LUGARES().filter(f => (n => !n || n.length)(M.novedad(A, f)))
+    ...A.p.filter(p => Motor.opina(p) && (n => !n || n.length)(Motor.novedad(A, p))).map(p => p.h),
+    ...LUGARES().filter(f => (n => !n || n.length)(Motor.novedad(A, f)))
   ]); // casas y lugares donde pasó algo desde que lo pensaron
 const revisen = () =>
   conCalma('Cada uno está mirando cómo viene…', async () => {
@@ -306,11 +306,11 @@ function atentos() {
   // sigue a cada persona y a cada lugar, y junta a los que tienen algo que pensar para preguntarles de una vez
   const F = {},
     E = new Map(),
-    LG = () => [...M.firmas(A), ...M.BANKS, 'bc', 'igl'].filter(alive),
-    V = X.antes,
+    LG = () => [...Motor.firmas(A), ...Motor.BANKS, 'bc', 'igl'].filter(alive),
+    V = paralelos.antes,
     d0 = A.day,
     foto = (k, x) => {
-      F[k] = M.vistazo(A, V, x);
+      F[k] = Motor.vistazo(A, V, x);
     };
   let ult = -99,
     ulc = 0;
@@ -332,21 +332,21 @@ function atentos() {
       // una vez por semana, desde el primer mes; devuelve a quiénes preguntarles ahora, o nada
       const t = A.day - d0;
       for (const p of t < 28 ? [] : A.p)
-        if (M.opina(p)) {
+        if (Motor.opina(p)) {
           const k = 'p' + p.id;
           if (!F[k]) foto(k, p);
-          else anota(p.h, M.lePaso(A, V, p, F[k]));
+          else anota(p.h, Motor.lePaso(A, V, p, F[k]));
         }
       for (const f of LG())
         if (F['l' + f])
           anota(
             f,
-            M.lePaso(A, V, f, F['l' + f]).filter(x => t >= 28 || x[0] === 'cita')
+            Motor.lePaso(A, V, f, F['l' + f]).filter(x => t >= 28 || x[0] === 'cita')
           );
         else foto('l' + f, f);
-      for (const k of E.keys()) if (!A.a[k] || (A.a[k].k === 'hogar' && !A.p.some(p => p.h === k && M.opina(p)))) E.delete(k);
+      for (const k of E.keys()) if (!A.a[k] || (A.a[k].k === 'hogar' && !A.p.some(p => p.h === k && Motor.opina(p)))) E.delete(k);
       if (!E.size) return null;
-      const n = A.p.filter(p => E.has(p.h) && M.opina(p)).length + LG().filter(f => E.has(f)).length,
+      const n = A.p.filter(p => E.has(p.h) && Motor.opina(p)).length + LG().filter(f => E.has(f)).length,
         viejo = A.day - Math.min(...[...E.values()].map(e => e.t));
       if (t >= 28 && t - ult >= 28 && (n >= 24 || viejo >= 35)) return new Map([...E].map(([k, e]) => [k, e.l]));
       const L = [...E].filter(([k]) => A.a[k].k !== 'hogar');
@@ -364,43 +364,43 @@ function atentos() {
   };
 }
 const primeros = () => {
-  const m = new Map(M.avisaIVA(copia(A)).map(f => [f, [['iva', 'cambió el IVA de lo que vende']]])),
+  const m = new Map(Motor.avisaIVA(copia(A)).map(f => [f, [['iva', 'cambió el IVA de lo que vende']]])),
     s = new Set(LUGARES());
-  for (const q of M.fondos(A))
+  for (const q of Motor.fondos(A))
     if (q.d === A.day)
       for (const r of q.reg)
-        for (const id of M.quien(A, r.a, r.si))
+        for (const id of Motor.quien(A, r.a, r.si))
           if (s.has(id) && !m.has(id)) m.set(id, [['fondo', 'empieza un cambio que le toca a este lugar']]);
   return m;
 }; // quiénes deciden el mismo día del cambio, antes de que se mueva un precio
 const suParte = id =>
-  M.fondos(A)
-    .flatMap(q => q.reg.filter(r => M.quien(A, r.a, r.si).includes(id)).map(r => ` LO QUE LE TOCA A ESTE LUGAR: ${leeRegla(r)}`))
+  Motor.fondos(A)
+    .flatMap(q => q.reg.filter(r => Motor.quien(A, r.a, r.si).includes(id)).map(r => ` LO QUE LE TOCA A ESTE LUGAR: ${leeRegla(r)}`))
     .join('');
 const porque = k => {
-  const l = ((IA.por && IA.por.get && IA.por.get(k)) || []).filter(x => x[0] !== 'cita' && x[0] !== 'queja');
+  const l = ((estadoIA.por && estadoIA.por.get && estadoIA.por.get(k)) || []).filter(x => x[0] !== 'cita' && x[0] !== 'queja');
   /* eso ya está en su renglón */ return l && l.length ? ` LO QUE PASÓ: ${l.map(x => x[1]).join('; ')}.` : '';
 };
 async function decidenExp(S) {
   // el pueblo espera quieto mientras deciden los de S: a quién le pasó algo y qué
-  const r = BR.antes;
-  if (!X.solo || X.solo0 !== r.d) {
-    X.solo = copia(A);
-    X.solo0 = r.d;
+  const r = separados.antes;
+  if (!paralelos.solo || paralelos.solo0 !== r.d) {
+    paralelos.solo = copia(A);
+    paralelos.solo0 = r.d;
   }
-  A.a.bc.li = ui.x.d1 || 0;
-  /* mientras dura, el dólar lo maneja quien dirige el Banco Central */ if (A.day === r.d) M.avisaIVA(A);
+  A.a.bc.li = interfaz.x.d1 || 0;
+  /* mientras dura, el dólar lo maneja quien dirige el Banco Central */ if (A.day === r.d) Motor.avisaIVA(A);
   let D = null;
-  IA.exp = 1;
-  IA.por = S;
-  IA.est = 'Lo piensan aquellos a quienes les pasó algo';
-  IA.err = '';
-  IA.ctl = new AbortController();
+  estadoIA.exp = 1;
+  estadoIA.por = S;
+  estadoIA.est = 'Lo piensan aquellos a quienes les pasó algo';
+  estadoIA.err = '';
+  estadoIA.ctl = new AbortController();
   render();
   try {
     D = await responden('Lo piensan aquellos a quienes les pasó algo', S);
   } catch (e) {
-    IA.err = FALLA[e && e.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.';
+    estadoIA.err = FALLA[e && e.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.';
     if (!e || !e.code) console.error(e);
   }
   if (D) {
@@ -412,20 +412,20 @@ async function decidenExp(S) {
       if (pr.includes('s_aum') || pr.includes('s_des')) delete d.planta;
     }
     /* lo que se está probando no lo deshace nadie */ const z = aplica(D, null);
-    if (A.day === r.d) M.esperan(A);
+    if (A.day === r.d) Motor.esperan(A);
     (r.ia = r.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2], q: [...S].map(([k, v]) => [k, [...new Set(v.map(x => x[0]))]]) });
     graba(A);
   }
-  IA.exp = 0;
-  IA.por = null;
-  IA.est = '';
-  IA.ctl = null;
+  estadoIA.exp = 0;
+  estadoIA.por = null;
+  estadoIA.est = '';
+  estadoIA.ctl = null;
   return !!D;
 }
 const anular = id => {
   const l = (A.nor || []).find(l => l.id === id);
   if (l) {
-    aviso(cambio('Derogada: ' + l.tit, 'cong', 'dno' + id, () => M.deroga(A, id)));
+    aviso(cambio('Derogada: ' + l.tit, 'cong', 'dno' + id, () => Motor.deroga(A, id)));
     render();
   }
 };
@@ -438,9 +438,9 @@ const duenoDe = id => {
   },
   puedeOir = id => {
     const t = tipo(id);
-    return ['persona', 'hogar', 'empresa', 'banco', 'gob', 'bc', 'iglesia'].includes(t) && !(t === 'persona' && !M.opina(persona(id)));
+    return ['persona', 'hogar', 'empresa', 'banco', 'gob', 'bc', 'iglesia'].includes(t) && !(t === 'persona' && !Motor.opina(persona(id)));
   };
-const dirigeA = p => (p && p.job && p.job !== 'igl' && M.jefe(A, p.job) === p ? p.job : '');
+const dirigeA = p => (p && p.job && p.job !== 'igl' && Motor.jefe(A, p.job) === p ? p.job : '');
 const oyente = id => (puedeOir(id) ? id : MANDA[id] || (id === 'cong' ? 'gob' : '')); // a quién le llega lo que se dice en cada lugar
 const suyos = id => ACTS(id).filter(a => !a.ir && !NOVOL.test(a.id) && !NOGR.test(a.g));
 const queSabe = id => {
@@ -450,7 +450,7 @@ const queSabe = id => {
     h,
     p,
     crG: A.a[h].k === 'hogar',
-    crP: M.tomaGente(h),
+    crP: Motor.tomaGente(h),
     T: [
       ...suyos(id).map(a => ['', a]),
       ...(p
@@ -509,11 +509,13 @@ const ordenar = (id, txt) =>
               ? ` (${a.f
                   .map(f =>
                     f.t === 'sel'
-                      ? (/^[hp]\d+$/.test(v[f.k]) ? x => x : low)((f.o.find(o => String(o[0]) === String(v[f.k])) || [0, ''])[1])
+                      ? (/^[hp]\d+$/.test(v[f.k]) ? x => x : iniciaEnMinuscula)(
+                          (f.o.find(o => String(o[0]) === String(v[f.k])) || [0, ''])[1]
+                        )
                       : f.t === '$'
-                        ? '$ ' + nf(v[f.k])
+                        ? '$ ' + cifra(v[f.k])
                         : /%/.test(f.l)
-                          ? nf(v[f.k]) + '%'
+                          ? cifra(v[f.k]) + '%'
                           : v[f.k]
                   )
                   .filter(Boolean)
@@ -525,7 +527,7 @@ const ordenar = (id, txt) =>
       falla.push(`${mayus(String(x).slice(0, 120)).replace(/\.$/, '')}: el juego todavía no sabe hacerlo.`);
     const { hace, f: _f, ...D } = z,
       pp = tipo(id) === 'persona' ? persona(id) : null,
-      da = () => (pp ? M.decidenP(A, [{ ...D, id: pp.id }])[h] : M.decide(A, h, D));
+      da = () => (pp ? Motor.decidenP(A, [{ ...D, id: pp.id }])[h] : Motor.decide(A, h, D));
     if (z.algo)
       cambio(`Pedido a ${NAME(id)}`, id, 'ia' + id + A.day, () => {
         const x = pp && JSON.stringify(pp.pl);
@@ -539,40 +541,49 @@ const ordenar = (id, txt) =>
       A.dic[0].z = hizo;
       if (pp && pp.dj) pp.dj[0].l = '';
     }
-    IA.res[id] = { q: txt, dice: String(z.dice || ''), hizo: [...hizo, ...H.map(cuentaH)], falla };
-    if (BR.antes && BR.antes.key === 'ia' + id + A.day) BR.antes.n = A.marks.at(-1).t = `Pedido a ${NAME(id)}`;
-    IA.ord[id] = '';
+    estadoIA.res[id] = { q: txt, dice: String(z.dice || ''), hizo: [...hizo, ...H.map(cuentaH)], falla };
+    if (separados.antes && separados.antes.key === 'ia' + id + A.day) separados.antes.n = A.marks.at(-1).t = `Pedido a ${NAME(id)}`;
+    estadoIA.ord[id] = '';
   });
 const cuentaH = h => {
-  if (h[3] === 'gsu') return `${h[0]}: le ${h[2] > h[1] ? 'sube' : 'baja'} el sueldo a ${$$(h[2])}`;
+  if (h[3] === 'gsu') return `${h[0]}: le ${h[2] > h[1] ? 'sube' : 'baja'} el sueldo a ${montoEnPesos(h[2])}`;
   if (h[3] === 'gto')
-    return `Gastar ${h[2] > h[1] ? 'más' : 'menos'}: como ${nf(h[2])} de cada $100 que entran, en vez de ${nf(h[1])}, contando lo que saca de lo guardado`;
-  if (h[3] === 'tra') return `Pasa a sus precios ${nf(h[2])}% del cambio del IVA; venía en ${nf(h[1])}%`;
+    return `Gastar ${h[2] > h[1] ? 'más' : 'menos'}: como ${cifra(h[2])} de cada $100 que entran, en vez de ${cifra(h[1])}, contando lo que saca de lo guardado`;
+  if (h[3] === 'tra') return `Pasa a sus precios ${cifra(h[2])}% del cambio del IVA; venía en ${cifra(h[1])}%`;
   if (/^va:/.test(h[3]))
     return h[2] <= 0
       ? `Dejar de comprar en ${NAME(h[3].slice(3))}`
-      : `Comprar ${nf(Math.abs(h[2] / Math.max(1, h[1]) - 1) * 100)}% ${h[2] > h[1] ? 'más' : 'menos'} en ${NAME(h[3].slice(3))}`;
+      : `Comprar ${cifra(Math.abs(h[2] / Math.max(1, h[1]) - 1) * 100)}% ${h[2] > h[1] ? 'más' : 'menos'} en ${NAME(h[3].slice(3))}`;
   if (h[3] === 'tcb')
     return Math.abs(h[2] / h[1] - 1) < 0.001
-      ? `Deja fijo el dólar en $ ${nf(h[2])}`
-      : `Fija el dólar en $ ${nf(h[2])}; estaba en $ ${nf(h[1])}`;
+      ? `Deja fijo el dólar en $ ${cifra(h[2])}`
+      : `Fija el dólar en $ ${cifra(h[2])}; estaba en $ ${cifra(h[1])}`;
   if (h[3] === 'cri') return 'Cambia cuándo toma y cuándo despide gente';
   if (h[3] === 'gde') return `Despide a ${h[0]}`;
   if (h[3] === 'gen') return `Deja a cargo a ${h[0]}`;
-  const l = LV[h[3]],
+  const l = REGLA_POR_ID[h[3]],
     f = v =>
-      h[3] === 'deu' ? $$(v) : h[3] === 'mk' ? sg(v - 100, 0) + '%' : h[3] === 'pla' ? nf(v) : h[3] === 'cum' ? nf(v) + '%' : val(l, v);
+      h[3] === 'deu'
+        ? montoEnPesos(v)
+        : h[3] === 'mk'
+          ? conSigno(v - 100, 0) + '%'
+          : h[3] === 'pla'
+            ? cifra(v)
+            : h[3] === 'cum'
+              ? cifra(v) + '%'
+              : val(l, v);
   return h[3] === 'mk'
-    ? `Precios: ${sg((h[2] / h[1] - 1) * 100, 0)}%`
+    ? `Precios: ${conSigno((h[2] / h[1] - 1) * 100, 0)}%`
     : h[3] === 'cum'
       ? h[2] <= 0
         ? 'No cumple la ley'
-        : `Cumple la ley ${nf(h[2])}% de las veces`
+        : `Cumple la ley ${cifra(h[2])}% de las veces`
       : `${h[0]}: de ${f(h[1])} a ${f(h[2])}`;
 };
 // ───────── cómo se ve ─────────
-const quienDic = d => (d.w !== undefined && persona('p' + d.w) ? ['p' + d.w, who(persona('p' + d.w))] : [d.id, NAME(d.id)]),
-  cumpleTxt = c => (c === undefined ? '' : c >= 95 ? 'Va a cumplir' : c <= 5 ? 'No va a cumplir' : `Va a cumplir ${nf(c)}% de las veces`);
+const quienDic = d => (d.w !== undefined && persona('p' + d.w) ? ['p' + d.w, nombreCompleto(persona('p' + d.w))] : [d.id, NAME(d.id)]),
+  cumpleTxt = c =>
+    c === undefined ? '' : c >= 95 ? 'Va a cumplir' : c <= 5 ? 'No va a cumplir' : `Va a cumplir ${cifra(c)}% de las veces`;
 const pendTxt = d => [
   ...(d.f || []).map(x => 'Quiso ' + x),
   ...(d.s || []).map(x => `Depende de algo que todavía no pasó: «${x}»`),

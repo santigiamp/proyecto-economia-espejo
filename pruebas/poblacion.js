@@ -13,8 +13,8 @@ const nace = L => M.create(s, true, 'pais', L),
     return (l.filter(p => M.RUBROS[k].includes(p.job)).length / l.length) * 100;
   },
   pobre = W => {
-    const l = M.live(W)
-        .filter(h => !M.HH.includes(h))
+    const l = M.hogaresHabitados(W)
+        .filter(h => !M.HOGARES_INICIALES.includes(h))
         .map(h => W.a[h].dep)
         .sort((a, b) => b - a),
       T = M.sum(l);
@@ -38,8 +38,9 @@ J.ve(
   'todos tienen casa y ficha; quien trabaja, trabaja en un lugar que existe y está abierto; los padres viven con sus hijos'
 );
 J.ve(
-  M.live(W).length > M.live(base).length + (n - base.p.length) / 5 && W.p.every(p => M.live(W).includes(p.h)),
-  `las ${M.live(W).length} casas con gente cuentan para la economía`
+  M.hogaresHabitados(W).length > M.hogaresHabitados(base).length + (n - base.p.length) / 5 &&
+    W.p.every(p => M.hogaresHabitados(W).includes(p.h)),
+  `las ${M.hogaresHabitados(W).length} casas con gente cuentan para la economía`
 );
 J.ve(
   Math.abs(M.audit(W)) < 1e-6 && W.p.filter(p => p.fe === 2).length <= 12,

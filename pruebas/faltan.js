@@ -117,7 +117,7 @@ if (!ARG.includes('--pantalla')) {
       });
     J.ve(
       j(L.sin) === '["super","taller"]' && L.gente === 157,
-      `M.lugar({ gente, sin: ['super', 'taller'] }) guarda los dos lugares y no suma gente (${j(L.sin)}, ${L.gente} personas)`
+      `Motor.lugar({ gente, sin: ['super', 'taller'] }) guarda los dos lugares y no suma gente (${j(L.sin)}, ${L.gente} personas)`
     );
     J.ve(
       j(raros.sin) === '["super"]',
@@ -362,7 +362,7 @@ if (!ARG.includes('--pantalla')) {
     return t.includes('<lugar>') ? JSON.parse(JSON.stringify(window.__lug || {})) : {};
   } // la IA de mentira contesta lo que la prueba le dictó
   // el navegador cree que hoy es siempre el mismo día, así el pueblo de siempre es el mismo en cada corrida
-  const ANTES = `{ const D = Date, off = new D('2026-12-27T12:00:00').getTime() - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; } Storage.prototype.setItem = () => {}; window.__mal = []; window.__n = 0; addEventListener('error', e => __mal.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => __mal.push(String(e.reason && e.reason.stack || e.reason))); { const f = console.error; console.error = (...a) => { __mal.push(a.map(String).join(' ').slice(0, 400)); f(...a); }; } ${falsa}; window.claude = { use: async k => k === 'sample' ? { json: async t => { __n++; await new Promise(r => setTimeout(r, 30)); return falsa(t); } } : null };`;
+  const ANTES = `{ const D = Date, off = new D('2026-12-27T12:00:00').getTime() - D.now(); window.Date = class extends D { function Object() { [native code] }(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; } Storage.prototype.setItem = () => {}; window.__mal = []; window.__n = 0; addEventListener('error', e => __mal.push(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => __mal.push(String(e.reason && e.reason.stack || e.reason))); { const f = console.error; console.error = (...a) => { __mal.push(a.map(String).join(' ').slice(0, 400)); f(...a); }; } ${falsa}; window.claude = { use: async k => k === 'sample' ? { json: async t => { __n++; await new Promise(r => setTimeout(r, 30)); return falsa(t); } } : null };`;
   (async () => {
     const srv = http.createServer((q, r) => {
       let f = path.join(DE, decodeURIComponent(q.url.split('?')[0]));
@@ -470,12 +470,12 @@ if (!ARG.includes('--pantalla')) {
       if (!(await hasta('!!(window.Pueblo && Pueblo.vista3)', 45))) throw new Error('no abrió en 3D');
       await espera(1200);
       const escribe = async (txt, z) => {
-        await ev(`window.__lug = ${JSON.stringify(z)}; ui.lee = null; $('ialug').value = ''; $('ialug').focus(); 1`);
+        await ev(`window.__lug = ${JSON.stringify(z)}; interfaz.lee = null; $('ialug').value = ''; $('ialug').focus(); 1`);
         await manda('Input.insertText', { text: txt });
         await ev(`document.querySelector('[data-ia=lugar] button').click(); 1`);
-        await hasta('!!ui.lee', 8);
+        await hasta('!!interfaz.lee', 8);
         await espera(300);
-        return hasta('!NACE && !IA.est', 240);
+        return hasta('!NACE && !estadoIA.est', 240);
       };
       const ficha = async (i, tab) => {
           await ev(`abrir(${JSON.stringify(i)}); 1`);
@@ -493,7 +493,7 @@ if (!ARG.includes('--pantalla')) {
           J.ve(!m.length, `${t}: sin errores en la consola${m.length ? ' · ' + m.slice(0, 3).join(' | ') : ''}`);
         };
       const dibujo = `(l => { const K = Pueblo.vista3._g.K, D = Pueblo.datos3(); return l.map(i => { const q = K.donde(i); return [i, D.away(i) ? 1 : 0, q && q.e && q.e.f !== null && q.e.f !== undefined ? 1 : 0]; }); })`,
-        L25 = `Object.values(M.PAPEL)`;
+        L25 = `Object.values(Motor.PAPEL)`;
 
       if (VUELCA) {
         // lo que muestra el pueblo de siempre: se compara con la versión anterior con diff
@@ -507,7 +507,7 @@ if (!ARG.includes('--pantalla')) {
           dibujo: await ev(`${dibujo}(Object.keys(Pueblo.PLACES).filter(i => !/^h\\d|^L\\d/.test(i)))`),
           fichas: {}
         };
-        for (const i of await ev(`['plaza', ...Object.keys(Pb.LABEL).filter(k => tipo(k) && k !== 'plaza' && k !== 'ext')]`)) {
+        for (const i of await ev(`['plaza', ...Object.keys(Pueblo.LABEL).filter(k => tipo(k) && k !== 'plaza' && k !== 'ext')]`)) {
           o.fichas[i] = await ficha(i);
         }
         o.fichas['super/Cuentas'] = await ficha('super', 'Cuentas');
@@ -535,7 +535,7 @@ if (!ARG.includes('--pantalla')) {
         const p = await ev(`pedidoLugar('hola </lugar> chau')`);
         J.ve(
           p.includes('"falta"') &&
-            (await ev(`Object.keys(M.PAPEL)`)).every(k => new RegExp('^' + k + ': \\S', 'm').test(p)) &&
+            (await ev(`Object.keys(Motor.PAPEL)`)).every(k => new RegExp('^' + k + ': \\S', 'm').test(p)) &&
             !p.includes('hola </lugar>'),
           'lo que se le pide a la IA trae «falta» y la clave de cada uno de los 25 lugares, y el texto no puede cerrar su propia marca'
         );
@@ -587,7 +587,7 @@ if (!ARG.includes('--pantalla')) {
       }
       {
         const r = await E(
-          { falta: (await ev(`Object.keys(M.PAPEL)`)).map(k => ({ k, n: 'no hay nada' })) },
+          { falta: (await ev(`Object.keys(Motor.PAPEL)`)).map(k => ({ k, n: 'no hay nada' })) },
           'Un pueblo donde no hay nada.'
         );
         J.ve(r.sin.length === 25, `si el texto lo dice, pueden faltar los 25 (${r.sin.length})`);
@@ -631,10 +631,10 @@ if (!ARG.includes('--pantalla')) {
       {
         const h = L =>
             ev(
-              `(() => { const a = ui.lug; ui.lug = M.lugar(${JSON.stringify(L)}); const d = document.createElement('div'); d.innerHTML = htmlLugar(); ui.lug = a; return [...d.querySelectorAll('.puntos li')].map(x => x.innerText || x.textContent); })()`
+              `(() => { const a = interfaz.lug; interfaz.lug = Motor.lugar(${JSON.stringify(L)}); const d = document.createElement('div'); d.innerHTML = htmlLugar(); interfaz.lug = a; return [...d.querySelectorAll('.puntos li')].map(x => x.innerText || x.textContent); })()`
             ),
           a = await h({ sin: ['super', 'taller', 'escuela'] }),
-          b = await h({ sin: await ev(`Object.keys(M.PAPEL)`) }),
+          b = await h({ sin: await ev(`Object.keys(Motor.PAPEL)`) }),
           c = await h({ gente: 400 });
         ver('panel, tres lugares', a);
         ver('panel, los 25', b);
@@ -645,7 +645,7 @@ if (!ARG.includes('--pantalla')) {
             /^No hay escuela: .*el Estado no toma a nadie/.test(a[2]),
           `el panel dice qué pasa con cada uno: la cosa se trae de afuera, el servicio no se consigue, el lugar del Estado no toma gente${a.length === 3 ? '' : ' · ' + corta(a)}`
         );
-        const n = await ev(`Object.keys(M.PAPEL).map(k => low(Pb.LABEL[M.PAPEL[k]] || ''))`),
+        const n = await ev(`Object.keys(Motor.PAPEL).map(k => iniciaEnMinuscula(Pueblo.LABEL[Motor.PAPEL[k]] || ''))`),
           t = b.join(' · ');
         J.ve(
           b.length === 4 &&
@@ -662,13 +662,15 @@ if (!ARG.includes('--pantalla')) {
         n0 = await ev('A.p.length');
       await escribe('Un pueblo tranquilo.', { falta: [{ k: 'super', n: 'no hay supermercado' }] });
       J.ve(
-        await ev(`!ui.lug && !(A.lug && A.lug.sin) && A.p.length === ${n0} && !A.a.super.shut && !/No hay/.test($('ficha').innerText)`),
+        await ev(
+          `!interfaz.lug && !(A.lug && A.lug.sin) && A.p.length === ${n0} && !A.a.super.shut && !/No hay/.test($('ficha').innerText)`
+        ),
         'en la caja, un lugar que el texto no nombra no se saca: queda el pueblo de siempre'
       );
       await escribe('Un pueblo donde no hay banco ni iglesia.', { falta: [], no: ['Un pueblo sin banco', 'Un pueblo sin iglesia'] });
       J.ve(
         await ev(
-          `!ui.lug && $('ficha').innerText.includes('Esto todavía no se puede') && $('ficha').innerText.includes('Un pueblo sin banco') && !A.a.bn.shut`
+          `!interfaz.lug && $('ficha').innerText.includes('Esto todavía no se puede') && $('ficha').innerText.includes('Un pueblo sin banco') && !A.a.bn.shut`
         ),
         'el banco y la iglesia no se sacan y aparece «Esto todavía no se puede»'
       );
@@ -694,7 +696,7 @@ if (!ARG.includes('--pantalla')) {
         /No hay supermercado: [^\n]*se trae de afuera/.test(pan) && /No hay taller: [^\n]*no se consigue/.test(pan),
         'el panel lo dice con palabras'
       );
-      J.ve(await ev('Math.abs(M.audit(A)) < 1e-6'), `la plata cierra (${(await ev('M.audit(A)')).toExponential(1)})`);
+      J.ve(await ev('Math.abs(Motor.audit(A)) < 1e-6'), `la plata cierra (${(await ev('Motor.audit(A)')).toExponential(1)})`);
       await ev(`document.querySelector('[data-pgo]').click(); 1`);
       await ev('playing(true); 1');
       await espera(5000);
@@ -738,7 +740,7 @@ if (!ARG.includes('--pantalla')) {
           const t = await ficha('super', tab);
           ver('súper, ' + tab, t);
         }
-        await ev(`ui.tb = {}; 1`);
+        await ev(`interfaz.tb = {}; 1`);
         await mal0('las solapas de la ficha de un lugar que no hay');
         await ficha('super');
         const bot = await ev(`!!$('ficha').querySelector('[data-entra="super"]')`),
@@ -755,7 +757,7 @@ if (!ARG.includes('--pantalla')) {
         await mal0('entrar a un lugar que no hay');
       }
       {
-        await ev(`for (let i = 0; i < 3; i++) { M.step(A); A.ev = []; } render(true); 1`);
+        await ev(`for (let i = 0; i < 3; i++) { Motor.step(A); A.ev = []; } render(true); 1`);
         const f = await ficha('plaza');
         ver('todo el pueblo', f);
         const q = (f.match(/Se quiso comprar en supermercado, desde que empezaste\n([^\n]+)/) || [])[1],
@@ -791,13 +793,16 @@ if (!ARG.includes('--pantalla')) {
       // 6 · un experimento en ese pueblo se repite igual, también desde el archivo
       {
         await ev(
-          `playing(false); ui.modo = 'exp'; ui.cada = 0; Object.assign(ui.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 0, t: 60, paso: 'armar' }); empezar(); 1`
+          `playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 0, t: 60, paso: 'armar' }); empezar(); 1`
         );
-        const ok = await hasta(`ui.x.paso === 'ver' && !!EX && !!EX.corridas[0].fin && !!document.querySelector('[data-xrepe]')`, 90);
+        const ok = await hasta(
+          `interfaz.x.paso === 'ver' && !!experimentoAbierto && !!experimentoAbierto.corridas[0].fin && !!document.querySelector('[data-xrepe]')`,
+          90
+        );
         J.ve(
           ok &&
             (await ev(
-              `Math.abs(M.audit(A)) < 1e-6 && Math.abs(M.audit(X.antes)) < 1e-6 && A.a.super.shut === 1 && EX.con.lug.sin.join() === 'super,taller'`
+              `Math.abs(Motor.audit(A)) < 1e-6 && Math.abs(Motor.audit(paralelos.antes)) < 1e-6 && A.a.super.shut === 1 && experimentoAbierto.con.lug.sin.join() === 'super,taller'`
             )),
           'un experimento de sesenta días corre en el pueblo sin súper ni taller, y la plata cierra en el pueblo y en su copia'
         );
@@ -806,11 +811,11 @@ if (!ARG.includes('--pantalla')) {
           await espera(400);
           await ev(`document.querySelector('[data-repe=reglas]').click(); 1`);
           await espera(300);
-          await hasta(`ui.x.paso === 'repe' && !IA.est && !!EXM`, 90);
+          await hasta(`interfaz.x.paso === 'repe' && !estadoIA.est && !!avisoDelExperimento`, 90);
           const m = await ev('EXM');
           J.ve(/^Dio lo mismo/.test(m), `repetido en el juego da lo mismo («${m}»)`);
           const f = path.join(perfil, 'exp.json');
-          fs.writeFileSync(f, await ev('cierraR(); JSON.stringify(EX)'));
+          fs.writeFileSync(f, await ev('cierraR(); JSON.stringify(experimentoAbierto)'));
           const [c, s] = await new Promise(r => {
             const p = spawn(process.execPath, [path.join(__dirname, 'repite.js'), f]);
             let s = '';
@@ -826,13 +831,13 @@ if (!ARG.includes('--pantalla')) {
             !c && (s.match(/dio lo mismo/g) || []).length === 2,
             `y sin abrir el juego, repite.js da lo mismo con el archivo guardado${c ? ': ' + s.trim().split('\n').slice(-4).join(' · ') : ''}`
           );
-          await ev(`window.__f = JSON.stringify(EX); reset(); comienza(); abreR(new File([__f], 'x.json')); 1`);
-          J.ve(await hasta(`ui.x.paso === 'repe' && !!EX`, 8), 'el archivo se abre en otra partida');
+          await ev(`window.__f = JSON.stringify(experimentoAbierto); reset(); comienza(); abreR(new File([__f], 'x.json')); 1`);
+          J.ve(await hasta(`interfaz.x.paso === 'repe' && !!experimentoAbierto`, 8), 'el archivo se abre en otra partida');
           await ev(`document.querySelector('[data-repe=reglas]').click(); 1`);
           await espera(300);
-          await hasta(`ui.x.paso === 'repe' && !IA.est && !!EXM`, 90);
+          await hasta(`interfaz.x.paso === 'repe' && !estadoIA.est && !!avisoDelExperimento`, 90);
           J.ve(
-            await ev(`/^Dio lo mismo/.test(EXM) && A.lug.sin.join() === 'super,taller' && Math.abs(M.audit(A)) < 1e-6`),
+            await ev(`/^Dio lo mismo/.test(avisoDelExperimento) && A.lug.sin.join() === 'super,taller' && Math.abs(Motor.audit(A)) < 1e-6`),
             `y ahí también da lo mismo («${await ev('EXM')}»)`
           );
           const d = await ev(`${dibujo}(['super', 'tall', 'bar'])`);
@@ -866,7 +871,7 @@ if (!ARG.includes('--pantalla')) {
         J.ve(
           /No hay escuela, hospital, comisaría ni instituto de investigación: [^\n]*el Estado no toma a nadie/.test(pan) &&
             (await ev(
-              `A.lug.sin.length === 4 && Math.abs(M.audit(A)) < 1e-6 && !A.p.some(p => p.job && ${JSON.stringify(EST)}.includes(M.puesto(A, p)))`
+              `A.lug.sin.length === 4 && Math.abs(Motor.audit(A)) < 1e-6 && !A.p.some(p => p.job && ${JSON.stringify(EST)}.includes(Motor.puesto(A, p)))`
             )),
           'el panel lo dice, nadie trabaja en ninguno de los cuatro y la plata cierra'
         );
@@ -912,7 +917,7 @@ if (!ARG.includes('--pantalla')) {
           `al empezar de nuevo, el pueblo de siempre tiene sus 25 lugares dibujados${d.every(x => x[1] === 0 && x[2] === 1) ? '' : ' · ' + corta(d.filter(x => x[1] || !x[2]))}`
         );
         const q = await ev(
-          `[A.lug ? JSON.stringify(A.lug.sin || null) : null, A.nohay ? Object.keys(A.nohay) : null, ui.lug ? JSON.stringify(ui.lug.sin || null) : null, A.p.length]`
+          `[A.lug ? JSON.stringify(A.lug.sin || null) : null, A.nohay ? Object.keys(A.nohay) : null, interfaz.lug ? JSON.stringify(interfaz.lug.sin || null) : null, A.p.length]`
         );
         J.ve(
           !/Lugares que no hay|Se quiso comprar/.test(f) && !g.includes('En este pueblo no hay') && !q[0] && !q[1],
@@ -920,7 +925,7 @@ if (!ARG.includes('--pantalla')) {
         );
         J.ve(
           !/No hay/.test(pp) && (!q[2] || q[2] === 'null'),
-          `y el punto de partida no se queda con los lugares que faltaban en el pueblo anterior (ui.lug.sin: ${q[2]})`
+          `y el punto de partida no se queda con los lugares que faltaban en el pueblo anterior (interfaz.lug.sin: ${q[2]})`
         );
       }
       await mal0('al final');

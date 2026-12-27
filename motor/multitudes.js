@@ -11,7 +11,7 @@ const CROWD = {
 function stir(W, k, b, n = 10) {
   // empieza un rumor: lo cree al principio n% de los hogares
   if (!CROWD[k] || W.runs[k]) return false;
-  const l = live(W).filter(h => k !== 'banco' || (W.a[h].bank === b && W.a[h].dep > 50));
+  const l = hogaresHabitados(W).filter(h => k !== 'banco' || (W.a[h].bank === b && W.a[h].dep > 50));
   if (!l.length || (k === 'banco' && W.a[b].shut)) return false;
   const r = (W.runs[k] = {
     k,
@@ -21,10 +21,12 @@ function stir(W, k, b, n = 10) {
     l: {},
     out: 0,
     q: 0,
-    tot: live(W).length,
+    tot: hogaresHabitados(W).length,
     D0: Object.fromEntries(BANKS.map(b => [b, Math.max(1, W.a[b].deps)])),
     dia: [],
-    caja: Object.fromEntries(BANKS.map(b => [b, Math.max(0, W.a[b].deps * (W.r.s_caj / 100 + (1 - W.r.s_caj / 100) * inmo(W, b)))]))
+    caja: Object.fromEntries(
+      BANKS.map(b => [b, Math.max(0, W.a[b].deps * (W.r.s_caj / 100 + (1 - W.r.s_caj / 100) * parteInmovilizada(W, b)))])
+    )
   });
   news(
     W,
@@ -89,7 +91,7 @@ function crowds(W) {
   for (const f in W.yl) W.yl[f] += (1 - W.yl[f]) * 0.012;
   for (const k in W.runs) {
     const r = W.runs[k],
-      HL = live(W),
+      HL = hogaresHabitados(W),
       all = Object.keys(r.l).filter(h => HL.includes(h)).length / HL.length,
       job = {};
     for (const h in r.l) for (const p of W.p) if (p.h === h && p.job) (job[puesto(W, p)] = job[puesto(W, p)] || new Set()).add(h);
@@ -99,7 +101,7 @@ function crowds(W) {
     for (const h of HL) {
       if (r.l[h] || h === FIJA) continue;
       const a = W.a[h],
-        t = ties(W, h).map(z => z.h),
+        t = quienesAyudan(W, h).map(z => z.h),
         co = new Set();
       for (const p of W.p) if (p.h === h && p.job) for (const g of job[puesto(W, p)] || []) if (g !== h) co.add(g);
       const sh = (t.filter(g => r.l[g]).length + 0.6 * co.size) / Math.max(2, t.length + 0.6 * co.size),
@@ -183,7 +185,7 @@ function corral(W) {
     p = W.corP;
   if (c === p) return;
   W.corP = c;
-  for (const h of [...HH, ...firmas(W)]) {
+  for (const h of [...HOGARES_INICIALES, ...firmas(W)]) {
     const a = W.a[h],
       k = a.k === 'hogar' ? 1 : 0.33;
     if (c > p) {

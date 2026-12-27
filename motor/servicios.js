@@ -3,17 +3,17 @@
 
 // ───────── luz, agua y gas ─────────
 const UTIL = ['luz', 'agua', 'gas'],
-  KU = { luz: 'Electricidad', agua: 'Agua y cloacas', gas: 'Gas' },
-  SU = { luz: 'Subsidio a la luz', agua: 'Subsidio al agua', gas: 'Subsidio al gas' };
+  NOMBRE_DEL_SERVICIO = { luz: 'Electricidad', agua: 'Agua y cloacas', gas: 'Gas' },
+  SUBSIDIO_DEL_SERVICIO = { luz: 'Subsidio a la luz', agua: 'Subsidio al agua', gas: 'Subsidio al gas' };
 const usa0 = f => USA[f] || [18, 9, 2],
   usa = (W, f, i) => usa0(f)[i] * cambiaTec(W, f, UTIL[i]),
   invierno = W => Math.max(0, cold(W) - 0.8);
-const nec = (W, a, i) =>
+const consumoDeServicio = (W, a, i) =>
   [8 + 6.5 * a.ae, 4 + 4 * a.ae, (4 + 5 * a.ae) * cold(W)][i] * (a.sin ? [1, FIJO.vAgu, FIJO.vGas][i] : 1) * cambiaTec(W, a.id, UTIL[i]); // un hogar por mes
 const tarU = (W, f) => W.px[f] * (f === 'gas' ? 1 : W.r['tar_' + f] / 100),
   casaU = (W, f) => tarU(W, f) * (1 - W.r['sub_' + f] / 100); // tarifa entera y lo que paga una casa
 const facturas = (W, a) =>
-  UTIL.reduce((t, f, i) => t + nec(W, a, i) * (a.sin ? (f === 'gas' ? tarU(W, f) * FIJO.vGar : 0) : casaU(W, f)), 0); // sin conexión propia: cuelgan la luz, el agua sale de una canilla que paga el Gobierno y el gas se compra en garrafa
+  UTIL.reduce((t, f, i) => t + consumoDeServicio(W, a, i) * (a.sin ? (f === 'gas' ? tarU(W, f) * FIJO.vGar : 0) : casaU(W, f)), 0); // sin conexión propia: cuelgan la luz, el agua sale de una canilla que paga el Gobierno y el gas se compra en garrafa
 const grid = (W, e, m = PORMES.has(e)) =>
   e === 'luz' || !W.luz
     ? 1
@@ -28,9 +28,9 @@ const grid = (W, e, m = PORMES.has(e)) =>
 const sano = W => 1 + 3 * (1 - W.agua.q) + 1.5 * corte(W, 'agua') + 1.2 * corte(W, 'gas') * invierno(W); // agua mala o sin calefacción: más enfermos
 const pedido = W => {
   let d = usa(W, 'gob', 0) + usa(W, 'igl', 0);
-  for (const h of live(W)) d += nec(W, W.a[h], 0);
+  for (const h of hogaresHabitados(W)) d += consumoDeServicio(W, W.a[h], 0);
   for (const f of [...firmas(W), ...BANKS]) if (!W.a[f].shut) d += usa(W, f, 0);
-  return d * (1 + ((0.12 * W.r.s_est) / 100) * Math.abs(wave(cal(W.day).m, 0)));
+  return d * (1 + ((0.12 * W.r.s_est) / 100) * Math.abs(ondaAnual(cal(W.day).m, 0)));
 };
 const LLENO = FIJO.emb; // lo que entra en el embalse, en la misma medida que el consumo de un mes (cerca de 1.900)
 const servU = W => (0.45 * casaU(W, 'luz')) / 0.85 + (0.22 * casaU(W, 'agua')) / 0.85 + 0.33 * casaU(W, 'gas');
@@ -48,13 +48,13 @@ function represa(W) {
     1,
     L.emb +
       (((FIJO.llu * k * W.r.s_llu) / 100) *
-        (1 + ((0.3 * W.r.s_est) / 100) * wave(m, 1)) *
+        (1 + ((0.3 * W.r.s_est) / 100) * ondaAnual(m, 1)) *
         (0.75 + 0.5 * dice(W, 'llu')) *
         (W.shock.sequia ? 0.25 : 1)) /
         (LLENO * z)
   );
   const cap =
-      Math.min(1.25, jobs(W, 'luz').length ? 0.45 + (0.55 * lab(W, 'luz')) / (1.7 * z) : 0.2) *
+      Math.min(1.25, empleadosDe(W, 'luz').length ? 0.45 + (0.55 * trabajoEfectivo(W, 'luz')) / (1.7 * z) : 0.2) *
       2500 *
       z *
       k *
@@ -69,8 +69,8 @@ function represa(W) {
     comp = 0;
   if (falta > 0 && !L.lin) {
     const c = (falta * 0.9 * W.tc) / TC0;
-    if (W.own.luz.gob > 0.5 && w.dep < c) gpay(W, 'luz', c - w.dep, 'Aporte a empresas públicas');
-    const x = pay(W, 'luz', 'ext', fund(W, 'luz', fxi(W, c)), 'Energía comprada afuera');
+    if (W.own.luz.gob > 0.5 && w.dep < c) pagaElEstado(W, 'luz', c - w.dep, 'Aporte a empresas públicas');
+    const x = pay(W, 'luz', 'ext', reunePlata(W, 'luz', dolaresParaImportar(W, c)), 'Energía comprada afuera');
     W.imp += x;
     comp = c ? (falta * x) / c : 0;
   }
@@ -99,7 +99,7 @@ function represa(W) {
     g0 = G.cut;
   if (G.rot) G.rot = Math.max(0, G.rot - 7);
   if (G.suc) G.suc = Math.max(0, G.suc - 7);
-  const n = jobs(W, 'agua').length ? 0.4 + (0.6 * lab(W, 'agua')) / (1.7 * z) : 0.3;
+  const n = empleadosDe(W, 'agua').length ? 0.4 + (0.6 * trabajoEfectivo(W, 'agua')) / (1.7 * z) : 0.3;
   G.cut = clamp(1 - 1.55 * Math.min(1, n) * (1 - 0.8 * L.cut) * (G.rot ? 0.5 : 1), 0, 1);
   G.q = clamp(
     1 - 0.5 * (1 - Math.min(1, W.ins)) - (a.dep < 60 * z ? 0.15 : 0) - (G.suc ? 0.3 : 0) - Math.max(0, 0.95 - a.maq) * 1.5,
@@ -128,7 +128,7 @@ function barco(W) {
     G.tra = 0;
     return;
   }
-  const y = pay(W, 'gas', 'ext', fund(W, 'gas', fxi(W, c)), 'Importación de gas licuado');
+  const y = pay(W, 'gas', 'ext', reunePlata(W, 'gas', dolaresParaImportar(W, c)), 'Importación de gas licuado');
   W.imp += y;
   G.tra = y / u;
   G.st += G.tra;
@@ -146,11 +146,11 @@ function cuentasU(W, HL) {
     L = W.luz,
     G = W.agua,
     av = { luz: (1 - (L.n ? L.mc / L.n : 0)) * (1 - paro(W, 'luz')), agua: (1 - (G.n ? G.mc / G.n : 0)) * (1 - paro(W, 'agua')) },
-    el = (f, a) => Math.pow(Math.max(0.05, casaU(W, f)) / dear(a), f === 'gas' ? FIJO.eGas : FIJO.eLuz);
+    el = (f, a) => Math.pow(Math.max(0.05, casaU(W, f)) / encarecimiento(a), f === 'gas' ? FIJO.eGas : FIJO.eLuz);
   {
     let d = usa(W, 'gob', 2) + usa(W, 'igl', 2);
-    for (const h of HL) d += nec(W, W.a[h], 2) * el('gas', W.a[h]);
-    for (const f of [...firmas(W), ...BANKS]) if (!W.a[f].shut) d += usa(W, f, 2) * Math.pow(W.px.gas / own(W, 'gas'), -0.3);
+    for (const h of HL) d += consumoDeServicio(W, W.a[h], 2) * el('gas', W.a[h]);
+    for (const f of [...firmas(W), ...BANKS]) if (!W.a[f].shut) d += usa(W, f, 2) * Math.pow(W.px.gas / subaDeSueldos(W, 'gas'), -0.3);
     const z = 1 - paro(W, 'gas'),
       r = Math.min(1, W.gnl.st / Math.max(0.001, d * z)),
       c0 = W.gnl.cut;
@@ -167,19 +167,19 @@ function cuentasU(W, HL) {
     for (const h of HL) {
       const a = W.a[h],
         s = a.sin ? 0 : s0,
-        q = nec(W, a, i) * el(f, a) * av[f];
+        q = consumoDeServicio(W, a, i) * el(f, a) * av[f];
       if (a.sin && i === 0) {
         W.luz.per += q * T;
         continue;
       }
       if (a.sin && i === 1) {
-        const y = gpay(W, f, q * T, KU[f]);
+        const y = pagaElEstado(W, f, q * T, NOMBRE_DEL_SERVICIO[f]);
         W.a[f].iva += (y * R.iva) / (100 + R.iva);
         continue;
       }
       const p = q * T * (a.sin ? FIJO.vGar : 1 - s),
-        y = p > 0.01 ? sell(W, h, f, fund(W, h, p), KU[f]) : 0;
-      if (s) gpay(W, f, q * T * s * (p > 0.01 ? y / p : 1), SU[f]);
+        y = p > 0.01 ? vendeAlHogar(W, h, f, reunePlata(W, h, p), NOMBRE_DEL_SERVICIO[f]) : 0;
+      if (s) pagaElEstado(W, f, q * T * s * (p > 0.01 ? y / p : 1), SUBSIDIO_DEL_SERVICIO[f]);
       if (f === 'luz') {
         a.sl = p > 1 && y < p * 0.5 ? (a.sl || 0) + 1 : 0;
         if (a.sl >= 3) a.net = false;
@@ -189,12 +189,12 @@ function cuentasU(W, HL) {
       const z = W.a[e];
       if (e === f || z.shut) continue;
       const x = usa(W, e, i) * T * av[f],
-        x1 = priv(z) ? Math.min(x, z.dep * 0.3) : x;
+        x1 = tieneCuentaPropia(z) ? Math.min(x, z.dep * 0.3) : x;
       if (x1 < 0.01) continue;
-      const y = pay(W, e, f, x1, KU[f]);
+      const y = pay(W, e, f, x1, NOMBRE_DEL_SERVICIO[f]);
       W.a[f].iva += (y * R.iva) / (100 + R.iva);
     }
-    const y = gpay(W, f, usa(W, 'gob', i) * T * av[f], KU[f]);
+    const y = pagaElEstado(W, f, usa(W, 'gob', i) * T * av[f], NOMBRE_DEL_SERVICIO[f]);
     W.a[f].iva += (y * R.iva) / (100 + R.iva);
   });
   L.mv = 1 - av.luz;
@@ -202,9 +202,9 @@ function cuentasU(W, HL) {
   G.qv = G.n ? G.mq / G.n : 1;
   L.mc = L.n = G.mc = G.mq = G.n = 0;
 }
-const AJ = {
+const AJUSTES_POSIBLES = {
   goods: () => GOODS.map((g, i) => ['g' + i, g.n]),
-  serv: () => Object.keys(CO).filter(f => CO[f].prod || f === 'gas' || f === 'luz')
+  serv: () => Object.keys(DATOS_DE_EMPRESA).filter(f => DATOS_DE_EMPRESA[f].prod || f === 'gas' || f === 'luz')
 }; // en qué se puede elegir
 function movio(W, k, U0) {
   // qué cambió en un producto o servicio: precio, cantidad, lo que faltó y lo que vino de afuera. U0: el otro mundo; si no hay, tres meses antes

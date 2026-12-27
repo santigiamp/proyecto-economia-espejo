@@ -263,12 +263,12 @@ async function pruebaLasDudas(juego, anota) {
 // ───────── el juego abierto ─────────
 async function escribeElLugar(juego, texto, respuesta) {
   // lo escribe en «Punto de partida» y espera a que el pueblo esté armado
-  await juego.evalua(`window.__lug = ${JSON.stringify(respuesta)}; ui.lee = null; $('ialug').value = ''; $('ialug').focus(); 1`);
+  await juego.evalua(`window.__lug = ${JSON.stringify(respuesta)}; interfaz.lee = null; $('ialug').value = ''; $('ialug').focus(); 1`);
   await juego.escribe(texto);
   await juego.evalua(`document.querySelector('[data-ia=lugar] button').click(); 1`);
-  await juego.hasta('!!ui.lee', 8);
+  await juego.hasta('!!interfaz.lee', 8);
   await juego.espera(300);
-  return juego.hasta('!NACE && !IA.est', 240);
+  return juego.hasta('!NACE && !estadoIA.est', 240);
 }
 
 async function armaElPuebloSin(juego, papeles, gente) {
@@ -329,7 +329,10 @@ async function pruebaLaCaja(juego, anota) {
     /«sin banco»: eso no se puede sacar/.test(loImposible) && /«ni cine»: eso no se puede sacar/.test(loImposible),
     'y el banco y el cine quedan bajo «Esto todavía no se puede:»'
   );
-  anota(await juego.evalua(`!ui.lug && !(A.lug && A.lug.sin) && !faltaLugar('hosp')`), 'y no se saca nada: queda el pueblo de siempre');
+  anota(
+    await juego.evalua(`!interfaz.lug && !(A.lug && A.lug.sin) && !faltaLugar('hosp')`),
+    'y no se saca nada: queda el pueblo de siempre'
+  );
 }
 
 // Lo que corre dentro del juego: un día entero de calle, mirando cada tanto qué dice la ficha de cada persona
@@ -337,7 +340,7 @@ const DIA_DE_CALLE_EN_PANTALLA = `(() => {
   const mapa = Pueblo, malos = new Set();
   let caminando = 0, cuadro = 0;
   mapa.speed = 1; mapa.still = false;
-  M.step(A);
+  Motor.step(A);
   const pagos = A.ev; A.ev = [];
   const cola = pagos.map((pago, i) => ({ pago, hora: 7 + 12 * (i * 37 % pagos.length) / Math.max(1, pagos.length) }));
   cola.sort((uno, otro) => uno.hora - otro.hora);
@@ -356,7 +359,7 @@ const DIA_DE_CALLE_EN_PANTALLA = `(() => {
 })()`;
 const PASAN_CUARENTA_DIAS = `(() => {
   let peor = 0;
-  for (let dia = 0; dia < 40; dia++) { M.step(A); A.ev = []; peor = Math.max(peor, Math.abs(M.audit(A))); }
+  for (let dia = 0; dia < 40; dia++) { Motor.step(A); A.ev = []; peor = Math.max(peor, Math.abs(Motor.audit(A))); }
   render(true);
   return peor;
 })()`;
@@ -417,7 +420,7 @@ async function pruebaLaCalleEnPantalla(juego, anota) {
 
 async function pruebaLasFichas(juego, anota) {
   const fichas = [];
-  for (const id of await juego.evalua(`A.lug.sin.map(papel => M.PAPEL[papel])`)) fichas.push(await miraLaFicha(juego, id));
+  for (const id of await juego.evalua(`A.lug.sin.map(papel => Motor.PAPEL[papel])`)) fichas.push(await miraLaFicha(juego, id));
   const malas = fichas.map(ficha => [ficha.id, problemasDeLaFicha(ficha)]).filter(([, problemas]) => problemas.length);
   for (const ficha of fichas) muestra('ficha de ' + ficha.id, ficha.texto);
   anota(
@@ -469,7 +472,7 @@ async function pruebaTodoElPueblo(juego, anota) {
 }
 
 async function pruebaLosLotes(juego, anota) {
-  const lotes = await juego.evalua(`M.PLOTS.map((quien, i) => 'lote' + i)`);
+  const lotes = await juego.evalua(`Motor.PLOTS.map((quien, i) => 'lote' + i)`);
   const malos = [];
   for (const lote of [lotes[0], lotes.at(-1)]) {
     const ficha = await fichaDe(juego, lote);
@@ -500,7 +503,7 @@ async function pruebaLosLotes(juego, anota) {
 // Lo que corre dentro del juego: la casa con más plata abre un bar en un local libre de los barrios
 const ABRE_UN_BAR_DE_BARRIO = `(() => {
   const casas = Object.keys(A.a).filter(id => A.a[id].k === 'hogar' && A.a[id].np).sort((una, otra) => A.a[otra].dep - A.a[una].dep);
-  const negocio = M.abreNegocio(A, casas[0], 'bar', M.lotesLibres(A)[0]);
+  const negocio = Motor.abreNegocio(A, casas[0], 'bar', Motor.lotesLibres(A)[0]);
   render(true);
   return negocio;
 })()`;
@@ -524,7 +527,7 @@ async function pruebaLosBarrios(juego, anota) {
     /Bar y hotel \(hay en los barrios\)/.test(plaza) && !/Farmacia \(hay/.test(plaza) && /En este pueblo no hay\./.test(farmacia),
     'y «Todo el pueblo» también; de la farmacia, que no tiene ninguna en los barrios, no lo dice'
   );
-  anota(await juego.evalua('Math.abs(M.audit(A)) < 1e-6'), 'la plata cierra');
+  anota(await juego.evalua('Math.abs(Motor.audit(A)) < 1e-6'), 'la plata cierra');
 }
 
 async function pruebaElPuebloDeSiempre(juego, anota) {

@@ -5,8 +5,8 @@
 // Una rueda por semana. Cada hogar le pone su propio valor a cada empresa con lo que ve: lo que tiene, lo que gana, lo que paga su banco, si viene subiendo y su ánimo. El precio se mueve según quién aparece más: compradores o vendedores.
 const fundV = (W, f) =>
   W.a[f].k === 'banco'
-    ? Math.max(0.03 * W.a[f].deps, nfw(W, f)) * 1.1
-    : Math.max(W.a[f].costM * 0.8, nfw(W, f) + 14 * Math.max(0, W.a[f].avp || 0)); // lo que tiene más 14 meses de ganancia
+    ? Math.max(0.03 * W.a[f].deps, patrimonioFinanciero(W, f)) * 1.1
+    : Math.max(W.a[f].costM * 0.8, patrimonioFinanciero(W, f) + 14 * Math.max(0, W.a[f].avp || 0)); // lo que tiene más 14 meses de ganancia
 const listed = (W, f) => !!(W.bol && W.bol.on[f] && !W.a[f].shut),
   firmVal = (W, f) => (listed(W, f) ? W.bol.p[f] : fundV(W, f));
 const spare = a => Math.max(0, a.dep - 2 * (a.fijo || 400)),
@@ -17,14 +17,14 @@ function worth(W, h, f) {
     H = W.bol.h[f] || [],
     p = W.bol.p[f] || fundV(W, f),
     up = H.length > 8 ? clamp(p / H[H.length - 9] - 1, -0.4, 0.4) : 0,
-    real = (rDep(W, a.bank) - (a.piE || 0)) * 12;
+    real = (tasaDeposito(W, a.bank) - (a.piE || 0)) * 12;
   return (
     fundV(W, f) *
     Math.sqrt(0.1 / clamp(0.1 + real, 0.03, 0.5)) *
     Math.max(
       0.2,
       1 +
-        ru(W, 'expe', h) / 500 +
+        reglaPara(W, 'expe', h) / 500 +
         (up * 0.8 * W.r.s_mom) / 100 +
         (fija(W, 'acc' + h + f) - 0.5) * 0.4 +
         (dice(W, 'rueda' + h + f) - 0.5) * 0.1 +
@@ -42,7 +42,7 @@ function trade1(W, f) {
     p = B.p[f],
     buy = [],
     sell = [];
-  for (const h of live(W)) {
+  for (const h of hogaresHabitados(W)) {
     if (h === 'h19') continue;
     const x = W.a[h],
       s = O[h] || 0,
@@ -56,7 +56,7 @@ function trade1(W, f) {
       fundV(W, f) * Math.max(0.2, 1 + W.bol.mood + (W.tc / W.tcM - 1) * -0.5 + (dice(W, 'afuera' + f) - 0.5) * 0.14) * (1 - 0.6 * risk(W)),
     se = O.ext || 0;
   if (vx > p * 1.05 && W.r.ied > 0) buy.push(['ext', p * 0.006 * Math.min(2, W.r.ied / 100)]);
-  else if (vx < p * 0.95 && se > 0.01) sell.push(['ext', (fx(W, Math.min(se, 0.015) * p) * W.r.cue) / 100]);
+  else if (vx < p * 0.95 && se > 0.01) sell.push(['ext', (dolaresDisponibles(W, Math.min(se, 0.015) * p) * W.r.cue) / 100]);
   const b = sum(buy.map(x => x[1])),
     s = sum(sell.map(x => x[1])),
     x = Math.min(b, s);
@@ -101,7 +101,7 @@ function grains(W) {
     P = parity(W),
     lo = 0.93 * P,
     hi = 1.25 * P,
-    cap = lab(W, PAPEL.aceitera) * 1900,
+    cap = trabajoEfectivo(W, PAPEL.aceitera) * 1900,
     w = chair(W, PAPEL.estancia),
     wait = clamp(w ? W.a[w.h].dE || 0 : 0, 0, 0.5);
   let a = lo,
@@ -129,7 +129,7 @@ function place1(W, f, sh, p, get) {
   // ofrece una parte de la empresa: primero a los hogares que la ven barata, después a los de afuera. Devuelve cuánto se vendió
   const O = W.own[f],
     n0 = W.a[f].n,
-    L = live(W)
+    L = hogaresHabitados(W)
       .filter(h => h !== 'h19' && spare(W.a[h]) > 20)
       .map(h => [h, worth(W, h, f)])
       .filter(x => x[1] > p * 0.9)
@@ -203,7 +203,7 @@ function issue(W, f, pct) {
   W.bol.n[f] = (W.bol.n[f] || 1e4) * t;
   grow(W, f, got);
   board(W, f);
-  news(W, f, `${a.n} emitió acciones nuevas y juntó $${N$(Math.round(got))} para crecer.`, 'bien');
+  news(W, f, `${a.n} emitió acciones nuevas y juntó $${plataAbreviada(Math.round(got))} para crecer.`, 'bien');
   return true;
 }
 const fixOwn = (W, f) => {
@@ -216,11 +216,11 @@ function grow(W, f, x) {
   const a = W.a[f],
     y =
       pay(W, f, PAPEL.fabrica, f === PAPEL.fabrica ? 0 : x * 0.3, 'Compra de máquinas') +
-      pay(W, f, winner(W), OB.includes(f) ? 0 : x * 0.2, 'Obras en la empresa'),
-    z = pay(W, f, 'ext', fxi(W, x * 0.2), 'Importación de máquinas');
+      pay(W, f, winner(W), CONSTRUCTORAS.includes(f) ? 0 : x * 0.2, 'Obras en la empresa'),
+    z = pay(W, f, 'ext', dolaresParaImportar(W, x * 0.2), 'Importación de máquinas');
   W.imp += z;
   a.maq *= 1 + Math.min(0.4, (0.1 * (y + z)) / (a.costM || 1));
-  seek(W, f, 1, ' por la ampliación');
+  abreBusqueda(W, f, 1, ' por la ampliación');
   if (STEADY.includes(f)) a.n0++;
 }
 function forward(W, n) {

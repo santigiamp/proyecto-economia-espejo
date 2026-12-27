@@ -74,7 +74,7 @@ const S = [
 ];
 const foto = W =>
     JSON.stringify([
-      M.live(W).map(h => Math.round(W.a[h].dep)),
+      M.hogaresHabitados(W).map(h => Math.round(W.a[h].dep)),
       Object.keys(W.a)
         .filter(k => !/^h\d/.test(k))
         .map(k => Math.round(W.a[k].dep || 0))

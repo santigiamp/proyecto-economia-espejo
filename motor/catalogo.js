@@ -86,18 +86,18 @@ const cambiaTec = (W, id, c) => (rigen(W).length ? Math.max(0.05, junta(W, 'tecn
 const deUna = r => !!r.queda || !!(suPieza(r).deUna && suPieza(r).deUna(r)),
   enOferta = reg => [
     ...new Set(
-      lis(reg)
+      enLista(reg)
         .filter(r => suPieza(r).rebaja)
         .flatMap(r => r.g)
     )
   ];
 const productos = g =>
-  lis(g).includes('todos')
+  enLista(g).includes('todos')
     ? GOODS.map((_, i) => i)
     : [
         ...new Set(
-          lis(g)
-            .map(num)
+          enLista(g)
+            .map(aNumero)
             .filter(i => GOODS[i])
         )
       ]; // los números de producto que existen

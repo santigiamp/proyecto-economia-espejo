@@ -19,13 +19,13 @@ const REG = {
 };
 const EXI = 'Indemnización por expropiación';
 function crew(W, f) {
-  const l = jobs(W, f).filter(p => p.h),
+  const l = empleadosDe(W, f).filter(p => p.h),
     O = {};
   for (const p of l) O[p.h] = (O[p.h] || 0) + 1 / l.length;
   return l.length ? O : { gob: 1 };
 } // partes iguales entre quienes trabajan hoy
 function comp(W, o, x) {
-  return !(x > 0) || o === 'gob' ? 0 : gpay(W, o, o === 'ext' ? fx(W, x) : x, EXI);
+  return !(x > 0) || o === 'gob' ? 0 : pagaElEstado(W, o, o === 'ext' ? dolaresDisponibles(W, x) : x, EXI);
 }
 function take1(W, f, to, pc) {
   // pasa una empresa o un banco al Estado o a quienes trabajan ahí, y paga pc% de lo que vale
@@ -84,7 +84,7 @@ function expHome(W, h, to, pc) {
   const c = W.a[h],
     o = c.prop;
   if (!c.np || o === h || (o === 'gob' && to === 'gob') || W.pro.reg !== 'priv') return false;
-  const v = hval(W, h),
+  const v = valorDeCasa(W, h),
     y = comp(W, o, (v * pc) / 100);
   if (to === 'trab') {
     c.prop = h;
@@ -141,7 +141,7 @@ function regime(W, r, pc, how) {
     P.reg = r;
     P.wk = {};
     if (how === 'todos') {
-      const l = live(W),
+      const l = hogaresHabitados(W),
         n = sum(l.map(h => W.a[h].np));
       for (const f of ALLF) W.own[f] = Object.fromEntries(l.map(h => [h, W.a[h].np / n]));
       W.land.o = lotes0(W);
@@ -195,7 +195,7 @@ function regime(W, r, pc, how) {
       const mine = c.np && o === h,
         held = W.a[o] && W.a[o].k === 'hogar';
       if (r === 'nada') {
-        if (held && P.reg === 'priv') comp(W, o, (hval(W, h) * pc) / 100);
+        if (held && P.reg === 'priv') comp(W, o, (valorDeCasa(W, h) * pc) / 100);
         c.prop = 'gob';
         c.alq = null;
         c.owe = 0;
@@ -203,7 +203,7 @@ function regime(W, r, pc, how) {
         c.prop = c.np ? h : 'gob';
         c.alq = null;
       } else if (!mine && held && c.lot !== 2) {
-        if (P.reg === 'priv') comp(W, o, (hval(W, h) * pc) / 100);
+        if (P.reg === 'priv') comp(W, o, (valorDeCasa(W, h) * pc) / 100);
         if (r === 'trab' && c.np) {
           c.prop = h;
           c.alq = null;
@@ -267,11 +267,11 @@ function landMarket(W) {
   const L = W.land,
     rent = sum(PLOTS.map((e, k) => plotRent(W, k))) / PLOTS.length;
   L.r += (rent - L.r) * 0.15;
-  const real = (rDep(W) - W.cpi / W.cpiP + 1) * 12,
+  const real = (tasaDeposito(W) - W.cpi / W.cpiP + 1) * 12,
     t = (L.r * 12) / clamp(0.06 + 0.5 * real, 0.03, 0.25);
   L.p += (t - L.p) * 0.12;
   if (W.pro.reg === 'priv' && dice(W, 'tierra') < 0.12) {
-    const r = live(W)
+    const r = hogaresHabitados(W)
         .filter(h => W.a[h].dep > L.p * 1.7 && h !== 'h19')
         .sort((x, y) => W.a[y].dep - W.a[x].dep)[0],
       sell = PLOTS.map((e, k) => k).filter(
@@ -293,7 +293,7 @@ function buyPlot(W, k, who) {
   news(
     W,
     who,
-    `${who === 'ext' ? 'Un inversor de afuera' : a.n} compró el lote ${k + 1} a ${W.a[o].n} por $${N$(Math.round(p))}.`,
+    `${who === 'ext' ? 'Un inversor de afuera' : a.n} compró el lote ${k + 1} a ${W.a[o].n} por $${plataAbreviada(Math.round(p))}.`,
     'regla'
   );
   return true;
@@ -329,12 +329,12 @@ function closeBank(W, b) {
   if (W.lib) W.lib[o].abs = 1;
   A.dir = [];
   W.own[b] = {};
-  for (const p of jobs(W, b)) {
+  for (const p of empleadosDe(W, b)) {
     p.job = null;
     p.w = 0;
     p.pos = 'Busca trabajo';
   }
-  news(W, b, `Cerró el ${A.n}. Sus clientes pasan al ${O.n} y quedan $${N$(Math.round(fz))} congelados.`, 'mal');
+  news(W, b, `Cerró el ${A.n}. Sus clientes pasan al ${O.n} y quedan $${plataAbreviada(Math.round(fz))} congelados.`, 'mal');
   return true;
 }
 function board(W, f) {
@@ -346,7 +346,7 @@ function board(W, f) {
     if (O[o] < Math.min(0.1, top * 0.5)) break;
     const l =
       o === 'ext'
-        ? jobs(W, f).sort((a, b) => b.w - a.w)
+        ? empleadosDe(W, f).sort((a, b) => b.w - a.w)
         : o === 'gob'
           ? W.p.filter(p => p.pos === 'Intendente')
           : deCasa(W, o)
@@ -368,7 +368,7 @@ function meet(W, f) {
   // reunión mensual: mira solo los números de su empresa y el ánimo de quien preside
   const a = W.a[f],
     c = chair(W, f),
-    mood = (c ? ru(W, 'expe', c.h) / 100 : 0) - (W.pro.reg === 'priv' && !(W.own[f].gob > 0.5) ? risk(W) : 0),
+    mood = (c ? reglaPara(W, 'expe', c.h) / 100 : 0) - (W.pro.reg === 'priv' && !(W.own[f].gob > 0.5) ? risk(W) : 0),
     spare = a.dep - a.iva - a.loan - a.costM;
   let pol = 'normal',
     t = '';
@@ -379,25 +379,25 @@ function meet(W, f) {
     pol = 'invertir';
     t = 'Comprar máquinas: están trabajando cerca del tope.';
   } else if (
-    a.dep > 0.15 * W.hp + cost(W) / 6 + 0.4 * a.costM &&
-    a.prof > cost(W) / 7 &&
+    a.dep > 0.15 * W.hp + costoDeObra(W) / 6 + 0.4 * a.costM &&
+    a.prof > costoDeObra(W) / 7 &&
     dice(W, 'ladrillo' + f) < 0.05 &&
     mood > -0.5 &&
     W.pro.reg === 'priv' &&
-    brick(W, f) > Math.max(back(W, f), rDep(W, a.bank) * 12 + 0.03) &&
-    free(W).length < 3 &&
+    brick(W, f) > Math.max(back(W, f), tasaDeposito(W, a.bank) * 12 + 0.03) &&
+    casasLibres(W).length < 3 &&
     !hogares(W).some(h => W.a[h].obr && W.a[h].obr.who === f) &&
-    lots(W).length
+    terrenosVacios(W).length
   ) {
-    startHome(W, lots(W)[0], f);
+    startHome(W, terrenosVacios(W)[0], f);
     t = `Construir una casa para alquilar: esperan ganar ${Math.round(brick(W, f) * 100)}% por año, contra ${Math.round(back(W, f) * 100)}% de ampliar la empresa.`;
-  } else t = a.prof > 0 ? `Repartir ${ru(W, 'div', f)}% de lo que sobra entre los dueños.` : 'Esperar: el mes no dejó ganancia.';
+  } else t = a.prof > 0 ? `Repartir ${reglaPara(W, 'div', f)}% de lo que sobra entre los dueños.` : 'Esperar: el mes no dejó ganancia.';
   if (a.dep < a.costM * 0.3) {
     let x = 0;
     for (const o in W.own[f]) {
       if (o !== 'gob' && W.own[f][o] < 0.1) continue;
       const m = a.costM * 0.5 * W.own[f][o];
-      if (o === 'gob' && W.own[f].gob > 0.5) x += gpay(W, f, m, 'Aporte de los dueños');
+      if (o === 'gob' && W.own[f].gob > 0.5) x += pagaElEstado(W, f, m, 'Aporte de los dueños');
       const y = o === 'ext' ? m : o === 'gob' ? 0 : Math.min(m, Math.max(0, W.a[o].dep - (W.a[o].fijo || 0)) * 0.4);
       x += pay(W, o, f, y, 'Aporte de los dueños');
     }

@@ -38,20 +38,20 @@ function lugar(L) {
   const z = typeof L === 'number' || !L ? { gente: L || 0 } : L,
     vive = {};
   for (const k in RUBROS) {
-    const x = num((z.vive || {})[k]);
+    const x = aNumero((z.vive || {})[k]);
     vive[k] = Number.isFinite(x) ? clamp(x, 0, 10) : 1;
   }
   if (!Object.values(vive).some(x => x > 0)) for (const k in vive) vive[k] = 1;
-  const cos = lis(z.cosas)
+  const cos = enLista(z.cosas)
     .map(limpiaCosa)
     .filter(c => typeof c === 'object')
     .slice(0, 12)
     .map(c => ({ ...c, a: ['hogares'] })); // qué cosas tiene la gente al empezar, además de lo de siempre
-  const sin = [...new Set(lis(z.sin).filter(k => typeof k === 'string' && Object.hasOwn(PAPEL, k)))]; // qué papeles no cumple nadie en este lugar (los nombres están en PAPEL, datos.js)
+  const sin = [...new Set(enLista(z.sin).filter(k => typeof k === 'string' && Object.hasOwn(PAPEL, k)))]; // qué papeles no cumple nadie en este lugar (los nombres están en PAPEL, datos.js)
   return {
-    gente: clamp(Math.round(num(z.gente) || GENTE0), GENTE0, 1000),
+    gente: clamp(Math.round(aNumero(z.gente) || GENTE0), GENTE0, 1000),
     vive,
-    parejo: Number.isFinite(num(z.parejo)) ? clamp(num(z.parejo), 0, 100) : 50,
+    parejo: Number.isFinite(aNumero(z.parejo)) ? clamp(aNumero(z.parejo), 0, 100) : 50,
     ...(cos.length ? { cosas: cos } : {}),
     ...(sin.length ? { sin } : {})
   };

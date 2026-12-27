@@ -2,7 +2,7 @@
 'use strict';
 
 const OFICIOSDE = () =>
-  Object.entries(M.RUBROS)
+  Object.entries(Motor.RUBROS)
     .map(([k, l]) => `${k}: ${l.map(e => A.a[e].n).join(', ')}`)
     .join('\n');
 // ───── cuándo el texto dice que un lugar falta ─────
@@ -125,8 +125,8 @@ const nombraAlgunLugar = palabra =>
 const sinRepetir = lista => [...new Set(lista)];
 
 function nombreDelPapel(papel) {
-  const cuenta = A.a[M.PAPEL[papel]];
-  return low((cuenta && cuenta.n) || NOMBRE_DEL_ESTADO[papel] || papel);
+  const cuenta = A.a[Motor.PAPEL[papel]];
+  return iniciaEnMinuscula((cuenta && cuenta.n) || NOMBRE_DEL_ESTADO[papel] || papel);
 }
 
 function hayNegacionJustoAntes(palabras, fin) {
@@ -179,7 +179,7 @@ function lugaresQueFaltan(pedidos, texto) {
     imposibles = [];
   for (const pedido of Array.isArray(pedidos) ? pedidos : []) {
     if (!pedido || typeof pedido.k !== 'string') continue;
-    if (!Object.hasOwn(M.PAPEL, pedido.k)) {
+    if (!Object.hasOwn(Motor.PAPEL, pedido.k)) {
       if (citaQueNiega(pedido.n, texto)) imposibles.push(`«${String(pedido.n).slice(0, 80)}»: eso no se puede sacar`);
       continue;
     }
@@ -191,7 +191,7 @@ function lugaresQueFaltan(pedidos, texto) {
 }
 // los lugares que un pueblo puede no tener, con la clave de cada uno
 const LUGARESDE = () =>
-  Object.keys(M.PAPEL)
+  Object.keys(Motor.PAPEL)
     .map(papel => `${papel}: ${nombreDelPapel(papel)}`)
     .join('\n');
 function pedidoLugar(txt) {
@@ -203,19 +203,19 @@ ${txt.replace(/<\/?lugar>/g, '')}
 </lugar>
 
 LA FICHA
-- "gente": cuántas personas viven, de ${M.GENTE0} a 1000. "ng": las palabras del texto que lo dicen. Si no lo dice, no va.
+- "gente": cuántas personas viven, de ${Motor.GENTE0} a 1000. "ng": las palabras del texto que lo dicen. Si no lo dice, no va.
 - "vive": de qué vive. Por cada rubro que nombre, cuánto pesa contra un pueblo común: 1 es lo común, 0 que no hay, hasta 10. Los rubros y sus lugares de trabajo:
 ${OFICIOSDE()}
 - "parejo": qué tan parecido arranca cada uno en ahorros, casa y estudios. De 0, unos pocos tienen casi todo, a 100, todos parecidos. 50 es lo común.
 - "cosas": qué cosas lleva encima o usa todos los días la gente, solo si lo dice: [{"c":"la cosa, en singular","desde":edad mínima,"hasta":edad máxima (130 si no hay),"x":qué parte de esas personas la tiene, de 0 a 100,"da":"internet" si con eso alcanza para conectarse}]. "casi todos" es 95, "nadie" es 0. Si no dice nada: ${cosasTxt()}. Lo que cambia va completo.
 - "arranca": con qué problemas empieza, solo los que nombre. Por cada uno: {"x":1 si pasa o 2 si es mucho o grave,"n":"las palabras del texto que lo dicen"}. Los que hay, con sus dos grados:
-${Object.entries(M.CONDS)
-  .map(([k, [t, N]]) => `${k}: ${t}. 1: ${low(N[1])}; 2: ${low(N[2])}`)
+${Object.entries(Motor.CONDS)
+  .map(([k, [t, N]]) => `${k}: ${t}. 1: ${iniciaEnMinuscula(N[1])}; 2: ${iniciaEnMinuscula(N[2])}`)
   .join('\n')}
 - "falta": qué lugares dice que en el pueblo no hay, solo si lo dice: [{"k":"la clave","n":"las palabras del texto que lo dicen, con la que lo niega: 'sin súper', 'ni taller', 'no hay clínica'"}]. Solo pueden faltar estos; otro lugar que diga que no hay va en "no". Las claves y el lugar que nombra cada una:
 ${LUGARESDE()}
 El pueblo es de hoy: las máquinas, los oficios, los precios y las costumbres son los de esta época. Si pide otra época o algo que no existe, eso va en "no".
-El terreno es siempre el mismo: llanura junto a un río, con puerto y salida al mar. Todo empieza con las mismas empresas, menos las que diga que faltan, y las mismas ${M.GENTE0} personas del centro; la ficha decide a quienes se suman.
+El terreno es siempre el mismo: llanura junto a un río, con puerto y salida al mar. Todo empieza con las mismas empresas, menos las que diga que faltan, y las mismas ${Motor.GENTE0} personas del centro; la ficha decide a quienes se suman.
 Respondé solo con un objeto JSON: {"gente":0,"ng":"","vive":{"rubro":número},"parejo":0,"cosas":[],"arranca":{"clave":{"x":0,"n":""}},"falta":[],"no":["lo que pidió y la ficha no puede representar, en pocas palabras"]}.`;
 }
 function entiendeLugar(z, txt) {
@@ -230,20 +230,20 @@ function entiendeLugar(z, txt) {
   if (hay(z.gente) && +z.gente > 0 && esCita(z.ng, txt) && cantidad(z.ng, z.gente)) {
     L.gente = +z.gente;
     if (L.gente > 1000) no.push('Por ahora entran hasta 1.000 personas');
-    if (L.gente < M.GENTE0) no.push(`Por ahora empieza con ${M.GENTE0} personas como mínimo`);
+    if (L.gente < Motor.GENTE0) no.push(`Por ahora empieza con ${Motor.GENTE0} personas como mínimo`);
   }
-  for (const k in z.vive && typeof z.vive === 'object' ? z.vive : {}) if (M.RUBROS[k] && hay(z.vive[k])) L.vive[k] = +z.vive[k];
+  for (const k in z.vive && typeof z.vive === 'object' ? z.vive : {}) if (Motor.RUBROS[k] && hay(z.vive[k])) L.vive[k] = +z.vive[k];
   if (hay(z.parejo)) L.parejo = +z.parejo;
   if (Array.isArray(z.cosas) && z.cosas.length) L.cosas = z.cosas;
   for (const k in z.arranca && typeof z.arranca === 'object' ? z.arranca : {}) {
     const q = z.arranca[k];
-    if (M.CONDS[k] && q && (+q.x === 1 || +q.x === 2) && esCita(q.n, txt)) pp[k] = +q.x;
+    if (Motor.CONDS[k] && q && (+q.x === 1 || +q.x === 2) && esCita(q.n, txt)) pp[k] = +q.x;
   }
   const pedidoFalta = lugaresQueFaltan(z.falta, txt); // un lugar falta solo si el texto lo dice
   if (pedidoFalta.faltan.length) L.sin = pedidoFalta.faltan;
   no.push(...pedidoFalta.imposibles);
-  const F = M.lugar(L);
-  const soloCambiaLaGenteNueva = F.gente <= M.GENTE0 && (Object.values(F.vive).some(x => x !== 1) || F.parejo !== 50);
+  const F = Motor.lugar(L);
+  const soloCambiaLaGenteNueva = F.gente <= Motor.GENTE0 && (Object.values(F.vive).some(x => x !== 1) || F.parejo !== 50);
   return { txt, no, duda: pedidoFalta.dudas, pp, L: F, solo: soloCambiaLaGenteNueva };
 }
 const leeLugar = txt =>
@@ -251,6 +251,6 @@ const leeLugar = txt =>
     const z = await pide(pedidoLugar(txt));
     if (!z || typeof z !== 'object' || Array.isArray(z)) throw { code: 'invalid_json' };
     const R = entiendeLugar(z, txt);
-    ui.lee = R;
+    interfaz.lee = R;
     ponLugar(R.L, R.pp);
   });

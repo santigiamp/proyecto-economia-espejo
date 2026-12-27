@@ -35,9 +35,9 @@ const T = `semilla ${s}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, si
 const FICHA = (() => {
   const t = fs.readFileSync(path.join(RAIZ, 'pantalla/tableros.js'), 'utf8'),
     m = t.match(/k\('Cuotas que faltan', ([^]+?)\);\s*k\('Estado'/),
-    n = t.match(/^const nf = ([^]+?);$/m);
+    n = t.match(/^const cifra = ([^]+?);$/m);
   if (!m || !n) return null;
-  return new Function('a', `const nf = ${n[1].replace(/;\s*$/, '')}; return ${m[1]};`);
+  return new Function('a', `const cifra = ${n[1].replace(/;\s*$/, '')}; return ${m[1]};`);
 })();
 // el gancho: justo antes de que el motor pague las obras del día, la prueba acomoda la plata de la familia. No cambia el motor: envuelve `works` solo dentro de esta prueba
 let gancho = null;
@@ -395,7 +395,7 @@ else {
             sinTecho = new Function(
               'a',
               FICHA.toString().match(/return ([^]+);\s*}$/)
-                ? 'const nf = x => Math.abs(x) < .5 ? 0 : Math.round(x); return nf(a.obr.left) + " de 14";'
+                ? 'const nf = x => Math.abs(x) < .5 ? 0 : Math.round(x); return cifra(a.obr.left) + " de 14";'
                 : 'return ""'
             );
           J.ve(

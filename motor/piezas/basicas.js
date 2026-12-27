@@ -18,7 +18,7 @@
     if (a.k === 'banco') return Math.min(x, Math.max(0, a.res) * 0.6);
     return Math.min(x, a.dep * 0.95) >= x - 0.01 ? x : Math.min(a.dep * 0.95, x);
   };
-  const paga1 = (W, f, t, x, k) => (f === t ? 0 : f === 'gob' ? gpay(W, t, x, k) : pay(W, f, t, saca(W, f, x), k)),
+  const paga1 = (W, f, t, x, k) => (f === t ? 0 : f === 'gob' ? pagaElEstado(W, t, x, k) : pay(W, f, t, saca(W, f, x), k)),
     parte = (W, r, c) => (r.por ? Math.max(0, mide(W, c, r.por)) : W.a[c].k === 'hogar' ? W.a[c].np || 1 : 1); // se reparte por cabeza, o según la medida que diga la ley
   const paraP = l => {
       const t = l.he ? l.tit : 'Ley: ' + l.tit;
@@ -33,14 +33,14 @@
     if (r.s === 'cobra')
       for (const c of C) {
         const x = monto(W, r, c) / P.length;
-        for (const p of P) if (x > 0.01) tot += paga1(W, p, c, x * cum(l, p), k);
+        for (const p of P) if (x > 0.01) tot += paga1(W, p, c, x * cumplimiento(l, p), k);
       }
     else {
       const w = C.map(c => parte(W, r, c)),
         T = sum(w);
       if (!T) return;
       for (const p of P) {
-        const x = saca(W, p, monto(W, r, p) * cum(l, p));
+        const x = saca(W, p, monto(W, r, p) * cumplimiento(l, p));
         if (x > 0.01)
           C.forEach((c, i) => {
             tot += paga1(W, p, c, (x * w[i]) / T, k);
@@ -55,7 +55,7 @@
     sinQuien: 1,
     deUna: r => r.n === 'vez',
     limpia(W, r, o, x) {
-      const de = lis(r.de).filter(s => valeQ(W, s));
+      const de = enLista(r.de).filter(s => valeQ(W, s));
       if (!de.length || !o.a.length || !(x > 0)) return 'falta quién paga, quién cobra o cuánto';
       if (r.u === '%' && !valeM(r.m)) return 'no se sabe sobre qué se calcula';
       Object.assign(o, {
@@ -67,7 +67,7 @@
       });
       if (valeM(r.m)) o.m = r.m;
       if (o.s === 'paga' && valeM(r.por)) o.por = r.por;
-      for (const k of ['desde', 'hasta']) if (num(r[k]) > 0) o[k] = num(r[k]) / (plataM(r.m) ? PESO : 1);
+      for (const k of ['desde', 'hasta']) if (aNumero(r[k]) > 0) o[k] = aNumero(r[k]) / (plataM(r.m) ? PESO : 1);
       return o;
     },
     dice(r, T) {
@@ -146,7 +146,7 @@
     },
     toca: (W, r, id) => (r.a ? toca(W, r, id) : id === PAPEL.super || W.a[id].k === 'hogar'),
     gondola(W, r, l, G, h) {
-      if (r.c === 'prohibe' && cum(l, PAPEL.super) < 0.5) return;
+      if (r.c === 'prohibe' && cumplimiento(l, PAPEL.super) < 0.5) return;
       if (r.a && !toca(W, r, h)) return;
       for (const i of r.g)
         if (r.c === 'prohibe') G.mx[i] = 0;
@@ -179,8 +179,8 @@
     limpia(W, r, o) {
       const d = [
         ...new Set(
-          lis(r.d)
-            .map(num)
+          enLista(r.d)
+            .map(aNumero)
             .filter(n => n >= 0 && n <= 6)
         )
       ];
@@ -188,21 +188,21 @@
     },
     dice: (r, T) =>
       `${T.Q}: cierra${r.a.length > 1 || JUNTO[r.a[0]] ? 'n' : ''} ${r.d.length === 7 ? 'todos los días' : T.enFila(r.d.map(d => 'los ' + DIA[d] + (d === 0 || d === 6 ? 's' : '')))}${T.s}.`,
-    cierra: (W, r, l, f, d) => r.d.includes(d) && cum(l, f) >= 0.5 && toca(W, r, f)
+    cierra: (W, r, l, f, d) => r.d.includes(d) && cumplimiento(l, f) >= 0.5 && toca(W, r, f)
   });
   pieza('jornada', {
     ia: '{"v":"jornada","a":[lugares],"x":porcentaje de las horas actuales (hoy 48 por semana = 100)}.',
     falta: 'cuántas horas',
     limpia: (W, r, o, x) => (x > 0 ? { ...o, x: clamp(x, 20, 130) } : 'no se sabe cuántas horas'),
     dice: (r, T) => `${T.Q}: se trabaja ${T.nf(r.x)}% de las horas de hoy${T.s}.`,
-    rinde: (W, r, l, f) => (toca(W, r, f) ? 1 + (r.x / 100 - 1) * cum(l, f) : 1)
+    rinde: (W, r, l, f) => (toca(W, r, f) ? 1 + (r.x / 100 - 1) * cumplimiento(l, f) : 1)
   });
   const ajusta = (W, r, l) => {
     for (const e of quien(W, r.a, r.si))
-      for (const p of jobs(W, e))
+      for (const p of empleadosDe(W, e))
         if (p.w && e !== 'igl') {
           const t = r.c === 'piso' ? Math.max(p.w, r.x) : r.c === 'techo' ? Math.min(p.w, r.x) : p.w;
-          p.w += (t - p.w) * cum(l, e);
+          p.w += (t - p.w) * cumplimiento(l, e);
         }
   };
   pieza('sueldo', {
@@ -219,7 +219,7 @@
       `${T.Q}: ${r.c === 'sube' ? `los sueldos ${r.x < 0 ? 'bajan' : 'suben'} ${T.n1(Math.abs(r.x))}%` : `nadie puede ganar ${r.c === 'piso' ? 'menos' : 'más'} de ${T.$$(r.x)} por mes`}${T.s}.`,
     unaVez(W, r, l) {
       if (r.c !== 'sube') return ajusta(W, r, l);
-      for (const e of quien(W, r.a, r.si)) for (const p of jobs(W, e)) if (e !== 'igl') p.w *= 1 + (r.x / 100) * cum(l, e);
+      for (const e of quien(W, r.a, r.si)) for (const p of empleadosDe(W, e)) if (e !== 'igl') p.w *= 1 + (r.x / 100) * cumplimiento(l, e);
     },
     cadaMes: (W, r, l) => {
       if (r.c !== 'sube') ajusta(W, r, l);
@@ -240,13 +240,13 @@
       r.p0 = {};
       for (const f of quien(W, r.a, r.si)) {
         r.p0[f] = 1;
-        setRule(W, 'pla', clamp(ru(W, 'pla', f) + r.x, -8, 8), f);
+        setRule(W, 'pla', clamp(reglaPara(W, 'pla', f) + r.x, -8, 8), f);
       }
     },
     termina(W, r) {
-      if (r.c === 'suma') for (const f in r.p0) setRule(W, 'pla', clamp(ru(W, 'pla', f) - r.x, -8, 8), f);
+      if (r.c === 'suma') for (const f in r.p0) setRule(W, 'pla', clamp(reglaPara(W, 'pla', f) - r.x, -8, 8), f);
     },
-    noDespide: (W, r, l, e) => r.c === 'nodespide' && cum(l, e) >= 0.5 && toca(W, r, e)
+    noDespide: (W, r, l, e) => r.c === 'nodespide' && cumplimiento(l, e) >= 0.5 && toca(W, r, e)
   });
   pieza('precio', {
     ia: '{"v":"precio","a":[lugares],"c":"congela"} o {"v":"precio","a":[...],"c":"cambia","x":%}: precios de lo que vende un lugar.',
@@ -301,7 +301,7 @@
   const reparteT = (W, r, l) => {
     // lo que pasa del tope cambia de dueño: al Estado o a quien trabaja o vive ahí
     for (const id of quien(W, r.a, r.si)) {
-      if (id === 'gob' || cum(l, id) < 0.5) continue;
+      if (id === 'gob' || cumplimiento(l, id) < 0.5) continue;
       const L =
         r.c === 'tierras'
           ? W.land.o.map((o, k) => (o === id ? k : -1)).filter(k => k >= 0)
@@ -317,7 +317,7 @@
     deUna: () => true,
     limpia: (W, r, o, x) =>
       ['tierras', 'casas'].includes(r.c) && x >= 0
-        ? { ...o, c: r.c, x: Math.floor(x), pc: clamp(num(r.pc) || 0, 0, 150), para: r.para === 'trab' ? 'trab' : 'gob' }
+        ? { ...o, c: r.c, x: Math.floor(x), pc: clamp(aNumero(r.pc) || 0, 0, 150), para: r.para === 'trab' ? 'trab' : 'gob' }
         : 'no se sabe de qué ni cuánto',
     dice: (r, T) =>
       `${T.Q}: hasta ${r.x} ${r.c === 'tierras' ? 'lotes de campo' : 'casas en alquiler'} cada uno. El resto pasa ${r.para === 'trab' ? (r.c === 'tierras' ? 'a quien trabaja la tierra' : 'a quien vive ahí') : 'al Estado'}, ${r.pc ? `que paga ${T.nf(r.pc)}% del valor` : 'sin pago'}${T.s}.`,

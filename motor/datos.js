@@ -40,11 +40,11 @@ const GOODS = [
   ['Champú', 'botella de 400 cc', 0.6, 7843.44, 0.7, 'X'],
   ['Agua mineral', 'botella de 1,5 l', 3, 1864.2, 0.8, 'X']
 ].map(([n, u, q, p, el, o]) => ({ n, u, q, p: p / PESO, el, o }));
-const N = GOODS.length,
+const CANTIDAD_DE_PRODUCTOS = GOODS.length,
   IVA0 = 0.21,
   MS0 = 0.38,
   MD0 = 0.35;
-const PB = GOODS.map(g => g.p / (1 + IVA0) / (1 + MS0) / (1 + MD0)); // precio de productor inicial
+const PRECIO_DE_PRODUCTOR = GOODS.map(g => g.p / (1 + IVA0) / (1 + MS0) / (1 + MD0)); // precio de productor inicial
 const CAPH = 282,
   TC0 = 10,
   PF0 = 12;
@@ -641,7 +641,7 @@ const LARGOS = new Set([
 const mujer = p => (p.mu !== undefined ? !!p.mu : LARGOS.has(p.n) || (/a$/.test(p.n) && !CORTOS.has(p.n)));
 const FIRMS = Object.keys(NODES).filter(k => NODES[k][0] === 'empresa'),
   BANKS = ['bn', 'bs'],
-  HH = FAMILIES.map(f => f[0]),
+  HOGARES_INICIALES = FAMILIES.map(f => f[0]),
   FIJA = 'h41'; // FIJA: un hogar que está siempre, con su oficio y su conducta
 // de quién es cada empresa al empezar; después cambia con las herencias (W.own)
 const OWN = {
@@ -711,7 +711,7 @@ const HIRE = {
   bs: [500, 'Oficial de cuentas']
 };
 // empresas nuevas, en números: lo que factura cada trabajador a precios iniciales, parte de lo facturado que gasta en insumos de afuera, energía, y de qué depende su precio [sueldos, energía, dólar]
-const CO = {
+const DATOS_DE_EMPRESA = {
   tecno: { prod: 3120, fuel: 0.4, w: [0.25, 0.05, 0.7] },
   tele: { fuel: 0.6, w: [0.6, 0.1, 0.3] },
   clin: { prod: 1104, fuel: 0.8, w: [0.75, 0.05, 0.2] },
@@ -818,7 +818,7 @@ const MATS = [];
 for (const f in INS) for (const [n, , p] of INS[f]) if (!MATS.some(m => m[0] === n)) MATS.push([n, p]); // lista única: [insumo, quién lo provee en el pueblo]
 const HOUSE = 20500,
   KAS = { alto: 1.9, medio: 1, bajo: 0.6, campo: 0.8, country: 2.6, villa: 0.2 }; // lo que cuesta construir una casa y cuánto vale cada tipo comparada con una común
-const PRICED = Object.keys(CO).filter(f => CO[f].w),
+const PRICED = Object.keys(DATOS_DE_EMPRESA).filter(f => DATOS_DE_EMPRESA[f].w),
   STEADY = ['aseg', 'hidro', 'estan', 'acei', 'tele', 'trans', 'inmo', 'luz', 'agua', 'gas', ...BANKS, 'bc']; // STEADY: planta fija, solo reemplazan a quien se va
 // Bienes que duran y dan ventaja: [nombre, precio inicial, meses que dura, qué ventaja da]
 const DUR = {
@@ -949,7 +949,7 @@ const NEED = {
 // Dónde puede cada casa decidir comprar más o menos
 const ELIGE = ['super', 'bar', 'ropa', 'tecno', 'tall', 'pelu', 'limp', 'corr', 'obra', 'obr2', 'hidro'];
 // Las constructoras, que compiten por cada obra. Si ninguna puede, va la primera
-const OB = ['obra', 'obr2'];
+const CONSTRUCTORAS = ['obra', 'obr2'];
 // Lo que usa cada empresa por mes: [luz, agua, gas]
 const USA = {
   super: [90, 18, 0],
@@ -1010,7 +1010,7 @@ const SALIDAS = { com: [6, 26, 'ropa'], ofi: [5, 27, 'pelu'], rem: [4, 26, 'farm
 // Quién trabaja cada lote del campo
 const PLOTS = [...Array(8).fill('estan'), ...Array(6).fill('coop')];
 // El campo también asegura la cosecha: qué parte de lo que vende paga de seguro
-const FQ = { coop: 0.008, estan: 0.008 };
+const FALLAS_DE_MAS = { coop: 0.008, estan: 0.008 };
 // Con qué banco trabaja cada lugar y cuánta plata tiene en la cuenta al empezar
 const CAJA0 = {
   super: ['bs', 13000],

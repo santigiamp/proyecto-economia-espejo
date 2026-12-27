@@ -10,10 +10,10 @@ const DAN = ['internet'],
         .replace(/[^a-záéíóúüñ ]/g, '')
         .trim()
         .slice(0, 30),
-      n = (x, y) => (Number.isFinite(num(x)) ? clamp(Math.round(num(x)), 0, 130) : y),
+      n = (x, y) => (Number.isFinite(aNumero(x)) ? clamp(Math.round(aNumero(x)), 0, 130) : y),
       desde = n(r.desde, 0),
       hasta = n(r.hasta, 130),
-      x = num(r.x);
+      x = aNumero(r.x);
     return !c
       ? 'no se sabe qué cosa'
       : hasta < desde
@@ -28,7 +28,7 @@ function lleva(W, p) {
   const o = {};
   for (const [r, l] of cosasHoy(W)) {
     if (p.age < r.desde || p.age > r.hasta || !tocaHoy(W, r, p.h)) continue;
-    if (l && cum(l, p.h) < 0.5) continue;
+    if (l && cumplimiento(l, p.h) < 0.5) continue;
     if (fija(W, r.c + p.id) * 100 < r.x) o[r.c] = r.da || '';
     else delete o[r.c];
   }

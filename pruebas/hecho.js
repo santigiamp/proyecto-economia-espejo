@@ -68,7 +68,7 @@ paso(sin, 8);
 }
 {
   const W = structuredClone(W0),
-    h = M.live(W).slice(0, 5),
+    h = M.hogaresHabitados(W).slice(0, 5),
     s0 = structuredClone(W0);
   M.ocurre(W, {
     tit: 'Regalo',

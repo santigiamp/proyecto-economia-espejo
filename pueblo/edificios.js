@@ -54,7 +54,7 @@
     gob: ['#a8655f', '#f3ded6']
   };
   function plano(lug, W, M) {
-    // `lug` es el lugar del mapa; si es un lugar de barrio, por dentro es como los de su rubro
+    // `ordenDelGrupo` es el lugar del mapa; si es un lugar de barrio, por dentro es como los de su rubro
     const id = W.sed && W.sed[lug] ? M.rubro(W.sed[lug]) : lug,
       t = TIPO[id],
       L = [],
@@ -417,7 +417,7 @@
     } // se entra a la banca por atrás, por donde haya lugar
     else if (t === 'gobierno') {
       // la Casa de Gobierno: despacho principal, sala de reuniones, escritorios y mostrador de trámites
-      const q = M.jobs(W, id).filter(p => M.place(p) === id),
+      const q = M.empleadosDe(W, id).filter(p => M.place(p) === id),
         col2 = Math.max(3, Math.ceil((n - 2) / 2)),
         X0 = 0.7,
         pu = [];

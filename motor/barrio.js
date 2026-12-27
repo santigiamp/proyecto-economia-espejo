@@ -23,8 +23,8 @@ function sociosB(W) {
       ...firmas(W)
         .filter(f => !W.a[f].shut && !W.pro.wk[f])
         .map(f => [f, W.a[f].dep - 0.5 * (W.a[f].costM || 0)]),
-      ...live(W)
-        .filter(h => h !== 'h19' && h !== FIJA && ru(W, 'expe', h) > -40)
+      ...hogaresHabitados(W)
+        .filter(h => h !== 'h19' && h !== FIJA && reglaPara(W, 'expe', h) > -40)
         .map(h => [h, W.a[h].dep - 4 * (W.a[h].fijo || 400)])
     ],
     L = [];
@@ -37,7 +37,7 @@ function sociosB(W) {
   return L;
 }
 const gana2 = W => {
-  const l = bids(W);
+  const l = ofertasDeObra(W);
   return l[1]
     ? `Se presentaron las dos constructoras y ganó ${W.a[l[0][0]].n}, que pidió ${Math.max(1, Math.round((l[1][1] / l[0][1] - 1) * 100))}% menos.`
     : l[0]
@@ -51,7 +51,7 @@ const nomL = (W, L) => {
 function loteo(W, L) {
   // empieza a abrir cuatro terrenos: calle de tierra, luz, agua, gas y cloacas. L: los cuatro dueños, o nada si lo hace el Gobierno
   const B = W.bar;
-  if (B.k >= 3 || B.ob || !bids(W).length) return false;
+  if (B.k >= 3 || B.ob || !ofertasDeObra(W).length) return false;
   if (L) {
     if (W.pro.reg !== 'priv') return false;
     for (const o of L) pay(W, o, 'gob', campoB(W) / 4, 'Compra de tierra', 'tierra para un barrio nuevo');
@@ -72,7 +72,7 @@ function loteo(W, L) {
 function asfalta(W, L) {
   // L: casas que lo pagan entre todas, en doce cuotas, o nada si lo paga el Gobierno
   const B = W.bar;
-  if (B.cal !== 1 || B.pav || !bids(W).length || (L && !L.length)) return false;
+  if (B.cal !== 1 || B.pav || !ofertasDeObra(W).length || (L && !L.length)) return false;
   const f = winner(W),
     n = L ? enBarrio(W).length - L.length : 0;
   if (L)
@@ -88,7 +88,7 @@ function asfalta(W, L) {
 }
 function vecinos(W) {
   // quiénes ponen: a quien le entra la cuota y no es de guardarse todo. Si se bajan muchos, a cada uno le toca más y puede que no salga
-  let L = enBarrio(W).filter(h => ru(W, 'expe', h) > -40 && dice(W, 'pone' + h) < 0.8);
+  let L = enBarrio(W).filter(h => reglaPara(W, 'expe', h) > -40 && dice(W, 'pone' + h) < 0.8);
   const x = valeAsfalto(W) / 12;
   for (;;) {
     const q = L.filter(h => x / L.length < 0.12 * W.a[h].y && W.a[h].dep > (x / L.length) * 2);
@@ -105,11 +105,11 @@ function barrioMes(W) {
     const o = B.ob,
       x = valeLoteo(W) / 16;
     o.who = o.who.map(w => (w !== 'gob' && (W.a[w].shut || (W.a[w].k === 'hogar' && !W.a[w].np)) ? 'gob' : w));
-    if (!able(W, o.f).length) o.f = winner(W);
-    const va = able(W, o.f).length > 0 && o.who.every(w => w === 'gob' || fund(W, w, x) >= x * 0.98);
+    if (!trabajanHoy(W, o.f).length) o.f = winner(W);
+    const va = trabajanHoy(W, o.f).length > 0 && o.who.every(w => w === 'gob' || reunePlata(W, w, x) >= x * 0.98);
     if (va) {
       for (const w of o.who)
-        if (w === 'gob') gpay(W, o.f, x, 'Obra pública', 'barrio nuevo');
+        if (w === 'gob') pagaElEstado(W, o.f, x, 'Obra pública', 'barrio nuevo');
         else pay(W, w, o.f, x, W.a[w].k === 'hogar' ? 'Construcción de viviendas' : 'Obras en la empresa', 'barrio nuevo');
     }
     if (va && --o.left <= 0) {
@@ -130,10 +130,10 @@ function barrioMes(W) {
   }
   if (B.pav) {
     const v = B.pav;
-    if (!able(W, v.f).length) v.f = winner(W);
-    if (able(W, v.f).length) {
+    if (!trabajanHoy(W, v.f).length) v.f = winner(W);
+    if (trabajanHoy(W, v.f).length) {
       if (!v.L) {
-        gpay(W, v.f, v.x / 2, 'Obra pública', 'asfalto del barrio nuevo');
+        pagaElEstado(W, v.f, v.x / 2, 'Obra pública', 'asfalto del barrio nuevo');
         v.va += v.x / 2;
       } else {
         const L = v.L.filter(h => W.a[h].np);
@@ -152,7 +152,7 @@ function barrioMes(W) {
     }
   }
   const J = sinCasa(W).length;
-  if (!lots(W).length && !free(W).length && J >= 3) {
+  if (!terrenosVacios(W).length && !casasLibres(W).length && J >= 3) {
     B.pide++;
     if (B.pide === 1 && !(W.day - B.avi < 365)) {
       B.avi = W.day;
@@ -185,15 +185,15 @@ function hijos(W) {
   const C = {};
   for (const p of sinCasa(W)) if (!C[p.h] || p.age > C[p.h].age) C[p.h] = p;
   for (const h in C) {
-    const l = lots(W)[0];
-    if (!l || free(W).length) return;
+    const l = terrenosVacios(W)[0];
+    if (!l || casasLibres(W).length) return;
     if (h === 'h19' || hogares(W).some(k => W.a[k].obr && W.a[k].obr.who === h) || dice(W, 'casita' + h) > 0.1) continue;
     casaHijo(W, h, C[h], l);
   }
 }
 function casaHijo(W, h, p, l) {
   const a = W.a[h],
-    x = plote(W, W.a[l]) + CHICA * cost(W),
+    x = plote(W, W.a[l]) + CHICA * costoDeObra(W),
     miss = x + 2 * (a.fijo || 400) - a.dep;
   if (miss > 0 && (miss > 0.8 * x || !mortgage(W, h, miss))) return false;
   return startHome(W, l, h, 0, p.id);
@@ -202,9 +202,9 @@ function completa(W, ref) {
   // una partida guardada antes de que existiera el barrio: se le agregan los terrenos que faltan
   if (!W.bar) W.bar = BAR0();
   Ficha.pon(W, ref);
-  if (HH.every(h => W.a[h])) return;
+  if (HOGARES_INICIALES.every(h => W.a[h])) return;
   const Z = create(W.seed, false, W.border);
-  for (const h of HH)
+  for (const h of HOGARES_INICIALES)
     if (!W.a[h])
       for (const k in W) {
         const o = W[k];

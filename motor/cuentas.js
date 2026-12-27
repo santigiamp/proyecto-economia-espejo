@@ -4,12 +4,12 @@
 // ───────── contabilidad ─────────
 const NOCOSA = /tierra|Compra de casa|Arriendo|Alquiler|Aporte|Comisión|acciones|Dividendos|Honorarios|Sueldo/; // pagos que no son la compra de una cosa: si el lugar no está, no se hacen ni se traen de afuera
 const ausB = (W, b) => (W.aus && W.aus[b]) || 0; // lo que dejó en ese banco gente que se fue y no pudo cambiar a dólares: es plata de afuera, de nadie del pueblo; para el banco es un depósito como cualquier otro
-const priv = a => a.k === 'hogar' || a.k === 'empresa' || a.k === 'iglesia';
+const tieneCuentaPropia = a => a.k === 'hogar' || a.k === 'empresa' || a.k === 'iglesia';
 function move(W, id, x) {
   // x>0 acredita, x<0 debita
   const a = W.a[id];
   a.cum += x;
-  if (priv(a)) {
+  if (tieneCuentaPropia(a)) {
     a.dep += x;
     const b = W.a[a.bank];
     b.deps += x;
@@ -17,7 +17,7 @@ function move(W, id, x) {
   } else if (a.k === 'banco') a.res += x;
   else if (a.k === 'gob') a.cta += x;
   else if (a.k === 'ext') {
-    if (inn(W)) W.a.bc.usd -= x / W.tc;
+    if (esNacional(W)) W.a.bc.usd -= x / W.tc;
     else a.cta += x;
   }
 }
@@ -36,7 +36,7 @@ function pay(W, f, t, x, k, det) {
   if (
     A.qb > 0.5 &&
     W.qb &&
-    ((t === 'gob' && f !== 'gob') || (priv(T) && /^Compra (en|may)|IVA|Alquiler|Remedios|Bar|Peluq|Ropa|Combust/.test(k)))
+    ((t === 'gob' && f !== 'gob') || (tieneCuentaPropia(T) && /^Compra (en|may)|IVA|Alquiler|Remedios|Bar|Peluq|Ropa|Combust/.test(k)))
   ) {
     const v = t === 'gob' ? 1 : W.qv;
     y = Math.min(x * (t === 'gob' ? 0.8 : 0.5), A.qb * v);
@@ -94,16 +94,16 @@ const peer = (W, id) => {
   }
   return x;
 }; // lo que le deben otros hogares menos lo que debe
-function nfw(W, id) {
+function patrimonioFinanciero(W, id) {
   const a = W.a[id];
-  if (priv(a))
+  if (tieneCuentaPropia(a))
     return peer(W, id) + (a.qb || 0) + (a.cash || 0) + a.dep + (a.froz || 0) + (a.usd || 0) * W.tc - a.loan - a.hipo - (a.card || 0);
   if (a.k === 'banco') return a.res + a.loans + a.bonos - a.deps - a.red;
   if (a.k === 'gob') return a.cta - W.qb - W.a[BANKS[0]].bonos - W.a[BANKS[1]].bonos - a.adel - (a.fx || 0) * W.tc;
   if (a.k === 'bc')
     return (
       a.usd * W.tc +
-      (inn(W) ? W.a.gob.adel : -W.a.ext.cta) +
+      (esNacional(W) ? W.a.gob.adel : -W.a.ext.cta) +
       W.a[BANKS[0]].red +
       W.a[BANKS[1]].red -
       W.a[BANKS[0]].res -
@@ -114,9 +114,9 @@ function nfw(W, id) {
   return (
     ausB(W, BANKS[0]) +
     ausB(W, BANKS[1]) -
-    (W.a.bc.usd + held(W)) * W.tc +
+    (W.a.bc.usd + dolaresGuardados(W)) * W.tc +
     (W.a.gob.fx || 0) * W.tc +
-    (inn(W) ? 0 : W.a.ext.cta + W.a.gob.adel)
+    (esNacional(W) ? 0 : W.a.ext.cta + W.a.gob.adel)
   );
 }
 // El rastro de un cambio: A y B son el mismo pueblo con y sin él, y W.ac guarda lo que cada uno cobró y pagó desde ese día
@@ -153,7 +153,7 @@ function audit(W) {
   let e = 0,
     s = 0;
   for (const id in W.a) {
-    const n = nfw(W, id);
+    const n = patrimonioFinanciero(W, id);
     s += n;
     e = Math.max(e, Math.abs(n - W.a[id].cum));
   }
@@ -321,7 +321,7 @@ const stockV = (W, f) =>
         : f === PAPEL.estancia
           ? W.herd[PAPEL.estancia] * headPrice(W) + W.silo * W.bol.gr.p
           : 0; // al costo
-const casasV = (W, f) => sum(hogares(W).map(h => (W.a[h].prop === f && W.a[h].lot !== 1 && !W.a[h].obr ? hval(W, h) : 0))),
+const casasV = (W, f) => sum(hogares(W).map(h => (W.a[h].prop === f && W.a[h].lot !== 1 && !W.a[h].obr ? valorDeCasa(W, h) : 0))),
   tieV = (W, f) => W.land.o.filter(o => o === f).length * W.land.p,
   cajaV = a => (a.k === 'banco' ? a.res : a.dep + (a.froz || 0) + (a.qb || 0));
 function abreLibros(W) {

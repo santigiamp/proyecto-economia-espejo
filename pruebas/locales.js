@@ -24,7 +24,7 @@ const foto = (M, W) =>
 const { M, W, w } = arma(n, 1),
   clave = p => (p.job === 'gob' ? M.place(p) : p.job),
   ab = Object.keys(W.sed).filter(id => !W.sedc[id]),
-  casas = M.live(W).filter(h => W.a[h].np && !W.a[h].lot),
+  casas = M.hogaresHabitados(W).filter(h => W.a[h].np && !W.a[h].lot),
   rub = [...new Set(Object.values(W.sed).map(M.rubro))],
   pub = rub.filter(r => M.PUBLICO[r]),
   deRubro = r => (M.PUBLICO[r] ? [r] : M.delRubro(W, r)),
@@ -121,7 +121,7 @@ J.ve(
     v.length < 2 || (M.sum(v.map(l => l.antes)) > 0 && v.filter(l => l.antes > 0).length > 1),
     'lo que se vende queda anotado en el local donde se compró'
   );
-  const vivos = W.neg.filter(f => M.jobs(W, f).length);
+  const vivos = W.neg.filter(f => M.empleadosDe(W, f).length);
   J.ve(
     vivos.length >= 1 && vivos.every(f => W.a[f].rev > 0 && (W.prev[f].out.Sueldo || 0) > 0 && (W.locu[W.a[f].lug] || 0) > 0),
     `los ${vivos.length} negocios con gente vendieron y pagaron sueldos ese mes`
@@ -146,7 +146,11 @@ J.ve(
   }
   J.ve(
     !cerro ||
-      (W.a[cerro].shut && !W.neg.includes(cerro) && !M.jobs(W, cerro).length && W.a[cerro].dep < 1e-6 && Math.abs(M.audit(W)) < 1e-6),
+      (W.a[cerro].shut &&
+        !W.neg.includes(cerro) &&
+        !M.empleadosDe(W, cerro).length &&
+        W.a[cerro].dep < 1e-6 &&
+        Math.abs(M.audit(W)) < 1e-6),
     'al cerrar un negocio su gente queda buscando trabajo, la caja vuelve al dueño y la plata cierra'
   );
   const h = casas.slice().sort((a, b) => W.a[b].dep - W.a[a].dep)[0],
@@ -162,7 +166,7 @@ J.ve(
       W.own[id][h] === 1 &&
       Math.abs(d0 - W.a[h].dep - K) < 1e-6 &&
       Math.abs(W.a[id].dep - K) < 1e-6 &&
-      W.a[id].op + M.jobs(W, id).length === 2 &&
+      W.a[id].op + M.empleadosDe(W, id).length === 2 &&
       W.lib[id] &&
       Math.abs(M.audit(W)) < 1e-6,
     'una casa abre un negocio en un local libre: pone la plata, queda como dueña y sale a buscar gente'
@@ -178,7 +182,7 @@ J.ve(
     W.ev = [];
   }
   J.ve(
-    id && Math.abs(M.audit(W)) < 1e-6 && (W.a[id].shut || W.a[id].rev > 0 || !M.jobs(W, id).length),
+    id && Math.abs(M.audit(W)) < 1e-6 && (W.a[id].shut || W.a[id].rev > 0 || !M.empleadosDe(W, id).length),
     'el negocio nuevo entra en las cuentas de todos los días: un mes y medio después la plata sigue cerrando'
   );
 }

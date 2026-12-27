@@ -2036,7 +2036,7 @@
         !G.res &&
         G.at === o.at &&
         W.a[h] &&
-        Motor.runs(W.a[h]) &&
+        Motor.autoAnda(W.a[h]) &&
         (l > 7 || (G.at !== h && G.by === o.id)) &&
         (z || to === h)
       ) {
@@ -2503,7 +2503,7 @@
     if (ANF.d !== W.day) ANF = { d: W.day };
     if (ANF[h]) return ANF[h];
     ANF[h] = h;
-    const k = Motor.ties(W, h)
+    const k = Motor.quienesAyudan(W, h)
       .filter(z => z.kin && z.h < h && PLACES[z.h] && W.a[z.h].np && !W.p.some(p => p.h === z.h && p.away))
       .map(z => z.h)
       .sort()
@@ -2571,7 +2571,7 @@
     if (!o.pa || o.pa.d !== W.day) {
       const p = o.p,
         k = (o.id * 37 + W.day * 11) % 100,
-        g = Motor.ties(W, p.h)
+        g = Motor.quienesAyudan(W, p.h)
           .map(z => z.h)
           .filter(h => PLACES[h] && W.a[h].np),
         a = k < 14 ? 'plaza' : k < 24 ? 'bar' : k < 48 && g.length ? g[(o.id + W.day) % g.length] : p.h,
@@ -3060,7 +3060,7 @@
     'Compra de hacienda afuera': ['ext', 1, '#8a5a36']
   };
   let floats = [];
-  const money = x => '$' + Motor.N$(x);
+  const money = x => '$' + Motor.plataAbreviada(x);
   function float(at, t, neg) {
     if (!still && floats.length < 34) {
       const n = floats.filter(f => f.at === at && f.u < 0.5).length;

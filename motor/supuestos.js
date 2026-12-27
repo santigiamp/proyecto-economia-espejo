@@ -1106,7 +1106,7 @@ const LEVERS = [
 ].map(([id, a, l, min, max, st, u, def, h, sc]) => ({ id, a, l, min, max, st, u, def, h, sc }));
 // a quién se le puede aplicar una regla distinta
 const SCOPES = {
-  hh: HH, // las casas del pueblo del comienzo; para saber si algo es una casa de este lugar, usar `esDe`
+  hh: HOGARES_INICIALES, // las casas del pueblo del comienzo; para saber si algo es una casa de este lugar, usar `esDe`
   bank: BANKS,
   firm: FIRMS,
   emp: [...FIRMS, 'gob', ...BANKS]
@@ -1122,7 +1122,7 @@ const GROUPS = {
   desoc: ['Hogares con desocupados', (W, a) => deCasa(W, a).some(p => p.t === 'activo' && !p.job)]
 };
 // valor de una regla para un actor: primero la suya, después la de su grupo, después la general
-function ru(W, id, a) {
+function reglaPara(W, id, a) {
   if (a === FIJA && (id === 'vic' || id === 'sol')) return id === 'vic' ? 0 : Math.max(2, W.r.sol);
   const o = W.ov[id];
   if (!o || !a) return W.r[id];

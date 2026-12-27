@@ -47,7 +47,7 @@ Las conductas pasan de a una de reglas escritas a decisiones de cada agente, con
 - La IA propone y el motor dispone: la IA devuelve reglas y pasa a decisiones lo que dijo cada uno, `revisa`, `decide` y `decidenP` dejan pasar solo lo que existe, y el texto que explica una ley lo arma `leeRegla`, no la IA.
 - **La pregunta no sugiere nada y el juego no elige ningún número.** A cada persona se le cuenta el hecho y su situación, en cifras, y contesta con sus palabras. Pasarlo al juego es otra consulta, que solo copia. Una conducta nueva se agrega en la segunda, nunca en la primera.
 - **Sirve cualquier proveedor.** En los textos se dice «la IA», nunca una marca. La clave nunca llega al navegador.
-- Se pregunta solo ante un clic, nunca en bucle. Todo lo que escribe la IA entra como texto escapado (`esc`).
+- Se pregunta solo ante un clic, nunca en bucle. Todo lo que escribe la IA entra como texto escapado (`escapaHtml`).
 - Sin una IA conectada, el juego anda igual con sus reglas de siempre.
 - **Ninguna prueba gasta plata.** Las pruebas usan IA simulada. Una corrida con una cuenta real se hace solo si el usuario la pide.
 

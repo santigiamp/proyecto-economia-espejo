@@ -22,7 +22,7 @@ const s = +(pos[0] || 7),
   { M, c } = abre(s),
   PAPEL = vm.runInContext('PAPEL', c),
   SIN = (op.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k)),
-  I = vm.runInContext('({ pay, fund, stash })', c);
+  I = vm.runInContext('({ pay, fund: reunePlata, stash })', c);
 const T = `semilla ${s}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, sin ${SIN.join(', ')}` : ''}`,
   [ep, D1] = M.arranque(new Date(2026, 11, 24, 12));
 M.ponFecha(ep);

@@ -6,15 +6,15 @@ function payroll(W) {
     if (!p.job || !p.w) continue;
     const e = W.a[p.job],
       off = p.sick || p.leave,
-      w = p.w * (off ? ru(W, 'lic', p.job) / 100 : 1),
+      w = p.w * (off ? reglaPara(W, 'lic', p.job) / 100 : 1),
       d = p.n + (off ? ', de licencia' : ', ' + p.pos.toLowerCase());
     if (p.job === 'gob') {
       const q = (w * W.r.bon) / 100;
       scrip(W, p.h, q, d);
-      gpay(W, p.h, w - q, 'Sueldo', d);
+      pagaElEstado(W, p.h, w - q, 'Sueldo', d);
       W.gw += w;
-    } else if (priv(e)) {
-      const x = fund(W, p.job, w);
+    } else if (tieneCuentaPropia(e)) {
+      const x = reunePlata(W, p.job, w);
       pay(W, p.job, p.h, x, 'Sueldo', d);
       if (x < w * 0.95) {
         e.bad += 2;
@@ -29,19 +29,19 @@ function payroll(W) {
 
 // ───────── mercado de trabajo ─────────
 // Cada empleador conoce su planta, sus vacantes y los currículums que le dejaron; cada persona, lo que gana, lo que necesita y las búsquedas de las que se enteró.
-function seek(W, e, n, why) {
+function abreBusqueda(W, e, n, why) {
   // abre una búsqueda; el sueldo que ofrece arranca en lo que paga hoy
   const a = W.a[e];
   if (a.shut || e === 'igl') return;
   if (!a.op) {
     const z = W.tra && W.tra[craftOf(e)];
-    a.of = own(W, e) * (1 + 0.12 * Math.min(0, z ? z.p : 0));
+    a.of = subaDeSueldos(W, e) * (1 + 0.12 * Math.min(0, z ? z.p : 0));
     a.opd = 0;
-    news(W, e, `${a.n} busca a alguien${why || ''}. Ofrece cerca de $${N$(Math.round(HIRE[e][0] * a.of))}.`, 'regla');
+    news(W, e, `${a.n} busca a alguien${why || ''}. Ofrece cerca de $${plataAbreviada(Math.round(HIRE[e][0] * a.of))}.`, 'regla');
   }
   a.op = (a.op || 0) + n;
 }
-function quit(W, p, pos) {
+function dejaElPuesto(W, p, pos) {
   // deja su puesto, por la razón que sea; el empleador decide si lo cubre
   const e = p.job,
     a = W.a[e],
@@ -53,17 +53,17 @@ function quit(W, p, pos) {
   p.rw = w * 0.97;
   p.un = 0;
   if (!a || a.shut) return;
-  if (e === 'gob' || STEADY.includes(e) || jobs(W, e).length === 0 || repone(W, e))
-    if (e !== 'gob' && e !== 'igl') seek(W, e, 1, ' para reemplazar a ' + p.n);
+  if (e === 'gob' || STEADY.includes(e) || empleadosDe(W, e).length === 0 || repone(W, e))
+    if (e !== 'gob' && e !== 'igl') abreBusqueda(W, e, 1, ' para reemplazar a ' + p.n);
 }
-function fire(W, e, who) {
+function despide(W, e, who) {
   if (!who && W.pro.wk[e]) {
-    for (const p of jobs(W, e)) p.w *= 0.97;
+    for (const p of empleadosDe(W, e)) p.w *= 0.97;
     news(W, e, `En ${W.a[e].n} prefirieron bajarse el sueldo antes que echar a alguien.`, 'regla');
     return;
   }
   if (!who && sinDespido(W, e)) return;
-  const all = jobs(W, e),
+  const all = empleadosDe(W, e),
     l = who
       ? [who]
       : all
@@ -128,7 +128,7 @@ function workers(W, t, n) {
   );
   if (!es.length) return false;
   for (let i = 0; i < n; i++) {
-    const h = live(W)
+    const h = hogaresHabitados(W)
       .filter(h => h !== 'h19' && h !== FIJA)
       .sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0];
     if (!h) return false;
@@ -137,7 +137,7 @@ function workers(W, t, n) {
       p = person(W, h, q.n, q.ap, e0, 'activo', 'Busca trabajo', { mu: q.mu, ge: q.ge });
     p.of = t;
     p.hu = 1;
-    p.rw = HIRE[es[0]][0] * 0.97 * own(W, es[0]);
+    p.rw = HIRE[es[0]][0] * 0.97 * subaDeSueldos(W, es[0]);
   }
   news(W, es[0], `Llegaron ${n} personas que buscan trabajo de ${t.toLowerCase()}. Paran en casas del pueblo.`, 'regla');
   crafts(W);
@@ -149,7 +149,7 @@ function wanted(W, t, n) {
   if (!es.length) return false;
   for (let i = 0; i < n; i++) {
     const e = es[i % es.length];
-    setRule(W, 'pla', ru(W, 'pla', e) + 1, e);
+    setRule(W, 'pla', reglaPara(W, 'pla', e) + 1, e);
   }
   return true;
 }
@@ -185,9 +185,10 @@ function market(W) {
     E = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut),
     un = W.p.filter(p => p.t === 'activo' && !p.job),
     flo = p =>
-      ((Math.max(R.min, ru(W, 'seg', p.h) * 1.1) * W.gIdx + ((Math.max(0, W.a[p.h].fcs || 0) / Math.max(1, W.a[p.h].ae)) * R.s_fre) / 100) *
+      ((Math.max(R.min, reglaPara(W, 'seg', p.h) * 1.1) * W.gIdx +
+        ((Math.max(0, W.a[p.h].fcs || 0) / Math.max(1, W.a[p.h].ae)) * R.s_fre) / 100) *
         100) /
-      ru(W, 'p_tra', p.h),
+      reglaPara(W, 'p_tra', p.h),
     cv = {};
   for (const p of un) {
     p.un = (p.un || 0) + 1;
@@ -231,27 +232,27 @@ function market(W) {
         );
       a.apl = l.length;
       if (!l.length) {
-        a.of *= 1 + (priv(a) && a.prof < 0 && a.dep < a.costM * 0.5 ? 0 : R.s_sal / 100);
-        a.of = Math.min(a.of, own(W, e) * 1.6);
+        a.of *= 1 + (tieneCuentaPropia(a) && a.prof < 0 && a.dep < a.costM * 0.5 ? 0 : R.s_sal / 100);
+        a.of = Math.min(a.of, subaDeSueldos(W, e) * 1.6);
         break;
       }
       const [p, w] = l.map(x => [...x, score(W, x[0], e) + (x[0].of === craftOf(e) ? 20 : 0)]).sort((x, y) => y[2] - x[2])[0];
-      take(W, e, p, w);
+      ocupaElPuesto(W, e, p, w);
       a.op--;
       if (l.length > 3) a.of *= 1 - R.s_sal / 200;
     }
   }
   if (R.ida) for (const p of un) if (!p.job && p.un > 6 && W.p.includes(p) && dice(W, 'ida' + p.id) < R.ida / 100) leave(W, p);
 }
-function take(W, e, p, w) {
+function ocupaElPuesto(W, e, p, w) {
   const old = p.job,
     w0 = p.w;
   let pos = HIRE[e][1];
   if (e === 'gob')
     pos = puestos(W)
-      .map(([k, n, v]) => [jobs(W, 'gob').filter(q => place(q) === k).length / v, n])
+      .map(([k, n, v]) => [empleadosDe(W, 'gob').filter(q => place(q) === k).length / v, n])
       .sort((a, b) => a[0] - b[0])[0][1];
-  if (old) quit(W, p, '');
+  if (old) dejaElPuesto(W, p, '');
   p.job = e;
   p.since = W.day;
   p.un = 0;
@@ -263,8 +264,8 @@ function take(W, e, p, w) {
     W,
     e,
     old
-      ? `${p.n} ${p.ap} deja ${W.a[old].n} por ${W.a[e].n}: pasa de $${N$(Math.round(w0))} a $${N$(Math.round(w))}.`
-      : `${W.a[e].n} contrató a ${p.n} ${p.ap} por $${N$(Math.round(w))}.`,
+      ? `${p.n} ${p.ap} deja ${W.a[old].n} por ${W.a[e].n}: pasa de $${plataAbreviada(Math.round(w0))} a $${plataAbreviada(Math.round(w))}.`
+      : `${W.a[e].n} contrató a ${p.n} ${p.ap} por $${plataAbreviada(Math.round(w))}.`,
     'bien'
   );
 }
@@ -278,7 +279,7 @@ const score = (W, p, e) => {
     22 * dice(W, 'cv' + e + p.id)
   );
 };
-function hire(W, e) {
+function contrata(W, e) {
   // la parroquia recibe al que manda el obispado
   if (e === 'igl') {
     const v = 'h19',
@@ -304,7 +305,7 @@ function jefe(W, e) {
   // quien dirige el día a día: a quien hayan puesto a cargo, quien preside si trabaja ahí, o el puesto de dirección
   const a = W.a[e];
   if (!a || a.shut) return null;
-  const J = jobs(W, e);
+  const J = empleadosDe(W, e);
   if (e === 'gob') return J.find(p => p.pos === 'Intendente') || null;
   if (e === 'igl') return J[0] || null;
   const c = W.own[e] && a.dir && a.dir.length ? chair(W, e) : null;
@@ -421,15 +422,15 @@ function sobreGente(W, e, L) {
   const H = [],
     j = jefe(W, e),
     S = new Set();
-  for (const q of lis(L).slice(0, 4)) {
-    const p = q && W.p.find(p => p.id === num(q.id));
+  for (const q of enLista(L).slice(0, 4)) {
+    const p = q && W.p.find(p => p.id === aNumero(q.id));
     if (!leManda(W, e, p) || p === j || S.has(p)) continue;
     S.add(p);
     const n = `${p.n} ${p.ap}`,
       w = p.w;
-    if (q.k === 'sueldo' && num(q.x) && reSueldo(W, p, num(q.x))) H.push([n, w, p.w, 'gsu']);
-    else if (q.k === 'despide' && !p.fijo && !sinDespido(W, e) && jobs(W, e).length > 1) {
-      fire(W, e, p);
+    if (q.k === 'sueldo' && aNumero(q.x) && reSueldo(W, p, aNumero(q.x))) H.push([n, w, p.w, 'gsu']);
+    else if (q.k === 'despide' && !p.fijo && !sinDespido(W, e) && empleadosDe(W, e).length > 1) {
+      despide(W, e, p);
       recuerda(W, p, `Se quedó sin su trabajo en ${W.a[e].n}`);
       H.push([n, 1, 0, 'gde']);
     } else if (q.k === 'encarga' && encarga(W, e, p)) H.push([n, 0, 1, 'gen']);

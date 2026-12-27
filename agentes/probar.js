@@ -66,12 +66,12 @@ function entiende(z, txt) {
               .trim()
               .slice(0, 300) || txt.slice(0, 300),
           ve: ['puerta', 'todos', 'les'].includes(q.ve) ? q.ve : 'todos',
-          lu: q.lu && Pb.puerta(q.lu) && (q.lu === 'plaza' || (A.a[q.lu] && A.a[q.lu].k !== 'hogar')) ? q.lu : '',
-          a: [].concat(q.a || []).filter(s => M.valeQ(A, s))
+          lu: q.lu && Pueblo.puerta(q.lu) && (q.lu === 'plaza' || (A.a[q.lu] && A.a[q.lu].k !== 'hogar')) ? q.lu : '',
+          a: [].concat(q.a || []).filter(s => Motor.valeQ(A, s))
         };
       for (const e of [].concat(q.ef || []).slice(0, 8)) {
         if (!e || typeof e !== 'object') continue;
-        const P = M.PIEZAS[e.v] || {};
+        const P = Motor.PIEZAS[e.v] || {};
         if (!(P.sinCuanto && P.sinCuanto(e)) && !(hay(e.x) && dicho(e.n, e.x))) {
           R.falta.push((typeof P.falta === 'function' ? P.falta(e) : P.falta) || 'cuánto');
           continue;
@@ -80,27 +80,27 @@ function entiende(z, txt) {
           delete e.tarda;
           R.ojo.push('No dice cuánto tarda en llegar a todos: vale desde el primer día.');
         }
-        const c = M.revisa(A, e);
+        const c = Motor.revisa(A, e);
         if (typeof c === 'string') R.no.push(`Una parte quedó afuera: ${c}.`);
         else {
           reg.push(c);
-          if (c.a && c.a.length && !M.quien(A, c.a, c.si).length)
+          if (c.a && c.a.length && !Motor.quien(A, c.a, c.si).length)
             R.ojo.push('Una parte hoy no le toca a nadie: en el pueblo no hay quien cumpla esa condición.');
         }
       }
       const t = hay(q.t) && dicho(q.nt, q.t, 1) ? Math.round(+q.t) : 0;
-      if (reg.some(r => !M.deUna(r)) && !(t > 0)) R.falta.push('cuántos días dura');
+      if (reg.some(r => !Motor.deUna(r)) && !(t > 0)) R.falta.push('cuántos días dura');
       if (t > 60) R.no.push('Puede durar hasta 60 días. Para algo permanente, escribilo como una regla o una ley.');
       if (H.ve === 'puerta' && !H.lu) R.falta.push('en qué lugar se ve');
       if (H.ve === 'les' && !H.a.length) R.falta.push('a quiénes les toca');
       R.falta = [...new Set(R.falta)];
       R.k = 'he';
-      const fondo = !t && M.esFondo(reg) ? 1 : 0;
+      const fondo = !t && Motor.esFondo(reg) ? 1 : 0;
       if (fondo) Object.assign(H, { ve: 'todos', lu: '', a: [] });
       x.he = { ...H, dias: fondo || Math.min(60, t), reg, fondo };
-    } else if (q.que === 'regla' && LV[q.id]) {
-      const l = LV[q.id],
-        v = l.u === '$' ? +q.x / M.PESO : +q.x,
+    } else if (q.que === 'regla' && REGLA_POR_ID[q.id]) {
+      const l = REGLA_POR_ID[q.id],
+        v = l.u === '$' ? +q.x / Motor.PESO : +q.x,
         si = hay(q.x);
       R.k = 'num';
       x.id = l.id;
@@ -116,14 +116,14 @@ function entiende(z, txt) {
   return [R, x];
 }
 const leerProbar = txt => {
-  IA.leo = 1;
-  ui.x.lee = null;
+  estadoIA.leo = 1;
+  interfaz.x.lee = null;
   return conCalma('Leyendo lo que querés probar…', async () => {
     const z = await pide(pedidoProbar(txt));
     if (!z || typeof z !== 'object' || Array.isArray(z)) throw { code: 'invalid_json' };
     const [R, x] = entiende(z, txt);
-    ui.x.lee = R;
-    if (R.k && R.k !== 'ley') Object.assign(ui.x, x, { k: R.k });
-    if (R.k === 'ley') IA.txt = txt;
+    interfaz.x.lee = R;
+    if (R.k && R.k !== 'ley') Object.assign(interfaz.x, x, { k: R.k });
+    if (R.k === 'ley') estadoIA.txt = txt;
   });
 };

@@ -1,7 +1,7 @@
 /* Economía Espejo · Utilidades: calendario, estaciones y azar reproducible (sale de semilla, día y clave). */
 'use strict';
 
-const N$ = x => {
+const plataAbreviada = x => {
   const v = x * PESO,
     a = Math.abs(v);
   return a >= 1e6
@@ -25,10 +25,10 @@ function deCasa(W, h) {
   return z.m.get(h) || [];
 }
 const mudo = W => CASA.delete(W.p); // alguien cambió de casa
-const hogares = W => W.hh || HH; // las casas que hay en este lugar
-const live = W => hogares(W).filter(h => W.a[h].np > 0); // hogares habitados
-const held = W => sum(hogares(W).map(h => W.a[h].usd || 0)); // dólares en manos de los hogares
-const inn = W => W.border === 'pais';
+const hogares = W => W.hh || HOGARES_INICIALES; // las casas que hay en este lugar
+const hogaresHabitados = W => hogares(W).filter(h => W.a[h].np > 0); // hogares habitados
+const dolaresGuardados = W => sum(hogares(W).map(h => W.a[h].usd || 0)); // dólares en manos de los hogares
+const esNacional = W => W.border === 'pais';
 // ───────── calendario: el día 1 es siempre el primero de un mes. Se empieza a jugar en el día de hoy, con el año anterior ya vivido, y cada pueblo recuerda su fecha en W.ep ─────────
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
   DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -103,9 +103,9 @@ function cal(day) {
   return c;
 }
 const dayOf = iso => Math.round((Date.parse(iso + 'T00:00:00Z') - EPOCH) / DAY) + 1;
-const wave = (m, peak) => Math.cos(((m - peak) / 6) * Math.PI); // 1 en el mes pico, -1 seis meses después
+const ondaAnual = (m, peak) => Math.cos(((m - peak) / 6) * Math.PI); // 1 en el mes pico, -1 seis meses después
 const SEAS = { 4: [2, 0.15], 5: [11, 0.15], 6: [0, 0.35], 7: [9, 0.2], 8: [6, 0.35], 9: [9, 0.1] }; // productos con temporada: [mes pico, cuánto varía]
-const seas = (W, i, k = 1) => (SEAS[i] ? 1 + ((k * SEAS[i][1] * W.r.s_est) / 100) * wave(cal(W.day).m, SEAS[i][0]) : 1);
+const factorDeTemporada = (W, i, k = 1) => (SEAS[i] ? 1 + ((k * SEAS[i][1] * W.r.s_est) / 100) * ondaAnual(cal(W.day).m, SEAS[i][0]) : 1);
 const GRAIN = [0.5, 0.5, 1.3, 2.4, 1.9, 0.7, 0.5, 0.4, 0.4, 0.5, 0.9, 2]; // cosecha gruesa en otoño, trigo en diciembre
 const defaults = () => Object.fromEntries(LEVERS.map(l => [l.id, l.def]));
 

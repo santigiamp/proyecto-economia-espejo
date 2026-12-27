@@ -2,8 +2,8 @@
    Se hace hasta donde alcanza la plata o presta el banco. Cada función devuelve cuánto se movió de verdad y deja anotado qué pasó. */
 'use strict';
 
-const $n = x => '$' + N$(Math.round(x)),
-  corto = (x, y) => (y < x * 0.98 ? ` Se buscaba llegar a ${$n(x)}.` : '');
+const enPesosEnteros = x => '$' + plataAbreviada(Math.round(x)),
+  corto = (x, y) => (y < x * 0.98 ? ` Se buscaba llegar a ${enPesosEnteros(x)}.` : '');
 function consigue(W, id, x, como) {
   // junta la plata: de lo propio o con un crédito
   const a = W.a[id];
@@ -16,7 +16,7 @@ function consigue(W, id, x, como) {
   return Math.min(x, a.dep) < 20 ? 0 : Math.min(x, a.dep);
 }
 const deDonde = (W, id, como) => (como === 'cred' ? `con un crédito del ${W.a[W.a[id].bank].n}` : 'con plata propia');
-const rinde = f => (f === PAPEL.fabrica ? 0 : 0.3) + (OB.includes(f) ? 0 : 0.2) + 0.2; // qué parte de lo que recibe gasta «grow»
+const rinde = f => (f === PAPEL.fabrica ? 0 : 0.3) + (CONSTRUCTORAS.includes(f) ? 0 : 0.2) + 0.2; // qué parte de lo que recibe gasta «grow»
 function amplia(W, f, x, como) {
   // máquinas, obras y una persona más
   const a = W.a[f];
@@ -30,7 +30,7 @@ function amplia(W, f, x, como) {
   news(
     W,
     f,
-    `${a.n} puso ${$n(z)} para ampliarse, ${deDonde(W, f, como)}. Con sus máquinas ahora puede hacer ${Math.round((a.maq / m0 - 1) * 100)}% más, y busca a una persona.${corto(x, z)}`,
+    `${a.n} puso ${enPesosEnteros(z)} para ampliarse, ${deDonde(W, f, como)}. Con sus máquinas ahora puede hacer ${Math.round((a.maq / m0 - 1) * 100)}% más, y busca a una persona.${corto(x, z)}`,
     'bien'
   );
   return z;
@@ -53,7 +53,7 @@ function socio(W, h, f, x, como) {
   news(
     W,
     h,
-    `${W.a[h].n} puso ${$n(y)} en ${a.n}, ${deDonde(W, h, como)}, y se quedó con ${(s * 100).toFixed(1).replace('.', ',')}%. La empresa usa esa plata para ampliarse.${corto(x, y)}`,
+    `${W.a[h].n} puso ${enPesosEnteros(y)} en ${a.n}, ${deDonde(W, h, como)}, y se quedó con ${(s * 100).toFixed(1).replace('.', ',')}%. La empresa usa esa plata para ampliarse.${corto(x, y)}`,
     'bien'
   );
   return y;
@@ -64,7 +64,7 @@ function presta(W, id, x) {
     news(
       W,
       id,
-      `El ${W.a[W.a[id].bank].n} le prestó ${$n(y)} a ${W.a[id].n}. Lo devuelve de a poco, con intereses.${corto(x, y)}`,
+      `El ${W.a[W.a[id].bank].n} le prestó ${enPesosEnteros(y)} a ${W.a[id].n}. Lo devuelve de a poco, con intereses.${corto(x, y)}`,
       'regla'
     );
   return y;
@@ -75,7 +75,12 @@ function cancela(W, id, x) {
   let y = 0;
   for (const f of ['card', 'loan', 'hipo']) if (a[f] > 0) y += repay(W, id, x - y, f);
   if (y < 1) return 0;
-  news(W, id, `${a.n} pagó ${$n(y)} de lo que debía. ${debe(a) > 1 ? `Le queda una deuda de ${$n(debe(a))}` : 'Ya no debe nada'}.`, 'bien');
+  news(
+    W,
+    id,
+    `${a.n} pagó ${enPesosEnteros(y)} de lo que debía. ${debe(a) > 1 ? `Le queda una deuda de ${enPesosEnteros(debe(a))}` : 'Ya no debe nada'}.`,
+    'bien'
+  );
   return y;
 }
 function ahorra(W, h, x, meses) {
@@ -91,7 +96,7 @@ function ahorra(W, h, x, meses) {
   news(
     W,
     h,
-    `${a.n} va a apartar ${$n(x)} por mes durante ${meses} ${meses > 1 ? 'meses' : 'mes'}. Primero come y paga las cuentas.`,
+    `${a.n} va a apartar ${enPesosEnteros(x)} por mes durante ${meses} ${meses > 1 ? 'meses' : 'mes'}. Primero come y paga las cuentas.`,
     'regla'
   );
   return true;
@@ -110,7 +115,7 @@ function mudaPlata(W, h, x, a1) {
     if (y < 1) return 0;
     trade(W, h, y);
     if (a.cq !== undefined) a.cq = Math.max(0, a.cq - y / W.tc);
-    if (W.r.rec) tax(W, h, Math.min((y * W.r.rec) / 100, a.dep), 'Recargo al dólar');
+    if (W.r.rec) cobraImpuesto(W, h, Math.min((y * W.r.rec) / 100, a.dep), 'Recargo al dólar');
     t = 'pasó a dólares';
   } // el mismo cupo y el mismo recargo que para cualquiera
   else if (a1 === 'cash') {
@@ -127,7 +132,7 @@ function mudaPlata(W, h, x, a1) {
     t = 'pasó al banco';
   }
   if (y < 1) return 0;
-  news(W, h, `${a.n} ${t} ${$n(y)}.${corto(x, y)}`, 'regla');
+  news(W, h, `${a.n} ${t} ${enPesosEnteros(y)}.${corto(x, y)}`, 'regla');
   return y;
 }
 // ───────── trabajo ─────────
@@ -135,7 +140,7 @@ const suelto = p => !p.fijo && p.job !== 'igl' && p.pos !== 'Intendente';
 function renuncia(W, p) {
   if (!p.job || !suelto(p)) return false;
   const e = p.job;
-  quit(W, p, 'Busca trabajo');
+  dejaElPuesto(W, p, 'Busca trabajo');
   recuerda(W, p, `Renunció a su trabajo en ${W.a[e].n}`);
   news(W, p.h, `${p.n} ${p.ap} renunció a su trabajo en ${W.a[e].n} y busca otro.`, 'regla');
   return true;
@@ -173,11 +178,11 @@ function daGanancia(W, f, x) {
   let y = 0;
   for (const o in O) {
     let z = t * O[o];
-    if (o === 'ext') z = (fx(W, z) * ru(W, 'cue', f)) / 100;
+    if (o === 'ext') z = (dolaresDisponibles(W, z) * reglaPara(W, 'cue', f)) / 100;
     y += pay(W, f, o, z, 'Dividendos');
   }
   if (y < 1) return 0;
-  news(W, f, `${a.n} repartió ${$n(y)} entre sus dueños.${corto(x, y)}`, 'regla');
+  news(W, f, `${a.n} repartió ${enPesosEnteros(y)} entre sus dueños.${corto(x, y)}`, 'regla');
   return y;
 }
 // ───────── acciones de empresas que cotizan ─────────
@@ -206,7 +211,7 @@ function compraAcc(W, h, f, x) {
   fixOwn(W, f);
   B.p[f] = p;
   board(W, f);
-  news(W, h, `${W.a[h].n} compró ${$n(y)} en acciones de ${W.a[f].n}.${corto(x, y)}`, 'regla');
+  news(W, h, `${W.a[h].n} compró ${enPesosEnteros(y)} en acciones de ${W.a[f].n}.${corto(x, y)}`, 'regla');
   return y;
 }
 function vendeAcc(W, h, f, x) {
@@ -229,7 +234,7 @@ function vendeAcc(W, h, f, x) {
   fixOwn(W, f);
   B.p[f] = p;
   board(W, f);
-  news(W, h, `${W.a[h].n} vendió ${$n(y)} en acciones de ${W.a[f].n}.${corto(Math.min(x, q * p), y)}`, 'regla');
+  news(W, h, `${W.a[h].n} vendió ${enPesosEnteros(y)} en acciones de ${W.a[f].n}.${corto(Math.min(x, q * p), y)}`, 'regla');
   return y;
 }
 // ───────── bancos, Estado y parroquia ─────────
@@ -249,7 +254,7 @@ function perdona(W, id, x) {
     }
   }
   if (y < 1) return 0;
-  news(W, a.bank, `El ${b.n} le perdonó ${$n(y)} de deuda a ${a.n}. La pérdida es del banco.`, 'regla');
+  news(W, a.bank, `El ${b.n} le perdonó ${enPesosEnteros(y)} de deuda a ${a.n}. La pérdida es del banco.`, 'regla');
   return y;
 }
 function ayuda(W, de, a1, x) {
@@ -258,10 +263,10 @@ function ayuda(W, de, a1, x) {
   if (!t || t.shut || !(x > 0)) return 0;
   const y =
     de === 'gob'
-      ? gpay(W, a1, x, t.k === 'hogar' ? 'Ayuda del Estado' : 'Subsidio del Estado')
+      ? pagaElEstado(W, a1, x, t.k === 'hogar' ? 'Ayuda del Estado' : 'Subsidio del Estado')
       : pay(W, de, a1, Math.min(x, W.a[de].dep), 'Ayuda de la parroquia');
   if (y < 1) return 0;
-  news(W, de, `${de === 'gob' ? 'El Estado' : 'La parroquia'} le dio ${$n(y)} a ${t.n}.${corto(x, y)}`, 'regla');
+  news(W, de, `${de === 'gob' ? 'El Estado' : 'La parroquia'} le dio ${enPesosEnteros(y)} a ${t.n}.${corto(x, y)}`, 'regla');
   return y;
 }
 function donar(W, h, x) {
@@ -269,6 +274,6 @@ function donar(W, h, x) {
   const y = pay(W, h, 'igl', Math.min(x, W.a[h].dep), 'Donativo a la iglesia');
   if (y < 1) return 0;
   W.cons += y;
-  news(W, h, `${W.a[h].n} donó ${$n(y)} a la parroquia.${corto(x, y)}`, 'regla');
+  news(W, h, `${W.a[h].n} donó ${enPesosEnteros(y)} a la parroquia.${corto(x, y)}`, 'regla');
   return y;
 }

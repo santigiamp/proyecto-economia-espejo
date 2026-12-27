@@ -15,11 +15,11 @@ vuelve: lo decide o lo mira en otro momento. x: en cuántos días. Lleva "que": 
 no: el juego no lo sabe hacer. Lleva "que": qué es, en pocas palabras. Sin número.`;
 const gastaHoy = h => {
     const a = A.a[h];
-    return (M.gastaTot(a, M.gastoDe(A, a)) * a.y) / 100;
+    return (Motor.gastaTot(a, Motor.gastoDe(A, a)) * a.y) / 100;
   },
   gastoEn = (h, f) => (compraEn(h).find(x => x[0] === f) || [0, 0])[1],
-  dolarHoy = () => (A.tc / M.TC0) * M.DOLAR;
-const palCasa = h => M.propias(A, h).filter(l => l.u !== 'on' && !['mpc', 'expe'].includes(l.id)); // lo que puede mover una casa; cuánto gasta va aparte, en pesos
+  dolarHoy = () => (A.tc / Motor.TC0) * Motor.DOLAR;
+const palCasa = h => Motor.propias(A, h).filter(l => l.u !== 'on' && !['mpc', 'expe'].includes(l.id)); // lo que puede mover una casa; cuánto gasta va aparte, en pesos
 const sabeCasa = h => `${palCasa(h)
   .map(l => `${l.id}: ${l.l}, de ${rangoIA(l)}`)
   .join('\n')}
@@ -27,33 +27,33 @@ gasto: cuánto gasta su casa por mes en total, en pesos.
 guarda: cuántos pesos por mes dejan de gastar para guardarlos.
 paga: cuántos pesos de lo que deben cancelan hoy.
 pide: aumento que le pide a quien dirige su trabajo, en %.
-compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${M.ELIGE.filter(
+compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${Motor.ELIGE.filter(
   alive
 )
   .map(f => `${f} (${A.a[f].n})`)
   .join(', ')}.
-reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${M.firmas(A)
-  .filter(f => alive(f) && !M.ELIGE.includes(f))
+reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${Motor.firmas(A)
+  .filter(f => alive(f) && !Motor.ELIGE.includes(f))
   .map(f => `${f} (${A.a[f].n})`)
   .join(', ')}.
-rato:CUÁL: a qué le dedica el rato en su casa. Sin número. ${Object.entries(M.RATOS)
+rato:CUÁL: a qué le dedica el rato en su casa. Sin número. ${Object.entries(Motor.RATOS)
   .map(([k, x]) => `${k} (${x[0]})`)
   .join(', ')}.
 plantas: cuántas plantas en maceta compra hoy, de 1 a 3.
-${IA.he ? sabeHecho() : ''}${sabePlan()}`;
+${estadoIA.he ? sabeHecho() : ''}${sabePlan()}`;
 const sabePlan = () =>
-  `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${Object.entries(M.PLANES)
+  `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${Object.entries(Motor.PLANES)
     .map(([k, x]) => `${k} (${x[0]})`)
-    .join(', ')}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${[...M.firmas(A), ...M.BANKS, 'bc', 'gob']
+    .join(', ')}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${[...Motor.firmas(A), ...Motor.BANKS, 'bc', 'gob']
     .filter(alive)
     .map(e => `${e} (${A.a[e].n})`)
     .join(', ')}.`;
 const sabeLugar = ids => {
-  const f = ids.filter(id => M.ponePx(id)),
-    t = ids.filter(id => M.tomaGente(id));
+  const f = ids.filter(id => Motor.ponePx(id)),
+    t = ids.filter(id => Motor.tomaGente(id));
   return [
     f.length && 'precio: en qué % cambia sus precios; negativo es bajarlos. Solo quien los fija.',
-    f.some(id => M.tocaIVA(A, id)) &&
+    f.some(id => Motor.tocaIVA(A, id)) &&
       'iva: qué parte del cambio del IVA queda pasada a sus precios, de 0 a 100. Solo si habló de pasar o quedarse con una parte del IVA; si habló de cuánto cambian sus precios, va en "precio".',
     'empleo: cuántos puestos suma ahora; negativo es recortar. Tomar a alguien es 1.',
     t.length &&
@@ -148,7 +148,7 @@ function copiado(d, t, id, t2) {
     ya = new Set(),
     r = [],
     mal = [];
-  const L = A.a[h].k === 'hogar' ? palCasa(h) : M.propias(A, h);
+  const L = A.a[h].k === 'hogar' ? palCasa(h) : Motor.propias(A, h);
   for (const q of [].concat((d && d.hace) || []).slice(0, 12)) {
     if (!q || typeof q !== 'object') continue;
     const [k, a] = String(q.va || '')
@@ -204,13 +204,13 @@ const SABE = new Set([
   'dolar'
 ]);
 const DONDE = {
-  super: () => !!IA.he,
-  lleva: a => !!IA.he && !!M.GOODS[+a],
-  cuenta: a => !!IA.he && a in M.ACUENTA,
-  compra: a => M.ELIGE.includes(a),
-  reclamo: a => M.firmas(A).includes(a),
-  rato: a => a in M.RATOS,
-  plan: a => a === 'nada' || a in M.PLANES,
+  super: () => !!estadoIA.he,
+  lleva: a => !!estadoIA.he && !!Motor.GOODS[+a],
+  cuenta: a => !!estadoIA.he && a in Motor.ACUENTA,
+  compra: a => Motor.ELIGE.includes(a),
+  reclamo: a => Motor.firmas(A).includes(a),
+  rato: a => a in Motor.RATOS,
+  plan: a => a === 'nada' || a in Motor.PLANES,
   sueldo: a => !!persona('p' + a),
   echa: a => !!persona('p' + a),
   encarga: a => !!persona('p' + a)
@@ -230,10 +230,10 @@ function cuantoDe(z, id) {
   const p = typeof id === 'number' ? persona('p' + id) : null,
     h = p ? p.h : id,
     a = A.a[h],
-    l = M.propias(A, h).find(l => l.id === z.k),
+    l = Motor.propias(A, h).find(l => l.id === z.k),
     q = z.k === 'sueldo' && persona('p' + z.a);
   if (z.k === 'dato')
-    return `${z.acto}: ${low(z.f.l)}${
+    return `${z.acto}: ${iniciaEnMinuscula(z.f.l)}${
       z.f.t === 'sel'
         ? `. Va la clave de una de estas: ${z.f.o
             .slice(0, 40)
@@ -242,30 +242,33 @@ function cuantoDe(z, id) {
         : `, de ${z.f.a} a ${z.f.b}`
     }`;
   if (l)
-    return `${l.l}, en ${l.u === '$' ? 'pesos' : l.u || 'número'}, de ${rangoIA(l)}. Hoy: ${valorIA(l, M.ru(A, l.id, M.esDe(l.sc, h) ? h : null))}`;
+    return `${l.l}, en ${l.u === '$' ? 'pesos' : l.u || 'número'}, de ${rangoIA(l)}. Hoy: ${valorIA(l, Motor.reglaPara(A, l.id, Motor.esDe(l.sc, h) ? h : null))}`;
   return {
-    gasto: () => `cuántos pesos por mes querés que gaste tu casa en total. Hoy gasta ${$P(gastaHoy(h))} y entran ${$P(a.y)}`,
-    guarda: () => `cuántos pesos por mes dejan de gastar para guardarlos. Hoy tu casa gasta ${$P(gastaHoy(h))} por mes y entran ${$P(a.y)}`,
-    paga: () => `cuántos pesos de la deuda cancelan hoy. Deben ${$P(M.mide(A, h, 'deuda'))} y tienen ${$P(a.dep)} en el banco`,
-    pide: () => `qué aumento pedís, en %. Hoy ganás ${$P(p ? p.w : 0)} por mes`,
+    gasto: () =>
+      `cuántos pesos por mes querés que gaste tu casa en total. Hoy gasta ${pesosRedondos(gastaHoy(h))} y entran ${pesosRedondos(a.y)}`,
+    guarda: () =>
+      `cuántos pesos por mes dejan de gastar para guardarlos. Hoy tu casa gasta ${pesosRedondos(gastaHoy(h))} por mes y entran ${pesosRedondos(a.y)}`,
+    paga: () =>
+      `cuántos pesos de la deuda cancelan hoy. Deben ${pesosRedondos(Motor.mide(A, h, 'deuda'))} y tienen ${pesosRedondos(a.dep)} en el banco`,
+    pide: () => `qué aumento pedís, en %. Hoy ganás ${pesosRedondos(p ? p.w : 0)} por mes`,
     compra: () =>
-      `de cada $ 100 que tu casa gasta hoy en ${NAME(z.a)}, cuántos va a gastar desde ahora. El mes pasado gastó ahí ${$P(gastoEn(h, z.a))}`,
+      `de cada $ 100 que tu casa gasta hoy en ${NAME(z.a)}, cuántos va a gastar desde ahora. El mes pasado gastó ahí ${pesosRedondos(gastoEn(h, z.a))}`,
     plantas: () => 'cuántas plantas, de 1 a 3',
     cumple: () => 'cuánto de lo que manda la ley vas a cumplir, de 0 a 100',
     vuelve: () => 'dentro de cuántos días',
     super: () => 'dentro de cuántos días; 0 es hoy',
     lleva: () =>
-      `cuánto de más, en ${M.GOODS[+z.a].u}. En tu casa quedan ${nf((a.al || [])[+z.a] || 0, 1)}. En el súper está a ${$P((g => (g ? g.p[+z.a] : A.ps[+z.a]))(M.gondola(A, h)))}`,
+      `cuánto de más, en ${Motor.GOODS[+z.a].u}. En tu casa quedan ${cifra((a.al || [])[+z.a] || 0, 1)}. En el súper está a ${pesosRedondos((g => (g ? g.p[+z.a] : A.ps[+z.a]))(Motor.gondola(A, h)))}`,
     precio: () => 'en qué % cambiás tus precios; negativo si bajan',
     iva: () => {
-      const y = M.pasoIVA(A, h);
-      return `qué parte del cambio del IVA querés que quede en tus precios, de 0 a 100. Con 100, cambian ${nf(y.todo, 1)}% contando desde antes del cambio; hasta hoy ${Math.abs(y.movio) < 0.3 ? 'no los moviste' : `los moviste ${nf(y.movio, 1)}%`}`;
+      const y = Motor.pasoIVA(A, h);
+      return `qué parte del cambio del IVA querés que quede en tus precios, de 0 a 100. Con 100, cambian ${cifra(y.todo, 1)}% contando desde antes del cambio; hasta hoy ${Math.abs(y.movio) < 0.3 ? 'no los moviste' : `los moviste ${cifra(y.movio, 1)}%`}`;
     },
     empleo: () => 'cuántos puestos; negativo si son menos',
-    toma: () => `con cuánto trabajo tomás gente, en % de lo que pueden hacer, o "nunca". Hoy trabajan al ${nf((a.util || 0) * 100)}%`,
+    toma: () => `con cuánto trabajo tomás gente, en % de lo que pueden hacer, o "nunca". Hoy trabajan al ${cifra((a.util || 0) * 100)}%`,
     despide: () =>
-      `con cuánto trabajo empezás a despedir, en % de lo que pueden hacer, o "nunca". Hoy trabajan al ${nf((a.util || 0) * 100)}%`,
-    sueldo: () => (q ? `en qué % le cambiás el sueldo a ${q.n}; negativo si baja. Hoy gana ${$P(q.w)}` : 'en qué %'),
+      `con cuánto trabajo empezás a despedir, en % de lo que pueden hacer, o "nunca". Hoy trabajan al ${cifra((a.util || 0) * 100)}%`,
+    sueldo: () => (q ? `en qué % le cambiás el sueldo a ${q.n}; negativo si baja. Hoy gana ${pesosRedondos(q.w)}` : 'en qué %'),
     dolar: () => `a cuántos pesos dejás el dólar. Hoy está a ${Math.round(dolarHoy())}`
   }[z.k]();
 }
@@ -275,7 +278,7 @@ function pedidoCuanto(L) {
     ren = ([id, t, d]) => {
       const p = typeof id === 'number' ? persona('p' + id) : null,
         j = p || aCargo(id);
-      return `${p ? '#' + id : id} ${j ? `${j.n} ${j.ap}, ${j.age} años${p ? '' : `, a cargo de ${A.a[id].n}`}. Carácter: ${M.caracter(A, j).join('; ')}` : A.a[id].n}. ${p ? 'Su casa: ' + retrato(p.h, 1) + '.' + gastaTxt(p.h) : retrato(id) + negocioTxt(id) + '.'}\nDijo: «${t}»\n${sinNum(
+      return `${p ? '#' + id : id} ${j ? `${j.n} ${j.ap}, ${j.age} años${p ? '' : `, a cargo de ${A.a[id].n}`}. Carácter: ${Motor.caracter(A, j).join('; ')}` : A.a[id].n}. ${p ? 'Su casa: ' + retrato(p.h, 1) + '.' + gastaTxt(p.h) : retrato(id) + negocioTxt(id) + '.'}\nDijo: «${t}»\n${sinNum(
         d
       )
         .map((z, i) => `${'abcdefghijkl'[i]}) Por «${z.cita}»: ${cuantoDe(z, id)}.`)
@@ -283,7 +286,7 @@ function pedidoCuanto(L) {
     };
   return `${AMBITO()}
 ${u ? 'Sos la persona del renglón de abajo.' : 'Cada renglón es una persona aparte: ponete en el lugar de cada una, de a una por vez y sin mezclarlas.'} Dijo que va a hacer algo y no dijo cuánto. Es eso lo único que se le pregunta. Contestá desde su carácter, su situación y lo que quiso decir.
-Hoy es ${full(A.day)}.
+Hoy es ${fechaCompleta(A.day)}.
 
 ¿CUÁNTO?
 ${L.map(ren).join('\n\n')}
@@ -315,11 +318,11 @@ function gastoDeP(p, t) {
   const a = A.a[p.h],
     s = a.dep + (a.cash || 0),
     y = Math.max(1, a.y);
-  let u = M.gastaP(A, a, p)[1],
-    g = (t / M.PESO - u * s) / y;
+  let u = Motor.gastaP(A, a, p)[1],
+    g = (t / Motor.PESO - u * s) / y;
   if (g < 0.3) {
     g = 0.3;
-    u = s > 0 ? Math.max(0, (t / M.PESO - 0.3 * y) / s) : 0;
+    u = s > 0 ? Math.max(0, (t / Motor.PESO - 0.3 * y) / s) : 0;
   }
   return { de100: Math.min(130, g * 100), ahorros: u * 100, ...(p.cri && p.cri.f !== undefined ? { fiestas: p.cri.f } : {}) };
 }
@@ -329,7 +332,7 @@ function decision(d, id) {
     h = p ? p.h : id,
     D = { reg: [], compra: [], reclamo: [], rato: [], lleva: [], cuenta: [], gente: [], no: [], si: [], sc: [], f: [], hace: d.hace },
     pl = {};
-  const plata = v => $$(v / M.PESO);
+  const plata = v => montoEnPesos(v / Motor.PESO);
   for (const z of d.hace) {
     const { k, a, x } = z;
     if (x === null) continue;
@@ -343,7 +346,7 @@ function decision(d, id) {
     else if (k === 'si') D.si.push(z.cita);
     else if (k === 'vuelve') D.vuelve = { dias: x, x: z.que };
     else if (k === 'cumple') D.cumple = x;
-    else if (k === 'compra') D.compra.push({ id: a, x: M.va(A, h, a) * x });
+    else if (k === 'compra') D.compra.push({ id: a, x: Motor.consumoElegido(A, h, a) * x });
     else if (k === 'reclamo') D.reclamo.push({ id: a, x: z.cita });
     else if (k === 'rato') D.rato.push(a);
     else if (k === 'lleva') D.lleva.push({ i: +a, x });
@@ -351,21 +354,21 @@ function decision(d, id) {
     else if (k === 'plantas') D.plantas = x;
     else if (k === 'plan') D.plan = { k: a, e: z.e, x: z.cita.split(' ').slice(0, 10).join(' ') };
     else if (k === 'gasto' || k === 'guarda') {
-      const j = p || M.deLaCasa(A, h).find(p => p.age >= 18);
+      const j = p || Motor.deLaCasa(A, h).find(p => p.age >= 18);
       if (!j || j.age < 18) {
         D.no.push(z.que);
         continue;
       }
-      const y = A.a[h].y * M.PESO,
-        t = k === 'gasto' ? x : gastaHoy(h) * M.PESO - x,
-        m = Math.min(y * 1.3 + M.saldo(A, h) * M.PESO, Math.max(y * 0.3, t));
+      const y = A.a[h].y * Motor.PESO,
+        t = k === 'gasto' ? x : gastaHoy(h) * Motor.PESO - x,
+        m = Math.min(y * 1.3 + Motor.saldo(A, h) * Motor.PESO, Math.max(y * 0.3, t));
       if (Math.abs(m - t) > y * 0.02)
         D.f.push(
           `gastar ${plata(Math.max(0, t))} por mes: ${m > t ? 'lo menos que puede su casa es' : 'su casa no puede más de'} ${plata(m)}`
         );
       D.gasto = gastoDeP(j, m);
     } else if (k === 'paga') {
-      const t = M.mide(A, h, 'deuda') * M.PESO;
+      const t = Motor.mide(A, h, 'deuda') * Motor.PESO;
       if (t > 1) D.paga = (x / t) * 100;
       else D.f.push('pagar deudas: su casa no debe nada');
     } else if (k === 'pide') D.pide = x;

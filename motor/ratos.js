@@ -79,11 +79,11 @@ function compraPlanta(W, h, n) {
 }
 function suRato(W, p, d) {
   // lo que dijo que hace en su casa; devuelve lo que compró
-  const k = lis(d.rato)
+  const k = enLista(d.rato)
     .filter(k => RATOS[k] && p.age >= RATOS[k][2])
     .slice(0, 3);
   if (k.length) p.rat = { k, d: W.day };
-  const n = num(d.plantas);
+  const n = aNumero(d.plantas);
   if (!(n > 0) || p.age < 13) return [];
   const t = compraPlanta(W, p.h, clamp(n, 1, 3));
   return [t ? `Compró ${t > 1 ? t + ' plantas' : 'una planta'}` : 'Quiso comprar una planta y no pudo'];

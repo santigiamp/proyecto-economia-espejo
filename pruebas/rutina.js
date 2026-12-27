@@ -30,7 +30,7 @@ while (W.day < d0 + DIAS) {
     if (ult[h]) hueco.push(W.day - ult[h]);
     ult[h] = W.day;
   }
-  n = M.HH.filter(h => W.a[h].np).length;
+  n = M.HOGARES_INICIALES.filter(h => W.a[h].np).length;
 }
 for (const k in T) {
   const m = Math.max(...C[k]);

@@ -81,8 +81,8 @@ function casa(h, dia) {
     });
   }
 }
-for (const h of M.live(W)) casa(h, true);
-for (const h of M.live(W)) {
+for (const h of M.hogaresHabitados(W)) casa(h, true);
+for (const h of M.hogaresHabitados(W)) {
   W.a[h].mac = 4 - M.macetas(W, h);
   casa(h, false);
 }

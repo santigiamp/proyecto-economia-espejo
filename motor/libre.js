@@ -3,7 +3,7 @@
 'use strict';
 
 const JUNTO = {
-  hogares: ['los hogares', W => live(W)],
+  hogares: ['los hogares', W => hogaresHabitados(W)],
   empresas: ['las empresas', W => firmas(W).filter(f => !W.a[f].shut)],
   comercios: ['los comercios', W => COMERCIOS.flatMap(f => delRubro(W, f)).filter(f => W.a[f] && !W.a[f].shut)],
   bancos: ['los bancos', W => BANKS.filter(b => !W.a[b].shut)],
@@ -15,16 +15,16 @@ const saldo = (W, id) => {
 };
 const pasado = (W, id, s, q) => {
     const F = W.prev[id],
-      t = low1(q);
+      t = enMinusculas(q);
     return F
       ? sum(
           Object.entries(F[s])
-            .filter(([k]) => low1(k).includes(t))
+            .filter(([k]) => enMinusculas(k).includes(t))
             .map(x => x[1])
         )
       : 0;
   },
-  low1 = s => String(s).toLowerCase();
+  enMinusculas = s => String(s).toLowerCase();
 // Lo que se puede medir de cada uno: [nombre, cuenta, 1 si es plata]
 const MIDE = {
   ingreso: ['lo que ingresó en el mes', (W, id) => (W.a[id].k === 'hogar' ? W.a[id].y : W.a[id].rev || 0), 1],
@@ -33,7 +33,7 @@ const MIDE = {
   ventas: ['lo que vendió en el mes', (W, id) => W.a[id].rev || 0, 1],
   ganancia: ['lo que ganó en el mes', (W, id) => Math.max(0, W.a[id].k === 'hogar' ? 0 : W.a[id].prof || 0), 1],
   deuda: ['lo que debe', (W, id) => (W.a[id].loan || 0) + (W.a[id].hipo || 0) + (W.a[id].card || 0), 1],
-  empleados: ['quienes trabajan ahí', (W, id) => jobs(W, id).length],
+  empleados: ['quienes trabajan ahí', (W, id) => empleadosDe(W, id).length],
   personas: ['quienes viven ahí', (W, id) => W.a[id].np || 0],
   hijos: ['menores de 18', (W, id) => deCasa(W, id).filter(p => p.age < 18).length],
   mayores: ['jubilados', (W, id) => deCasa(W, id).filter(p => p.t === 'jubilado').length],
@@ -60,7 +60,7 @@ function quien(W, s, si) {
           JUNTO[x]
             ? JUNTO[x][1](W)
             : GROUPS[x]
-              ? live(W).filter(h => GROUPS[x][1](W, h))
+              ? hogaresHabitados(W).filter(h => GROUPS[x][1](W, h))
               : W.a[x] && !W.a[x].shut && (W.a[x].k !== 'hogar' || W.a[x].np)
                 ? [x]
                 : []
@@ -82,7 +82,7 @@ const tocaRegla = (W, r, id) => {
     return f ? f(W, r, id) : quien(W, r.a, r.si).includes(id);
   },
   alcanza = (W, l, id) => !!W.a[id] && l.reg.some(r => tocaRegla(W, r, id)); // si una regla le llega a ese agente
-const cum = (l, id) => (l.cum && l.cum[id] !== undefined ? l.cum[id] / 100 : 1); // cuánto cumple cada uno
+const cumplimiento = (l, id) => (l.cum && l.cum[id] !== undefined ? l.cum[id] / 100 : 1); // cuánto cumple cada uno
 function cerrado(W, f, wd) {
   if (
     wd === undefined &&
@@ -117,16 +117,21 @@ function gondola(W, h) {
   const L = enchufes(W, 'gondola'),
     R = enchufes(W, 'rebaja');
   if (!L.length && !R.length) return null;
-  const G = { p: W.ps.slice(), t: Array(N).fill(0), s: Array(N).fill(0), mx: Array(N).fill(1e9) };
+  const G = {
+    p: W.ps.slice(),
+    t: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
+    s: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
+    mx: Array(CANTIDAD_DE_PRODUCTOS).fill(1e9)
+  };
   for (const [f, r, l] of L) f(W, r, l, G, h);
   if (L.length) {
     G.p = W.ps.map((p, i) => p * Math.max(0.02, 1 + G.t[i] - G.s[i]));
     G.s = G.s.map(x => Math.min(0.98, x));
   }
   if (R.length) {
-    G.d = Array(N).fill(0);
+    G.d = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
     for (const [f, r, l] of R)
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < CANTIDAD_DE_PRODUCTOS; i++) {
         const x = f(W, r, l, i);
         if (!x) continue;
         const k = 1 - (1 - G.d[i]) * (1 - x);
@@ -146,14 +151,14 @@ function leLlega(W, l, id) {
 }
 const sinDespido = (W, e) => alguna(W, 'noDespide', e);
 // ───────── revisar, sancionar y derogar ─────────
-const lis = x => [].concat(x === undefined || x === null ? [] : x),
-  num = x => (typeof x === 'number' ? x : parseFloat(x));
+const enLista = x => [].concat(x === undefined || x === null ? [] : x),
+  aNumero = x => (typeof x === 'number' ? x : parseFloat(x));
 function noEsta(W, r) {
   const s = []
     .concat(r.a || [], r.de || [])
     .find(s => typeof s === 'string' && ((Object.hasOwn(W.a, s) && W.a[s].nunca) || sinLugar(W, s)));
   return s
-    ? `en este pueblo no hay ningún lugar que haga de «${Object.hasOwn(W.a, s) ? low1(W.a[s].n) : Object.keys(PAPEL).find(k => PAPEL[k] === s)}»`
+    ? `en este pueblo no hay ningún lugar que haga de «${Object.hasOwn(W.a, s) ? enMinusculas(W.a[s].n) : Object.keys(PAPEL).find(k => PAPEL[k] === s)}»`
     : '';
 } // a quién le toca o quién paga: si ese lugar no existe acá, se dice
 function revisa(W, r) {
@@ -161,16 +166,16 @@ function revisa(W, r) {
   if (!r || typeof r !== 'object') return 'no se entiende';
   const nh = noEsta(W, r);
   if (nh) return nh;
-  const a = lis(r.a).filter(s => valeQ(W, s)),
-    si = lis(r.si)
-      .filter(c => c && valeM(c.m) && Number.isFinite(num(c.x)))
+  const a = enLista(r.a).filter(s => valeQ(W, s)),
+    si = enLista(r.si)
+      .filter(c => c && valeM(c.m) && Number.isFinite(aNumero(c.x)))
       .slice(0, 3)
-      .map(c => ({ m: c.m, o: ['<', '=', '>'].includes(c.o) ? c.o : '>', x: num(c.x) / (plataM(c.m) ? PESO : 1) })),
-    x = num(r.x),
+      .map(c => ({ m: c.m, o: ['<', '=', '>'].includes(c.o) ? c.o : '>', x: aNumero(c.x) / (plataM(c.m) ? PESO : 1) })),
+    x = aNumero(r.x),
     o = { v: r.v, a };
   if (si.length) o.si = si;
   const P = PIEZAS[r.v];
-  if (lis(r.a).length && !a.length && r.v !== 'prod') return 'no se sabe a quién le toca';
+  if (enLista(r.a).length && !a.length && r.v !== 'prod') return 'no se sabe a quién le toca';
   const nn = [r.m, r.por, ...si.map(c => c.m)].find(m => !nombra(W, m));
   if (nn) return `nadie paga ni cobra algo que se llame «${nn.replace(/^\w+:/, '')}»`;
   if (!P) return a.length ? 'el motor no sabe hacerlo cumplir' : 'no se sabe a quién le toca';
@@ -179,7 +184,7 @@ function revisa(W, r) {
   const z = P.limpia(W, r, o, x),
     nz = typeof z === 'object' && noEsta(W, z);
   if (nz) return nz;
-  if (P.queda && num(r.queda) && typeof z === 'object') z.queda = 1;
+  if (P.queda && aNumero(r.queda) && typeof z === 'object') z.queda = 1;
   return z;
 }
 function sanciona(W, L) {
@@ -194,12 +199,12 @@ function sanciona(W, L) {
     txt: String(L.txt || '').slice(0, 1200),
     reg: JSON.parse(JSON.stringify(reg)),
     cum: {},
-    ctl: clamp(num(L.ctl) || 0, 0, 100),
-    mul: Math.max(0, num(L.mul) || 0),
+    ctl: clamp(aNumero(L.ctl) || 0, 0, 100),
+    mul: Math.max(0, aNumero(L.mul) || 0),
     mov: 0,
     modo: L.modo || ''
   };
-  if (num(L.meses) > 0) l.fin = W.day + Math.round(num(L.meses) * 30.4);
+  if (aNumero(L.meses) > 0) l.fin = W.day + Math.round(aNumero(L.meses) * 30.4);
   if (L.he) {
     l.he = 1;
     if (L.dias) l.fin = W.day + L.dias;
@@ -243,9 +248,13 @@ function deroga(W, id) {
 const nombra = (W, m) => {
   const z = /^(paga|cobra):(.+)$/.exec(m || ''),
     P = Object.values(W.prev || {});
-  return !z || !P.length || P.some(F => Object.keys(F[z[1] === 'paga' ? 'out' : 'in'] || {}).some(k => low1(k).includes(low1(z[2]))));
+  return (
+    !z ||
+    !P.length ||
+    P.some(F => Object.keys(F[z[1] === 'paga' ? 'out' : 'in'] || {}).some(k => enMinusculas(k).includes(enMinusculas(z[2]))))
+  );
 }; // si alguien pagó o cobró el mes pasado algo que se llame así
-const conceptos = (W, s) => [...new Set(live(W).flatMap(h => Object.keys((W.prev[h] || {})[s] || {})))].sort(); // cómo se llaman las cosas que pagan ('out') o cobran ('in') las casas
+const conceptos = (W, s) => [...new Set(hogaresHabitados(W).flatMap(h => Object.keys((W.prev[h] || {})[s] || {})))].sort(); // cómo se llaman las cosas que pagan ('out') o cobran ('in') las casas
 function normasDia(W, due) {
   // cada día: lo que recién entra en vigencia, lo que vence, y el día 22 los pagos y los controles del mes
   if (!(W.nor || []).length) return;
@@ -262,7 +271,7 @@ function normasDia(W, due) {
         if (
           l.cum[id] < 100 &&
           W.a[id] &&
-          priv(W.a[id]) &&
+          tieneCuentaPropia(W.a[id]) &&
           alcanza(W, l, id) &&
           dice(W, 'ctl' + l.id + id) < (l.ctl / 100) * (1 - l.cum[id] / 100)
         ) {
@@ -298,15 +307,15 @@ function decide(W, id, D, mudo) {
   // aplica una decisión y devuelve qué cambió: [qué, antes, después, palanca]
   const a = W.a[id],
     H = [],
-    F = lis(D && D.f).slice();
+    F = enLista(D && D.f).slice();
   if (!a || !D) return H;
   const L = propias(W, id); // F: lo que quiso y no se pudo
-  for (const q of lis(D.reg).slice(0, 6)) {
+  for (const q of enLista(D.reg).slice(0, 6)) {
     const l = q && L.find(l => l.id === q.id),
-      x = q && num(q.x);
+      x = q && aNumero(q.x);
     if (!l || !Number.isFinite(x)) continue;
     const w = suyaDe(l, id),
-      v0 = ru(W, l.id, w),
+      v0 = reglaPara(W, l.id, w),
       v = clamp(l.u === '$' ? x / PESO : x, l.min, l.max);
     tope(F, l, x, v);
     if (Math.abs(v - v0) < 1e-6) continue;
@@ -315,20 +324,20 @@ function decide(W, id, D, mudo) {
       delete W.fl;
     }
     setRule(W, l.id, v, w);
-    const v1 = ru(W, l.id, w);
+    const v1 = reglaPara(W, l.id, w);
     if (v1 !== v0) H.push([l.l, v0, v1, l.id]);
   }
-  if (num(D.precio) && !ponePx(id)) F.push('cambiar sus precios: no los fija este lugar');
-  if (ponePx(id) && num(D.precio)) {
+  if (aNumero(D.precio) && !ponePx(id)) F.push('cambiar sus precios: no los fija este lugar');
+  if (ponePx(id) && aNumero(D.precio)) {
     const m0 = marca(W, id),
-      m1 = m0 * (1 + num(D.precio) / 100);
+      m1 = m0 * (1 + aNumero(D.precio) / 100);
     a.mk = clamp(m1, 0.5, 2);
     if (Math.abs(a.mk - m1) > 0.005)
-      F.push(`mover sus precios ${Math.round(num(D.precio))}%: se pudo ${Math.round((a.mk / m0 - 1) * 100)}%`);
+      F.push(`mover sus precios ${Math.round(aNumero(D.precio))}%: se pudo ${Math.round((a.mk / m0 - 1) * 100)}%`);
     if (a.mk !== m0) H.push(['Precios', m0 * 100, a.mk * 100, 'mk']);
   }
-  if (D.iva !== undefined && D.iva !== null && Number.isFinite(num(D.iva)) && tocaIVA(W, id)) {
-    const x = clamp(num(D.iva), 0, 100),
+  if (D.iva !== undefined && D.iva !== null && Number.isFinite(aNumero(D.iva)) && tocaIVA(W, id)) {
+    const x = clamp(aNumero(D.iva), 0, 100),
       z = pasoIVA(W, id),
       v0 = a.tx === undefined || Math.abs(marca(W, id) / a.tm - 1) > 0.001 ? clamp((z.movio / z.todo) * 100, -100, 200) : a.tx;
     a.mk = a.tm;
@@ -336,20 +345,20 @@ function decide(W, id, D, mudo) {
     a.tk = a.t0 + ((a.tv - a.t0) * x) / 100;
     if (Math.abs(x - v0) >= 1) H.push(['Cuánto del cambio del IVA pasa a sus precios', v0, x, 'tra']);
   }
-  if (SCOPES.emp.includes(id) && num(D.empleo)) {
-    const n = clamp(Math.round(num(D.empleo)), -5, 5),
-      p0 = ru(W, 'pla', id),
+  if (SCOPES.emp.includes(id) && aNumero(D.empleo)) {
+    const n = clamp(Math.round(aNumero(D.empleo)), -5, 5),
+      p0 = reglaPara(W, 'pla', id),
       p1 = clamp(p0 + n, -8, 8);
     if (p1 !== p0) {
       setRule(W, 'pla', p1, id);
-      H.push(['Puestos', jobs(W, id).length, jobs(W, id).length + p1 - p0, 'pla']);
+      H.push(['Puestos', empleadosDe(W, id).length, empleadosDe(W, id).length + p1 - p0, 'pla']);
     }
   }
-  if (id === 'bc' && num(D.dolar) > 0) {
+  if (id === 'bc' && aNumero(D.dolar) > 0) {
     const v0 = (W.tc / TC0) * DOLAR;
-    dolar(W, 'fijo', num(D.dolar));
+    dolar(W, 'fijo', aNumero(D.dolar));
     const v = (W.tc / TC0) * DOLAR;
-    if (Math.abs(v - num(D.dolar)) > 1) F.push(`llevar el dólar a $ ${Math.round(num(D.dolar))}: quedó en $ ${Math.round(v)}`);
+    if (Math.abs(v - aNumero(D.dolar)) > 1) F.push(`llevar el dólar a $ ${Math.round(aNumero(D.dolar))}: quedó en $ ${Math.round(v)}`);
     H.push(['Dólar', v0, v, 'tcb']);
   }
   if (D.planta) {
@@ -371,9 +380,9 @@ function decide(W, id, D, mudo) {
     const g1 = gastaTot(a, gastoDe(W, a));
     if (Math.abs(g1 - g0) >= 0.5) H.push(['Cuánto gasta', g0, g1, 'gto']);
   }
-  for (const q of lis(D.gente).slice(0, 4)) {
+  for (const q of enLista(D.gente).slice(0, 4)) {
     const r = sobreGente(W, id, [q]),
-      p = W.p.find(p => p.id === num(q && q.id));
+      p = W.p.find(p => p.id === aNumero(q && q.id));
     H.push(...r);
     if (!r.length && p)
       F.push(
@@ -381,10 +390,10 @@ function decide(W, id, D, mudo) {
       );
   }
   if (a.k !== 'hogar') cita(W, a, D.vuelve);
-  if (D.cumple !== undefined && Number.isFinite(num(D.cumple))) {
+  if (D.cumple !== undefined && Number.isFinite(aNumero(D.cumple))) {
     const l = (W.nor || []).find(l => l.id === D.ley);
     if (l && id !== 'gob') {
-      const c = clamp(num(D.cumple), 0, 100);
+      const c = clamp(aNumero(D.cumple), 0, 100);
       l.cum[id] = c;
       if (c < 100) H.push(['Cumple la ley', 100, c, 'cum']);
     }
@@ -394,7 +403,7 @@ function decide(W, id, D, mudo) {
 }
 const cita = (W, x, v) => {
   delete x.vol;
-  const n = v && num(v.dias);
+  const n = v && aNumero(v.dias);
   if (Number.isFinite(n) && v.x)
     x.vol = { d: W.day + Math.round(clamp(n, 7, 365)), x: String(v.x).slice(0, 140), ...(v.si ? { si: 1 } : {}) };
 }; // dijo que lo decide más adelante: ese día se le vuelve a preguntar
@@ -405,7 +414,7 @@ const tope = (F, l, x, v) => {
 };
 const noSabe = (D, F) => {
   const c = l =>
-      lis(l)
+      enLista(l)
         .map(x => String(x).slice(0, 140).replace(/\.$/, ''))
         .filter(Boolean)
         .slice(0, 3),
@@ -525,19 +534,19 @@ function decidenP(W, L, ley) {
     casa = {},
     G0 = {},
     P = [];
-  for (const d of lis(L)) {
-    const p = d && W.p.find(p => p.id === num(d.id));
+  for (const d of enLista(L)) {
+    const p = d && W.p.find(p => p.id === aNumero(d.id));
     if (!p || !opina(p) || P.some(x => x.p === p)) continue;
     let nuevo = 0;
-    const F = lis(d.f).slice(),
+    const F = enLista(d.f).slice(),
       s = propias(W, p.h),
       q = [],
       le = l && alcanza(W, l, p.h);
-    for (const r of lis(d.reg).slice(0, 3)) {
+    for (const r of enLista(d.reg).slice(0, 3)) {
       const k = r && s.find(l => l.id === r.id && l.u !== 'on'),
-        x = r && num(r.x);
+        x = r && aNumero(r.x);
       if (!k || !Number.isFinite(x) || q.some(z => z[3] === k.id)) continue;
-      const v0 = ru(W, k.id, p.h),
+      const v0 = reglaPara(W, k.id, p.h),
         v = clamp(k.u === '$' ? x / PESO : x, k.min, k.max);
       tope(F, k, x, v);
       if (Math.abs(v - v0) > 1e-6) q.push([k.l, v0, v, k.id]);
@@ -554,11 +563,11 @@ function decidenP(W, L, ley) {
       if (Math.abs(g1 - g0) >= 0.5) q.push(['Cuánto gasta', g0, g1, 'gto']);
       else if (n0) nuevo = 1;
     }
-    for (const r of lis(d.compra).slice(0, 4)) {
+    for (const r of enLista(d.compra).slice(0, 4)) {
       const f = r && r.id,
-        x = r && num(r.x);
+        x = r && aNumero(r.x);
       if (!ELIGE.includes(f) || !W.a[f] || !Number.isFinite(x) || p.age < 13 || q.some(z => z[3] === 'va:' + f)) continue;
-      const v0 = va(W, p.h, f) * 100,
+      const v0 = consumoElegido(W, p.h, f) * 100,
         v = clamp(x, f === PAPEL.super ? 60 : 0, 200);
       if (Math.abs(v - x) > 1)
         F.push(
@@ -569,7 +578,7 @@ function decidenP(W, L, ley) {
       if (Math.abs(v - v0) >= 1) q.push([`Compras en ${W.a[f].n}`, v0, v, 'va:' + f]);
     }
     const qj = [];
-    for (const r of lis(d.reclamo).slice(0, 2)) {
+    for (const r of enLista(d.reclamo).slice(0, 2)) {
       const f = r && r.id;
       if (!firmas(W).includes(f) || p.age < 13 || p.job === f || !r.x) continue;
       const x = String(r.x).slice(0, 140);
@@ -577,10 +586,10 @@ function decidenP(W, L, ley) {
       W.a[f].qj.length = Math.min(W.a[f].qj.length, 40);
       qj.push(`Le reclamó a ${W.a[f].n}: «${x}»`);
     }
-    const pg = clamp(num(d.paga) || 0, 0, 100),
+    const pg = clamp(aNumero(d.paga) || 0, 0, 100),
       D0 = mide(W, p.h, 'deuda');
     if (p.age >= 18 && pg && D0 > 0.5) q.push(['Deuda con el banco', D0, D0 * (1 - pg / 100), 'deu']);
-    const c = le && p.age >= 13 && Number.isFinite(num(d.cumple)) ? (p.fijo ? 100 : clamp(num(d.cumple), 0, 100)) : undefined;
+    const c = le && p.age >= 13 && Number.isFinite(aNumero(d.cumple)) ? (p.fijo ? 100 : clamp(aNumero(d.cumple), 0, 100)) : undefined;
     if (c !== undefined) (l.cp = l.cp || {})[p.id] = c;
     const x = String(d.dice || '').slice(0, 400);
     p.dj = [{ d: W.day, x, l: l ? l.tit : '', c }, ...(p.dj || [])].slice(0, 5);
@@ -589,8 +598,8 @@ function decidenP(W, L, ley) {
     if (planea(W, p, d.plan) === false) F.push(`${(PLANES[d.plan.k] || ['su proyecto'])[0]}: hoy no puede`);
     let u = [...qj, ...suRato(W, p, d), ...porElHecho(W, p, d, F)];
     if (!u.length) u = null;
-    if (num(d.pide) > 0 && p.w) {
-      const r = pideAumento(W, p, num(d.pide));
+    if (aNumero(d.pide) > 0 && p.w) {
+      const r = pideAumento(W, p, aNumero(d.pide));
       if (r)
         (u = u || []).push(
           r.x ? `Pidió un aumento y ${r.j.n} le dio ${Math.max(1, Math.round(r.x))}%` : `Pidió un aumento y ${r.j.n} le dijo que no: ${r.q}`
@@ -647,7 +656,7 @@ function decidenP(W, L, ley) {
       if (d0 - d1 < -deu[1] - 1)
         for (const z of P)
           if (z.p.h === h && z.q.some(y => y[3] === 'deu'))
-            z.F.push(`pagar ${N$(-deu[1])} de deuda: a la casa le alcanzó para ${N$(d0 - d1)}`);
+            z.F.push(`pagar ${plataAbreviada(-deu[1])} de deuda: a la casa le alcanzó para ${plataAbreviada(d0 - d1)}`);
     }
   }
   for (const z of P.reverse())

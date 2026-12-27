@@ -131,7 +131,7 @@ J.ve(
     G = T({ a: ['luz'], c: 'genera', x: 60 }),
     F = T({ a: ['pelu'], c: 'rinde', x: 60 }),
     I = T({ a: ['fab'], c: 'insumos', x: -40 }),
-    casas = W => M.live(W).reduce((t, h) => t + q(W, h, 'Electricidad', 'out'), 0);
+    casas = W => M.hogaresHabitados(W).reduce((t, h) => t + q(W, h, 'Electricidad', 'out'), 0);
   J.ve(casas(A) < casas(B) * 0.75 && bien(A), `lámparas que gastan la mitad: las casas pagan menos luz (${pc(casas(A), casas(B))})`);
   J.ve(
     G.luz.emb > B.luz.emb && bien(G),
@@ -180,7 +180,7 @@ J.ve(
   // una votación también se puede sumar como una pieza suelta: cuenta un voto por persona y, si gana, sanciona lo votado
   vm.runInContext(
     `pieza('votacion', { ia: '{"v":"votacion","a":[hogares],"ley":{"tit":"","reg":[reglas]},"desde":edad}: se vota esa ley.', sinCuanto: () => true, deUna: () => true,
-    limpia: (W, r, o) => { const reg = lis(r.ley && r.ley.reg).map(q => revisa(W, q)); return !reg.length || reg.some(q => typeof q === 'string') ? 'no se sabe qué se vota' : { ...o, desde: num(r.desde) || 16, ley: { tit: r.ley.tit, reg } }; },
+    limpia: (W, r, o) => { const reg = enLista(r.ley && r.ley.reg).map(q => revisa(W, q)); return !reg.length || reg.some(q => typeof q === 'string') ? 'no se sabe qué se vota' : { ...o, desde: aNumero(r.desde) || 16, ley: { tit: r.ley.tit, reg } }; },
     dice: (r, T) => 'Se vota: ' + r.ley.tit + '.',
     unaVez(W, r, l) { const V = W.p.filter(p => p.age >= r.desde && tocaHoy(W, r, p.h)), si = V.filter(p => (p.voto || {})[r.ley.tit]).length; l.urna = { si, no: V.length - si }; if (si * 2 > V.length) sanciona(W, { tit: r.ley.tit, reg: r.ley.reg }); } })`,
     c

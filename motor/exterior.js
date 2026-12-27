@@ -6,7 +6,7 @@ const FMI = 'Préstamo del organismo internacional',
   FMIC = 'Devolución del préstamo internacional';
 function credit(W, usd) {
   // pide dólares para el Estado: llegan en cuatro cuotas trimestrales, si se cumple la meta fiscal
-  if (!inn(W) || !(usd > 0) || W.fmi.bad) return false;
+  if (!esNacional(W) || !(usd > 0) || W.fmi.bad) return false;
   W.fmi.left += usd;
   W.fmi.step = W.fmi.left / 4;
   W.fmi.wait = 0;
@@ -67,8 +67,8 @@ function serve(W) {
     F.bad = 0;
     news(W, 'gob', 'El Estado se puso al día con el organismo internacional.', 'bien');
   }
-  gpay(W, 'ext', i * W.tc, 'Intereses de la deuda externa');
-  const x = gpay(W, 'ext', c * W.tc, FMIC);
+  pagaElEstado(W, 'ext', i * W.tc, 'Intereses de la deuda externa');
+  const x = pagaElEstado(W, 'ext', c * W.tc, FMIC);
   G.fx = Math.max(0, G.fx - x / W.tc);
   G.cum += x;
   W.a.ext.cum -= x;

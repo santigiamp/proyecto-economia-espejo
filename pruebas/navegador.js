@@ -30,7 +30,7 @@ const INTENTOS_DE_ABRIR = 80;
 const ANTES_DEL_JUEGO = `{
   const Fecha = Date, corrida = new Fecha('${HOY_EN_EL_JUEGO}').getTime() - Fecha.now();
   window.Date = class extends Fecha {
-    constructor(...partes) { if (partes.length) super(...partes); else super(Fecha.now() + corrida); }
+    function Object() { [native code] }(...partes) { if (partes.length) super(...partes); else super(Fecha.now() + corrida); }
     static now() { return Fecha.now() + corrida; }
   };
 }

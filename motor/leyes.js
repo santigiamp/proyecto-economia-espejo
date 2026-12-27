@@ -28,7 +28,7 @@ const law = (W, t, g) => W.laws.find(l => l.t === t && l.g === g);
 const lawName = l =>
   l.t === 'rule'
     ? LAWR[l.g][0]
-    : `${LAWP[l.t][0]}: ${OPENX[l.g] ? OPENX[l.g][0].toLowerCase() : GOODS[l.g].n.toLowerCase()}${l.t === 'open' ? ` al ${l.v}% del precio local` : ` $${N$(+l.v)}`}`;
+    : `${LAWP[l.t][0]}: ${OPENX[l.g] ? OPENX[l.g][0].toLowerCase() : GOODS[l.g].n.toLowerCase()}${l.t === 'open' ? ` al ${l.v}% del precio local` : ` $${plataAbreviada(+l.v)}`}`;
 function pass(W, t, g, v) {
   if (
     t === 'rule'
@@ -75,6 +75,6 @@ function repeal(W, id) {
 }
 const world = (W, i) => {
   const l = law(W, 'open', i);
-  return l ? (((PB[i] * l.v) / 100) * W.tc) / TC0 : 0;
+  return l ? (((PRECIO_DE_PRODUCTOR[i] * l.v) / 100) * W.tc) / TC0 : 0;
 }; // precio de afuera sin arancel; 0 si no se puede traer
 const share = (W, loc, imp) => 1 / (1 + Math.pow(imp / loc, W.r.s_imp)); // qué parte se compra afuera: a igual precio, la mitad

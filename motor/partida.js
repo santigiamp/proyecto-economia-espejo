@@ -67,7 +67,7 @@ const CONDS = {
     ['Alcanzan', 'Quedan pocos', 'Casi no quedan'],
     [
       [
-        [180, 'El petróleo que se vende afuera bajó un tercio.', W => setRule(W, 'wex', Math.round(ru(W, 'wex') * 0.67))],
+        [180, 'El petróleo que se vende afuera bajó un tercio.', W => setRule(W, 'wex', Math.round(reglaPara(W, 'wex') * 0.67))],
         [120, 'Parte de la gente empezó a guardar sus ahorros en dólares.', W => setRule(W, 'dol', 20)]
       ],
       [
@@ -155,7 +155,9 @@ const CONDS = {
   ]
 };
 function temporal(W, q) {
-  /* va la noche antes de empezar: cada casa hace una compra grande por mes, y así se ve cómo repone */ for (const h of live(W)) {
+  /* va la noche antes de empezar: cada casa hace una compra grande por mes, y así se ve cómo repone */ for (const h of hogaresHabitados(
+    W
+  )) {
     const a = W.a[h];
     for (const k in DUR) {
       if (!a.dur[k] || fija(W, 'mat' + k + h) > q || (h === FIJA && k === 'compu')) continue;
@@ -166,7 +168,7 @@ function temporal(W, q) {
   }
 }
 function recorta(W, q) {
-  for (const f in q) setRule(W, 'pla', clamp(ru(W, 'pla', f) - q[f], -8, 8), f);
+  for (const f in q) setRule(W, 'pla', clamp(reglaPara(W, 'pla', f) - q[f], -8, 8), f);
 }
 const PARTIDAS = [
   // [clave, nombre, de qué se trata, condiciones]
@@ -186,7 +188,7 @@ const quePaso = n =>
     .sort((a, b) => b[0] - a[0]);
 function situacion(W) {
   // cómo está el pueblo hoy, en hechos que se cuentan
-  const H = live(W),
+  const H = hogaresHabitados(W),
     act = W.p.filter(p => p.t === 'activo'),
     h = W.hist.at(-1),
     v = W.hist.at(-4),

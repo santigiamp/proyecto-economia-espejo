@@ -656,7 +656,7 @@ if (!op.solo) {
     const vecino = V => {
       const b = Object.keys(restos(V))[0],
         x = aus(V, b),
-        k = M.live(V).find(q => V.a[q].bank === b && q !== h) || M.live(V).find(q => V.a[q].bank === b);
+        k = M.hogaresHabitados(V).find(q => V.a[q].bank === b && q !== h) || M.hogaresHabitados(V).find(q => V.a[q].bank === b);
       if (!k) return null;
       V.aus[b] = 0;
       V.a[k].dep += x;
@@ -667,20 +667,20 @@ if (!op.solo) {
     {
       const V = structuredClone(W),
         b = Object.keys(restos(V))[0],
-        r1 = M.room(V, b),
+        r1 = M.cupoDeCredito(V, b),
         V3 = vecino(structuredClone(W)),
-        r3 = V3 ? M.room(V3, b) : NaN;
+        r3 = V3 ? M.cupoDeCredito(V3, b) : NaN;
       sinResto(V);
-      const r2 = M.room(V, b);
+      const r2 = M.cupoDeCredito(V, b);
       J.ve(
         V3 && ok(V3) && Math.abs(r1 - r3) < 0.01 && r1 > r2 + 0.01,
         `${T}: para prestar, el banco cuenta el resto como cualquier depósito (puede prestar ${f1(r1)}; si esa plata fuera el depósito de un vecino, ${f1(r3)}; si no estuviera, ${f1(r2)})`
       );
       const V4 = structuredClone(W);
       M.setRule(V4, 'enc', 100);
-      const q1 = M.room(V4, b);
+      const q1 = M.cupoDeCredito(V4, b);
       sinResto(V4);
-      const q2 = M.room(V4, b);
+      const q2 = M.cupoDeCredito(V4, b);
       J.ve(
         Math.abs(q1 - q2) < 0.01,
         `${T}: con un encaje del 100% el resto se guarda entero, como todo depósito: no deja prestar más (puede prestar ${f1(q1)}; sin el resto, ${f1(q2)})`
@@ -915,7 +915,7 @@ if (!op.solo) {
             Q.a[b0].cum -= d;
             Q.a.ext.cum += d;
           }),
-          kc = M.live(C.V).find(q => C.V.a[q].bank === b0),
+          kc = M.hogaresHabitados(C.V).find(q => C.V.a[q].bank === b0),
           [n3, c3] = kc
             ? otra((Q, d) => {
                 Q.aus[b0] -= d;

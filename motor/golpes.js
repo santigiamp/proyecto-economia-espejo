@@ -22,7 +22,7 @@ function cattle(W, who, how, n) {
     );
   } else if (how === 'compra') {
     const p = headPrice(W) * 1.1,
-      x = fxi(W, Math.min(n * p, a.dep * 0.9));
+      x = dolaresParaImportar(W, Math.min(n * p, a.dep * 0.9));
     k = x / p;
     if (k < 0.5) return 0;
     W.imp += pay(W, who, 'ext', x, 'Compra de hacienda afuera');
@@ -44,7 +44,7 @@ function assign(W, p, e) {
   if (p.t !== 'activo') p.t = 'activo';
   p.sick = p.sick || 0;
   const a = W.a[e];
-  take(W, e, p, Math.max(HIRE[e][0] * (0.78 + (0.5 * p.edu) / 100) * own(W, e), W.r.min * W.gIdx));
+  ocupaElPuesto(W, e, p, Math.max(HIRE[e][0] * (0.78 + (0.5 * p.edu) / 100) * subaDeSueldos(W, e), W.r.min * W.gIdx));
   if (a.op) a.op--;
   else if (STEADY.includes(e)) a.n0++;
   crafts(W);
@@ -53,7 +53,7 @@ function assign(W, p, e) {
 // Todos arrancan igual: se reparte lo acumulado y cada persona queda con el mismo patrimonio. No cambia quién es cada una: edad, familia, casa donde vive, oficio, estudios, empleo y gustos.
 function level(W, all) {
   // all: además de la plata y las deudas, se reparten las empresas y cada hogar pasa a ser dueño de la casa donde vive
-  const l = live(W),
+  const l = hogaresHabitados(W),
     ppl = sum(l.map(h => W.a[h].np));
   if (!ppl) return false;
   if (all) {
@@ -88,7 +88,7 @@ function level(W, all) {
       a.hipo -
       (a.card || 0) +
       sum(W.lent.map(z => (z.f === h ? z.x : z.t === h ? -z.x : 0))) +
-      (all && h !== 'h19' ? hval(W, h) : 0)
+      (all && h !== 'h19' ? valorDeCasa(W, h) : 0)
     );
   };
   const F = Object.fromEntries(l.map(h => [h, fix(h)])),
@@ -152,8 +152,8 @@ const SHOCKS = {
     'Bono de $500',
     'El Estado deposita $500 a cada hogar',
     (W, x = 500 * W.gIdx) => {
-      for (const h of live(W)) gpay(W, h, x, 'Bono extraordinario');
-      news(W, 'gob', `El Gobierno repartió un bono de ${$n(x)} a cada hogar.`, 'bien');
+      for (const h of hogaresHabitados(W)) pagaElEstado(W, h, x, 'Bono extraordinario');
+      news(W, 'gob', `El Gobierno repartió un bono de ${enPesosEnteros(x)} a cada hogar.`, 'bien');
     }
   ],
   bebes: [
@@ -324,7 +324,7 @@ const Motor = {
   valeAsfalto,
   casaHijo,
   plote,
-  lots,
+  terrenosVacios,
   completa,
   ponFecha,
   arranque,
@@ -375,7 +375,7 @@ const Motor = {
   avisaIVA,
   esperan,
   ELIGE,
-  va,
+  consumoElegido,
   quejas,
   comoEstan,
   RATOS,
@@ -448,16 +448,16 @@ const Motor = {
   FIJO,
   guion,
   UTIL,
-  KU,
+  NOMBRE_DEL_SERVICIO,
   tarU,
   casaU,
-  nec,
+  consumoDeServicio,
   usa,
   facturas,
   falla,
   adj,
   setAdj,
-  AJ,
+  AJUSTES_POSIBLES,
   movio,
   PRICED,
   LLENO,
@@ -466,8 +466,8 @@ const Motor = {
   costos,
   stockV,
   AVA,
-  av,
-  tec,
+  avanceTecnico,
+  rendimientoTecnico,
   discover,
   sponsor,
   REG,
@@ -496,7 +496,7 @@ const Motor = {
     );
     return true;
   },
-  room,
+  cupoDeCredito,
   buyDur,
   shut: closeBank,
   balance,
@@ -505,7 +505,7 @@ const Motor = {
   PESO,
   DOLAR,
   USDK,
-  N$,
+  plataAbreviada,
   BOOK,
   weather,
   SKY,
@@ -523,7 +523,7 @@ const Motor = {
   carQ,
   homeQ,
   COVER,
-  runs,
+  autoAnda,
   hurtHome,
   hurtFirm,
   durP,
@@ -531,12 +531,12 @@ const Motor = {
   headPrice,
   cattle,
   assign,
-  fire,
+  despide,
   usual,
   wants,
   setBasket,
   setDiet,
-  need,
+  consumoMensual,
   community,
   commonFund,
   workers,
@@ -546,7 +546,7 @@ const Motor = {
   TASTE,
   like,
   circle,
-  lots,
+  terrenosVacios,
   yieldH,
   back,
   brick,
@@ -554,16 +554,16 @@ const Motor = {
   MATS,
   KAS,
   HOUSE,
-  hval,
-  cost,
-  free,
+  valorDeCasa,
+  costoDeObra,
+  casasLibres,
   buyHome,
   startHome,
-  bids,
-  lab,
+  ofertasDeObra,
+  trabajoEfectivo,
   inputs,
-  XK,
-  MK,
+  EXPORTACIONES,
+  IMPORTACIONES,
   LIVE,
   digi,
   poliza,
@@ -571,10 +571,10 @@ const Motor = {
   stash,
   cashed,
   known,
-  goes,
+  vaAMisa,
   links,
   give,
-  ties,
+  quienesAyudan,
   contact,
   peer,
   ILL,
@@ -586,7 +586,7 @@ const Motor = {
   invest,
   firmVal,
   market,
-  seek,
+  abreBusqueda,
   HIRE,
   LAWP,
   LAWR,
@@ -604,9 +604,9 @@ const Motor = {
   plan,
   tripCost,
   cardMax,
-  held,
+  dolaresGuardados,
   DUR,
-  live,
+  hogaresHabitados,
   place,
   chair,
   wealth,
@@ -619,7 +619,7 @@ const Motor = {
   NODES,
   FIRMS,
   BANKS,
-  HH,
+  HOGARES_INICIALES,
   hogares,
   OWN,
   LEVERS,
@@ -630,24 +630,24 @@ const Motor = {
   DIETS,
   life,
   basket,
-  seen,
-  dear,
-  own,
-  ru,
+  canastaRecordada,
+  encarecimiento,
+  subaDeSueldos,
+  reglaPara,
   setRule,
-  PB,
+  PRECIO_DE_PRODUCTOR,
   TC0,
   create,
   step,
   audit,
-  nfw,
+  patrimonioFinanciero,
   shock,
   defaults,
   basic,
   rent,
-  rLoan,
-  rDep,
-  jobs,
+  tasaPrestamo,
+  tasaDeposito,
+  empleadosDe,
   clamp,
   sum,
   budget

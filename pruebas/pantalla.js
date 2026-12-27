@@ -165,7 +165,7 @@ function falsa(t) {
       }));
 }
 const OTRODIA = FECHA
-  ? `{ const D = Date, off = new D('${FECHA}T12:00:00').getTime() - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; } `
+  ? `{ const D = Date, off = new D('${FECHA}T12:00:00').getTime() - D.now(); window.Date = class extends D { function Object() { [native code] }(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; } `
   : '';
 const ANTES =
   OTRODIA +
@@ -282,7 +282,7 @@ const ANTES =
     await ev(`$('comenzar').click(); 1`);
     J.ve(
       await ev(
-        `ui.ini === 1 && !!$('ialug') && !$('ficha').querySelector('select, input') && getComputedStyle($('comenzar')).display === 'none'`
+        `interfaz.ini === 1 && !!$('ialug') && !$('ficha').querySelector('select, input') && getComputedStyle($('comenzar')).display === 'none'`
       ),
       '«Comenzar» muestra el punto de partida: una caja de texto, sin listas'
     );
@@ -293,14 +293,17 @@ const ANTES =
     await ev(`$('ialug').focus(); 1`);
     await manda('Input.insertText', { text: 'Un pueblo donde falta mucho trabajo.' });
     await ev(`document.querySelector('[data-ia=lugar] button').click(); 1`);
-    await hasta('!!ui.lee', 8);
-    J.ve(await hasta(`!NACE && A.par.n.tra === 2 && M.situacion(A).un > 12`, 60), 'se arma un pueblo donde falta trabajo');
+    await hasta('!!interfaz.lee', 8);
+    J.ve(await hasta(`!NACE && A.par.n.tra === 2 && Motor.situacion(A).un > 12`, 60), 'se arma un pueblo donde falta trabajo');
     J.ve(await ev(`!A.par.n.est`), 'un problema que nadie nombró no se pone');
-    J.ve(await ev(`$('ficha').innerText.includes(M.situacion(A).un + ' buscan trabajo')`), 'y dice cuántos buscan, contados en ese pueblo');
+    J.ve(
+      await ev(`$('ficha').innerText.includes(Motor.situacion(A).un + ' buscan trabajo')`),
+      'y dice cuántos buscan, contados en ese pueblo'
+    );
     await foto('1-partida');
     await ev(`document.querySelector('[data-pgo]').click(); 1`);
     J.ve(
-      await ev(`!ui.ini && A.marks.length === 0 && !!document.querySelector('.reto')`),
+      await ev(`!interfaz.ini && A.marks.length === 0 && !!document.querySelector('.reto')`),
       'se empieza con ese pueblo y el problema queda a la vista'
     );
     await ev('playing(true); 1');
@@ -316,7 +319,7 @@ const ANTES =
         '«Empezar de nuevo» muestra la confirmación'
       );
       await ev(`document.querySelector('.ask [data-no]').click(); 1`);
-      await ev('Interior.entrar(M.live(A)[0]); 1');
+      await ev('Interior.entrar(Motor.hogaresHabitados(A)[0]); 1');
       await espera(2500);
       J.ve(await ev('!!Interior.casa'), 'se entra a una casa');
       await foto('3-casa');
@@ -349,13 +352,13 @@ const ANTES =
       );
       await igual({ cita: 'gasto 65 de cada 100', va: 'gasto', x: 65, n: '65' }, 'Cuido cada peso.', '[[],1]', 'lo que no dijo no pasa');
       await ev(
-        `playing(false); ui.modo = 'exp'; ui.cada = 0; Object.assign(ui.x, { k: 'num', id: 'iva', v: 0, ia: 1, t: 60, paso: 'armar' }); window.__p = A.ps.slice(); empezar(); 1`
+        `playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: 0, ia: 1, t: 60, paso: 'armar' }); window.__p = A.ps.slice(); empezar(); 1`
       );
       J.ve(
-        await hasta(`ui.x.paso === 'corre' && document.getElementById('noche').classList.contains('si')`, 15),
+        await hasta(`interfaz.x.paso === 'corre' && document.getElementById('noche').classList.contains('si')`, 15),
         'en un experimento el mapa se oscurece'
       );
-      J.ve(await hasta(`ui.x.paso === 'ver'`, 90), 'el experimento con cada persona termina');
+      J.ve(await hasta(`interfaz.x.paso === 'ver'`, 90), 'el experimento con cada persona termina');
       J.ve(
         await ev(
           `(f => { const h = [...f.querySelectorAll('h3')].map(x => x.textContent), i = t => h.findIndex(x => x.startsWith(t)), b = [...f.querySelectorAll('.imp tbody tr:not(.gr) .br')].map(x => +x.getAttribute('width')); return i('Cómo se movió la economía') >= 0 && i('De mayor a menor impacto') === i('Cómo se movió la economía') + 1 && i('Qué decidió la gente') === h.length - 1 && f.querySelectorAll('.imp tbody tr:not(.gr)').length === COMPARA.length && b.every((x, j) => !j || x <= b[j - 1] + .11); })($('ficha'))`
@@ -363,7 +366,7 @@ const ANTES =
         'el informe empieza por la economía, ordena todo de mayor a menor impacto y deja para el final lo que dijo la gente'
       );
       J.ve(
-        (await hasta(`!!siNada()`, 60)) && (await ev(`(W => W.day === A.day && W.r.iva === A.par.r.iva && M.audit(W) < 1)(siNada())`)),
+        (await hasta(`!!siNada()`, 60)) && (await ev(`(W => W.day === A.day && W.r.iva === A.par.r.iva && Motor.audit(W) < 1)(siNada())`)),
         'compara con el mismo pueblo sin tocar nada'
       );
       await espera(2500);
@@ -371,7 +374,7 @@ const ANTES =
       await foto('4-resultado');
       const r = JSON.parse(
         await ev(
-          `JSON.stringify({ n: __n, bajan: Math.round((A.a.super.mk || 1) * 1000) / 1000, toma: M.ru(A, 'pla', 'super') - ((A.par.ov.pla || {}).super || 0), gasto: A.p.filter(p => p.cri).length, va: (A.dic.find(d => d.w !== undefined && d.h.some(h => h[3] === 'va:bar')) || { h: [[0, 0, 0]] }).h[0][2], flota: M.deFlota(A), bar: Object.values(A.a).filter(a => a.va && a.va['va:bar'] < 1 || a.va && a.va.bar < 1).length, veces: BR.antes.ia.length, cierra: Math.abs(M.audit(A)), err: IA.err })`
+          `JSON.stringify({ n: __n, bajan: Math.round((A.a.super.mk || 1) * 1000) / 1000, toma: Motor.reglaPara(A, 'pla', 'super') - ((A.par.ov.pla || {}).super || 0), gasto: A.p.filter(p => p.cri).length, va: (A.dic.find(d => d.w !== undefined && d.h.some(h => h[3] === 'va:bar')) || { h: [[0, 0, 0]] }).h[0][2], flota: Motor.deFlota(A), bar: Object.values(A.a).filter(a => a.va && a.va['va:bar'] < 1 || a.va && a.va.bar < 1).length, veces: separados.antes.ia.length, cierra: Math.abs(Motor.audit(A)), err: estadoIA.err })`
         )
       );
       J.ve(
@@ -396,13 +399,13 @@ const ANTES =
       // un hecho escrito con palabras
       const escribe = async s => {
         await ev(
-          `Object.assign(ui.x, { ia: 1, paso: 'armar', lee: null, txt: '' }); playing(false); ui.modo = 'exp'; ui.cada = 0; ui.panel = 'exps'; render(true); $('iapro').value = ${JSON.stringify(s)}; document.querySelector('[data-ia=probar] button').click(); 1`
+          `Object.assign(interfaz.x, { ia: 1, paso: 'armar', lee: null, txt: '' }); playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; interfaz.panel = 'exps'; render(true); $('iapro').value = ${JSON.stringify(s)}; document.querySelector('[data-ia=probar] button').click(); 1`
         );
-        return hasta('!IA.est && !!ui.x.lee', 10);
+        return hasta('!estadoIA.est && !!interfaz.x.lee', 10);
       };
       await escribe('Que el súper ponga una rebaja sin decir de cuánto en el asado, por cinco días.');
       J.ve(
-        await ev(`ui.x.lee.falta.length === 1 && document.querySelector('[data-xgo]').disabled`),
+        await ev(`interfaz.x.lee.falta.length === 1 && document.querySelector('[data-xgo]').disabled`),
         'si no se dijo cuánto, el juego no lo inventa: lo pide'
       );
       await escribe('Que el súper ponga en la puerta un cartel con 30% menos en asado y pollo por cinco días, y un globo.');
@@ -412,12 +415,12 @@ const ANTES =
       );
       await foto('5-escrito');
       await ev(`document.querySelector('[data-xgo]').click(); 1`);
-      J.ve(await hasta(`BR.antes.hc && ui.x.paso === 'ver'`, 60), 'el experimento del cartel termina');
+      J.ve(await hasta(`separados.antes.hc && interfaz.x.paso === 'ver'`, 60), 'el experimento del cartel termina');
       await espera(600);
       await foto('5-cartel');
       const q = JSON.parse(
         await ev(
-          `JSON.stringify({ sabe: Object.keys(A.he.v).length, voz: Object.values(A.he.v).filter(z => typeof z.de === 'number').length, fuera: A.he.van.filter(z => z[3]).length, asado: [A.ojo.q[0], X.antes.ojo.q[0]], pares: (A.dic || []).filter(d => d.d >= BR.antes.d && d.w !== undefined && d.w % 2 === 0 && /al súper/.test((d.z || []).join())).length, audit: Math.abs(M.audit(A)), txt: $('ficha').innerText.includes('Se lo contaron') })`
+          `JSON.stringify({ sabe: Object.keys(A.he.v).length, voz: Object.values(A.he.v).filter(z => typeof z.de === 'number').length, fuera: A.he.van.filter(z => z[3]).length, asado: [A.ojo.q[0], paralelos.antes.ojo.q[0]], pares: (A.dic || []).filter(d => d.d >= separados.antes.d && d.w !== undefined && d.w % 2 === 0 && /al súper/.test((d.z || []).join())).length, audit: Math.abs(Motor.audit(A)), txt: $('ficha').innerText.includes('Se lo contaron') })`
         )
       );
       J.ve(q.voz > 0 && q.sabe > q.voz, `lo vieron ${q.sabe - q.voz} y a ${q.voz} se lo contaron`);
@@ -430,19 +433,19 @@ const ANTES =
       await ev(`document.querySelector('[data-repe=dichas]').click(); 1`);
       await espera(300);
       J.ve(
-        (await hasta(`ui.x.paso === 'repe' && !IA.est`, 30)) &&
+        (await hasta(`interfaz.x.paso === 'repe' && !estadoIA.est`, 30)) &&
           (await ev(
-            `/^Dio lo mismo/.test(EXM) && EX.corridas[0].sup === Object.keys(A.he.v).length && $('ficha').innerText.includes('Se enteraron')`
+            `/^Dio lo mismo/.test(avisoDelExperimento) && experimentoAbierto.corridas[0].sup === Object.keys(A.he.v).length && $('ficha').innerText.includes('Se enteraron')`
           )),
         'un hecho se repite igual con lo que ya había decidido cada uno'
       );
     }
     if (!PARTE || PARTE === 'hacer') {
       // «Qué hacer» es siempre una caja para escribir
-      await ev(`ui.modo = 'libre'; ui.panel = null; playing(false); 1`);
+      await ev(`interfaz.modo = 'libre'; interfaz.panel = null; playing(false); 1`);
       const sin = JSON.parse(
         await ev(
-          `JSON.stringify([M.live(A)[0], 'p' + A.p.find(p => p.age > 25 && !p.fijo).id, 'super', M.BANKS[0], 'gob', 'bc', 'igl', 'plaza', 'calle', 'lote3', 'puerto', 'aero', 'bolsa', 'inst', 'cong', 'censo', 'hosp', 'esc', 'comi'].filter(id => { abrir(id, true); const f = $('ficha'); return !$('iahaz') || f.querySelector('[data-act], [data-manda]') || !PIDE[tipo(id)]; }))`
+          `JSON.stringify([Motor.hogaresHabitados(A)[0], 'p' + A.p.find(p => p.age > 25 && !p.fijo).id, 'super', Motor.BANKS[0], 'gob', 'bc', 'igl', 'plaza', 'calle', 'lote3', 'puerto', 'aero', 'bolsa', 'inst', 'cong', 'censo', 'hosp', 'esc', 'comi'].filter(id => { abrir(id, true); const f = $('ficha'); return !$('iahaz') || f.querySelector('[data-act], [data-manda]') || !PIDE[tipo(id)]; }))`
         )
       );
       J.ve(!sin.length, `en cada lugar hay una caja y ninguna lista de opciones${sin.length ? ': falla en ' + sin.join(', ') : ''}`);
@@ -450,21 +453,21 @@ const ANTES =
         await ev(
           `abrir('${id}', true); $('iahaz').value = ${JSON.stringify(s)}; document.querySelector('[data-ia=hacer] button').click(); 1`
         );
-        return hasta(`!IA.est && !!HZ['${id}'].hace`, 10);
+        return hasta(`!estadoIA.est && !!pedidosEscritos['${id}'].hace`, 10);
       };
       await haz('gob', 'Que el Estado pague un bono a cada casa');
       J.ve(
-        await ev(`HZ.gob.falta.length === 1 && !document.querySelector('[data-hz=si]')`),
+        await ev(`pedidosEscritos.gob.falta.length === 1 && !document.querySelector('[data-hz=si]')`),
         'si no se dijo cuánto, lo pide y no deja hacerlo'
       );
       await haz('gob', 'Que el Estado pague un bono de 100 mil pesos a cada casa');
       await foto('7-que-hacer');
-      const g0 = await ev(`window.__d = A.a[M.live(A)[0]].dep; $('ficha').innerText.includes('Esto va a pasar')`);
+      const g0 = await ev(`window.__d = A.a[Motor.hogaresHabitados(A)[0]].dep; $('ficha').innerText.includes('Esto va a pasar')`);
       await ev(`document.querySelector('[data-hz=si]').click(); 1`);
       J.ve(
         g0 &&
           (await ev(
-            `HZ.gob.hizo.length === 1 && !HZ.gob.mal.length && Math.abs((A.a[M.live(A)[0]].dep - __d) * M.PESO - 1e5) < 1 && Math.abs(M.audit(A)) < 1e-6`
+            `pedidosEscritos.gob.hizo.length === 1 && !pedidosEscritos.gob.mal.length && Math.abs((A.a[Motor.hogaresHabitados(A)[0]].dep - __d) * Motor.PESO - 1e5) < 1 && Math.abs(Motor.audit(A)) < 1e-6`
           )),
         'con la cantidad dicha se hace, por ese monto, y la plata cierra'
       );
@@ -476,7 +479,7 @@ const ANTES =
       await ev(`document.querySelector('[data-hz=si]').click(); 1`);
       J.ve((await ev('A.r.iva')) === 15, 'desde la plaza se cambia una regla del pueblo');
       await haz('super', 'Que vuele');
-      J.ve(await ev(`!HZ.super.hace.length && HZ.super.no.length === 1`), 'una acción que no existe no pasa');
+      J.ve(await ev(`!pedidosEscritos.super.hace.length && pedidosEscritos.super.no.length === 1`), 'una acción que no existe no pasa');
       await ev(`menu('plaza', 200, 200); 1`);
       J.ve(
         await ev(`[...$('menu').querySelectorAll('button')].map(b => b.textContent).join() === 'Ver su ficha,Escribir qué hacer'`),
@@ -488,51 +491,56 @@ const ANTES =
     if (!PARTE || PARTE === 'repite') {
       // un experimento se repite igual, sin decisiones o con otras, y viaja en un archivo
       await ev(
-        `playing(false); ui.modo = 'exp'; ui.cada = 0; Object.assign(ui.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 1, t: 60, paso: 'armar' }); empezar(); 1`
+        `playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 1, t: 60, paso: 'armar' }); empezar(); 1`
       );
-      await hasta(`ui.x.paso === 'ver' && !!EX && !!EX.corridas[0].fin && !!document.querySelector('[data-xrepe]')`, 60);
+      await hasta(
+        `interfaz.x.paso === 'ver' && !!experimentoAbierto && !!experimentoAbierto.corridas[0].fin && !!document.querySelector('[data-xrepe]')`,
+        60
+      );
       await ev(`document.querySelector('[data-xrepe]').click(); 1`);
       await espera(400);
       const otra = async k => {
           await ev(`document.querySelector('[data-repe=${k}]').click(); 1`);
           await espera(300);
-          return hasta(`ui.x.paso === 'repe' && !IA.est`, 60);
+          return hasta(`interfaz.x.paso === 'repe' && !estadoIA.est`, 60);
         },
         n0 = await ev('__n');
       J.ve(
         (await otra('dichas')) &&
           (await ev(
-            `/^Dio lo mismo/.test(EXM) && EX.corridas.length === 1 && EX.corridas[0].dij.some(z => z.D) && EX.corridas[0].m.length > 0`
+            `/^Dio lo mismo/.test(avisoDelExperimento) && experimentoAbierto.corridas.length === 1 && experimentoAbierto.corridas[0].dij.some(z => z.D) && experimentoAbierto.corridas[0].m.length > 0`
           )) &&
           (await ev('__n')) === n0,
         'con lo que ya habían decidido da lo mismo, sin preguntarle a la IA'
       );
       await otra('reglas');
       J.ve(
-        (await ev(`EX.corridas.length === 2 && !igualR(EX.corridas[0], EX.corridas[1]) && !(A.dic || []).some(d => d.d >= EX.r.d)`)) &&
-          (await ev('__n')) === n0,
+        (await ev(
+          `experimentoAbierto.corridas.length === 2 && !igualR(experimentoAbierto.corridas[0], experimentoAbierto.corridas[1]) && !(A.dic || []).some(d => d.d >= experimentoAbierto.r.d)`
+        )) && (await ev('__n')) === n0,
         'sin decisiones da distinto, y tampoco pregunta'
       );
       await ev('window.__cu = 9; 1');
       await otra('ia');
       J.ve(
         (await ev(
-          `EX.corridas.length === 3 && !igualR(EX.corridas[0], EX.corridas[2]) && $('ficha').innerText.includes('Con IA, 2') && $('ficha').innerText.includes('Qué decidieron')`
+          `experimentoAbierto.corridas.length === 3 && !igualR(experimentoAbierto.corridas[0], experimentoAbierto.corridas[2]) && $('ficha').innerText.includes('Con IA, 2') && $('ficha').innerText.includes('Qué decidieron')`
         )) && (await ev('__n')) > n0,
         'si deciden otra cosa, queda al lado de la anterior'
       );
       await foto('8-repetir');
-      const kb = await ev(`cierraR(); window.__f = JSON.stringify(EX); Math.round(__f.length / 1024)`);
+      const kb = await ev(`cierraR(); window.__f = JSON.stringify(experimentoAbierto); Math.round(__f.length / 1024)`);
       await ev(`reset(); comienza(); 1`);
       await ev(
         `{ const o = JSON.parse(__f); o.con.p[3].n = '<img src=x onerror="__mal.push(1)">'; abreR(new File([JSON.stringify(o)], 'x.json')); } 1`
       );
       J.ve(
-        (await hasta(`ui.x.paso === 'repe' && !!EX`, 5)) && (await ev(`EXR === null && !/[<>"]/.test(EX.con.p[3].n)`)),
+        (await hasta(`interfaz.x.paso === 'repe' && !!experimentoAbierto`, 5)) &&
+          (await ev(`corridaEnCurso === null && !/[<>"]/.test(experimentoAbierto.con.p[3].n)`)),
         `se abre desde un archivo de ${kb} KB, y lo que trae no puede ser código`
       );
       J.ve(
-        (await otra('dichas')) && (await ev(`/^Dio lo mismo/.test(EXM) && Math.abs(M.audit(A)) < 1e-6`)),
+        (await otra('dichas')) && (await ev(`/^Dio lo mismo/.test(avisoDelExperimento) && Math.abs(Motor.audit(A)) < 1e-6`)),
         'y en otra partida da lo mismo'
       );
       {
@@ -563,7 +571,7 @@ const ANTES =
       // un experimento se escribe con palabras, queda guardado y el siguiente empieza el mismo día
       await ev(`reset(); comienza(); 1`);
       const n0 = await ev('LEX.length'),
-        d0 = await ev('full(A.day)'),
+        d0 = await ev('fechaCompleta(A.day)'),
         hoy = FECHA ? new Date(FECHA + 'T12:00:00') : new Date(),
         sin = () => ev(`!$('ficha').querySelector('select, input') && !!$('iapro')`);
       J.ve(d0.includes(`${hoy.getDate()} de `) && d0.includes(String(hoy.getFullYear())), `el pueblo empieza hoy: ${d0}`);
@@ -578,7 +586,7 @@ const ANTES =
         await ev(`$('iapro').value = ''; $('iapro').focus(); 1`);
         await manda('Input.insertText', { text: t });
         await ev(`document.querySelector('[data-ia=probar] button').click(); 1`);
-        return hasta('!IA.est && !!ui.x.lee', 8);
+        return hasta('!estadoIA.est && !!interfaz.x.lee', 8);
       };
       await lee('El IVA baja');
       J.ve(
@@ -596,30 +604,32 @@ const ANTES =
       J.ve(await ev(`document.querySelector('[data-xgo]').disabled`), 'si se cambia el texto, hay que leerlo de nuevo');
       await lee('El IVA baja a 10%');
       await ev(`document.querySelector('[data-xt="30"]').click(); document.querySelector('[data-xgo]').click(); 1`);
-      J.ve(await hasta(`ui.x.paso === 'ver' && LEX.length > 0`, 30), 'el experimento termina y queda guardado');
+      J.ve(await hasta(`interfaz.x.paso === 'ver' && LEX.length > 0`, 30), 'el experimento termina y queda guardado');
       await espera(800);
       await ev(`document.querySelector('[data-xotro]').click(); 1`);
       J.ve(
-        (await ev('full(A.day)')) === d0 &&
-          (await ev(`A.r.iva === 21 && !B && !A.marks.length && Math.abs(M.audit(A)) < 1e-6 && $('iapro').value === ''`)),
+        (await ev('fechaCompleta(A.day)')) === d0 &&
+          (await ev(`A.r.iva === 21 && !B && !A.marks.length && Math.abs(Motor.audit(A)) < 1e-6 && $('iapro').value === ''`)),
         'probar otra cosa vuelve al mismo día, sin el cambio anterior'
       );
       await manda('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/?otra` });
       await hasta('!!(window.Pueblo && Pueblo.vista3)', 45);
       await hasta('LEX.length > 0', 5);
       J.ve(
-        await ev(`ui.ini === 1 && full(A.day) === ${JSON.stringify(d0)} && LEX.length === ${n0 + 1} && LEX[0].n === 'IVA: de 21% a 10%'`),
+        await ev(
+          `interfaz.ini === 1 && fechaCompleta(A.day) === ${JSON.stringify(d0)} && LEX.length === ${n0 + 1} && LEX[0].n === 'IVA: de 21% a 10%'`
+        ),
         'al volver a abrir hay un pueblo de hoy, y el experimento sigue guardado'
       );
       await ev(`$('comenzar').click(); 1`);
       await ev(`document.querySelector('[data-o=exg]').open = true; document.querySelector('[data-xg]').scrollIntoView(); 1`);
       await foto('9-guardados');
       await ev(`document.querySelector('[data-xg]').click(); 1`);
-      J.ve(await hasta(`ui.x.paso === 'repe' && !!EX && !ui.ini`, 6), 'se abre desde la lista');
+      J.ve(await hasta(`interfaz.x.paso === 'repe' && !!experimentoAbierto && !interfaz.ini`, 6), 'se abre desde la lista');
       await foto('9-abierto');
       await ev(`document.querySelector('[data-repe=reglas]').click(); 1`);
       await espera(300);
-      J.ve((await hasta(`ui.x.paso === 'repe'`, 30)) && (await ev(`/^Dio lo mismo/.test(EXM)`)), 'y se repite igual');
+      J.ve((await hasta(`interfaz.x.paso === 'repe'`, 30)) && (await ev(`/^Dio lo mismo/.test(avisoDelExperimento)`)), 'y se repite igual');
       await ev(
         `document.querySelector('[data-xotro]').click(); document.querySelector('[data-o=exg]').open = true; window.__id = document.querySelector('[data-xb]').dataset.xb; document.querySelector('[data-xb]').click(); 1`
       );
@@ -640,28 +650,28 @@ const ANTES =
         await ev(`$('iapro').value = ''; $('iapro').focus(); 1`);
         await manda('Input.insertText', { text: t });
         await ev(`document.querySelector('[data-ia=probar] button').click(); 1`);
-        return hasta('!IA.est && !!ui.x.lee', 8);
+        return hasta('!estadoIA.est && !!interfaz.x.lee', 8);
       };
       await lee('Llega la automatización: con el mismo trabajo, cada empresa produce el doble.');
       J.ve(
-        await ev(`ui.x.he.fondo === 1 && !ui.x.he.reg[0].tarda && $('ficha').innerText.includes('No dice cuánto tarda')`),
+        await ev(`interfaz.x.he.fondo === 1 && !interfaz.x.he.reg[0].tarda && $('ficha').innerText.includes('No dice cuánto tarda')`),
         'si no se dijo cuánto tarda, el juego no lo inventa'
       );
       await lee('Llega la automatización: en seis meses, con el mismo trabajo, cada empresa produce el doble.');
       J.ve(
         await ev(
-          `ui.x.he.reg[0].tarda === 6 && $('ficha').innerText.includes('queda para siempre') && !document.querySelector('[data-xgo]').disabled`
+          `interfaz.x.he.reg[0].tarda === 6 && $('ficha').innerText.includes('queda para siempre') && !document.querySelector('[data-xgo]').disabled`
         ),
         'un cambio de fondo no pide cuántos días dura'
       );
       await foto('10-fondo');
       await ev(
-        `document.querySelector('[data-xia="1"]').click(); ui.x.t = 60; ui.cada = 0; document.querySelector('[data-xgo]').click(); 1`
+        `document.querySelector('[data-xia="1"]').click(); interfaz.x.t = 60; interfaz.cada = 0; document.querySelector('[data-xgo]').click(); 1`
       );
-      J.ve(await hasta(`ui.x.paso === 'ver'`, 60), 'corre como cualquier cambio');
+      J.ve(await hasta(`interfaz.x.paso === 'ver'`, 60), 'corre como cualquier cambio');
       J.ve(
         await ev(
-          `M.fondos(A).length === 1 && !M.fondos(X.antes).length && !esHecho() && BR.antes.ia[0].d === BR.antes.d && BR.antes.ia[0].q.length > 15 && Math.abs(M.audit(A)) < 1e-6`
+          `Motor.fondos(A).length === 1 && !Motor.fondos(paralelos.antes).length && !esHecho() && separados.antes.ia[0].d === separados.antes.d && separados.antes.ia[0].q.length > 15 && Math.abs(Motor.audit(A)) < 1e-6`
         ),
         'el primer día deciden quienes dirigen los lugares, y la plata cierra'
       );

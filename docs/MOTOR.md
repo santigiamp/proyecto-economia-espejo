@@ -114,7 +114,7 @@ Está en `PRICE`, `services` y `traslado`, en [`empresas.js`](../motor/empresas.
 
 > trabajo efectivo = gente × días hábiles × máquinas × calles × insumos × técnica × luz, agua y gas
 
-Todo se multiplica: sin luz, de poco sirve tener más gente. Está en `lab`, en [`mundo.js`](../motor/mundo.js).
+Todo se multiplica: sin luz, de poco sirve tener más gente. Está en `trabajoEfectivo`, en [`mundo.js`](../motor/mundo.js).
 
 ### Cuándo una empresa toma o despide
 
@@ -136,7 +136,7 @@ El 85% es un punto de partida: cada persona lo arregla con quien la dirige. En p
 
 La base son dos meses de ingreso para una casa y 1,2 meses de costos para una empresa. El multiplicador queda entre 0,1 y 1,8. Además, el banco no presta más de lo que le permiten el encaje (10%) y su capital, y corta el crédito si está perdiendo depósitos.
 
-Está en `limit`, `room` y `borrow`, en [`pagos.js`](../motor/pagos.js).
+Está en `limit`, `cupoDeCredito` y `borrow`, en [`pagos.js`](../motor/pagos.js).
 
 ### Cuánto vale el dólar
 
@@ -199,7 +199,7 @@ El azar parte de una semilla: la misma semilla y las mismas reglas dan siempre l
 | `node pruebas/obrafina.js 11` | Toda obra se termina aunque un mes falte muy poco, sin pagar de más; al cerrar puede quedar sin pagar hasta medio centavo |
 | `node pruebas/justo.js 7` | A quien le falta solo un redondeo para un pago no se le saca la tarjeta ni se le da un préstamo; a quien le falta de verdad, sí |
 | `node pruebas/compara.js carpetaA carpetaB` | Herramienta: corre el motor de dos carpetas con la misma semilla y dice desde qué día y por qué pago se separan |
-| `node pruebas/nolugar.js 7` | Una ley que nombra un lugar que el pueblo no tiene no se acepta callada: `M.revisa` avisa que ese lugar no está |
+| `node pruebas/nolugar.js 7` | Una ley que nombra un lugar que el pueblo no tiene no se acepta callada: `Motor.revisa` avisa que ese lugar no está |
 | `node pruebas/piezas.js 7` | Cada cosa que se puede cambiar, por separado |
 | `node pruebas/libro.js gob 30 7` | El libro de alguien |
 

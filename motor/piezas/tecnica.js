@@ -27,7 +27,7 @@ pieza('tecnica', {
       ...o,
       c: r.c,
       x: clamp(x, -90, r.c === 'genera' ? 100 : 400),
-      ...(num(r.tarda) > 0 ? { tarda: Math.min(120, Math.round(num(r.tarda))) } : {})
+      ...(aNumero(r.tarda) > 0 ? { tarda: Math.min(120, Math.round(aNumero(r.tarda))) } : {})
     };
   },
   dice(r, T) {

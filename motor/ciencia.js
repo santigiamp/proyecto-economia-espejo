@@ -3,10 +3,10 @@
 
 // ───────── ciencia: un instituto público que a veces descubre algo ─────────
 // Lo que se investiga se acumula todos los meses según cuánta gente trabaja y con qué equipos. Cuándo llega un avance no se sabe de antemano. Después tarda en llegar a todos.
-const av = (W, k) => ((W.sci.av[k] || 0) * W.r.s_ava) / 100,
-  tec = (W, f) => {
+const avanceTecnico = (W, k) => ((W.sci.av[k] || 0) * W.r.s_ava) / 100,
+  rendimientoTecnico = (W, f) => {
     let x = 1;
-    for (const k in W.sci.av) x += (AVA[k][2][f] || 0) * av(W, k);
+    for (const k in W.sci.av) x += (AVA[k][2][f] || 0) * avanceTecnico(W, k);
     return x * cambiaTec(W, f, 'rinde');
   };
 function discover(W, k) {
@@ -31,10 +31,10 @@ function science(W) {
   if (n > 0 && left.length && want > 1) {
     const c = want * 0.4;
     govFund(W, want);
-    const a = gpay(W, PAPEL.electro, c, 'Equipos de investigación');
+    const a = pagaElEstado(W, PAPEL.electro, c, 'Equipos de investigación');
     if (hay(W, PAPEL.electro)) W.a[PAPEL.electro].iva += (a * W.r.iva) / (100 + W.r.iva);
     equip(W, a);
-    const b = gpay(W, 'ext', fxi(W, want - c), 'Equipos de laboratorio');
+    const b = pagaElEstado(W, 'ext', dolaresParaImportar(W, want - c), 'Equipos de laboratorio');
     W.imp += b;
     g = a + b;
     S.fund = Math.max(0, S.fund - Math.max(0, g - W.r.cie * W.gIdx));
@@ -49,6 +49,6 @@ function sponsor(W, f, x, k) {
   if (y < 1) return false;
   W.sci.fund += y;
   if (k && W.sci.av[k] === undefined) W.sci.foco = k;
-  news(W, f, `${W.a[f].n} puso $${N$(Math.round(y))} para investigar.`, 'bien');
+  news(W, f, `${W.a[f].n} puso $${plataAbreviada(Math.round(y))} para investigar.`, 'bien');
   return true;
 }

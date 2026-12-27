@@ -9,20 +9,20 @@ const leyesHoy = W => (W.nor || []).filter(l => !l.he),
 function ocurre(W, H) {
   // H: { txt, tit, lu, ve, a, dias, reg, paso }. ve: 'puerta' (quien pasa por lu), 'todos' o 'les' (a quienes les toca, en a). paso: quiénes pasan por esa puerta en su camino de todos los días
   if (hechoHoy(W) || !H.txt || (H.ve === 'puerta' && W.a[H.lu] && W.a[H.lu].shut)) return false;
-  const reg = lis(H.reg),
+  const reg = enLista(H.reg),
     n = clamp(Math.round(H.dias || 7), 1, 60),
     g = enOferta(reg);
   W.he = {
     txt: String(H.txt).slice(0, 300),
     lu: H.lu || '',
     ve: H.ve,
-    a: lis(H.a),
+    a: enLista(H.a),
     g,
     dura: reg.some(r => !deUna(r)) ? 1 : 0,
     d: W.day,
     d0: W.day + 1,
     d1: W.day + n,
-    paso: lis(H.paso).slice(),
+    paso: enLista(H.paso).slice(),
     v: {},
     cu: [],
     van: []
@@ -31,7 +31,7 @@ function ocurre(W, H) {
   news(W, H.lu && W.a[H.lu] ? H.lu : 'gob', W.he.txt, 'regla');
   return true;
 }
-const esFondo = reg => lis(reg).some(r => r.queda) && lis(reg).every(deUna),
+const esFondo = reg => enLista(reg).some(r => r.queda) && enLista(reg).every(deUna),
   fondos = W => (W.queda || []).filter(q => q.fo); // un cambio de fondo: algo que llega y queda, como una técnica nueva. Lo sabe todo el pueblo
 function seEntera(W, p, de) {
   const o = hechoHoy(W);
@@ -97,21 +97,21 @@ function porElHecho(W, p, d, F) {
     a = W.a[p.h],
     u = [];
   if (!o || p.age < 13) return u;
-  if (Number.isFinite(num(d.super))) {
-    const x = clamp(Math.round(num(d.super)), 0, 30);
+  if (Number.isFinite(aNumero(d.super))) {
+    const x = clamp(Math.round(aNumero(d.super)), 0, 30);
     a.sp = a.sp === undefined ? W.day + x : Math.min(a.sp, W.day + x);
     u.push(x ? `Va al súper en ${x} ${x > 1 ? 'días' : 'día'}` : 'Va al súper hoy');
   }
-  for (const r of lis(d.lleva).slice(0, 4)) {
-    const i = num(r && r.i),
-      q = num(r && r.x);
+  for (const r of enLista(d.lleva).slice(0, 4)) {
+    const i = aNumero(r && r.i),
+      q = aNumero(r && r.x);
     if (!GOODS[i] || !(q > 0)) continue;
-    const y = Math.min(q, need(a, i) * 3 + 2);
+    const y = Math.min(q, consumoMensual(a, i) * 3 + 2);
     if (y < q) F.push(`llevar tanto de ${GOODS[i].n.toLowerCase()}: no entra en la casa`);
     (a.ll = a.ll || {})[i] = Math.max(a.ll[i] || 0, y);
     u.push(`Lleva de más: ${GOODS[i].n.toLowerCase()}`);
   }
-  for (const k of lis(d.cuenta).slice(0, 4))
+  for (const k of enLista(d.cuenta).slice(0, 4))
     if (ACUENTA[k]) {
       const n = leCuenta(W, p, k);
       u.push(n ? `Se lo contó a ${ACUENTA[k]}` : `Se lo contó a ${ACUENTA[k]}, que ya sabían`);

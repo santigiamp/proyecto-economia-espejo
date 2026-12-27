@@ -10,7 +10,7 @@ const MIRA = {
   precios: ['cuánto por ciento por mes siente que suben los precios', (W, a) => a.piE * 100, -5, 50],
   banco: [
     'cuántos puntos por mes paga el banco por encima de lo que siente que suben los precios',
-    (W, a) => (rDep(W, a.bank) - a.piE) * 100,
+    (W, a) => (tasaDeposito(W, a.bank) - a.piE) * 100,
     -20,
     20
   ],
@@ -19,25 +19,25 @@ const MIRA = {
 };
 const tieneCri = p => p.age >= 13,
   deLaCasa = (W, h) => deCasa(W, h).filter(p => tieneCri(p)); // desde los 13 opina sobre cuánto se gasta
-const nro = (x, a, b) => (Number.isFinite(num(x)) ? clamp(num(x), a, b) : undefined);
+const numeroEntre = (x, a, b) => (Number.isFinite(aNumero(x)) ? clamp(aNumero(x), a, b) : undefined);
 function limpiaGasto(W, h, d) {
   // deja pasar solo lo que el motor sabe cumplir
   if (!d || typeof d !== 'object') return null;
-  const g = nro(d.de100, 30, 130);
+  const g = numeroEntre(d.de100, 30, 130);
   if (g === undefined) return null;
-  const u = nro(d.ahorros, 0, 30),
+  const u = numeroEntre(d.ahorros, 0, 30),
     c = { g, u: u === undefined ? RIGE.usa : u, si: [] };
-  for (const s of lis(d.si).slice(0, 3)) {
+  for (const s of enLista(d.si).slice(0, 3)) {
     const m = s && Object.hasOwn(MIRA, s.m) && MIRA[s.m],
-      x = m && nro(s.x, m[2], m[3]),
-      y = m && nro(s.de100, 30, 130),
-      v = m && nro(s.ahorros, 0, 30);
+      x = m && numeroEntre(s.x, m[2], m[3]),
+      y = m && numeroEntre(s.de100, 30, 130),
+      v = m && numeroEntre(s.ahorros, 0, 30);
     if (!m || x === undefined || y === undefined) continue;
     c.si.push({ m: s.m, o: s.o === '<' ? '<' : '>', x, g: y, u: v === undefined ? c.u : v });
   }
-  const f = nro(d.fiestas, 0, 250);
+  const f = numeroEntre(d.fiestas, 0, 250);
   if (f !== undefined) c.f = f;
-  c.b = [ru(W, 'mpc', h), ru(W, 'expe', h)];
+  c.b = [reglaPara(W, 'mpc', h), reglaPara(W, 'expe', h)];
   c.d = W.day;
   return c;
 }
@@ -48,9 +48,9 @@ const rigeHoy = (W, a, c) =>
   }) || c; // vale la primera condición que se cumple
 const deSiempre = (W, a) =>
   clamp(
-    ru(W, 'mpc', a.id) / 100 +
-      (0.15 * ru(W, 'expe', a.id)) / 100 -
-      clamp(W.r.s_aho * (rDep(W, a.bank) - a.piE), -0.06, 0.18) +
+    reglaPara(W, 'mpc', a.id) / 100 +
+      (0.15 * reglaPara(W, 'expe', a.id)) / 100 -
+      clamp(W.r.s_aho * (tasaDeposito(W, a.bank) - a.piE), -0.06, 0.18) +
       Ficha.gasto(W, a.id),
     0.4,
     1.15
@@ -60,7 +60,10 @@ function gastaP(W, a, p) {
   const c = p.cri;
   if (!c) return [deSiempre(W, a), RIGE.usa / 100];
   const s = rigeHoy(W, a, c);
-  return [clamp((s.g + ru(W, 'mpc', a.id) - c.b[0]) / 100 + (0.15 * (ru(W, 'expe', a.id) - c.b[1])) / 100, 0.3, 1.3), s.u / 100];
+  return [
+    clamp((s.g + reglaPara(W, 'mpc', a.id) - c.b[0]) / 100 + (0.15 * (reglaPara(W, 'expe', a.id) - c.b[1])) / 100, 0.3, 1.3),
+    s.u / 100
+  ];
 }
 function gastoDe(W, a) {
   // lo que hace la casa sale de lo que quiere cada uno de los que viven ahí
@@ -90,8 +93,8 @@ function limpiaPlanta(W, f, d) {
     no = x => x === 'nunca' || x === null || x === 0;
   const T = d.toma,
     E = d.despide,
-    t = no(T) ? 0 : T ? { uso: nro(T.uso, 20, 200), meses: nro(T.meses, 1, 24), caja: nro(T.caja, 0, 24) } : v.toma,
-    e = no(E) ? 0 : E ? { uso: nro(E.uso, 0, 100), meses: nro(E.meses, 1, 24) } : v.echa,
+    t = no(T) ? 0 : T ? { uso: numeroEntre(T.uso, 20, 200), meses: numeroEntre(T.meses, 1, 24), caja: numeroEntre(T.caja, 0, 24) } : v.toma,
+    e = no(E) ? 0 : E ? { uso: numeroEntre(E.uso, 0, 100), meses: numeroEntre(E.meses, 1, 24) } : v.echa,
     D = { toma: RIGE.toma, echa: RIGE.echa };
   if (T === undefined && E === undefined && d.repone === undefined && d.aguanta === undefined) return null;
   for (const [o, k] of [
@@ -104,8 +107,8 @@ function limpiaPlanta(W, f, d) {
         if (q === 'meses') o[q] = Math.round(o[q]);
       }
   if (t && e && e.uso >= t.uso) e.uso = Math.max(0, t.uso - 5);
-  const r = nro(d.repone, 0, 200),
-    q = nro(d.aguanta, 1, 12); // no puede tomar y despedir con el mismo trabajo
+  const r = numeroEntre(d.repone, 0, 200),
+    q = numeroEntre(d.aguanta, 1, 12); // no puede tomar y despedir con el mismo trabajo
   return {
     toma: t && { ...t },
     echa: e && { ...e },
@@ -138,15 +141,15 @@ function planta(W, f) {
   c.lo = c.echa && u < c.echa.uso + W.r.s_des - c.b[1] ? c.lo + 1 : 0;
   if (a.bad >= c.aguanta) {
     a.op = 0;
-    fire(W, f);
+    despide(W, f);
     a.bad = 0;
     c.hi = c.lo = 0;
   } else if (c.toma && c.hi >= c.toma.meses && !a.op && a.dep > a.costM * c.toma.caja) {
-    seek(W, f, 1, ': no da abasto');
+    abreBusqueda(W, f, 1, ': no da abasto');
     c.hi = 0;
   } else if (c.echa && c.lo >= c.echa.meses) {
     a.op = 0;
-    fire(W, f);
+    despide(W, f);
     c.lo = 0;
   }
   return true;
@@ -171,7 +174,7 @@ function olvida(W, id) {
 // ───────── si le pasó algo desde la última vez que lo pensó ─────────
 const fotoP = (W, p) => {
     const a = W.a[p.h];
-    return { d: W.day, y: a.y, k: seen(a), j: p.job || '', n: a.np };
+    return { d: W.day, y: a.y, k: canastaRecordada(a), j: p.job || '', n: a.np };
   },
   fotoF = (W, f) => {
     const a = W.a[f],
@@ -237,7 +240,7 @@ const quejas = (W, f, d) => (W.a[f].qj || []).filter(q => q.d >= d); // lo que l
 const comoEstan = (W, V, f, a) => {
   const c = W =>
     f === PAPEL.super
-      ? sum(GOODS.map((g, i) => W.ps[i] * (a ? need(a, i) : 1)))
+      ? sum(GOODS.map((g, i) => W.ps[i] * (a ? consumoMensual(a, i) : 1)))
       : f === PAPEL.combustible
         ? W.pf
         : W.px[f] === undefined
