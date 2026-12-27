@@ -38,7 +38,7 @@ function stash(W, h, x) { // x>0 saca billetes del banco y los guarda en casa; x
   if (W.log && Math.abs(x) > 1) { const t = { d: W.day, f: x > 0 ? a.bank : h, t: x > 0 ? h : a.bank, x: Math.abs(x), k: x > 0 ? 'Retiro de efectivo' : 'Depósito de efectivo' }; W.tx.push(t); W.ev.push(t); }
 }
 const mt = (W, id) => !W.r.tru ? 1 : clamp(W.r.s_tru / 100 * (id && W.a[id].k === 'hogar' ? .75 + .06 * (W.a[id].nt || 4) : 1), .05, 1); // trueque: chance de que el otro quiera lo que uno ofrece
-function fund(W, id, x) { const a = W.a[id]; if (a.dep < x && a.cash) stash(W, id, a.dep - x); if (a.dep < x) charge(W, id, x - a.dep); if (a.dep < x) borrow(W, id, (x - a.dep) * 1.05 + 1); return Math.max(0, Math.min(x, a.dep)); }
+function fund(W, id, x) { const a = W.a[id], m = x - 1e-6; /* si falta menos que eso es redondeo, no una falta de plata: no se saca la tarjeta ni se pide un préstamo */ if (a.dep < m && a.cash) stash(W, id, a.dep - x); if (a.dep < m) charge(W, id, x - a.dep); if (a.dep < m) borrow(W, id, (x - a.dep) * 1.05 + 1); return Math.max(0, Math.min(x, a.dep)); }
 function govFund(W, x) {
   const g = W.a.gob; if (g.cta >= x) return;
   let need = x - g.cta + 100, em = inn(W) ? need * W.r.emi / 100 : 0, bo = need - em;

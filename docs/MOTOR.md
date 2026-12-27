@@ -196,6 +196,9 @@ El azar parte de una semilla: la misma semilla y las mismas reglas dan siempre l
 | `node pruebas/vacios.js 7` | El mismo pueblo, cada vez sin uno de los 25 lugares que el motor espera: que ande, que la plata cierre y que lo que vendía se traiga de afuera o no se consiga |
 | `node pruebas/ausentes.js 7` | Quien se va del pueblo se lleva solo los dólares que hay: las reservas no quedan bajo cero y lo que no pudo llevarse queda en el banco (`W.aus`), sin ser de ninguna casa, hasta que haya dólares |
 | `node pruebas/obras.js 11` | Quien paga una obra con la plata justa no queda con la cuenta bajo cero |
+| `node pruebas/obrafina.js 11` | Toda obra se termina aunque un mes falte muy poco, sin pagar de más; al cerrar puede quedar sin pagar hasta medio centavo |
+| `node pruebas/justo.js 7` | A quien le falta solo un redondeo para un pago no se le saca la tarjeta ni se le da un préstamo; a quien le falta de verdad, sí |
+| `node pruebas/compara.js carpetaA carpetaB` | Herramienta: corre el motor de dos carpetas con la misma semilla y dice desde qué día y por qué pago se separan |
 | `node pruebas/nolugar.js 7` | Una ley que nombra un lugar que el pueblo no tiene no se acepta callada: `M.revisa` avisa que ese lugar no está |
 | `node pruebas/piezas.js 7` | Cada cosa que se puede cambiar, por separado |
 | `node pruebas/libro.js gob 30 7` | El libro de alguien |
