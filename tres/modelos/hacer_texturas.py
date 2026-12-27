@@ -3,6 +3,7 @@
 Uso: python3 hacer_texturas.py <carpeta con los .jpg bajados> <carpeta de salida>
 
 Cada una deja tres láminas: color, relieve y aspecto (sombra de rendijas en el rojo, rugosidad en el verde).
+La de tierra deja solo el color, que es lo único que usa el terreno.
 El color se lleva al promedio de `TONO`, para que cada casa conserve la pintura que le eligió el juego.
 """
 import os
@@ -32,6 +33,8 @@ SIN_REMATE = {'pizarra': 0.068}
 # el juego les da el color: la foto aporta solo el claro y el oscuro
 SE_PINTAN = {'teja', 'pizarra', 'chapa', 'revoque', 'corteza'}
 CONTRASTE_AL_PINTAR = 0.55
+
+SOLO_COLOR = {'tierra'}
 
 CEMENTO, LOSAS, ANCHO_DE_JUNTA, TONO_DE_VEREDA = 'white_plaster_02', 4, 5, (0.45, 0.425, 0.385)
 
@@ -99,6 +102,8 @@ def main(entrada, salida):
     for nombre, (origen, tono) in TEXTURAS.items():
         abre = lambda cual: recorta(Image.open(os.path.join(entrada, f'{origen}.{cual}.jpg')).convert('RGB'), nombre)
         total += guarda(lleva_al_tono(abre('color'), tono, nombre in SE_PINTAN), f'{salida}/{nombre}.color.webp', 82)
+        if nombre in SOLO_COLOR:
+            continue
         total += guarda(abre('normal'), f'{salida}/{nombre}.relieve.webp', 88)
         total += guarda(abre('arm'), f'{salida}/{nombre}.aspecto.webp', 78)
     total += hace_vereda(entrada, salida)

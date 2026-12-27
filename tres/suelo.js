@@ -1,7 +1,7 @@
 /* Economía Espejo en 3D · El suelo: terreno con el cauce del río, calles, veredas, plaza, campos, puerto y represa.
    Sale de los datos de `pueblo.js` (`Pueblo.datos3()`): si allá se mueve una calle, acá también. */
 import * as THREE from 'three';
-import { METROS, Malla, manchas, azar, acota, lin, lienzo, pideFoto, relieve, suave, textura } from './util.js';
+import { METROS, Malla, manchas, azar, acota, lin, lienzo, pideFoto, pideLamina, relieve, suave, textura } from './util.js';
 
 export const AGUA = -1.15,
   FONDO = -3.2;
@@ -1960,21 +1960,20 @@ export function suelo(datos, tex) {
 // cambia las superficies pintadas por las reales. Si no llegan, quedan las pintadas
 export async function calzaSuperficies(terreno) {
   try {
-    const [asfalto, vereda, pasto, tierra] = await Promise.all([
+    const [asfalto, vereda, cesped, tierra] = await Promise.all([
       pideFoto('asfalto', 4),
       pideFoto('vereda', 2.4),
-      pideFoto('pasto', 1),
-      pideFoto('tierra', 1)
+      pideFoto('pasto', 1.7),
+      pideLamina('tierra', 'color', 1) // el terreno usa solo el color
     ]);
     Object.assign(terreno.mat.asfalto, asfalto, { roughness: 1 });
     Object.assign(terreno.mat.vereda, vereda, { roughness: 1 });
     terreno.mat.asfalto.needsUpdate = terreno.mat.vereda.needsUpdate = true;
-    const cesped = await pideFoto('pasto', 1.7);
     Object.assign(terreno.mat.cantero, cesped, { color: new THREE.Color(1.25, 0.86, 0.6) });
     terreno.mat.cantero.needsUpdate = true;
     const { tP, tT } = terreno.mat.suelo.userData.u;
-    tP.value = pasto.map;
-    tT.value = tierra.map;
+    tP.value = cesped.map;
+    tT.value = tierra;
   } catch (error) {
     console.warn('No llegaron las superficies del suelo', error);
   }

@@ -55,7 +55,6 @@ async function levanta(ren, esc, datos, sobre, opciones) {
   avisaCarga(0.15, 'Haciendo el terreno');
   await aire();
   const terreno = suelo(datos, texturado);
-  await calzaSuperficies(terreno);
   esc.add(terreno.grupo);
   avisaCarga(0.25, 'Plantando los árboles');
   await aire();
@@ -71,6 +70,8 @@ async function levanta(ren, esc, datos, sobre, opciones) {
   await aire(); // de a partes, para que el juego no se congele mientras carga
   avisaCarga(0.35, 'Levantando las casas');
   const construido = await casas(ren, esc, datos, terreno);
+  // después de las casas, para no demorar su descarga, y sin esperar: hasta que llegan se ve el suelo dibujado
+  calzaSuperficies(terreno);
   avisaCarga(0.55, 'Llega la gente');
   await aire();
   const genteEnCalle = await andantes(ren, esc, datos, terreno);

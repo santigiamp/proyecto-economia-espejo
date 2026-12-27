@@ -263,15 +263,15 @@ export const RUIDO =
 
 // una superficie real, de texturas/: color, relieve y aspecto (sombra de rendijas en el rojo, rugosidad en el verde)
 const cargadorDeFotos = new THREE.TextureLoader();
+export async function pideLamina(clave, lamina, metros) {
+  const foto = await cargadorDeFotos.loadAsync(new URL(`./texturas/${clave}.${lamina}.webp`, import.meta.url).href);
+  foto.wrapS = foto.wrapT = THREE.RepeatWrapping;
+  foto.repeat.set(1 / metros, 1 / metros);
+  foto.anisotropy = 8;
+  if (lamina === 'color') foto.colorSpace = THREE.SRGBColorSpace;
+  return foto;
+}
 export async function pideFoto(clave, metros) {
-  const carga = async (lamina, esColor) => {
-    const foto = await cargadorDeFotos.loadAsync(new URL(`./texturas/${clave}.${lamina}.webp`, import.meta.url).href);
-    foto.wrapS = foto.wrapT = THREE.RepeatWrapping;
-    foto.repeat.set(1 / metros, 1 / metros);
-    foto.anisotropy = 8;
-    if (esColor) foto.colorSpace = THREE.SRGBColorSpace;
-    return foto;
-  };
-  const [map, normalMap, roughnessMap] = await Promise.all([carga('color', true), carga('relieve'), carga('aspecto')]);
+  const [map, normalMap, roughnessMap] = await Promise.all(['color', 'relieve', 'aspecto'].map(lamina => pideLamina(clave, lamina, metros)));
   return { map, normalMap, roughnessMap };
 }

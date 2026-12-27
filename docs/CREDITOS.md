@@ -20,7 +20,7 @@ Revisado el 26 de diciembre de 2026. Si sumás algo ajeno (un modelo, una imagen
 
 **Nota.** La licencia de MakeHuman aclara que lo que suben terceros a su sitio puede tener otro permiso. Los peinados, cejas, pestañas y pieles que se usaron son los que vienen con MakeHuman (`short01`, `bob01`, `eyebrow001`, `eyelashes01`, `young_caucasian_male` y los demás de esa serie), no aportes de terceros. La página propia del paquete «MakeHuman system assets» no se pudo abrir el día de la revisión: queda pendiente confirmar ahí que dice lo mismo.
 
-**Todo lo demás que se ve se dibuja con código propio:** edificios, casas por dentro, muebles, calles, árboles, pasto, cielo, río, telas y efectos de luz. No hay otras texturas ni modelos guardados.
+**Todo lo demás que se ve se dibuja con código propio:** la forma de los edificios, las casas por dentro, los muebles, las calles y los árboles, y también el cielo, el río, las telas y los efectos de luz. No hay más texturas ni modelos guardados que los de la tabla.
 
 ## Lo que se baja de internet al abrir el juego
 
