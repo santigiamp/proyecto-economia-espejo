@@ -3,128 +3,133 @@
 
 const hechoHoy = W => (W.he && W.day >= W.he.d0 && W.day <= W.he.d1 ? W.he : null);
 const leyesHoy = W => (W.nor || []).filter(l => !l.he),
-  contar = (W, g, dias) => {
-    W.ojo = { g, d1: W.day + dias, q: g.map(() => 0), x: 0, h: {} };
+  contar = (W, productos, dias) => {
+    W.ojo = { g: productos, d1: W.day + dias, q: productos.map(() => 0), x: 0, h: {} };
   }; // contar: lleva la cuenta de lo que vende el súper mientras dura, con el hecho o sin él
-function ocurre(W, H) {
-  // H: { txt, tit, lu, ve, a, dias, reg, paso }. ve: 'puerta' (quien pasa por lu), 'todos' o 'les' (a quienes les toca, en a). paso: quiénes pasan por esa puerta en su camino de todos los días
-  if (hechoHoy(W) || !H.txt || (H.ve === 'puerta' && W.a[H.lu] && W.a[H.lu].shut)) return false;
-  const reg = enLista(H.reg),
-    n = clamp(Math.round(H.dias || 7), 1, 60),
-    g = enOferta(reg);
+function ocurre(W, hecho) {
+  // hecho: { txt, tit, lu, ve, a, dias, reg, paso }. ve: 'puerta' (quien pasa por lu), 'todos' o 'les' (a quienes les toca, en a). paso: quiénes pasan por esa puerta en su camino de todos los días
+  if (hechoHoy(W) || !hecho.txt || (hecho.ve === 'puerta' && W.a[hecho.lu] && W.a[hecho.lu].shut)) return false;
+  const reg = enLista(hecho.reg),
+    duracion = clamp(Math.round(hecho.dias || 7), 1, 60),
+    productos = enOferta(reg);
   W.he = {
-    txt: String(H.txt).slice(0, 300),
-    lu: H.lu || '',
-    ve: H.ve,
-    a: enLista(H.a),
-    g,
+    txt: String(hecho.txt).slice(0, 300),
+    lu: hecho.lu || '',
+    ve: hecho.ve,
+    a: enLista(hecho.a),
+    g: productos,
     dura: reg.some(r => !deUna(r)) ? 1 : 0,
     d: W.day,
     d0: W.day + 1,
-    d1: W.day + n,
-    paso: enLista(H.paso).slice(),
+    d1: W.day + duracion,
+    paso: enLista(hecho.paso).slice(),
     v: {},
     cu: [],
     van: []
   };
-  if (reg.length) sanciona(W, { tit: H.tit, txt: H.txt, reg, he: 1, fo: H.fondo ? 1 : 0, dias: W.he.dura ? n + 1 : 0 });
-  news(W, H.lu && W.a[H.lu] ? H.lu : 'gob', W.he.txt, 'regla');
+  if (reg.length) sanciona(W, { tit: hecho.tit, txt: hecho.txt, reg, he: 1, fo: hecho.fondo ? 1 : 0, dias: W.he.dura ? duracion + 1 : 0 });
+  news(W, hecho.lu && W.a[hecho.lu] ? hecho.lu : 'gob', W.he.txt, 'regla');
   return true;
 }
 const esFondo = reg => enLista(reg).some(r => r.queda) && enLista(reg).every(deUna),
   fondos = W => (W.queda || []).filter(q => q.fo); // un cambio de fondo: algo que llega y queda, como una técnica nueva. Lo sabe todo el pueblo
-function seEntera(W, p, de) {
-  const o = hechoHoy(W);
-  if (!o || !p || p.age < 13 || p.away || o.v[p.id]) return false;
-  o.v[p.id] = { d: W.day, de };
+function seEntera(W, persona, fuente) {
+  const enCurso = hechoHoy(W);
+  if (!enCurso || !persona || persona.age < 13 || persona.away || enCurso.v[persona.id]) return false;
+  enCurso.v[persona.id] = { d: W.day, de: fuente };
   return true;
 }
 function hechoDia(W) {
   // quién se entera hoy. Lo que está en una puerta lo ve quien trabaja ahí y quien pasa caminando; si llueve fuerte, no pasa nadie
-  const o = hechoHoy(W);
-  if (!o) return;
-  if (o.ve === 'todos') {
-    for (const p of W.p) seEntera(W, p, 'todos');
+  const enCurso = hechoHoy(W);
+  if (!enCurso) return;
+  if (enCurso.ve === 'todos') {
+    for (const persona of W.p) seEntera(W, persona, 'todos');
     return;
   }
-  if (o.ve === 'les') {
-    const s = new Set(quien(W, o.a));
-    for (const p of W.p) if (s.has(p.h) || (p.job && s.has(p.job))) seEntera(W, p, 'les');
+  if (enCurso.ve === 'les') {
+    const destinos = new Set(quien(W, enCurso.a));
+    for (const persona of W.p) if (destinos.has(persona.h) || (persona.job && destinos.has(persona.job))) seEntera(W, persona, 'les');
     return;
   }
   if (malTiempo(W)) return;
   const hab = calW(W, W.day).hab,
-    s = new Set(o.paso);
-  for (const p of W.p)
-    if (!p.sick && hab && (p.job === o.lu || (s.has(p.id) && (p.job || p.t === 'menor' || dice(W, 'pasa' + p.id) < 0.4))))
-      seEntera(W, p, p.job === o.lu ? 'trabaja' : 'puerta');
+    destinos = new Set(enCurso.paso);
+  for (const persona of W.p)
+    if (
+      !persona.sick &&
+      hab &&
+      (persona.job === enCurso.lu ||
+        (destinos.has(persona.id) && (persona.job || persona.t === 'menor' || dice(W, 'pasa' + persona.id) < 0.4)))
+    )
+      seEntera(W, persona, persona.job === enCurso.lu ? 'trabaja' : 'puerta');
 }
-function enGondola(W, h) {
-  const o = hechoHoy(W);
-  if (!o || o.ve !== 'puerta' || o.lu !== PAPEL.super) return;
-  const l = quedan(W, h).filter(p => p.age >= 18 && !p.sick);
-  if (l.length) seEntera(W, l[Math.floor(dice(W, 'mandado' + h) * (l.length - 0.01))], PAPEL.super);
+function enGondola(W, casa) {
+  const enCurso = hechoHoy(W);
+  if (!enCurso || enCurso.ve !== 'puerta' || enCurso.lu !== PAPEL.super) return;
+  const adultos = quedan(W, casa).filter(p => p.age >= 18 && !p.sick);
+  if (adultos.length) seEntera(W, adultos[Math.floor(dice(W, 'mandado' + casa) * (adultos.length - 0.01))], PAPEL.super);
 } // quien fue a comprar lo ve
 const recienVen = W =>
   W.he
-    ? W.p.filter(p => {
-        const v = W.he.v[p.id];
-        return v && !v.q && opina(p) && !p.away;
+    ? W.p.filter(persona => {
+        const enterado = W.he.v[persona.id];
+        return enterado && !enterado.q && opina(persona) && !persona.away;
       })
     : [];
-function leCuenta(W, p, k) {
+function leCuenta(W, persona, grupo) {
   // a quién se lo cuenta: su casa, su familia de otra casa, sus amistades o la gente del trabajo
-  const t =
-    k === 'casa'
-      ? deCasa(W, p.h).slice()
-      : k === 'trabajo'
-        ? W.p.filter(q => p.job && q.job === p.job)
-        : (s => W.p.filter(q => s.has(q.id) && q.h !== p.h))(
+  const oyentes =
+    grupo === 'casa'
+      ? deCasa(W, persona.h).slice()
+      : grupo === 'trabajo'
+        ? W.p.filter(q => persona.job && q.job === persona.job)
+        : (s => W.p.filter(q => s.has(q.id) && q.h !== persona.h))(
             new Set(
               links(W)
-                .filter(l => l[2] === (k === 'familia' ? 'fam' : 'ami') && (l[0] === p.id || l[1] === p.id))
-                .map(l => (l[0] === p.id ? l[1] : l[0]))
+                .filter(lazo => lazo[2] === (grupo === 'familia' ? 'fam' : 'ami') && (lazo[0] === persona.id || lazo[1] === persona.id))
+                .map(l => (l[0] === persona.id ? l[1] : l[0]))
             )
           );
-  const n = t.filter(q => q !== p && seEntera(W, q, p.id)).length;
-  W.he.cu.push([W.day, p.id, k, n]);
-  return n;
+  const nuevos = oyentes.filter(q => q !== persona && seEntera(W, q, persona.id)).length;
+  W.he.cu.push([W.day, persona.id, grupo, nuevos]);
+  return nuevos;
 }
 const ACUENTA = { casa: 'los de su casa', familia: 'su familia', amigos: 'sus amistades', trabajo: 'la gente del trabajo' };
-function porElHecho(W, p, d, F) {
+function porElHecho(W, persona, dicho, fallas) {
   // lo que esta persona dijo que hace, si toca al súper o a contarlo; lo demás ya lo sabe aplicar decidenP
-  const o = hechoHoy(W),
-    a = W.a[p.h],
-    u = [];
-  if (!o || p.age < 13) return u;
-  if (Number.isFinite(aNumero(d.super))) {
-    const x = clamp(Math.round(aNumero(d.super)), 0, 30);
-    a.sp = a.sp === undefined ? W.day + x : Math.min(a.sp, W.day + x);
-    u.push(x ? `Va al súper en ${x} ${x > 1 ? 'días' : 'día'}` : 'Va al súper hoy');
+  const enCurso = hechoHoy(W),
+    cuenta = W.a[persona.h],
+    acciones = [];
+  if (!enCurso || persona.age < 13) return acciones;
+  if (Number.isFinite(aNumero(dicho.super))) {
+    const x = clamp(Math.round(aNumero(dicho.super)), 0, 30);
+    cuenta.sp = cuenta.sp === undefined ? W.day + x : Math.min(cuenta.sp, W.day + x);
+    acciones.push(x ? `Va al súper en ${x} ${x > 1 ? 'días' : 'día'}` : 'Va al súper hoy');
   }
-  for (const r of enLista(d.lleva).slice(0, 4)) {
-    const i = aNumero(r && r.i),
-      q = aNumero(r && r.x);
-    if (!GOODS[i] || !(q > 0)) continue;
-    const y = Math.min(q, consumoMensual(a, i) * 3 + 2);
-    if (y < q) F.push(`llevar tanto de ${GOODS[i].n.toLowerCase()}: no entra en la casa`);
-    (a.ll = a.ll || {})[i] = Math.max(a.ll[i] || 0, y);
-    u.push(`Lleva de más: ${GOODS[i].n.toLowerCase()}`);
+  for (const pedido of enLista(dicho.lleva).slice(0, 4)) {
+    const i = aNumero(pedido && pedido.i),
+      cantidad = aNumero(pedido && pedido.x);
+    if (!GOODS[i] || !(cantidad > 0)) continue;
+    const y = Math.min(cantidad, consumoMensual(cuenta, i) * 3 + 2);
+    if (y < cantidad) fallas.push(`llevar tanto de ${GOODS[i].n.toLowerCase()}: no entra en la casa`);
+    (cuenta.ll = cuenta.ll || {})[i] = Math.max(cuenta.ll[i] || 0, y);
+    acciones.push(`Lleva de más: ${GOODS[i].n.toLowerCase()}`);
   }
-  for (const k of enLista(d.cuenta).slice(0, 4))
-    if (ACUENTA[k]) {
-      const n = leCuenta(W, p, k);
-      u.push(n ? `Se lo contó a ${ACUENTA[k]}` : `Se lo contó a ${ACUENTA[k]}, que ya sabían`);
+  for (const grupo of enLista(dicho.cuenta).slice(0, 4))
+    if (ACUENTA[grupo]) {
+      const nuevos = leCuenta(W, persona, grupo);
+      acciones.push(nuevos ? `Se lo contó a ${ACUENTA[grupo]}` : `Se lo contó a ${ACUENTA[grupo]}, que ya sabían`);
     }
-  return u;
+  return acciones;
 }
-function vanYa(W, H) {
-  for (const h of H) {
-    const a = W.a[h];
-    if (a.sp !== W.day || cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, h).length) continue;
-    delete a.sp;
-    a.us = W.day;
-    a.fu = 1;
-    shop(W, h);
+function vanYa(W, casas) {
+  for (const casa of casas) {
+    const cuenta = W.a[casa];
+    if (cuenta.sp !== W.day || cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) continue;
+    delete cuenta.sp;
+    cuenta.us = W.day;
+    cuenta.fu = 1;
+    shop(W, casa);
   }
 } // quien dijo «hoy», va hoy

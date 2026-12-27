@@ -34,29 +34,30 @@ const FERIA0 = { ano: 1, vie: 1, tra: 1, nav: 1 }; // los que rigen al empezar; 
 const fieMemo = new Map();
 function fiestaDe(day) {
   // qué fiestas caen ese día
-  let l = fieMemo.get(day);
-  if (l) return l;
-  const c = cal(day),
-    k = `${c.m + 1}-${c.d}`;
-  l = Object.keys(FIESTAS).filter(x => (FIESTAS[x].f ? FIESTAS[x].f === k : FIESTAS[x].p === c.ea));
+  let cuales = fieMemo.get(day);
+  if (cuales) return cuales;
+  const fecha = cal(day),
+    mesDia = `${fecha.m + 1}-${fecha.d}`;
+  cuales = Object.keys(FIESTAS).filter(x => (FIESTAS[x].f ? FIESTAS[x].f === mesDia : FIESTAS[x].p === fecha.ea));
   if (fieMemo.size > 4000) fieMemo.clear();
-  fieMemo.set(day, l);
-  return l;
+  fieMemo.set(day, cuales);
+  return cuales;
 }
 const feriadoDe = (W, day) => {
-  const F = W.fer || FERIA0,
-    k = fiestaDe(day).find(x => F[x]),
-    c = cal(day),
-    z = F[`${c.m + 1}-${c.d}`];
-  return k ? FIESTAS[k].n : z || '';
+  const feriados = W.fer || FERIA0,
+    fiesta = fiestaDe(day).find(x => feriados[x]),
+    fecha = cal(day),
+    z = feriados[`${fecha.m + 1}-${fecha.d}`];
+  return fiesta ? FIESTAS[fiesta].n : z || '';
 };
 const calW = (W, day) => {
-  const c = cal(day),
+  const fecha = cal(day),
     fer = feriadoDe(W, day);
-  return fer ? { ...c, fer, hab: false } : c;
+  return fer ? { ...fecha, fer, hab: false } : fecha;
 }; // el almanaque con los feriados que rigen en ese pueblo
-const cuandoEs = (day, k) => {
-  for (let d = day; d < day + 370; d++) if (FIESTAS[k] ? fiestaDe(d).includes(k) : `${cal(d).m + 1}-${cal(d).d}` === k) return d;
+const cuandoEs = (day, clave) => {
+  for (let dia = day; dia < day + 370; dia++)
+    if (FIESTAS[clave] ? fiestaDe(dia).includes(clave) : `${cal(dia).m + 1}-${cal(dia).d}` === clave) return dia;
   return 0;
 }; // la próxima vez que cae
 // ───────── lo que cierra un feriado ─────────
@@ -64,111 +65,111 @@ let ferK = '',
   ferM = new Map();
 function perdidos(W) {
   // días de trabajo que se lleva el mes por feriados
-  const F = W.fer || FERIA0,
-    k = Object.keys(F).join(),
-    c = cal(W.day);
-  if (k !== ferK) {
-    ferK = k;
+  const feriados = W.fer || FERIA0,
+    claveFeriados = Object.keys(feriados).join(),
+    fecha = cal(W.day);
+  if (claveFeriados !== ferK) {
+    ferK = claveFeriados;
     ferM.clear();
   }
-  const q = c.y * 12 + c.m;
-  let n = ferM.get(q);
-  if (n !== undefined) return n;
-  n = 0;
-  for (let d = W.day - c.d + 1; cal(d).m === c.m; d++) if (cal(d).hab && feriadoDe(W, d)) n++;
+  const mesCorrido = fecha.y * 12 + fecha.m;
+  let cantidad = ferM.get(mesCorrido);
+  if (cantidad !== undefined) return cantidad;
+  cantidad = 0;
+  for (let dia = W.day - fecha.d + 1; cal(dia).m === fecha.m; dia++) if (cal(dia).hab && feriadoDe(W, dia)) cantidad++;
   if (ferM.size > 400) ferM.clear();
-  ferM.set(q, n);
-  return n;
+  ferM.set(mesCorrido, cantidad);
+  return cantidad;
 }
-const habiles = (W, e) => (ABRE.has(rubro(e)) ? 1 : 1 - perdidos(W) / 22); // un feriado en día de semana es un día menos de los veintidós que se trabajan
-function feriado(W, k, on, n) {
-  // lo decide el Gobierno: k es una fiesta o una fecha, «mes-día»
-  const F = (W.fer = { ...(W.fer || FERIA0) }),
-    t = FIESTAS[k] ? FIESTAS[k].n : F[k] || String(n || '').slice(0, 40) || 'Feriado nuevo';
-  if (!!F[k] === !!on || (!FIESTAS[k] && !/^\d{1,2}-\d{1,2}$/.test(k))) return false;
-  if (on) F[k] = FIESTAS[k] ? 1 : t;
-  else delete F[k];
-  const x = on ? `${t} pasa a ser feriado` : `${t} deja de ser feriado`;
-  W.acts.unshift({ d: W.day, on: on ? 1 : 0, x });
+const habiles = (W, empresa) => (ABRE.has(rubro(empresa)) ? 1 : 1 - perdidos(W) / 22); // un feriado en día de semana es un día menos de los veintidós que se trabajan
+function feriado(W, clave, poner, nombre) {
+  // lo decide el Gobierno: clave es una fiesta o una fecha, «mes-día»
+  const feriados = (W.fer = { ...(W.fer || FERIA0) }),
+    titulo = FIESTAS[clave] ? FIESTAS[clave].n : feriados[clave] || String(nombre || '').slice(0, 40) || 'Feriado nuevo';
+  if (!!feriados[clave] === !!poner || (!FIESTAS[clave] && !/^\d{1,2}-\d{1,2}$/.test(clave))) return false;
+  if (poner) feriados[clave] = FIESTAS[clave] ? 1 : titulo;
+  else delete feriados[clave];
+  const x = poner ? `${titulo} pasa a ser feriado` : `${titulo} deja de ser feriado`;
+  W.acts.unshift({ d: W.day, on: poner ? 1 : 0, x });
   W.acts.length = Math.min(W.acts.length, 60);
   news(W, 'gob', `${x}.`, 'regla');
   return true;
 }
 // ───────── cuánto festeja cada casa ─────────
-const suyo = h => {
-  let s = 7;
-  for (const c of h) s = (s * 31 + c.charCodeAt(0)) % 997;
-  return 0.65 + (0.7 * ((s * 37) % 101)) / 100;
+const suyo = casa => {
+  let semilla = 7;
+  for (const letra of casa) semilla = (semilla * 31 + letra.charCodeAt(0)) % 997;
+  return 0.65 + (0.7 * ((semilla * 37) % 101)) / 100;
 }; // hay casas de fiesta grande y casas de fiesta chica
-function gana(W, a) {
+function gana(W, cuenta) {
   // la costumbre de la casa, o lo que quiere cada uno si ya lo dijo; por la regla que se haya tocado
-  const b = suyo(a.id),
-    l = W.cri ? deLaCasa(W, a.id) : [],
-    t = sum(l.map(peso));
+  const deSiempre = suyo(cuenta.id),
+    familia = W.cri ? deLaCasa(W, cuenta.id) : [],
+    total = sum(familia.map(peso));
   return (
-    ((t && l.some(p => p.cri && p.cri.f !== undefined)
-      ? sum(l.map(p => (p.cri && p.cri.f !== undefined ? p.cri.f / 100 : b) * peso(p))) / t
-      : b) *
-      reglaPara(W, 'fie', a.id)) /
+    ((total && familia.some(p => p.cri && p.cri.f !== undefined)
+      ? sum(familia.map(p => (p.cri && p.cri.f !== undefined ? p.cri.f / 100 : deSiempre) * peso(p))) / total
+      : deSiempre) *
+      reglaPara(W, 'fie', cuenta.id)) /
     100
   );
 }
-const festeja = (W, h, x) => (!x.fe || vaAMisa(W, h)) && (!x.chicos || deCasa(W, h).some(p => p.age < 13)); // las que son solo de fe, solo en las casas de fe
-function mesa(W, a) {
+const festeja = (W, casa, x) => (!x.fe || vaAMisa(W, casa)) && (!x.chicos || deCasa(W, casa).some(p => p.age < 13)); // las que son solo de fe, solo en las casas de fe
+function mesa(W, cuenta) {
   // cuánto más grande es la compra si en los siete días que vienen hay fiesta
-  let k = 0;
-  for (let d = W.day; d < W.day + 7; d++)
-    for (const f of fiestaDe(d)) {
-      const x = FIESTAS[f];
-      if (x.com && festeja(W, a.id, x)) k += x.com;
+  let extra = 0;
+  for (let dia = W.day; dia < W.day + 7; dia++)
+    for (const fiesta of fiestaDe(dia)) {
+      const x = FIESTAS[fiesta];
+      if (x.com && festeja(W, cuenta.id, x)) extra += x.com;
     }
-  return k ? 1 + k * gana(W, a) : 1;
+  return extra ? 1 + extra * gana(W, cuenta) : 1;
 }
 const CARNES = [12, 13, 25],
   PEZ = 20;
-function vigilia(W, a) {
+function vigilia(W, cuenta) {
   // qué parte de la carne de la semana se cambia por otra cosa en Cuaresma
-  const e = cal(W.day).ea;
-  if (e < -46 || e > -1) return 0;
-  const f = vaAMisa(W, a.id) ? 1 : 0,
-    s = e >= -7;
-  return (f ? (s ? 0.5 : 0.2) : s ? 0.15 : 0) * Math.min(1, reglaPara(W, 'fie', a.id) / 100);
+  const desdePascua = cal(W.day).ea;
+  if (desdePascua < -46 || desdePascua > -1) return 0;
+  const fiel = vaAMisa(W, cuenta.id) ? 1 : 0,
+    semanaSanta = desdePascua >= -7;
+  return (fiel ? (semanaSanta ? 0.5 : 0.2) : semanaSanta ? 0.15 : 0) * Math.min(1, reglaPara(W, 'fie', cuenta.id) / 100);
 }
-function fiestasDia(W, HL) {
+function fiestasDia(W, casas) {
   // lo que pasa los días de fiesta y los anteriores
-  for (let d = 0; d < 6; d++)
-    for (const f of fiestaDe(W.day + d)) {
-      const x = FIESTAS[f];
+  for (let faltan = 0; faltan < 6; faltan++)
+    for (const fiesta of fiestaDe(W.day + faltan)) {
+      const x = FIESTAS[fiesta];
       if (!x.reg) continue;
-      for (const h of HL) {
+      for (const casa of casas) {
         // cada casa sale a comprar los regalos un día distinto, entre uno y cinco días antes
-        const a = W.a[h];
-        if ((Math.round(suyo(h) * 1000) % 5) + 1 !== d || !festeja(W, h, x) || !deCasa(W, h).some(p => !p.away)) continue;
-        const B = budget(W, a),
-          g = gana(W, a),
-          n = f === 'nav' ? 'Regalos de Navidad' : 'Regalos de Reyes';
-        vendeAlHogar(W, h, PAPEL.ropa, Math.min(B.rop * x.reg * g, a.dep * 0.15), n);
-        equip(W, vendeAlHogar(W, h, PAPEL.electro, Math.min(B.tec * x.reg * g, a.dep * 0.15), n));
+        const cuenta = W.a[casa];
+        if ((Math.round(suyo(casa) * 1000) % 5) + 1 !== faltan || !festeja(W, casa, x) || !deCasa(W, casa).some(p => !p.away)) continue;
+        const B = budget(W, cuenta),
+          entusiasmo = gana(W, cuenta),
+          concepto = fiesta === 'nav' ? 'Regalos de Navidad' : 'Regalos de Reyes';
+        vendeAlHogar(W, casa, PAPEL.ropa, Math.min(B.rop * x.reg * entusiasmo, cuenta.dep * 0.15), concepto);
+        equip(W, vendeAlHogar(W, casa, PAPEL.electro, Math.min(B.tec * x.reg * entusiasmo, cuenta.dep * 0.15), concepto));
       }
     }
-  for (const f of fiestaDe(W.day)) {
-    const x = FIESTAS[f];
+  for (const fiesta of fiestaDe(W.day)) {
+    const x = FIESTAS[fiesta];
     if (x.sal)
-      for (const h of HL) {
-        const a = W.a[h];
-        if (deCasa(W, h).some(p => !p.away))
-          vendeAlHogar(W, h, PAPEL.bar, Math.min(budget(W, a).bar * x.sal * gana(W, a), a.dep * 0.15), 'Bar y salidas');
+      for (const casa of casas) {
+        const cuenta = W.a[casa];
+        if (deCasa(W, casa).some(p => !p.away))
+          vendeAlHogar(W, casa, PAPEL.bar, Math.min(budget(W, cuenta).bar * x.sal * gana(W, cuenta), cuenta.dep * 0.15), 'Bar y salidas');
       }
     if (x.don && priest(W))
-      for (const h of HL) {
-        const a = W.a[h],
+      for (const casa of casas) {
+        const cuenta = W.a[casa],
           y = pay(
             W,
-            h,
+            casa,
             'igl',
             Math.min(
-              ((dona(W, h) * reglaPara(W, 'sol', h)) / 100) * a.y * x.don * gana(W, a) * (a.cov < 0.9 ? 0.3 : 1),
-              Math.max(0, a.dep - 0.1 * (a.fijo || 400)) * 0.2
+              ((dona(W, casa) * reglaPara(W, 'sol', casa)) / 100) * cuenta.y * x.don * gana(W, cuenta) * (cuenta.cov < 0.9 ? 0.3 : 1),
+              Math.max(0, cuenta.dep - 0.1 * (cuenta.fijo || 400)) * 0.2
             ),
             'Donativo a la iglesia',
             'colecta de ' + x.n
@@ -178,16 +179,17 @@ function fiestasDia(W, HL) {
   }
 }
 const visitas = W => {
-  const c = cal(W.day),
-    e = 1;
-  let k = 0;
-  for (let d = 1; d <= c.d + 5 && k < 1; d++)
-    for (const f of fiestaDe(W.day - c.d + d)) if (cal(W.day - c.d + d).m === c.m) k += ((FIESTAS[f].tur || 0) * W.r.fie) / 100;
-  return e + k;
+  const fecha = cal(W.day),
+    base = 1;
+  let extra = 0;
+  for (let dia = 1; dia <= fecha.d + 5 && extra < 1; dia++)
+    for (const fiesta of fiestaDe(W.day - fecha.d + dia))
+      if (cal(W.day - fecha.d + dia).m === fecha.m) extra += ((FIESTAS[fiesta].tur || 0) * W.r.fie) / 100;
+  return base + extra;
 }; // quienes vienen de afuera ese mes
 const deMisa = day => cal(day).wd === 0 || fiestaDe(day).some(f => FIESTAS[f].misa); // los domingos y las fiestas de guardar
-const seVienen = (W, n = 45) => {
-  const l = [];
-  for (let d = W.day; d <= W.day + n; d++) for (const f of fiestaDe(d)) l.push([f, d]);
-  return l;
+const seVienen = (W, dias = 45) => {
+  const lista = [];
+  for (let dia = W.day; dia <= W.day + dias; dia++) for (const fiesta of fiestaDe(dia)) lista.push([fiesta, dia]);
+  return lista;
 };

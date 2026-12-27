@@ -5,76 +5,76 @@
 'use strict';
 
 const Ficha = (() => {
-  const az = (s, k) => {
-    let h = Math.imul((s | 0) + 77, 2654435761);
-    for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619);
-    h ^= h >>> 15;
-    h = Math.imul(h, 2246822507);
-    h ^= h >>> 13;
-    h = Math.imul(h, 3266489909);
-    h ^= h >>> 16;
-    return (h >>> 0) / 4294967296;
+  const azar = (semilla, clave) => {
+    let mezcla = Math.imul((semilla | 0) + 77, 2654435761);
+    for (let i = 0; i < clave.length; i++) mezcla = Math.imul(mezcla ^ clave.charCodeAt(i), 16777619);
+    mezcla ^= mezcla >>> 15;
+    mezcla = Math.imul(mezcla, 2246822507);
+    mezcla ^= mezcla >>> 13;
+    mezcla = Math.imul(mezcla, 3266489909);
+    mezcla ^= mezcla >>> 16;
+    return (mezcla >>> 0) / 4294967296;
   }; // azar en [0,1): depende de la semilla y de la clave, nunca del día
-  const uno = (s, k, l) => l[Math.floor(az(s, k) * l.length)],
-    cl = (x, a, b) => (x < a ? a : x > b ? b : x);
-  const pesa = (s, k, l) => {
-    let t = 0;
-    for (const x of l) t += x[1];
-    let u = az(s, k) * t;
-    for (const x of l) if ((u -= x[1]) < 0) return x[0];
-    return l[l.length - 1][0];
+  const uno = (semilla, clave, lista) => lista[Math.floor(azar(semilla, clave) * lista.length)],
+    acota = (x, minimo, maximo) => (x < minimo ? minimo : x > maximo ? maximo : x);
+  const pesa = (semilla, clave, lista) => {
+    let total = 0;
+    for (const x of lista) total += x[1];
+    let resto = azar(semilla, clave) * total;
+    for (const x of lista) if ((resto -= x[1]) < 0) return x[0];
+    return lista[lista.length - 1][0];
   }; // elige con pesos: [[valor, peso]…]
 
   // ───────── nombres: según la época en que nació cada uno ─────────
-  const P = t => t.split(' ');
+  const palabras = texto => texto.split(' ');
   const NOM = {
     // [mujeres, varones] de 60 o más, de 28 a 59 y menores
     may: [
-      P(
+      palabras(
         'Elsa Nélida Norma Marta Susana Teresa Alicia Mirta Graciela Beatriz Olga Irma Delia Haydée Ester Nilda Elena Rosa Blanca Juana Zulma Angélica Aída Hilda Raquel Noemí Matilde Amalia Lidia Emilia'
       ),
-      P(
+      palabras(
         'Héctor Alberto Oscar Raúl Jorge Carlos Rubén Osvaldo Ernesto Alfredo Norberto Ramón Aldo Omar Roberto Horacio Enrique Hugo Orlando Abel Eduardo Francisco Néstor Víctor Armando Domingo Nicanor Eugenio Rodolfo Ángel'
       )
     ],
     ad: [
-      P(
+      palabras(
         'Mariana Paola Verónica Carina Lorena Natalia Romina Gabriela Valeria Andrea Silvina Claudia Yanina Cecilia Laura Karina Soledad Analía Vanesa Belén Daniela Marcela Sandra Florencia Jimena Luciana Eugenia Patricia Viviana Noelia'
       ),
-      P(
+      palabras(
         'Diego Pablo Martín Sergio Gustavo Marcelo Darío Fabián Cristian Leandro Matías Iván Federico Hernán Ariel Javier Mauricio Esteban Germán Walter Damián Adrián Gastón Rodrigo Maximiliano Claudio Guillermo Emanuel Ezequiel Sebastián'
       )
     ],
     jov: [
-      P(
+      palabras(
         'Emma Isabella Catalina Alma Lola Juana Clara Malena Martina Julieta Renata Abril Olivia Guadalupe Milagros Camila Delfina Agustina Candela Ámbar Pilar Nahir Lucía Josefina Bianca Zoe Morena Victoria Jazmín Ema'
       ),
-      P(
+      palabras(
         'Mateo Benicio Felipe Bautista Ciro Simón Valentino Lorenzo Thiago Santino Joaquín Lautaro Benjamín Bruno Tomás Facundo Francisco Gael Dante León Ignacio Nicolás Juan Salvador Valentín Ramiro Tobías Julián Franco Manuel'
       )
     ]
   };
-  const APE = P(
+  const APE = palabras(
     'Abalos Acuña Aguirre Alarcón Albornoz Alegre Almada Altamirano Amaya Andrada Aquino Arce Arias Ávalos Ayala Barreto Barrios Basualdo Bazán Bravo Bustos Caballero Cáceres Campos Cardozo Carranza Carrizo Castillo Cejas Céspedes Cisneros Contreras Olivares Coria Correa Cuello Dávila Delgado Duarte Escobar Escudero Espinoza Farías Fernández Figueroa Fleitas Flores Franco Funes Galarza Gallardo Galván Gamarra Garay Gauna Giménez Godoy Guerra Guevara Gutiérrez Guzmán Heredia Iglesias Insaurralde Jara Lanús Ledesma Leguizamón Leiva Lencina Lescano Lezcano Lucero Luna Maciel Maidana Maldonado Mansilla Mareco Márquez Medina Mejía Méndez Zurita Meza Miño Miranda Molina Monzón Morales Moyano Muñoz Navarro Nieva Núñez Ocampo Ojeda Olivera Orellana Ortega Ortiz Oviedo Páez Palacios Paz Pedraza Peralta Pereyra Pintos Pizarro Ponce Portillo Quintana Quinteros Quiroga Ramírez Reynoso Ríos Rivero Robledo Rojas Roldán Rolón Romano Rosales Ruiz Saavedra Salas Salinas Sandoval Segovia Silva Soria Sosa Soto Suárez Tapia Toledo Torres Valdez Varela Vargas Vázquez Vega Velázquez Vera Verón Vidal Villalba Zárate Zelaya Bianchi Rossi Ferrari Moretti Conti Gallo Marino Ricci Galli Rinaldi Weber Schmidt Keller Wagner Novak Kowalski Haddad Nasser Khoury Dubois Laurent Etcheverry Iriarte Goñi Ugarte Zabala'
   );
-  const epoca = a => (a >= 60 ? 'may' : a >= 28 ? 'ad' : 'jov');
-  function nombre(s, k, edad, mu, ya) {
-    // ya(n): si ese nombre está tomado. Solo cuando no queda otra se agrega un segundo nombre
-    const l = NOM[epoca(edad)][mu ? 0 : 1],
-      i0 = Math.floor(az(s, k + 'n') * l.length);
-    let n = l[i0];
-    if (!ya) return n;
-    for (let j = 0; j < l.length; j++) {
-      n = l[(i0 + j * 7) % l.length];
-      if (!ya(n)) return n;
+  const epoca = edad => (edad >= 60 ? 'may' : edad >= 28 ? 'ad' : 'jov');
+  function nombre(semilla, clave, edad, esMujer, estaTomado) {
+    // estaTomado(n): si ese nombre ya lo tiene alguien. Solo cuando no queda otra se agrega un segundo nombre
+    const nombres = NOM[epoca(edad)][esMujer ? 0 : 1],
+      primero = Math.floor(azar(semilla, clave + 'n') * nombres.length);
+    let elegido = nombres[primero];
+    if (!estaTomado) return elegido;
+    for (let j = 0; j < nombres.length; j++) {
+      elegido = nombres[(primero + j * 7) % nombres.length];
+      if (!estaTomado(elegido)) return elegido;
     }
-    const L = [...NOM.may[mu ? 0 : 1], ...NOM.ad[mu ? 0 : 1], ...NOM.jov[mu ? 0 : 1]];
+    const todos = [...NOM.may[esMujer ? 0 : 1], ...NOM.ad[esMujer ? 0 : 1], ...NOM.jov[esMujer ? 0 : 1]];
     for (let j = 0; j < 400; j++) {
-      const a = uno(s, k + 'a' + j, l),
-        b = uno(s, k + 'b' + j, L);
-      if (a !== b && !ya(a + ' ' + b)) return a + ' ' + b;
+      const pila = uno(semilla, clave + 'a' + j, nombres),
+        segundo = uno(semilla, clave + 'b' + j, todos);
+      if (pila !== segundo && !estaTomado(pila + ' ' + segundo)) return pila + ' ' + segundo;
     }
-    return n;
+    return elegido;
   }
 
   // ───────── carácter: once rasgos de 0 a 100. Se heredan en parte y el resto es de cada uno ─────────
@@ -92,7 +92,7 @@ const Ficha = (() => {
       gente: ['La compañía', 'necesita estar a solas', '', 'necesita estar con gente'],
       terco: ['Lo que hace la mayoría', 'se deja llevar por lo que hace la mayoría', '', 'no cambia de idea por lo que digan los demás']
     },
-    RK = Object.keys(RAS);
+    RASGOS = Object.keys(RAS);
   // de dónde viene: [cómo se dice, cuánto se estudió en esa casa de 0 a 3]
   const ORI = [
     ['de una familia de peones rurales', 0],
@@ -130,7 +130,7 @@ const Ficha = (() => {
     ['coser y tejer', 14, 99],
     ['mirar series', 10, 99],
     ['las plantas del patio', 25, 99],
-    ['los asados con amigos', 18, 90, 'bar', p => p.diet === 'veg'],
+    ['los asados con amigos', 18, 90, 'bar', persona => persona.diet === 'veg'],
     ['salir de noche', 18, 45, 'bar'],
     ['ir a tomar café', 18, 99, 'bar'],
     ['comer afuera', 16, 90, 'bar'],
@@ -242,7 +242,7 @@ const Ficha = (() => {
       banda: ['tocar en una banda', 9, 24, () => 0.7],
       ensena: ['enseñar', 5, 16, () => 0.7],
       igual: ['hacer lo mismo que hacen en su casa', 5, 16, () => 0.6],
-      nada: ['', 0, 99, x => (x.edad < 14 ? 0.5 : cl(1.9 - x.r.lejos / 40, 0.1, 1.9))]
+      nada: ['', 0, 99, x => (x.edad < 14 ? 0.5 : acota(1.9 - x.r.lejos / 40, 0.1, 1.9))]
     };
   // qué hace cuando está mal. No le pasa a todo el mundo ni todas las veces
   const DEB = {
@@ -260,23 +260,23 @@ const Ficha = (() => {
       compras: ['Empezó a comprar para no pensar', 'Dejó de comprar para no pensar']
     };
   // contradicciones: salen de lo que esa persona es de verdad, así que cambian si cambia su ficha
-  const es = (k, v) => x => (v > 0 ? x.r[k] > 64 : x.r[k] < 36),
+  const rasgoMarcado = (rasgo, sentido) => x => (sentido > 0 ? x.r[rasgo] > 64 : x.r[rasgo] < 36),
     y =
-      (...f) =>
+      (...condiciones) =>
       x =>
-        f.every(g => g(x)),
+        condiciones.every(g => g(x)),
     cree = i => x => x.c.includes(i),
     CON = [
-      ['cuida la plata, pero con sus gustos no se fija', y(es('plata', 1), x => x.gastos.length > 0)],
-      ['pide que todos cumplan y se saltea lo que le molesta', y(es('norma', -1), cree(11))],
-      ['dice que no le importa lo que piensan los demás, y le importa', y(es('terco', 1), es('nervio', 1))],
-      ['quiere estar con gente y termina a las discusiones', y(es('gente', 1), es('habla', 1))],
-      ['sueña en grande y larga todo por la mitad', y(es('lejos', 1), es('tenaz', -1))],
-      ['ayuda a cualquiera y no sabe pedir ayuda', y(es('otros', 1), es('habla', -1))],
-      ['aconseja calma y no duerme por los problemas', y(es('nervio', 1), es('habla', 1))],
-      ['se queja de la rutina y no cambia nada', y(es('nuevo', -1), x => x.r.lejos > 45 && x.edad > 17)],
-      ['quiere ahorrar y a fin de mes nunca queda nada', y(es('plata', -1), es('lejos', 1))],
-      ['se anima con la plata de otros y no con la propia', y(es('riesgo', 1), es('plata', 1))],
+      ['cuida la plata, pero con sus gustos no se fija', y(rasgoMarcado('plata', 1), x => x.gastos.length > 0)],
+      ['pide que todos cumplan y se saltea lo que le molesta', y(rasgoMarcado('norma', -1), cree(11))],
+      ['dice que no le importa lo que piensan los demás, y le importa', y(rasgoMarcado('terco', 1), rasgoMarcado('nervio', 1))],
+      ['quiere estar con gente y termina a las discusiones', y(rasgoMarcado('gente', 1), rasgoMarcado('habla', 1))],
+      ['sueña en grande y larga todo por la mitad', y(rasgoMarcado('lejos', 1), rasgoMarcado('tenaz', -1))],
+      ['ayuda a cualquiera y no sabe pedir ayuda', y(rasgoMarcado('otros', 1), rasgoMarcado('habla', -1))],
+      ['aconseja calma y no duerme por los problemas', y(rasgoMarcado('nervio', 1), rasgoMarcado('habla', 1))],
+      ['se queja de la rutina y no cambia nada', y(rasgoMarcado('nuevo', -1), x => x.r.lejos > 45 && x.edad > 17)],
+      ['quiere ahorrar y a fin de mes nunca queda nada', y(rasgoMarcado('plata', -1), rasgoMarcado('lejos', 1))],
+      ['se anima con la plata de otros y no con la propia', y(rasgoMarcado('riesgo', 1), rasgoMarcado('plata', 1))],
       [
         'desconfía del Estado y espera que le resuelva',
         y(
@@ -285,104 +285,122 @@ const Ficha = (() => {
         )
       ],
       ['dice que la familia está primero y llega siempre tarde', y(cree(6), x => x.job)],
-      ['habla de cambiar de vida y le da miedo cambiar', y(es('riesgo', -1), x => ['irse', 'negocio', 'viaje', 'estudiar'].includes(x.s))],
+      [
+        'habla de cambiar de vida y le da miedo cambiar',
+        y(rasgoMarcado('riesgo', -1), x => ['irse', 'negocio', 'viaje', 'estudiar'].includes(x.s))
+      ],
       ['quiere que sus hijos estudien y no les pregunta qué quieren', x => x.s === 'hijos'],
-      ['le molesta que le digan qué hacer y se lo dice a todos', y(es('terco', 1), es('habla', 1))],
-      ['promete y después se olvida', y(es('otros', 1), es('tenaz', -1))],
-      ['necesita compañía y no llama a nadie', y(es('gente', 1), es('habla', -1))],
-      ['busca tranquilidad y se mete en todos los líos', y(es('gente', 1), es('nervio', -1), es('riesgo', 1))],
-      ['critica a los que gastan y compra a escondidas', y(es('plata', 1), x => x.d === 'compras')],
-      ['cumple con todos menos con su descanso', y(es('norma', 1), x => x.d === 'horas')],
+      ['le molesta que le digan qué hacer y se lo dice a todos', y(rasgoMarcado('terco', 1), rasgoMarcado('habla', 1))],
+      ['promete y después se olvida', y(rasgoMarcado('otros', 1), rasgoMarcado('tenaz', -1))],
+      ['necesita compañía y no llama a nadie', y(rasgoMarcado('gente', 1), rasgoMarcado('habla', -1))],
+      [
+        'busca tranquilidad y se mete en todos los líos',
+        y(rasgoMarcado('gente', 1), rasgoMarcado('nervio', -1), rasgoMarcado('riesgo', 1))
+      ],
+      ['critica a los que gastan y compra a escondidas', y(rasgoMarcado('plata', 1), x => x.d === 'compras')],
+      ['cumple con todos menos con su descanso', y(rasgoMarcado('norma', 1), x => x.d === 'horas')],
       ['se enoja por lo mismo que hace', x => x.d === 'enojo'],
       ['dice que ya se le pasó y no se le pasó', x => x.d === 'encierro']
     ];
 
-  // ───────── una persona nueva. ctx: { edad, nv (0 a 3), edu, padres: [fichas], hijos, par, job, alq, auto, campo, fijo, cura, diet } ─────────
-  function hace(s, k, c) {
-    const pa = (c.padres || []).filter(Boolean),
-      r = {},
-      e = c.edad,
-      nv = c.nv === undefined ? 1 : c.nv,
-      ed = c.edu === undefined ? 40 : c.edu,
+  // cada rasgo se sortea, tirando a lo de los padres y a lo que empujan la edad, la casa y el estudio
+  function sorteaRasgos(semilla, clave, { deLosPadres, edad, estrato, estudios }) {
+    const rasgos = {},
       sesgo = {
-        lejos: cl((ed - 45) / 5, -7, 9) + (nv - 1.5) * 3,
-        nuevo: cl((38 - e) / 3.5, -11, 8),
-        nervio: (1.5 - nv) * 2.5,
-        plata: cl((e - 38) / 6, -5, 6),
-        riesgo: cl((40 - e) / 5, -7, 5)
+        lejos: acota((estudios - 45) / 5, -7, 9) + (estrato - 1.5) * 3,
+        nuevo: acota((38 - edad) / 3.5, -11, 8),
+        nervio: (1.5 - estrato) * 2.5,
+        plata: acota((edad - 38) / 6, -5, 6),
+        riesgo: acota((40 - edad) / 5, -7, 5)
       };
-    for (const q of RK) {
-      const u = az(s, k + q) * 100 - 50,
-        m = pa.length ? pa.reduce((t, f) => t + f.r[q], 0) / pa.length - 50 : 0;
-      r[q] = Math.round(cl(50 + (pa.length ? 0.42 * m + 0.82 * u : u) + (sesgo[q] || 0), 0, 100));
+    for (const rasgo of RASGOS) {
+      const propio = azar(semilla, clave + rasgo) * 100 - 50,
+        heredado = deLosPadres.length ? deLosPadres.reduce((t, f) => t + f.r[rasgo], 0) / deLosPadres.length - 50 : 0;
+      rasgos[rasgo] = Math.round(acota(50 + (deLosPadres.length ? 0.42 * heredado + 0.82 * propio : propio) + (sesgo[rasgo] || 0), 0, 100));
     }
+    return rasgos;
+  }
+  // ───────── una persona nueva. vida: { edad, nv (0 a 3), edu, padres: [fichas], hijos, par, job, alq, auto, campo, fijo, cura, diet } ─────────
+  function hace(semilla, clave, vida) {
+    const deLosPadres = (vida.padres || []).filter(Boolean),
+      edad = vida.edad,
+      estrato = vida.nv === undefined ? 1 : vida.nv,
+      estudios = vida.edu === undefined ? 40 : vida.edu;
+    const rasgos = sorteaRasgos(semilla, clave, { deLosPadres, edad, estrato, estudios });
     const ori =
-        c.ori !== undefined
-          ? c.ori
+        vida.ori !== undefined
+          ? vida.ori
           : pesa(
-              s,
-              k + 'ori',
-              ORI.map((o, i) => [i, 1 / (1 + 2.2 * Math.abs(o[1] - cl(((ed - 25) / 22) * 0.5 + nv * 0.5, 0, 3)))])
+              semilla,
+              clave + 'ori',
+              ORI.map((origen, i) => [i, 1 / (1 + 2.2 * Math.abs(origen[1] - acota(((estudios - 25) / 22) * 0.5 + estrato * 0.5, 0, 3)))])
             ),
-      f = { r, g: [], c: [], o: ori };
-    for (let i = 0, n = 2 + (az(s, k + 'ng') > 0.45 ? 1 : 0); i < 14 && f.g.length < n; i++) {
-      const g = pa.length && az(s, k + 'gh' + i) < 0.22 ? uno(s, k + 'gp' + i, pa).g[i % 2] : Math.floor(az(s, k + 'g' + i) * GUS.length),
-        z = GUS[g];
-      if (z && !f.g.includes(g) && e >= z[1] && e <= z[2] && !(z[4] && z[4](c))) f.g.push(g);
+      ficha = { r: rasgos, g: [], c: [], o: ori };
+    for (let i = 0, cuantos = 2 + (azar(semilla, clave + 'ng') > 0.45 ? 1 : 0); i < 14 && ficha.g.length < cuantos; i++) {
+      const gusto =
+          deLosPadres.length && azar(semilla, clave + 'gh' + i) < 0.22
+            ? uno(semilla, clave + 'gp' + i, deLosPadres).g[i % 2]
+            : Math.floor(azar(semilla, clave + 'g' + i) * GUS.length),
+        z = GUS[gusto];
+      if (z && !ficha.g.includes(gusto) && edad >= z[1] && edad <= z[2] && !(z[4] && z[4](vida))) ficha.g.push(gusto);
     }
-    f.c = e < 12 ? [] : creencias(s, k, f, c);
-    f.t = pesa(
-      s,
-      k + 'dio',
+    ficha.c = edad < 12 ? [] : creencias(semilla, clave, ficha, vida);
+    ficha.t = pesa(
+      semilla,
+      clave + 'dio',
       DIO.map((d, i) => [i, d[1]])
     );
-    const debP = pa.map(p => p.d);
-    f.d = c.fijo
+    const viciosPadres = deLosPadres.map(p => p.d);
+    ficha.d = vida.fijo
       ? 'horas'
       : pesa(
-          s,
-          k + 'deb',
+          semilla,
+          clave + 'deb',
           Object.keys(DEB)
-            .filter(d => !c.cura || !GASTA[d])
-            .map(d => [
-              d,
-              DEB[d][1] *
-                (debP.includes(d) && d !== 'nada' ? 2.4 : 1) *
-                (d === 'horas' && r.tenaz > 60 ? 1.5 : 1) *
-                (d === 'encierro' && r.gente < 40 ? 1.6 : 1) *
-                (d === 'nada' && r.nervio < 35 ? 2 : 1)
+            .filter(d => !vida.cura || !GASTA[d])
+            .map(vicio => [
+              vicio,
+              DEB[vicio][1] *
+                (viciosPadres.includes(vicio) && vicio !== 'nada' ? 2.4 : 1) *
+                (vicio === 'horas' && rasgos.tenaz > 60 ? 1.5 : 1) *
+                (vicio === 'encierro' && rasgos.gente < 40 ? 1.6 : 1) *
+                (vicio === 'nada' && rasgos.nervio < 35 ? 2 : 1)
             ])
         );
-    f.s = suena(s, k, f, c);
-    if (c.fijo) {
-      for (const q of RK) r[q] = 50;
-      r.nuevo = 74;
-      f.c = [6, 27];
-      f.s = 'negocio';
+    ficha.s = suena(semilla, clave, ficha, vida);
+    if (vida.fijo) {
+      for (const rasgo of RASGOS) rasgos[rasgo] = 50;
+      rasgos.nuevo = 74;
+      ficha.c = [6, 27];
+      ficha.s = 'negocio';
     }
-    return f; // el del autor no se sortea
+    return ficha; // el del autor no se sortea
   }
-  function creencias(s, k, f, c) {
-    const x = { ...c, nv: c.nv === undefined ? 1 : c.nv },
-      l = CRE.map((q, i) => [i, Math.pow(cl(0.5 + (q[2] * (f.r[q[1]] - 50)) / 80, 0.04, 1.2), 2) * (q[3] ? (q[3](x) ? 1.7 : 0.5) : 1)]),
-      a = pesa(s, k + 'c1', l),
-      b = pesa(
-        s,
-        k + 'c2',
-        l.filter(q => q[0] !== a && CRE[q[0]][1] !== CRE[a][1])
+  function creencias(semilla, clave, ficha, vida) {
+    const x = { ...vida, nv: vida.nv === undefined ? 1 : vida.nv },
+      lista = CRE.map((creencia, i) => [
+        i,
+        Math.pow(acota(0.5 + (creencia[2] * (ficha.r[creencia[1]] - 50)) / 80, 0.04, 1.2), 2) *
+          (creencia[3] ? (creencia[3](x) ? 1.7 : 0.5) : 1)
+      ]),
+      primera = pesa(semilla, clave + 'c1', lista),
+      segunda = pesa(
+        semilla,
+        clave + 'c2',
+        lista.filter(q => q[0] !== primera && CRE[q[0]][1] !== CRE[primera][1])
       );
-    return [a, b];
+    return [primera, segunda];
   }
-  function suena(s, k, f, c) {
-    const x = { ...c, r: f.r, ori: ORI[f.o][1], edad: c.edad };
-    if (c.cura) return 'nada';
+  function suena(semilla, clave, ficha, vida) {
+    const x = { ...vida, r: ficha.r, ori: ORI[ficha.o][1], edad: vida.edad };
+    if (vida.cura) return 'nada';
     return pesa(
-      s,
-      k + 'sue',
+      semilla,
+      clave + 'sue',
       Object.keys(SUE)
-        .map(q => {
-          const z = SUE[q];
-          return [q, c.edad < z[1] || c.edad > z[2] || (z[4] && z[4](x)) ? 0 : Math.max(0, z[3](x))];
+        .map(sueño => {
+          const z = SUE[sueño];
+          return [sueño, vida.edad < z[1] || vida.edad > z[2] || (z[4] && z[4](x)) ? 0 : Math.max(0, z[3](x))];
         })
         .filter(q => q[1] > 0)
         .concat([['nada', 0.01]])
@@ -390,40 +408,88 @@ const Ficha = (() => {
   }
   // cómo es la piel y el pelo: un hijo sale a los padres; quien no los tiene en el pueblo, a su número
   const tez0 = id => {
-      const n = (id * 7919) % 9973,
-        h = (m, q) => Math.floor(n / q) % m;
-      return [h(20, 3) < 8 ? 0 : h(20, 3) < 14 ? 1 : h(20, 3) < 18 ? 2 : 3, h(6, 11)];
+      const numero = (id * 7919) % 9973,
+        digito = (cuantos, lugar) => Math.floor(numero / lugar) % cuantos;
+      return [digito(20, 3) < 8 ? 0 : digito(20, 3) < 14 ? 1 : digito(20, 3) < 18 ? 2 : 3, digito(6, 11)];
     },
-    tez = p => p.ge || tez0(p.id);
-  const hereda = (s, k, L) => {
-    const a = L[0],
-      b = L[1] || L[0],
-      u = az(s, k + 'pi'),
-      v = az(s, k + 'pe');
+    tez = persona => persona.ge || tez0(persona.id);
+  const hereda = (semilla, clave, dePadres) => {
+    const unPadre = dePadres[0],
+      otroPadre = dePadres[1] || dePadres[0],
+      azarPiel = azar(semilla, clave + 'pi'),
+      azarPelo = azar(semilla, clave + 'pe');
     return [
-      Math.max(0, Math.min(3, Math.round((a[0] + b[0]) / 2 + (u - 0.5) * 1.3))),
-      v < 0.47 ? a[1] : v < 0.94 ? b[1] : Math.floor(az(s, k + 'px') * 6)
+      Math.max(0, Math.min(3, Math.round((unPadre[0] + otroPadre[0]) / 2 + (azarPiel - 0.5) * 1.3))),
+      azarPelo < 0.47 ? unPadre[1] : azarPelo < 0.94 ? otroPadre[1] : Math.floor(azar(semilla, clave + 'px') * 6)
     ];
   };
 
-  // ───────── una familia nueva, sin mirar el pueblo. o: { nv, ya: Set de nombres usados } ─────────
-  function familia(s, i, o = {}) {
-    const k = 'fam' + i,
-      nv =
-        o.nv === undefined
-          ? pesa(s, k + 'nv', [
+  // suma a alguien a la familia que se está armando, con su nombre, su ficha y su piel
+  function agregaMiembro(grupo, rol, edad, esMujer, susPadres, extra) {
+    const { semilla, clave, estrato, apellido, tomados, miembros, pide } = grupo;
+    const suClave = clave + '_' + miembros.length,
+      estaTomado = candidato => miembros.some(z => z.n === candidato) || (tomados && tomados.has(candidato + ' ' + apellido)),
+      pila = nombre(semilla, suClave, edad, esMujer, estaTomado);
+    if (tomados) tomados.add(pila + ' ' + apellido);
+    const padresDe = susPadres || [],
+      estudios = edad < 18 ? Math.max(0, edad - 5) * 4 : Math.round(acota(18 + estrato * 14 + azar(semilla, suClave + 'ed') * 34, 12, 95));
+    const vida = {
+      edad,
+      nv: estrato,
+      edu: estudios,
+      padres: padresDe.map(z => z.f),
+      ori: padresDe.length ? oriDe(semilla, suClave, padresDe) : undefined,
+      alq: azar(semilla, clave + 'al') < 0.4,
+      busca: !!pide.busca && edad >= 18 && edad < 65,
+      jub: edad >= 65,
+      ...extra
+    };
+    const persona = {
+      n: pila,
+      ap: apellido,
+      mu: esMujer ? 1 : 0,
+      edad,
+      edu: estudios,
+      rol,
+      pa: padresDe.map(z => miembros.indexOf(z)),
+      f: hace(semilla, suClave, vida)
+    };
+    persona.ge = padresDe.length
+      ? hereda(
+          semilla,
+          suClave,
+          padresDe.map(z => z.ge)
+        )
+      : [
+          pesa(semilla, suClave + 'pi', [
+            [0, 8],
+            [1, 6],
+            [2, 4],
+            [3, 2]
+          ]),
+          Math.floor(azar(semilla, suClave + 'pe') * 6)
+        ];
+    miembros.push(persona);
+    return persona;
+  }
+  // ───────── una familia nueva, sin mirar el pueblo. pide: { nv, ya: Set de nombres usados } ─────────
+  function familia(semilla, i, pide = {}) {
+    const clave = 'fam' + i,
+      estrato =
+        pide.nv === undefined
+          ? pesa(semilla, clave + 'nv', [
               [0, 2],
               [1, 4],
               [2, 3],
               [3, 1]
             ])
-          : o.nv,
-      ap = o.ap || uno(s, k + 'ap', APE),
-      ya = o.ya,
-      l = [],
+          : pide.nv,
+      apellido = pide.ap || uno(semilla, clave + 'ap', APE),
+      tomados = pide.ya,
+      miembros = [],
       tipo =
-        o.tipo ||
-        pesa(s, k + 'ti', [
+        pide.tipo ||
+        pesa(semilla, clave + 'ti', [
           ['pareja', 2],
           ['hijos', 5],
           ['uno', 1.4],
@@ -431,84 +497,59 @@ const Ficha = (() => {
           ['abuelos', 0.8],
           ['mayores', 1.2]
         ]);
-    const pon = (rol, edad, mu, pa, ex) => {
-      const q = k + '_' + l.length,
-        tom = n => l.some(z => z.n === n) || (ya && ya.has(n + ' ' + ap)),
-        n = nombre(s, q, edad, mu, tom);
-      if (ya) ya.add(n + ' ' + ap);
-      const P0 = pa || [],
-        ed = edad < 18 ? Math.max(0, edad - 5) * 4 : Math.round(cl(18 + nv * 14 + az(s, q + 'ed') * 34, 12, 95));
-      const c = {
-        edad,
-        nv,
-        edu: ed,
-        padres: P0.map(z => z.f),
-        ori: P0.length ? oriDe(s, q, P0) : undefined,
-        alq: az(s, k + 'al') < 0.4,
-        busca: !!o.busca && edad >= 18 && edad < 65,
-        jub: edad >= 65,
-        ...ex
-      };
-      const p = { n, ap, mu: mu ? 1 : 0, edad, edu: ed, rol, pa: P0.map(z => l.indexOf(z)), f: hace(s, q, c) };
-      p.ge = P0.length
-        ? hereda(
-            s,
-            q,
-            P0.map(z => z.ge)
-          )
-        : [
-            pesa(s, q + 'pi', [
-              [0, 8],
-              [1, 6],
-              [2, 4],
-              [3, 2]
-            ]),
-            Math.floor(az(s, q + 'pe') * 6)
-          ];
-      l.push(p);
-      return p;
-    };
+    const grupo = { semilla, clave, estrato, apellido, tomados, miembros, pide },
+      pon = (...datos) => agregaMiembro(grupo, ...datos);
     const chicos = tipo === 'hijos' || tipo === 'uno' || tipo === 'abuelos',
-      e0 = tipo === 'mayores' ? 62 + Math.floor(az(s, k + 'e') * 20) : (chicos ? 23 : 21) + Math.floor(az(s, k + 'e') * (o.max || 30)),
-      m0 = az(s, k + 'mu') < 0.5,
-      A = pon('a', e0, tipo === 'uno' ? az(s, k + 'mu') < 0.8 : m0, null, { par: tipo !== 'uno' && tipo !== 'solo', hijos: chicos }),
+      edadMayor =
+        tipo === 'mayores'
+          ? 62 + Math.floor(azar(semilla, clave + 'e') * 20)
+          : (chicos ? 23 : 21) + Math.floor(azar(semilla, clave + 'e') * (pide.max || 30)),
+      primeroMujer = azar(semilla, clave + 'mu') < 0.5,
+      A = pon('a', edadMayor, tipo === 'uno' ? azar(semilla, clave + 'mu') < 0.8 : primeroMujer, null, {
+        par: tipo !== 'uno' && tipo !== 'solo',
+        hijos: chicos
+      }),
       B = ['pareja', 'hijos', 'abuelos', 'mayores'].includes(tipo)
-        ? pon('b', Math.max(19, e0 + Math.round(az(s, k + 'eb') * 8 - 4)), !A.mu, null, { par: true, hijos: chicos })
+        ? pon('b', Math.max(19, edadMayor + Math.round(azar(semilla, clave + 'eb') * 8 - 4)), !A.mu, null, { par: true, hijos: chicos })
         : null;
     if (chicos) {
-      const n = pesa(s, k + 'nh', [
+      const cuantos = pesa(semilla, clave + 'nh', [
           [1, 5],
           [2, 4],
           [3, 1.5]
         ]),
-        men = Math.min(A.edad, B ? B.edad : A.edad);
-      let e = Math.min(17, Math.max(0, men - 19));
-      for (let j = 0; j < n && e >= 0; j++) {
-        e = Math.floor(az(s, k + 'eh' + j) * (e + 1));
-        pon('hijo', e, az(s, k + 'mh' + j) < 0.5, [A, B].filter(Boolean));
-        e -= 2;
+        menor = Math.min(A.edad, B ? B.edad : A.edad);
+      let edadHijo = Math.min(17, Math.max(0, menor - 19));
+      for (let j = 0; j < cuantos && edadHijo >= 0; j++) {
+        edadHijo = Math.floor(azar(semilla, clave + 'eh' + j) * (edadHijo + 1));
+        pon('hijo', edadHijo, azar(semilla, clave + 'mh' + j) < 0.5, [A, B].filter(Boolean));
+        edadHijo -= 2;
       }
     }
     if (tipo === 'abuelos') {
-      const g = pon('abuelo', Math.max(60, A.edad + 24 + Math.floor(az(s, k + 'ea') * 8)), az(s, k + 'ma') < 0.6);
-      A.pa = [l.indexOf(g)];
+      const abuelo = pon(
+        'abuelo',
+        Math.max(60, A.edad + 24 + Math.floor(azar(semilla, clave + 'ea') * 8)),
+        azar(semilla, clave + 'ma') < 0.6
+      );
+      A.pa = [miembros.indexOf(abuelo)];
     }
-    return { ap, nv, tipo, l };
+    return { ap: apellido, nv: estrato, tipo, l: miembros };
   }
-  const oriDe = (s, k, pa) => {
-    const e = pa.reduce((t, z) => t + (z.edu || 40), 0) / pa.length,
-      q = cl((e - 25) / 20, 0, 3);
+  const oriDe = (semilla, clave, mayores) => {
+    const estudios = mayores.reduce((t, z) => t + (z.edu || 40), 0) / mayores.length,
+      suNivel = acota((estudios - 25) / 20, 0, 3);
     return pesa(
-      s,
-      k + 'or',
-      ORI.map((o, i) => [i, Math.pow(1 / (1 + Math.abs(o[1] - q)), 4)])
+      semilla,
+      clave + 'or',
+      ORI.map((o, i) => [i, Math.pow(1 / (1 + Math.abs(o[1] - suNivel)), 4)])
     );
   }; // para quien crece acá, lo que hacen sus padres se cuenta aparte
   // Una población entera, de cualquier tamaño: nadie se repite. La iglesia arranca siempre con doce; el primero es el del autor
-  function puebla(s, n, o = {}) {
-    const G = [],
-      ya = new Set(['Santino Giampietro']);
-    G.push({
+  function puebla(semilla, cantidad, pide = {}) {
+    const gente = [],
+      tomados = new Set(['Santino Giampietro']);
+    gente.push({
       id: 0,
       fam: 0,
       n: 'Santino',
@@ -519,158 +560,167 @@ const Ficha = (() => {
       rol: 'a',
       pa: [],
       fijo: 1,
-      f: hace(s, 'autor', { edad: 30, nv: 2, edu: 80, fijo: 1, diet: 'veg', job: true }),
+      f: hace(semilla, 'autor', { edad: 30, nv: 2, edu: 80, fijo: 1, diet: 'veg', job: true }),
       ge: [1, 0]
     });
-    for (let i = 1; G.length < n; i++) {
-      const F = familia(s, i, { ...o, ya }),
-        b = G.length;
-      for (const p of F.l) {
-        if (G.length >= n) break;
-        G.push({ ...p, id: G.length, fam: i, pa: p.pa.map(j => j + b) });
+    for (let i = 1; gente.length < cantidad; i++) {
+      const nuevaFamilia = familia(semilla, i, { ...pide, ya: tomados }),
+        base = gente.length;
+      for (const miembro of nuevaFamilia.l) {
+        if (gente.length >= cantidad) break;
+        gente.push({ ...miembro, id: gente.length, fam: i, pa: miembro.pa.map(j => j + base) });
       }
     }
     doce(
-      G,
+      gente,
       p => p.fam,
       p => p.edad,
       p => !!p.fijo,
-      p => az(s, 'fe' + p.id)
+      p => azar(semilla, 'fe' + p.id)
     );
-    return G;
+    return gente;
   }
-  function doce(G, casa, edad, primero, orden) {
+  function doce(gente, casa, edad, primero, orden) {
     // los doce del comienzo: uno por casa mientras alcance, y después quien haya
-    for (const p of G) p.fe = 0;
-    const l = G.filter(p => edad(p) >= 18 && p.job !== 'igl').sort((a, b) => !!primero(b) - !!primero(a) || orden(b) - orden(a)),
-      v = new Set(),
-      el = [];
-    for (const p of l)
-      if (el.length < NUCLEO && !v.has(casa(p))) {
-        v.add(casa(p));
-        el.push(p);
+    for (const persona of gente) persona.fe = 0;
+    const adultos = gente.filter(p => edad(p) >= 18 && p.job !== 'igl').sort((a, b) => !!primero(b) - !!primero(a) || orden(b) - orden(a)),
+      yaTienen = new Set(),
+      elegidos = [];
+    for (const persona of adultos)
+      if (elegidos.length < NUCLEO && !yaTienen.has(casa(persona))) {
+        yaTienen.add(casa(persona));
+        elegidos.push(persona);
       }
-    for (const p of l) if (el.length < NUCLEO && !el.includes(p)) el.push(p);
-    for (const p of el) p.fe = 2;
-    return el;
+    for (const persona of adultos) if (elegidos.length < NUCLEO && !elegidos.includes(persona)) elegidos.push(persona);
+    for (const persona of elegidos) persona.fe = 2;
+    return elegidos;
   }
 
   // ───────── la misma ficha, adentro del pueblo ─────────
-  const nivel = a =>
-    ({ villa: 0, bajo: 0, medio: 1, alto: 3, country: 3 })[a.niv] === undefined
+  const nivel = hogar =>
+    ({ villa: 0, bajo: 0, medio: 1, alto: 3, country: 3 })[hogar.niv] === undefined
       ? 1
-      : { villa: 0, bajo: 0, medio: 1, alto: 3, country: 3 }[a.niv];
-  function contexto(W, p) {
-    const a = W.a[p.h] || {};
+      : { villa: 0, bajo: 0, medio: 1, alto: 3, country: 3 }[hogar.niv];
+  function contexto(W, persona) {
+    const hogar = W.a[persona.h] || {};
     return {
-      edad: p.age,
-      nv: Math.min(3, nivel(a) + (nivel(a) === 1 && p.edu > 62 ? 1 : 0)),
-      edu: p.edu,
-      hijos: W.p.some(q => q.pa && q.pa.includes(p.id)),
-      par: p.par !== undefined,
-      job: !!p.job,
-      busca: p.t === 'activo' && !p.job,
-      jub: p.t === 'jubilado',
-      alq: !!a.alq,
-      auto: !!(a.dur && a.dur.auto),
-      campo: [PAPEL.cooperativa, PAPEL.estancia].includes(p.job),
-      duenio: !!(p.job && W.own[p.job] && W.own[p.job][p.h] > 0.1),
-      fijo: p.fijo,
-      cura: p.job === 'igl' || p.pos === 'Párroco',
-      diet: p.diet
+      edad: persona.age,
+      nv: Math.min(3, nivel(hogar) + (nivel(hogar) === 1 && persona.edu > 62 ? 1 : 0)),
+      edu: persona.edu,
+      hijos: W.p.some(q => q.pa && q.pa.includes(persona.id)),
+      par: persona.par !== undefined,
+      job: !!persona.job,
+      busca: persona.t === 'activo' && !persona.job,
+      jub: persona.t === 'jubilado',
+      alq: !!hogar.alq,
+      auto: !!(hogar.dur && hogar.dur.auto),
+      campo: [PAPEL.cooperativa, PAPEL.estancia].includes(persona.job),
+      duenio: !!(persona.job && W.own[persona.job] && W.own[persona.job][persona.h] > 0.1),
+      fijo: persona.fijo,
+      cura: persona.job === 'igl' || persona.pos === 'Párroco',
+      diet: persona.diet
     };
   }
   const semi = W => (W.seed || 1) ^ (W.day ? W.az || 0 : 0); // quien nace o llega en otra copia con otra suerte es otra persona
-  function padres(W, p) {
+  function padres(W, persona) {
     // de quién es hijo, entre los que viven en su casa: solo se usa con la gente del comienzo
-    const l = deCasa(W, p.h)
-        .filter(q => q !== p && q.ap === p.ap && q.age - p.age >= 16 && q.age - p.age < 46)
+    const candidatos = deCasa(W, persona.h)
+        .filter(otro => otro !== persona && otro.ap === persona.ap && otro.age - persona.age >= 16 && otro.age - persona.age < 46)
         .sort((a, b) => a.age - b.age),
-      a = l.find(q => q.par !== undefined) || l[0];
-    if (!a || p.fijo) return [];
-    const b = W.p.find(q => q.id === a.par);
-    return [a.id, ...(b && b.age - p.age >= 15 ? [b.id] : [])];
+      unPadre = candidatos.find(q => q.par !== undefined) || candidatos[0];
+    if (!unPadre || persona.fijo) return [];
+    const otroPadre = W.p.find(q => q.id === unPadre.par);
+    return [unPadre.id, ...(otroPadre && otroPadre.age - persona.age >= 15 ? [otroPadre.id] : [])];
   }
-  function nueva(W, p, pa, f) {
+  function nueva(W, persona, susPadres, fichaDada) {
     // completa a quien acaba de aparecer: nació, llegó o ya estaba
-    if (pa && pa.length) p.pa = pa;
-    const l = (p.pa || []).map(i => W.p.find(q => q.id === i)).filter(Boolean);
-    if (l.length && !p.ge) p.ge = hereda(semi(W), 'p' + p.id, l.map(tez));
-    if (f) p.fi = f;
+    if (susPadres && susPadres.length) persona.pa = susPadres;
+    const losPadres = (persona.pa || []).map(i => W.p.find(q => q.id === i)).filter(Boolean);
+    if (losPadres.length && !persona.ge) persona.ge = hereda(semi(W), 'p' + persona.id, losPadres.map(tez));
+    if (fichaDada) persona.fi = fichaDada;
     else {
-      const c = contexto(W, p);
-      if (l.length) {
-        c.padres = l.map(q => q.fi);
-        c.ori = oriDe(semi(W), 'p' + p.id, l);
+      const vida = contexto(W, persona);
+      if (losPadres.length) {
+        vida.padres = losPadres.map(q => q.fi);
+        vida.ori = oriDe(semi(W), 'p' + persona.id, losPadres);
       }
-      p.fi = hace(semi(W), 'p' + p.id, c);
+      persona.fi = hace(semi(W), 'p' + persona.id, vida);
     }
-    if (!p.an) p.an = { v: 0, w: '', d: W.day };
-    return p;
+    if (!persona.an) persona.an = { v: 0, w: '', d: W.day };
+    return persona;
   }
   function pon(W, ref) {
     // le da su ficha a quien no la tiene: al crear el pueblo y en partidas guardadas de antes
     const nuevos = W.p.some(p => !p.fi) || !W.fm,
-      R = ref && ref !== W ? new Map(ref.p.map(p => [p.id, p])) : null;
-    for (const p of W.p)
-      if (!p.fi && !p.pa) {
-        const l = padres(W, p);
-        if (l.length) p.pa = l;
+      conocidos = ref && ref !== W ? new Map(ref.p.map(p => [p.id, p])) : null;
+    for (const persona of W.p)
+      if (!persona.fi && !persona.pa) {
+        const susPadres = padres(W, persona);
+        if (susPadres.length) persona.pa = susPadres;
       }
-    for (const p of W.p.slice().sort((a, b) => b.age - a.age || a.id - b.id))
-      if (!p.fi) {
-        const q = R && R.get(p.id);
-        if (q && q.fi) {
-          p.fi = structuredClone(q.fi);
-          if (q.ge) p.ge = q.ge.slice();
-          if (q.pa) p.pa = q.pa.slice();
-          p.an = { v: 0, w: '', d: W.day };
-        } else nueva(W, p);
+    for (const persona of W.p.slice().sort((a, b) => b.age - a.age || a.id - b.id))
+      if (!persona.fi) {
+        const copia = conocidos && conocidos.get(persona.id);
+        if (copia && copia.fi) {
+          persona.fi = structuredClone(copia.fi);
+          if (copia.ge) persona.ge = copia.ge.slice();
+          if (copia.pa) persona.pa = copia.pa.slice();
+          persona.an = { v: 0, w: '', d: W.day };
+        } else nueva(W, persona);
       }
     if (!W.fm) {
-      const l = W.p.filter(p => p.age >= 18);
+      const adultos = W.p.filter(p => p.age >= 18);
       W.fm = Object.fromEntries(
-        ['plata', 'otros', 'norma'].map(k => [k, +(l.reduce((t, p) => t + p.fi.r[k], 0) / Math.max(1, l.length)).toFixed(2)])
+        ['plata', 'otros', 'norma'].map(rasgo => [
+          rasgo,
+          +(adultos.reduce((t, p) => t + p.fi.r[rasgo], 0) / Math.max(1, adultos.length)).toFixed(2)
+        ])
       );
     }
     if (nuevos) gustosCasa(W); /* abrir una partida que ya las tenía no cambia nada */ // fm: cómo era la gente al empezar. Lo propio de cada uno se mide contra eso
   }
   function gustosCasa(W) {
     // en qué se le va la plata a cada casa sale de los gustos de quienes viven ahí
-    const L = {},
-      T = ['rop', 'bar', 'tec', 'obr', 'via'],
-      m = Object.fromEntries(T.map(t => [t, 0]));
-    let n = 0;
-    for (const p of W.p)
-      if (p.fi && p.age >= 12) {
-        const z = (L[p.h] = L[p.h] || { n: 0 }),
-          w = p.age >= 18 ? 1 : 0.4;
-        z.n += w;
-        for (const g of p.fi.g) {
-          const t = GUS[g][3];
-          if (t) z[t] = (z[t] || 0) + w;
+    const porCasa = {},
+      rubros = ['rop', 'bar', 'tec', 'obr', 'via'],
+      media = Object.fromEntries(rubros.map(t => [t, 0]));
+    let cuantas = 0;
+    for (const persona of W.p)
+      if (persona.fi && persona.age >= 12) {
+        const z = (porCasa[persona.h] = porCasa[persona.h] || { n: 0 }),
+          pesoAqui = persona.age >= 18 ? 1 : 0.4;
+        z.n += pesoAqui;
+        for (const gusto of persona.fi.g) {
+          const tipoGasto = GUS[gusto][3];
+          if (tipoGasto) z[tipoGasto] = (z[tipoGasto] || 0) + pesoAqui;
         }
       }
-    for (const h in L) {
-      n++;
-      for (const t of T) m[t] += (L[h][t] || 0) / L[h].n;
+    for (const idCasa in porCasa) {
+      cuantas++;
+      for (const tipoGasto of rubros) media[tipoGasto] += (porCasa[idCasa][tipoGasto] || 0) / porCasa[idCasa].n;
     }
-    const q = cul(W, 'cu_ten');
-    for (const h in L)
-      W.a[h].gus = Object.fromEntries(
-        T.map(t => [
-          t,
+    const lujo = cul(W, 'cu_ten');
+    for (const idCasa in porCasa)
+      W.a[idCasa].gus = Object.fromEntries(
+        rubros.map(tipoGasto => [
+          tipoGasto,
           +(
-            cl(1 + 0.15 * (az(W.seed, t + h) * 2 - 1) + 0.6 * ((L[h][t] || 0) / L[h].n - m[t] / n), 0.5, 1.8) *
-            (t === 'rop' || t === 'tec' ? 1 + 0.3 * q : 1)
+            acota(
+              1 +
+                0.15 * (azar(W.seed, tipoGasto + idCasa) * 2 - 1) +
+                0.6 * ((porCasa[idCasa][tipoGasto] || 0) / porCasa[idCasa].n - media[tipoGasto] / cuantas),
+              0.5,
+              1.8
+            ) * (tipoGasto === 'rop' || tipoGasto === 'tec' ? 1 + 0.3 * lujo : 1)
           ).toFixed(3)
         ])
       );
   }
 
   // ───────── la cultura: cada uno la toma o la discute según cómo es ─────────
-  const toma = p => cl(1.05 - (p.fi ? p.fi.r.terco : 50) / 95 + (p.age < 30 ? 0.12 : p.age > 60 ? -0.1 : 0), -0.1, 1),
-    cul = (W, k) => ((W.r[k] === undefined ? 50 : W.r[k]) - 50) / 50; // de -1 a 1; 0 es como se vive hoy
+  const toma = persona =>
+      acota(1.05 - (persona.fi ? persona.fi.r.terco : 50) / 95 + (persona.age < 30 ? 0.12 : persona.age > 60 ? -0.1 : 0), -0.1, 1),
+    cul = (W, palanca) => ((W.r[palanca] === undefined ? 50 : W.r[palanca]) - 50) / 50; // de -1 a 1; 0 es como se vive hoy
   const LLEVA = {
     norma: [['cu_pal', 38]],
     plata: [
@@ -680,361 +730,410 @@ const Ficha = (() => {
     otros: [['cu_vec', 38]],
     lejos: [['cu_aho', 14]]
   };
-  const hoy = (W, p, k) => {
-    const v = p.fi ? p.fi.r[k] : 50,
-      l = LLEVA[k];
-    if (!l) return v;
-    let d = 0;
-    for (const [c, w] of l) d += cul(W, c) * w;
-    return d ? cl(v + d * toma(p), 0, 100) : v;
+  const hoy = (W, persona, rasgo) => {
+    const propio = persona.fi ? persona.fi.r[rasgo] : 50,
+      palancas = LLEVA[rasgo];
+    if (!palancas) return propio;
+    let corrido = 0;
+    for (const [palanca, fuerza] of palancas) corrido += cul(W, palanca) * fuerza;
+    return corrido ? acota(propio + corrido * toma(persona), 0, 100) : propio;
   }; // el rasgo propio, corrido por lo que se vive alrededor
-  const frases = (W, p) =>
-    RK.map(k => {
-      const v = hoy(W, p, k);
-      return [k, v, v < 32 ? RAS[k][1] : v > 68 ? RAS[k][3] : RAS[k][2]];
+  const frases = (W, persona) =>
+    RASGOS.map(rasgo => {
+      const valor = hoy(W, persona, rasgo);
+      return [rasgo, valor, valor < 32 ? RAS[rasgo][1] : valor > 68 ? RAS[rasgo][3] : RAS[rasgo][2]];
     })
-      .filter(q => q[2] && !(p.fijo && q[0] === 'norma'))
+      .filter(q => q[2] && !(persona.fijo && q[0] === 'norma'))
       .sort((a, b) => Math.abs(b[1] - 50) - Math.abs(a[1] - 50))
       .map(q => q[2]);
-  const casa = (W, h, k) => {
-    let t = 0,
-      n = 0;
-    for (const p of W.p)
-      if (p.h === h && p.age >= 18 && p.fi) {
-        t += hoy(W, p, k);
-        n++;
+  const casa = (W, idCasa, rasgo) => {
+    let total = 0,
+      cuantos = 0;
+    for (const persona of W.p)
+      if (persona.h === idCasa && persona.age >= 18 && persona.fi) {
+        total += hoy(W, persona, rasgo);
+        cuantos++;
       }
-    return n ? t / n : 50;
+    return cuantos ? total / cuantos : 50;
   }; // el promedio de los adultos de una casa
-  const gasto = (W, h) => {
-    let t = 0,
-      n = 0;
-    for (const p of W.p)
-      if (p.h === h && p.age >= 18 && p.fi) {
-        t += (W.fm.plata - hoy(W, p, 'plata')) * 0.0016 + (p.an ? p.an.v * 0.0003 : 0);
-        n++;
+  const gasto = (W, idCasa) => {
+    let total = 0,
+      cuantos = 0;
+    for (const persona of W.p)
+      if (persona.h === idCasa && persona.age >= 18 && persona.fi) {
+        total += (W.fm.plata - hoy(W, persona, 'plata')) * 0.0016 + (persona.an ? persona.an.v * 0.0003 : 0);
+        cuantos++;
       }
-    return n ? t / n : 0;
+    return cuantos ? total / cuantos : 0;
   }; // cuánto más o menos que lo común gasta una casa por ser quienes son
-  const mano = (W, h, kin) =>
-    cl(1 + (casa(W, h, 'otros') - W.fm.otros) / 91, 0.4, 1.6) * (1 + (kin ? 0.5 * cul(W, 'cu_fam') : 0.6 * cul(W, 'cu_vec'))); // cuánto se estira para dar una mano
-  const palabra = (W, h) => cl(1 + (casa(W, h, 'norma') - W.fm.norma) / 100, 0.4, 1.6); // con cuántas ganas devuelve lo que le prestó otra casa
-  const perdon = (W, h) => (Math.max(0, cul(W, 'cu_per')) * casa(W, h, 'otros')) / 100;
+  const mano = (W, idCasa, esPariente) =>
+    acota(1 + (casa(W, idCasa, 'otros') - W.fm.otros) / 91, 0.4, 1.6) *
+    (1 + (esPariente ? 0.5 * cul(W, 'cu_fam') : 0.6 * cul(W, 'cu_vec'))); // cuánto se estira para dar una mano
+  const palabra = (W, idCasa) => acota(1 + (casa(W, idCasa, 'norma') - W.fm.norma) / 100, 0.4, 1.6); // con cuántas ganas devuelve lo que le prestó otra casa
+  const perdon = (W, idCasa) => (Math.max(0, cul(W, 'cu_per')) * casa(W, idCasa, 'otros')) / 100;
 
   // ───────── el ánimo: sube y baja con lo que pasa, y con el tiempo vuelve ─────────
-  function siente(W, p, x, w) {
-    if (!p || !p.fi || p.age < 5) return;
-    const n = p.fi.r.nervio / 100,
-      a = p.an || (p.an = { v: 0, w: '', d: W.day });
-    a.v = cl(a.v + x * (x < 0 ? 0.6 + 0.8 * n : 1.25 - 0.5 * n), -100, 100);
-    if (w && Math.abs(x) >= 5) {
-      a.w = w;
-      a.d = W.day;
+  function siente(W, persona, x, motivo) {
+    if (!persona || !persona.fi || persona.age < 5) return;
+    const nervios = persona.fi.r.nervio / 100,
+      estado = persona.an || (persona.an = { v: 0, w: '', d: W.day });
+    estado.v = acota(estado.v + x * (x < 0 ? 0.6 + 0.8 * nervios : 1.25 - 0.5 * nervios), -100, 100);
+    if (motivo && Math.abs(x) >= 5) {
+      estado.w = motivo;
+      estado.d = W.day;
     }
   }
-  const cerca = (W, p) => {
-    const o = new Set();
-    for (const l of [W.fam, W.fr])
-      for (const f of l)
-        if (f[0] === p.id) o.add(f[1]);
-        else if (f[1] === p.id) o.add(f[0]);
-    return o;
+  const cerca = (W, persona) => {
+    const cercanos = new Set();
+    for (const lazos of [W.fam, W.fr])
+      for (const lazo of lazos)
+        if (lazo[0] === persona.id) cercanos.add(lazo[1]);
+        else if (lazo[1] === persona.id) cercanos.add(lazo[0]);
+    return cercanos;
   };
-  function pierde(W, p) {
-    const c = new Set(),
-      a = new Set();
-    for (const f of W.fam) if (f.includes(p.id)) c.add(f[0] === p.id ? f[1] : f[0]);
-    for (const f of W.fr) if (f.includes(p.id)) a.add(f[0] === p.id ? f[1] : f[0]);
-    for (const q of W.p)
-      if (q !== p) {
-        const d = q.h === p.h || q.par === p.id || (q.pa && q.pa.includes(p.id)) || (p.pa && p.pa.includes(q.id));
-        if (d) siente(W, q, -58, 'murió ' + p.n);
-        else if (c.has(q.id)) siente(W, q, -26, 'murió ' + p.n);
-        else if (a.has(q.id)) siente(W, q, -13, 'murió ' + p.n);
+  function pierde(W, persona) {
+    const parientes = new Set(),
+      amigos = new Set();
+    for (const lazo of W.fam) if (lazo.includes(persona.id)) parientes.add(lazo[0] === persona.id ? lazo[1] : lazo[0]);
+    for (const lazo of W.fr) if (lazo.includes(persona.id)) amigos.add(lazo[0] === persona.id ? lazo[1] : lazo[0]);
+    for (const otro of W.p)
+      if (otro !== persona) {
+        const muyCerca =
+          otro.h === persona.h ||
+          otro.par === persona.id ||
+          (otro.pa && otro.pa.includes(persona.id)) ||
+          (persona.pa && persona.pa.includes(otro.id));
+        if (muyCerca) siente(W, otro, -58, 'murió ' + persona.n);
+        else if (parientes.has(otro.id)) siente(W, otro, -26, 'murió ' + persona.n);
+        else if (amigos.has(otro.id)) siente(W, otro, -13, 'murió ' + persona.n);
       }
   }
-  const anota = (W, p, x) => {
-    p.dj = [{ d: W.day, x, l: '', f: 1 }, ...(p.dj || [])].slice(0, 5);
+  const anota = (W, persona, x) => {
+    persona.dj = [{ d: W.day, x, l: '', f: 1 }, ...(persona.dj || [])].slice(0, 5);
   };
+  // el ánimo vuelve de a poco a lo de siempre y se pega al de los de la casa
+  function serenaElAnimo(W, persona, estado, { permeable, cuantosLazos, losDeCasa }) {
+    const ficha = persona.fi,
+      rasgos = ficha.r;
+    const vuelve = acota(
+      0.17 +
+        rasgos.tenaz * 0.0008 +
+        Math.min(0.08, cuantosLazos * 0.014) +
+        0.06 * cul(W, 'cu_dom') * permeable -
+        (ficha.d === 'encierro' && estado.v < -20 ? 0.06 : 0) -
+        (estado.be || 0) * 0.08,
+      0.05,
+      0.5
+    );
+    estado.v *= 1 - vuelve;
+    const media = sum(losDeCasa) / losDeCasa.length;
+    estado.v += (media - estado.v) * 0.06 + (dice(W, 'an' + persona.id) - 0.5) * 9;
+  }
+  // lo que le pasó desde el mes anterior y cómo anda la casa
+  function reaccionaALoQuePaso(W, persona, estado, { hogar, permeable, echados }) {
+    const rasgos = persona.fi.r,
+      adulto = persona.age >= 18,
+      culturaTrabajo = cul(W, 'cu_tra'),
+      culturaLujo = cul(W, 'cu_ten');
+    if (estado.j !== undefined) {
+      if (estado.j && !persona.job && persona.t === 'activo')
+        siente(W, persona, -36 * (1 + 0.4 * culturaTrabajo * permeable), 'perdió el trabajo');
+      else if (!estado.j && persona.job) siente(W, persona, 30, 'consiguió trabajo');
+      else if (estado.t !== 'jubilado' && persona.t === 'jubilado') siente(W, persona, rasgos.gente > 55 ? -12 : 10, 'dejó de trabajar');
+      else if (persona.t === 'activo' && !persona.job && persona.un > 1)
+        siente(W, persona, -4 * (1 + 0.4 * culturaTrabajo * permeable), estado.v < -8 ? '' : 'busca trabajo y no consigue');
+    }
+    if (echados.has(persona.h) && persona.job) siente(W, persona, -8, 'en su casa alguien se quedó sin trabajo');
+    const variacion = hogar.yr ? (hogar.y || 0) / W.cpi / hogar.yr - 1 : 0;
+    if (adulto && variacion < -0.18) siente(W, persona, -6 * (1 + 0.5 * culturaLujo * permeable), 'entra menos plata en su casa');
+    else if (adulto && variacion > 0.25) siente(W, persona, 4);
+    if (adulto && hogar.cov < 0.85) siente(W, persona, -7, 'no les alcanza para la compra');
+    if (adulto && hogar.loan + hogar.hipo * 0.1 + (hogar.card || 0) > 4 * (hogar.fijo || 400)) siente(W, persona, -3, '');
+    if (persona.sick) siente(W, persona, -6, 'está mal de salud');
+    if (culturaTrabajo > 0 && persona.job) estado.v -= 1.6 * culturaTrabajo * permeable;
+    for (const bebe of W.p)
+      if (bebe.h === persona.h && bebe.age === 0 && bebe.pa && bebe.pa.includes(persona.id) && W.day - bebe.since < 32)
+        siente(W, persona, 30, 'nació ' + bebe.n);
+  }
+  function promediaIngresos(W) {
+    for (const idCasa in W.a) {
+      const hogar = W.a[idCasa];
+      if (hogar.k !== 'hogar' || !hogar.np) continue;
+      const ingreso = (hogar.y || 0) / W.cpi;
+      hogar.yr = hogar.yr === undefined ? ingreso : hogar.yr + (ingreso - hogar.yr) * 0.1;
+    }
+  }
   function animos(W) {
     // una vez por mes
-    const lz = {},
+    const lazos = {},
       casaV = {};
-    for (const l of [W.fam, W.fr]) for (const f of l) for (const i of f) lz[i] = (lz[i] || 0) + 1;
-    for (const p of W.p) if (p.an) (casaV[p.h] = casaV[p.h] || []).push(p.an.v);
+    for (const lista of [W.fam, W.fr]) for (const lazo of lista) for (const i of lazo) lazos[i] = (lazos[i] || 0) + 1;
+    for (const persona of W.p) if (persona.an) (casaV[persona.h] = casaV[persona.h] || []).push(persona.an.v);
     const echados = new Set();
-    for (const p of W.p) if (p.an && p.an.j && !p.job && p.t === 'activo') echados.add(p.h);
-    for (const h in W.a) {
-      const a = W.a[h];
-      if (a.k !== 'hogar' || !a.np) continue;
-      const r = (a.y || 0) / W.cpi;
-      a.yr = a.yr === undefined ? r : a.yr + (r - a.yr) * 0.1;
+    for (const persona of W.p) if (persona.an && persona.an.j && !persona.job && persona.t === 'activo') echados.add(persona.h);
+    promediaIngresos(W);
+    for (const persona of W.p) {
+      if (!persona.fi || persona.age < 5) continue;
+      const hogar = W.a[persona.h],
+        estado = persona.an || (persona.an = { v: 0, w: '', d: W.day }),
+        permeable = toma(persona);
+      serenaElAnimo(W, persona, estado, { permeable, cuantosLazos: lazos[persona.id] || 0, losDeCasa: casaV[persona.h] });
+      reaccionaALoQuePaso(W, persona, estado, { hogar, permeable, echados });
+      estado.j = persona.job ? 1 : 0;
+      estado.t = persona.t;
+      if (Math.abs(estado.v) < 9) estado.w = '';
+      flaquea(W, persona, estado, lazos[persona.id] || 0);
+      persigue(W, persona, hogar);
     }
-    for (const p of W.p) {
-      if (!p.fi || p.age < 5) continue;
-      const a = W.a[p.h],
-        f = p.fi,
-        z = p.an || (p.an = { v: 0, w: '', d: W.day }),
-        r = f.r,
-        adu = p.age >= 18,
-        tr = cul(W, 'cu_tra'),
-        te = cul(W, 'cu_ten'),
-        t = toma(p);
-      const vuelve = cl(
-        0.17 +
-          r.tenaz * 0.0008 +
-          Math.min(0.08, (lz[p.id] || 0) * 0.014) +
-          0.06 * cul(W, 'cu_dom') * t -
-          (f.d === 'encierro' && z.v < -20 ? 0.06 : 0) -
-          (z.be || 0) * 0.08,
-        0.05,
-        0.5
-      );
-      z.v *= 1 - vuelve;
-      const c = casaV[p.h],
-        m = sum(c) / c.length;
-      z.v += (m - z.v) * 0.06 + (dice(W, 'an' + p.id) - 0.5) * 9;
-      if (z.j !== undefined) {
-        if (z.j && !p.job && p.t === 'activo') siente(W, p, -36 * (1 + 0.4 * tr * t), 'perdió el trabajo');
-        else if (!z.j && p.job) siente(W, p, 30, 'consiguió trabajo');
-        else if (z.t !== 'jubilado' && p.t === 'jubilado') siente(W, p, r.gente > 55 ? -12 : 10, 'dejó de trabajar');
-        else if (p.t === 'activo' && !p.job && p.un > 1)
-          siente(W, p, -4 * (1 + 0.4 * tr * t), z.v < -8 ? '' : 'busca trabajo y no consigue');
-      }
-      if (echados.has(p.h) && p.job) siente(W, p, -8, 'en su casa alguien se quedó sin trabajo');
-      const q = a.yr ? (a.y || 0) / W.cpi / a.yr - 1 : 0;
-      if (adu && q < -0.18) siente(W, p, -6 * (1 + 0.5 * te * t), 'entra menos plata en su casa');
-      else if (adu && q > 0.25) siente(W, p, 4);
-      if (adu && a.cov < 0.85) siente(W, p, -7, 'no les alcanza para la compra');
-      if (adu && a.loan + a.hipo * 0.1 + (a.card || 0) > 4 * (a.fijo || 400)) siente(W, p, -3, '');
-      if (p.sick) siente(W, p, -6, 'está mal de salud');
-      if (tr > 0 && p.job) z.v -= 1.6 * tr * t;
-      for (const o of W.p)
-        if (o.h === p.h && o.age === 0 && o.pa && o.pa.includes(p.id) && W.day - o.since < 32) siente(W, p, 30, 'nació ' + o.n);
-      z.j = p.job ? 1 : 0;
-      z.t = p.t;
-      if (Math.abs(z.v) < 9) z.w = '';
-      flaquea(W, p, z, lz[p.id] || 0);
-      persigue(W, p, a);
-    }
-    for (const p of W.p)
-      if (p.an && p.an.v < -35 && p.fi.d === 'enojo') for (const q of W.p) if (q.h === p.h && q !== p) siente(W, q, -3, '');
+    for (const persona of W.p)
+      if (persona.an && persona.an.v < -35 && persona.fi.d === 'enojo')
+        for (const otro of W.p) if (otro.h === persona.h && otro !== persona) siente(W, otro, -3, '');
     gustosCasa(W);
   }
-  function flaquea(W, p, z, lz) {
+  function flaquea(W, persona, estado, cuantosLazos) {
     // algunos, cuando están mal, se tapan con algo. No todos, ni siempre, y se puede salir
-    const d = p.fi.d,
-      G = GASTA[d];
-    if (!G || p.fijo || p.age < 18 || p.job === 'igl') {
-      delete z.be;
+    const debilidad = persona.fi.d,
+      avisos = GASTA[debilidad];
+    if (!avisos || persona.fijo || persona.age < 18 || persona.job === 'igl') {
+      delete estado.be;
       return;
     }
-    const b = z.be || 0,
-      r = p.fi.r;
-    let n = b;
-    if (z.v < -28 && dice(W, 'cae' + p.id) < 0.22 + r.nervio / 400) n = Math.min(1, b + 0.35);
-    else if (b && z.v > -14 && dice(W, 'sale' + p.id + 'b') < 0.3 + r.tenaz / 300 + Math.min(0.15, lz * 0.03)) n = Math.max(0, b - 0.3);
-    if (n < 0.06) n = 0;
-    if (!b && n) anota(W, p, G[0]);
-    if (b && !n) {
-      anota(W, p, G[1]);
-      siente(W, p, 8, '');
+    const antes = estado.be || 0,
+      rasgos = persona.fi.r;
+    let ahora = antes;
+    if (estado.v < -28 && dice(W, 'cae' + persona.id) < 0.22 + rasgos.nervio / 400) ahora = Math.min(1, antes + 0.35);
+    else if (antes && estado.v > -14 && dice(W, 'sale' + persona.id + 'b') < 0.3 + rasgos.tenaz / 300 + Math.min(0.15, cuantosLazos * 0.03))
+      ahora = Math.max(0, antes - 0.3);
+    if (ahora < 0.06) ahora = 0;
+    if (!antes && ahora) anota(W, persona, avisos[0]);
+    if (antes && !ahora) {
+      anota(W, persona, avisos[1]);
+      siente(W, persona, 8, '');
     }
-    if (n) {
-      z.be = +n.toFixed(2);
-      if (d !== 'compras') z.v = Math.max(-100, z.v - 3 * n);
-    } else delete z.be;
+    if (ahora) {
+      estado.be = +ahora.toFixed(2);
+      if (debilidad !== 'compras') estado.v = Math.max(-100, estado.v - 3 * ahora);
+    } else delete estado.be;
   }
-  function persigue(W, p, a) {
+  function persigue(W, persona, hogar) {
     // con el tiempo el sueño se cumple, se deja o cambia por otro
-    if (p.job === 'igl' || p.age < 6) return;
-    const f = p.fi,
-      S0 = SUE[f.s] || SUE.nada,
-      x = { ...contexto(W, p), r: f.r, ori: ORI[f.o][1] },
-      listo = S0[4] && S0[4](x),
-      k = 'p' + p.id + '_' + Math.floor(W.day / 30);
-    if (p.age >= 12 && !f.c.length) f.c = creencias(semi(W), 'p' + p.id, f, x);
-    if (listo && f.s !== 'nada') {
-      siente(W, p, 18, 'logró lo que quería: ' + S0[0]);
-      anota(W, p, 'Logró lo que quería: ' + S0[0]);
-      f.s = suena(semi(W), k, f, x);
+    if (persona.job === 'igl' || persona.age < 6) return;
+    const ficha = persona.fi,
+      meta = SUE[ficha.s] || SUE.nada,
+      x = { ...contexto(W, persona), r: ficha.r, ori: ORI[ficha.o][1] },
+      listo = meta[4] && meta[4](x),
+      clave = 'p' + persona.id + '_' + Math.floor(W.day / 30);
+    if (persona.age >= 12 && !ficha.c.length) ficha.c = creencias(semi(W), 'p' + persona.id, ficha, x);
+    if (listo && ficha.s !== 'nada') {
+      siente(W, persona, 18, 'logró lo que quería: ' + meta[0]);
+      anota(W, persona, 'Logró lo que quería: ' + meta[0]);
+      ficha.s = suena(semi(W), clave, ficha, x);
       return;
     }
-    if (p.age < S0[1] || p.age > S0[2] || (f.s !== 'nada' && !S0[3](x)) || dice(W, 'otro' + p.id) < 0.008 * (1.4 - f.r.tenaz / 100))
-      f.s = suena(semi(W), k, f, x);
-    if (f.s === 'estudiar' && !p.pl && !p.fijo && a.dep > (a.fijo || 400) * 0.8 && dice(W, 'est' + p.id) < 0.02 + f.r.tenaz / 1400) {
-      planea(W, p, { k: 'estudiar', x: '' });
-      if (p.pl) anota(W, p, 'Se puso a estudiar');
-    } else if (p.pl && p.pl.k === 'estudiar' && p.pl.x === '' && p.an.v < -30 && dice(W, 'larga' + p.id) < 0.16 - f.r.tenaz / 800) {
-      delete p.pl;
-      anota(W, p, 'Dejó de estudiar');
+    if (
+      persona.age < meta[1] ||
+      persona.age > meta[2] ||
+      (ficha.s !== 'nada' && !meta[3](x)) ||
+      dice(W, 'otro' + persona.id) < 0.008 * (1.4 - ficha.r.tenaz / 100)
+    )
+      ficha.s = suena(semi(W), clave, ficha, x);
+    if (
+      ficha.s === 'estudiar' &&
+      !persona.pl &&
+      !persona.fijo &&
+      hogar.dep > (hogar.fijo || 400) * 0.8 &&
+      dice(W, 'est' + persona.id) < 0.02 + ficha.r.tenaz / 1400
+    ) {
+      planea(W, persona, { k: 'estudiar', x: '' });
+      if (persona.pl) anota(W, persona, 'Se puso a estudiar');
+    } else if (
+      persona.pl &&
+      persona.pl.k === 'estudiar' &&
+      persona.pl.x === '' &&
+      persona.an.v < -30 &&
+      dice(W, 'larga' + persona.id) < 0.16 - ficha.r.tenaz / 800
+    ) {
+      delete persona.pl;
+      anota(W, persona, 'Dejó de estudiar');
     }
   }
   // lo que se va por ahí cada mes: [cuánto, a quién se le paga, con qué nombre]
-  const tapa = (W, h) => {
-    const o = [],
-      a = W.a[h];
-    for (const p of W.p)
-      if (p.h === h && p.an && p.an.be) {
-        const x = Math.min(Math.max(a.y, 0) * 0.1, (a.fijo || 400) * 0.3) * p.an.be;
-        if (x > 0.5) o.push([x, TENTA[p.fi.d], { bebida: 'Bebida', juego: 'Apuestas y vicios', compras: 'Compras por impulso' }[p.fi.d]]);
+  const tapa = (W, idCasa) => {
+    const gastos = [],
+      hogar = W.a[idCasa];
+    for (const persona of W.p)
+      if (persona.h === idCasa && persona.an && persona.an.be) {
+        const x = Math.min(Math.max(hogar.y, 0) * 0.1, (hogar.fijo || 400) * 0.3) * persona.an.be;
+        if (x > 0.5)
+          gastos.push([
+            x,
+            TENTA[persona.fi.d],
+            { bebida: 'Bebida', juego: 'Apuestas y vicios', compras: 'Compras por impulso' }[persona.fi.d]
+          ]);
       }
-    return o;
+    return gastos;
   };
-  const seLeVa = (W, h) => {
-    let t = 0;
-    for (const q of tapa(W, h)) t += q[0];
-    return t;
+  const seLeVa = (W, idCasa) => {
+    let total = 0;
+    for (const salida of tapa(W, idCasa)) total += salida[0];
+    return total;
   };
-  const brio = (W, p) => {
-    const z = p.an;
-    if (!z || !p.fi) return 1;
-    const v = z.v;
-    return cl(
+  const brio = (W, persona) => {
+    const z = persona.an;
+    if (!z || !persona.fi) return 1;
+    const puntos = z.v;
+    return acota(
       1 +
-        (v < 0 ? v * (p.fi.d === 'horas' ? 0.0005 : 0.0013) : v * 0.0006) -
-        (p.fi.d === 'compras' ? 0 : (z.be || 0) * 0.07) +
-        0.035 * cul(W, 'cu_tra') * toma(p),
+        (puntos < 0 ? puntos * (persona.fi.d === 'horas' ? 0.0005 : 0.0013) : puntos * 0.0006) -
+        (persona.fi.d === 'compras' ? 0 : (z.be || 0) * 0.07) +
+        0.035 * cul(W, 'cu_tra') * toma(persona),
       0.75,
       1.1
     );
   }; // con cuántas ganas trabaja hoy
-  const ganas = p => (p.an && p.an.v < -30 ? (p.fi && p.fi.d === 'encierro' ? 0.55 : 0.75) : 1); // quien está mal se entera de menos búsquedas
+  const ganas = persona => (persona.an && persona.an.v < -30 ? (persona.fi && persona.fi.d === 'encierro' ? 0.55 : 0.75) : 1); // quien está mal se entera de menos búsquedas
 
   // ───────── cómo se cuenta ─────────
-  const o_a = p => (mujer(p) ? 'a' : 'o'),
-    humor = p => {
-      const v = p.an ? p.an.v : 0;
-      return v < -60
+  const o_a = persona => (mujer(persona) ? 'a' : 'o'),
+    humor = persona => {
+      const puntos = persona.an ? persona.an.v : 0;
+      return puntos < -60
         ? 'está muy mal'
-        : v < -30
-          ? `anda desanimad${o_a(p)}`
-          : v < -13
-            ? `está algo decaíd${o_a(p)}`
-            : v <= 14
+        : puntos < -30
+          ? `anda desanimad${o_a(persona)}`
+          : puntos < -13
+            ? `está algo decaíd${o_a(persona)}`
+            : puntos <= 14
               ? 'anda como siempre'
-              : v < 38
+              : puntos < 38
                 ? 'anda de buen humor'
-                : `está entusiasmad${o_a(p)}`;
+                : `está entusiasmad${o_a(persona)}`;
     };
-  const animo = p => {
-    const z = p.an,
-      w = z && Math.abs(z.v) > 13 && z.w;
-    return !w ? humor(p) : `${humor(p)} ${/^(entra|no |está|en su|busca)/.test(w) ? 'porque' : 'desde que'} ${w}`;
+  const animo = persona => {
+    const z = persona.an,
+      motivo = z && Math.abs(z.v) > 13 && z.w;
+    return !motivo
+      ? humor(persona)
+      : `${humor(persona)} ${/^(entra|no |está|en su|busca)/.test(motivo) ? 'porque' : 'desde que'} ${motivo}`;
   };
-  const recae = p =>
-    p.an && p.an.be ? { bebida: 'está tomando de más', juego: 'está apostando', compras: 'está comprando para no pensar' }[p.fi.d] : '';
-  function contra(W, p) {
-    const f = p.fi;
-    if (!f || p.age < 13) return '';
-    const x = { ...contexto(W, p), ...f, gastos: f.g.map(g => GUS[g][3]).filter(Boolean) },
-      n = CON.length - 2,
-      L = CON.filter(c => c[1](x)),
-      l = L.some(c => CON.indexOf(c) < n) ? L.filter(c => CON.indexOf(c) < n) : L;
-    /* las dos últimas, solo si no hay otra */ return l.length ? l[Math.floor(az(W.seed, 'con' + p.id) * l.length)][0] : '';
+  const recae = persona =>
+    persona.an && persona.an.be
+      ? { bebida: 'está tomando de más', juego: 'está apostando', compras: 'está comprando para no pensar' }[persona.fi.d]
+      : '';
+  function contra(W, persona) {
+    const ficha = persona.fi;
+    if (!ficha || persona.age < 13) return '';
+    const x = { ...contexto(W, persona), ...ficha, gastos: ficha.g.map(g => GUS[g][3]).filter(Boolean) },
+      ultimas = CON.length - 2,
+      posibles = CON.filter(c => c[1](x)),
+      elegibles = posibles.some(c => CON.indexOf(c) < ultimas) ? posibles.filter(c => CON.indexOf(c) < ultimas) : posibles;
+    /* las dos últimas, solo si no hay otra */ return elegibles.length
+      ? elegibles[Math.floor(azar(W.seed, 'con' + persona.id) * elegibles.length)][0]
+      : '';
   }
-  const mira = p => {
-    const v = p.fi.r.lejos;
-    return p.age < 12
+  const mira = persona => {
+    const lejos = persona.fi.r.lejos;
+    return persona.age < 12
       ? ''
-      : v < 32
+      : lejos < 32
         ? 'No hace planes: ve qué trae cada día'
-        : v > 68
+        : lejos > 68
           ? 'Piensa a varios años'
           : 'Hace planes de un mes para otro';
   };
-  function cuenta(W, p) {
+  function cuenta(W, persona) {
     // todo lo que dice la ficha, ya en palabras
-    const f = p.fi;
-    if (!f) return null;
-    const pa = (p.pa || []).map(i => W.p.find(q => q.id === i)).filter(Boolean);
+    const ficha = persona.fi;
+    if (!ficha) return null;
+    const susPadres = (persona.pa || []).map(i => W.p.find(q => q.id === i)).filter(Boolean);
     return {
-      de: pa.length ? '' : ORI[f.o][0],
-      pa,
-      es: frases(W, p).slice(0, 5),
-      gusta: f.g.map(g => GUS[g][0]),
-      cree: f.c.map(c => CRE[c][0]),
-      dios: p.job === 'igl' ? '' : p.fe ? 'es católic' + o_a(p) + ' y va a misa' : p.age < 12 ? '' : DIO[f.t][0],
-      sueno: (SUE[f.s] || SUE.nada)[0],
-      mira: mira(p),
-      contra: contra(W, p),
-      mal: p.age < 16 ? '' : DEB[f.d][0],
-      hoy: animo(p),
-      recae: recae(p),
-      x: f.x || ''
+      de: susPadres.length ? '' : ORI[ficha.o][0],
+      pa: susPadres,
+      es: frases(W, persona).slice(0, 5),
+      gusta: ficha.g.map(g => GUS[g][0]),
+      cree: ficha.c.map(c => CRE[c][0]),
+      dios:
+        persona.job === 'igl' ? '' : persona.fe ? 'es católic' + o_a(persona) + ' y va a misa' : persona.age < 12 ? '' : DIO[ficha.t][0],
+      sueno: (SUE[ficha.s] || SUE.nada)[0],
+      mira: mira(persona),
+      contra: contra(W, persona),
+      mal: persona.age < 16 ? '' : DEB[ficha.d][0],
+      hoy: animo(persona),
+      recae: recae(persona),
+      x: ficha.x || ''
     };
   }
-  const junta = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
-  function papel(W, p) {
+  const junta = lista => (lista.length < 2 ? lista.join('') : lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1]);
+  function papel(W, persona) {
     // lo que lee su agente de IA para ponerse en su lugar
-    const c = cuenta(W, p);
-    if (!c) return '';
+    const dice = cuenta(W, persona);
+    if (!dice) return '';
     return (
       [
-        c.pa.length
-          ? `Hij${o_a(p)} de ${junta(c.pa.map(q => `${q.n} (${q.job ? q.pos.toLowerCase() : q.t === 'jubilado' ? 'jubilad' + o_a(q) : 'sin empleo'})`))}`
-          : 'Viene ' + c.de,
-        c.gusta.length && 'Gustos: ' + junta(c.gusta),
-        c.cree.length && 'Piensa: ' + c.cree.map(q => `«${q}»`).join(' y '),
-        c.dios && c.dios[0].toUpperCase() + c.dios.slice(1),
-        c.sueno && 'Quisiera ' + c.sueno,
-        c.mira,
-        c.contra && 'Contradicción: ' + c.contra,
-        c.mal && `Cuando está mal, ${c.mal}`,
-        `Hoy ${c.hoy}${c.recae ? ' y ' + c.recae : ''}`,
-        c.x && `Además: ${c.x}`
+        dice.pa.length
+          ? `Hij${o_a(persona)} de ${junta(dice.pa.map(cosa => `${cosa.n} (${cosa.job ? cosa.pos.toLowerCase() : cosa.t === 'jubilado' ? 'jubilad' + o_a(cosa) : 'sin empleo'})`))}`
+          : 'Viene ' + dice.de,
+        dice.gusta.length && 'Gustos: ' + junta(dice.gusta),
+        dice.cree.length && 'Piensa: ' + dice.cree.map(q => `«${q}»`).join(' y '),
+        dice.dios && dice.dios[0].toUpperCase() + dice.dios.slice(1),
+        dice.sueno && 'Quisiera ' + dice.sueno,
+        dice.mira,
+        dice.contra && 'Contradicción: ' + dice.contra,
+        dice.mal && `Cuando está mal, ${dice.mal}`,
+        `Hoy ${dice.hoy}${dice.recae ? ' y ' + dice.recae : ''}`,
+        dice.x && `Además: ${dice.x}`
       ]
         .filter(Boolean)
         .join('. ') + '.'
     );
   }
-  function edita(W, p, d) {
+  function edita(W, persona, cambios) {
     // cambia la ficha a mano. Los límites del personaje fijo valen también acá
-    if (!p || !p.fi) return false;
-    const f = p.fi;
-    let n = 0;
-    for (const k in d.r || {})
-      if (RAS[k] && Number.isFinite(+d.r[k])) {
-        f.r[k] = Math.round(cl(+d.r[k], 0, 100));
-        n++;
+    if (!persona || !persona.fi) return false;
+    const ficha = persona.fi;
+    let hechos = 0;
+    for (const rasgo in cambios.r || {})
+      if (RAS[rasgo] && Number.isFinite(+cambios.r[rasgo])) {
+        ficha.r[rasgo] = Math.round(acota(+cambios.r[rasgo], 0, 100));
+        hechos++;
       }
-    if (d.s !== undefined && SUE[d.s]) {
-      f.s = d.s;
-      n++;
+    if (cambios.s !== undefined && SUE[cambios.s]) {
+      ficha.s = cambios.s;
+      hechos++;
     }
-    if (d.d !== undefined && DEB[d.d] && !p.fijo && p.job !== 'igl') {
-      f.d = d.d;
-      if (p.an) delete p.an.be;
-      n++;
+    if (cambios.d !== undefined && DEB[cambios.d] && !persona.fijo && persona.job !== 'igl') {
+      ficha.d = cambios.d;
+      if (persona.an) delete persona.an.be;
+      hechos++;
     }
-    if (Array.isArray(d.g)) {
-      f.g = [...new Set(d.g.map(Number))].filter(g => GUS[g] && !(GUS[g][4] && GUS[g][4](p))).slice(0, 3);
-      n++;
+    if (Array.isArray(cambios.g)) {
+      ficha.g = [...new Set(cambios.g.map(Number))].filter(g => GUS[g] && !(GUS[g][4] && GUS[g][4](persona))).slice(0, 3);
+      hechos++;
     }
-    if (Array.isArray(d.c)) {
-      f.c = [...new Set(d.c.map(Number))].filter(c => CRE[c]).slice(0, 2);
-      n++;
+    if (Array.isArray(cambios.c)) {
+      ficha.c = [...new Set(cambios.c.map(Number))].filter(c => CRE[c]).slice(0, 2);
+      hechos++;
     }
-    if (d.x !== undefined) {
-      f.x = String(d.x).slice(0, 600).trim();
-      if (!f.x) delete f.x;
-      n++;
+    if (cambios.x !== undefined) {
+      ficha.x = String(cambios.x).slice(0, 600).trim();
+      if (!ficha.x) delete ficha.x;
+      hechos++;
     }
-    if (n) gustosCasa(W);
-    return n > 0;
+    if (hechos) gustosCasa(W);
+    return hechos > 0;
   }
-  const opciones = p => ({
+  const opciones = persona => ({
     s: Object.entries(SUE)
-      .filter(([k, z]) => k === 'nada' || (p.age >= z[1] && p.age <= z[2]))
+      .filter(([k, z]) => k === 'nada' || (persona.age >= z[1] && persona.age <= z[2]))
       .map(([k, z]) => [k, z[0] || 'nada en especial']),
     d: Object.entries(DEB).map(([k, z]) => [k, z[0] || 'nada en especial']),
     g: GUS.map((z, i) => [i, z[0], z])
-      .filter(q => p.age >= q[2][1] && p.age <= q[2][2] && !(q[2][4] && q[2][4](p)))
+      .filter(opcion => persona.age >= opcion[2][1] && persona.age <= opcion[2][2] && !(opcion[2][4] && opcion[2][4](persona)))
       .map(q => [q[0], q[1]]),
     c: CRE.map((z, i) => [i, z[0]])
   });
   return {
-    az,
+    az: azar,
     RAS,
     NOM,
     APE,
@@ -1076,7 +1175,7 @@ const Ficha = (() => {
     opciones,
     nombre,
     uno,
-    az,
+    az: azar,
     cerca
   };
 })();
