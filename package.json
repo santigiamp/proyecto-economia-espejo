@@ -10,7 +10,9 @@
   },
   "scripts": {
     "start": "node servidor/servidor.mjs",
-    "test": "node pruebas/todas.js"
+    "test": "node pruebas/todas.js",
+    "test:logica": "node pruebas/todas.js --logica",
+    "test:pantalla": "node pruebas/todas.js --pantalla"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0"

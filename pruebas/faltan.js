@@ -14,6 +14,7 @@ const fs = require('fs'),
   path = require('path'),
   { spawn } = require('child_process'),
   { RAIZ, abre, pueblo, juez } = require('./carga.js'),
+  { PACIENCIA, opcionesDeChrome, medidaDePantalla, ANTES_SIN_PLACA } = require('./sin-placa.js'),
   ARG = process.argv.slice(2),
   VER = ARG.includes('--ver'),
   FOTOS = ARG.includes('--fotos') ? path.resolve(ARG[ARG.indexOf('--fotos') + 1]) : '',
@@ -391,17 +392,7 @@ if (!ARG.includes('--pantalla')) {
     const perfil = fs.mkdtempSync(path.join(sistema.tmpdir(), 'espejo-')),
       chrome = spawn(
         CHROME,
-        [
-          '--headless=new',
-          '--enable-gpu',
-          '--ignore-gpu-blocklist',
-          ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []),
-          '--remote-debugging-port=0',
-          '--user-data-dir=' + perfil,
-          '--no-first-run',
-          '--hide-scrollbars',
-          'about:blank'
-        ],
+        opcionesDeChrome(perfil),
         { stdio: 'ignore' }
       );
     const cierra = () => {
@@ -421,7 +412,7 @@ if (!ARG.includes('--pantalla')) {
       informe.ve(false, 'tardó más de seis minutos');
       informe.fin();
       cierra();
-    }, 360000);
+    }, 360000 * PACIENCIA);
     let dice = async () => '';
     try {
       let puerto;
@@ -466,7 +457,7 @@ if (!ARG.includes('--pantalla')) {
           return resultado.result.value;
         };
       const hasta = async (x, segundos) => {
-          for (let i = 0; i < segundos * 4; i++) {
+          for (let i = 0; i < segundos * 4 * PACIENCIA; i++) {
             if (await evalua(x)) return true;
             await espera(250);
           }
@@ -482,8 +473,8 @@ if (!ARG.includes('--pantalla')) {
         };
       dice = async () => ' · ' + JSON.stringify(await evalua('__mal.slice(0, 3)'));
       await manda('Page.enable');
-      await manda('Emulation.setDeviceMetricsOverride', { width: 1400, height: 820, deviceScaleFactor: 1, mobile: false });
-      await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES });
+      await manda('Emulation.setDeviceMetricsOverride', medidaDePantalla(1400, 820));
+      await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES + ANTES_SIN_PLACA });
       await manda('Page.navigate', { url: `http://127.0.0.1:${servidor.address().port}/` });
       if (!(await hasta('!!(window.Pueblo && Pueblo.vista3)', 45))) throw new Error('no abrió en 3D');
       await espera(1200);

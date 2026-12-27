@@ -5,6 +5,7 @@
      const juego = await abreJuego();          si falta Chrome devuelve null
      await juego.evalua('A.day');              corre eso dentro del juego y devuelve el valor
      await juego.hasta('!NACE', 30);           espera hasta 30 segundos a que sea cierto
+     await juego.mide(390, 844);               cambia el tamaño de la pantalla
      juego.cierra();
    La IA de mentira devuelve `window.__lug` cuando le piden leer cómo es el lugar, y un objeto vacío en lo demás. */
 'use strict';
@@ -14,6 +15,7 @@ const sistema = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { RAIZ } = require('./carga.js');
+const { PACIENCIA, opcionesDeChrome, medidaDePantalla, ANTES_SIN_PLACA } = require('./sin-placa.js');
 
 const LUGARES_DE_CHROME = [
   '/usr/bin/google-chrome',
@@ -62,21 +64,7 @@ function sirveLaCarpeta(carpeta) {
   return new Promise(sigue => servidor.listen(0, '127.0.0.1', () => sigue(servidor)));
 }
 
-function lanzaChrome(programa, perfil) {
-  const graficos = process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : [];
-  const opciones = [
-    '--headless=new',
-    '--enable-gpu',
-    '--ignore-gpu-blocklist',
-    ...graficos,
-    '--remote-debugging-port=0',
-    '--user-data-dir=' + perfil,
-    '--no-first-run',
-    '--hide-scrollbars',
-    'about:blank'
-  ];
-  return spawn(programa, opciones, { stdio: 'ignore' });
-}
+const lanzaChrome = (programa, perfil) => spawn(programa, opcionesDeChrome(perfil), { stdio: 'ignore' });
 
 async function puertoDeChrome(perfil) {
   for (let intento = 0; intento < INTENTOS_DE_ABRIR; intento++) {
@@ -119,17 +107,19 @@ function ordenesDelJuego(manda) {
     return respuesta.result.value;
   }
   async function hasta(expresion, segundos) {
-    for (let mirada = 0; mirada < (segundos * 1000) / PAUSA_ENTRE_MIRADAS; mirada++) {
+    for (let mirada = 0; mirada < (segundos * 1000 * PACIENCIA) / PAUSA_ENTRE_MIRADAS; mirada++) {
       if (await evalua(expresion)) return true;
       await espera(PAUSA_ENTRE_MIRADAS);
     }
     return false;
   }
   const escribe = texto => manda('Input.insertText', { text: texto });
-  return { evalua, hasta, escribe, espera };
+  const mide = (ancho, alto) => manda('Emulation.setDeviceMetricsOverride', medidaDePantalla(ancho, alto));
+  return { evalua, hasta, escribe, espera, mide, manda };
 }
 
-async function abreJuego(carpeta = RAIZ) {
+// bloquea: direcciones que no se dejan bajar, para probar qué pasa si faltan
+async function abreJuego(carpeta = RAIZ, { bloquea = [] } = {}) {
   const programa = dondeEstaChrome();
   if (!programa) return null;
   const servidor = await sirveLaCarpeta(carpeta);
@@ -144,8 +134,12 @@ async function abreJuego(carpeta = RAIZ) {
     const manda = await conectaConLaPagina(await puertoDeChrome(perfil));
     const juego = ordenesDelJuego(manda);
     await manda('Page.enable');
-    await manda('Emulation.setDeviceMetricsOverride', { width: 1400, height: 820, deviceScaleFactor: 1, mobile: false });
-    await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES_DEL_JUEGO });
+    await juego.mide(1400, 820);
+    if (bloquea.length) {
+      await manda('Network.enable');
+      await manda('Network.setBlockedURLs', { urls: bloquea });
+    }
+    await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES_DEL_JUEGO + ANTES_SIN_PLACA });
     await manda('Page.navigate', { url: `http://127.0.0.1:${servidor.address().port}/` });
     if (!(await juego.hasta('!!(window.Pueblo && Pueblo.vista3)', 45))) throw new Error('el juego no abrió en 3D');
     await espera(1200);

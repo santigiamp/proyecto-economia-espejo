@@ -10,12 +10,13 @@
 'use strict';
 const { abre, pueblo, juez } = require('./carga.js');
 const { abreJuego } = require('./navegador.js');
+const { PACIENCIA } = require('./sin-placa.js');
 
 const ARGUMENTOS = process.argv.slice(2);
 const VER = ARGUMENTOS.includes('--ver');
 const SEMILLA = Number(ARGUMENTOS.find(texto => /^\d+$/.test(texto)) || 7);
 const AFUERA = 'ext'; // «Resto del mundo»: la salida del pueblo
-const TOPE_DE_LA_PANTALLA = 14 * 60 * 1000; // milisegundos
+const TOPE_DE_LA_PANTALLA = 14 * 60 * 1000 * PACIENCIA; // milisegundos
 
 const enUnRenglon = texto => String(texto).replace(/\n+/g, ' · ');
 const muestra = (titulo, texto) => {

@@ -9,6 +9,7 @@ const fs = require('fs'),
   path = require('path'),
   { spawn } = require('child_process'),
   { RAIZ, juez } = require('./carga.js'),
+  { PACIENCIA, opcionesDeChrome, medidaDePantalla, ANTES_SIN_PLACA } = require('./sin-placa.js'),
   prueba = juez('Pantalla'),
   PARTE = (process.argv.find(a => /^--(juego|hecho|hacer|repite|caja|fondo)$/.test(a)) || '').slice(2),
   FOTOS = process.argv.slice(2).find(a => !a.startsWith('--')),
@@ -209,17 +210,7 @@ const ANTES =
   const perfil = fs.mkdtempSync(path.join(sistema.tmpdir(), 'espejo-')),
     chrome = spawn(
       CHROME,
-      [
-        '--headless=new',
-        '--enable-gpu',
-        '--ignore-gpu-blocklist',
-        ...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []),
-        '--remote-debugging-port=0',
-        '--user-data-dir=' + perfil,
-        '--no-first-run',
-        '--hide-scrollbars',
-        'about:blank'
-      ],
+      opcionesDeChrome(perfil),
       { stdio: 'ignore' }
     );
   const cierra = () => {
@@ -239,7 +230,7 @@ const ANTES =
     prueba.ve(false, 'tardó más de tres minutos');
     prueba.fin();
     cierra();
-  }, 180000);
+  }, 180000 * PACIENCIA);
   let dice = async () => '';
   try {
     let puerto;
@@ -277,7 +268,7 @@ const ANTES =
         return respuesta.result.value;
       };
     const hasta = async (x, segundos) => {
-        for (let i = 0; i < segundos * 4; i++) {
+        for (let i = 0; i < segundos * 4 * PACIENCIA; i++) {
           if (await evalua(x)) return true;
           await espera(250);
         }
@@ -292,8 +283,8 @@ const ANTES =
       };
     dice = async () => ' · ' + JSON.stringify(await evalua('__mal.slice(0, 3)'));
     await manda('Page.enable');
-    await manda('Emulation.setDeviceMetricsOverride', { width: 1400, height: 820, deviceScaleFactor: 1, mobile: false });
-    await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES });
+    await manda('Emulation.setDeviceMetricsOverride', medidaDePantalla(1400, 820));
+    await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES + ANTES_SIN_PLACA });
     await manda('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/` });
     prueba.ve(await hasta('!!(window.Pueblo && Pueblo.vista3)', 45), 'abre en 3D');
     if (FECHA) prueba.ve((await evalua(`new Date().toISOString().slice(0, 10)`)) === FECHA, `para el navegador hoy es ${FECHA}`);

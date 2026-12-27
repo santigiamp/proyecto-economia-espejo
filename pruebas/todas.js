@@ -1,4 +1,5 @@
 /* Economía Espejo · corre todas las pruebas a la vez. Uso: node pruebas/todas.js. Muestra solo lo que está mal; con --todo, cada renglón.
+   Con --logica corre solo las que no abren un navegador; con --pantalla, solo las que lo abren (SIN_PLACA=1 si la máquina no tiene placa de video).
    Las de `SOLAS` abren el juego en un navegador y tienen un tope de tiempo propio: corren cuando las demás terminaron, para que la carga de todas a la vez no las haga tardar de más. */
 'use strict';
 const { spawn } = require('child_process'),
@@ -6,6 +7,8 @@ const { spawn } = require('child_process'),
   path = require('path'),
   { RAIZ, scripts } = require('./carga.js'),
   TODO = process.argv.includes('--todo'),
+  SOLO_LOGICA = process.argv.includes('--logica'),
+  SOLO_PANTALLA = process.argv.includes('--pantalla'),
   comienzo = Date.now();
 const PRUEBAS = [
     ['mapa.js', '--revisa'],
@@ -48,7 +51,7 @@ const PRUEBAS = [
     ['faltanmas.js', '11'],
     ['faltanmas.js', '23']
   ],
-  SOLAS = [['pantalla.js'], ['faltan.js', '--pantalla'], ['faltanmas.js', '--pantalla']],
+  SOLAS = [['capturas.js'], ['pantalla.js'], ['faltan.js', '--pantalla'], ['faltanmas.js', '--pantalla']],
   uno = (argumentos, ops = []) =>
     new Promise(sigue => {
       const proceso = spawn(process.execPath, [...ops, ...argumentos], { cwd: RAIZ });
@@ -99,8 +102,8 @@ const PRUEBAS = [
       aMostrar = TODO || (codigo === 1 && orden[0] === 'mapa.js') ? renglones : renglones.filter(x => /^MAL|Error|no se probó/.test(x));
     console.log(`\n${comoSalio}  ${orden.join(' ')}\n${aMostrar.join('\n')}`.trimEnd());
   };
-  await Promise.all(PRUEBAS.map(corre));
-  for (const sola of SOLAS) await corre(sola);
+  if (!SOLO_PANTALLA) await Promise.all(PRUEBAS.map(corre));
+  if (!SOLO_LOGICA) for (const sola of SOLAS) await corre(sola);
   console.log(`\n${mal ? `Hay ${mal} mal` : 'Todo bien'}, en ${Math.round((Date.now() - comienzo) / 1000)} segundos`);
   process.exitCode = mal ? 1 : 0;
 })();
