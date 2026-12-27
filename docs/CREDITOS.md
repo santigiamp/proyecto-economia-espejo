@@ -2,15 +2,16 @@
 
 De dónde sale cada cosa que el proyecto usa y no hizo, y con qué permiso. El código propio tiene [licencia MIT](../LICENSE).
 
-Revisado el 26 de diciembre de 2026. Si sumás algo ajeno (un modelo, una imagen, una tipografía, una biblioteca), agregá acá su línea en el mismo cambio.
+Revisado el 27 de diciembre de 2026. Si sumás algo ajeno (un modelo, una imagen, una tipografía, una biblioteca), agregá acá su línea en el mismo cambio.
 
 ## Lo que está guardado en el repositorio
 
 | Qué | Dónde | De dónde sale | Permiso |
 |---|---|---|---|
-| Cuerpos, ropa, sombreros y objetos de la gente | `tres/modelos/gente.glb` | Hechos para el proyecto, con `hacer_gente.py` y `formas.py` | MIT, como el resto |
+| Las personas: caras, cuerpos y ropa | `tres/modelos/personas/`, preparadas con `tres/modelos/hacer-personas.mjs` | Derivadas de la biblioteca [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), en la versión glTF de [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) | MIT. © 2020 Microsoft. El aviso va junto a los archivos, en `LICENSE-ROCKETBOX.md` |
+| Los cuerpos de respaldo, y lo que la gente lleva encima | `tres/modelos/gente.glb` | Hechos para el proyecto, con `hacer_gente.py` y `formas.py` | MIT, como el resto |
 | Vehículos y la vaca | `tres/modelos/vehiculos.glb` | Hechos para el proyecto, con `hacer_vehiculos.py` y `formas.py` | MIT, como el resto |
-| La cabeza y los rasgos de cada cara | Dentro de `gente.glb`, y `tres/modelos/caras.bin` | Derivados de la malla base y los rasgos (*targets*) de [MakeHuman](https://github.com/makehumancommunity/makehuman), con `cabezas.py` | CC0 1.0 |
+| La cabeza y los rasgos de los cuerpos de respaldo | Dentro de `gente.glb`, y `tres/modelos/caras.bin` | Derivados de la malla base y los rasgos (*targets*) de [MakeHuman](https://github.com/makehumancommunity/makehuman), con `cabezas.py` | CC0 1.0 |
 | Pieles | `tres/modelos/piel0.webp` a `piel7.webp` | Recortadas de las pieles de MakeHuman | CC0 1.0 |
 | Peinados, cejas y pestañas | Dentro de `gente.glb`, y `tres/modelos/pelo0.webp` a `pelo10.webp` | Derivados de los peinados, cejas y pestañas de MakeHuman, del paquete «MakeHuman system assets» | CC0 1.0 (ver la nota) |
 | Paredes, techos, calles, veredas, pasto, tierra y corteza | `tres/texturas/`, preparadas con `tres/modelos/hacer_texturas.py` | [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall), [red_brick_03](https://polyhaven.com/a/red_brick_03), [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02), [roof_slates_03](https://polyhaven.com/a/roof_slates_03), [corrugated_iron](https://polyhaven.com/a/corrugated_iron), [white_plaster_02](https://polyhaven.com/a/white_plaster_02), [asphalt_04](https://polyhaven.com/a/asphalt_04), [leafy_grass](https://polyhaven.com/a/leafy_grass), [brown_mud_02](https://polyhaven.com/a/brown_mud_02), [bark_brown_02](https://polyhaven.com/a/bark_brown_02), de Poly Haven | CC0 1.0 |
@@ -28,7 +29,7 @@ No está copiado en el repositorio: la página lo pide cada vez.
 
 | Qué | De dónde | Permiso |
 |---|---|---|
-| [Three.js](https://github.com/mrdoob/three.js) 0.170, que dibuja el 3D, con cinco de sus módulos (`GLTFLoader`, `RoomEnvironment`, `Pass`, `UnrealBloomPass`, `FXAAShader`) | jsDelivr | MIT. © 2010-2026 three.js authors |
+| [Three.js](https://github.com/mrdoob/three.js) 0.170, que dibuja el 3D, con seis de sus módulos (`GLTFLoader`, `meshopt_decoder`, `RoomEnvironment`, `Pass`, `UnrealBloomPass`, `FXAAShader`) | jsDelivr | MIT. © 2010-2026 three.js authors |
 | Tipografía [Lilita One](https://fonts.google.com/specimen/Lilita+One), de Juan Montoreano | Google Fonts | SIL Open Font License 1.1. © 2011 Juan Montoreano |
 | Tipografía [Nunito Sans](https://fonts.google.com/specimen/Nunito+Sans), de Vernon Adams, Jacques Le Bailly, Manvel Shmavonyan y Alexei Vanyashin | Google Fonts | SIL Open Font License. © 2016 The Nunito Sans Project Authors |
 
@@ -39,6 +40,8 @@ No está copiado en el repositorio: la página lo pide cada vez.
 | [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript) | El servidor local, cuando se conecta ese proveedor | Apache 2.0 |
 
 ## Herramientas para rehacer los modelos
+
+`hacer-personas.mjs` usa [glTF Transform](https://gltf-transform.dev) (MIT), [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT) y [sharp](https://sharp.pixelplumbing.com) (Apache 2.0).
 
 No hacen falta para jugar ni para colaborar con el motor. Solo si alguien quiere volver a generar `gente.glb` o `vehiculos.glb`: [Blender](https://www.blender.org) (GPL) y NumPy (BSD). Son herramientas: su licencia no alcanza a los archivos que producen.
 

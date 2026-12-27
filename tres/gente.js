@@ -11,6 +11,7 @@
    Los modelos se rehacen con modelos/hacer_gente.py. */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rostros } from './rostros.js';
+import { creaPersonas } from './personas.js';
 import { HUESOS, ANCHO, PROP, azar, lineal, pieza, luzDelCuerpo, GLSL_HUESOS, GLSL_PROPIO } from './esqueleto.js';
 
 const acota = (x, minimo, maximo) => Math.max(minimo, Math.min(maximo, x)),
@@ -876,6 +877,8 @@ function creaMundo(THREE, max, sombra, ruta) {
     libres: Array.from({ length: max }, (_, i) => max - 1 - i),
     piezas: null,
     esqueleto: null,
+    calidad: 2,
+    personas: null, // las de personas.js; sin ellas, todos llevan el cuerpo de gente.glb
     reloj: 0,
     cuadros: 0,
     caras: unico || (unico = rostros(THREE, ruta)),
@@ -934,6 +937,28 @@ function mideProporciones(persona, REPOSO) {
   };
 }
 
+// una persona de personas.js ya trae sus proporciones: se la lleva entera a su altura, y apenas más ancha o más angosta
+function mideModelo(persona, REPOSO, altoModelo) {
+  const medida = mideProporciones(persona, REPOSO),
+    { alto, edad, W } = medida,
+    escala = alto / altoModelo,
+    ancho = escala * mix(1, W, 0.6),
+    cabezon = edad < 9 ? 1 + (9 - edad) * 0.035 : 1; // el modelo tiene unos diez años: a los más chicos les falta cabeza
+  return {
+    ...medida,
+    j: 0,
+    talle: medida.escala,
+    escala,
+    escalaCabeza: escala * cabezon,
+    escalaPierna: escala,
+    escalaTorso: escala,
+    anchoTorso: ancho,
+    fondoTorso: ancho,
+    grosor: ancho,
+    largoBrazo: escala
+  };
+}
+
 // cuánto se estira cada hueso
 function escalaHuesos(nombres, medida) {
   const { j, escalaCabeza, escalaPierna, escalaTorso, escala, anchoTorso, fondoTorso, grosor, largoBrazo } = medida;
@@ -952,15 +977,17 @@ function escalaHuesos(nombres, medida) {
   );
 }
 
-function armaFicha(persona, medida, escalas, REPOSO) {
+function armaFicha(persona, medida, escalas, REPOSO, molde) {
   const { edad, mujer, j, W, viejo, alto, escalaCabeza, escalaPierna, escala } = medida;
   persona.C = {
     S: escalas,
     RE: REPOSO,
+    molde, // de dónde cuelgan el cuello, la cabeza y lo que lleva en la mano
     F: mujer,
-    r: escala,
+    r: medida.talle || escala,
     sy: escalaPierna,
     hs: escalaCabeza,
+    fondo: medida.fondoTorso,
     alto,
     viejo,
     j,
@@ -1014,12 +1041,15 @@ function mideTramos(molde, medidas, escalas, REPOSO, escalaCabeza) {
 }
 
 // ───── proporciones: un chico no es un adulto achicado ─────
-function cuerpo(esqueleto, persona) {
-  const REPOSO = esqueleto[persona.ropa.S],
-    medida = mideProporciones(persona, REPOSO),
+function cuerpo(mundo, persona) {
+  const { esqueleto, personas } = mundo,
+    { visto } = persona,
+    REPOSO = visto ? visto.reposo : esqueleto[persona.ropa.S],
+    molde = visto ? visto.reposo : esqueleto.M,
+    medida = visto ? mideModelo(persona, REPOSO, personas.altoDe(REPOSO)) : mideProporciones(persona, REPOSO),
     escalas = escalaHuesos(esqueleto.n, medida);
-  armaFicha(persona, medida, escalas, REPOSO);
-  mideTramos(esqueleto.M, persona.C, escalas, REPOSO, medida.escalaCabeza);
+  armaFicha(persona, medida, escalas, REPOSO, molde);
+  mideTramos(molde, persona.C, escalas, REPOSO, medida.escalaCabeza);
 }
 
 // la piel, el pelo, la ropa, los zapatos, los ojos y los labios
@@ -1103,13 +1133,18 @@ function pintaRasgos(mundo, pone, persona) {
 
 function viste(mundo, persona) {
   const { THREE, datos, piezas, esqueleto } = mundo;
-  const ropa = (persona.ropa = vestir(persona));
-  if (!esqueleto) return;
-  cuerpo(esqueleto, persona);
+  const ropa = vestir(persona);
+  if (!esqueleto) {
+    persona.ropa = ropa;
+    return;
+  }
+  if (!buscaModelo(mundo, persona, ropa)) return;
+  cuerpo(mundo, persona);
   persona.p0 = ropa.piezas.map(n => piezas[n + '_0']).filter(Boolean);
   persona.p3 = ropa.piezas.map(n => piezas[n + '_3'] || piezas[n + '_0']).filter(Boolean);
   persona.p1 = ropa.piezas.map(n => piezas[n + '_1']).filter(Boolean);
   persona.p2 = piezas[ropa.lejos];
+  if (persona.visto) ponModelo(persona);
   const base = (persona.fila * ANCHO + PROP) * 4,
     pone = (i, color, extra) => {
       datos[base + i * 4] = color[0];
@@ -1132,6 +1167,48 @@ function viste(mundo, persona) {
   );
   datos[base + 3 * 4 + 3] = azar(persona.sem + 3); // el jean va aparte
   datos[base + 3 * 4 + 3] = ropa.denim && !ropa.lejosP ? 1 : 0;
+  if (persona.visto) pintaModelo(mundo.personas.colores(persona, persona.visto, tela), pone);
+}
+
+// Le busca cuerpo y cabeza en personas.js. Devuelve si hay que vestirla ahora: mientras baja la ropa nueva, sigue con la que tenía puesta
+function buscaModelo(mundo, persona, ropa) {
+  const antes = persona.ropa;
+  persona.ropa = ropa;
+  const visto = mundo.personas ? mundo.personas.busca(persona) : { hay: false },
+    llego = !!(visto.cuerpo && visto.cabeza);
+  persona.espera = visto.hay && !llego;
+  if (persona.espera && persona.visto) {
+    persona.ropa = antes;
+    return false;
+  }
+  persona.visto = llego ? visto : null;
+  return true;
+}
+
+// lo que lleva encima sigue siendo de gente.glb; el resto es el modelo entero
+function ponModelo(persona) {
+  const { cuerpo: ropaPuesta, cabeza } = persona.visto,
+    esSuelta = malla => /^(mochila|bolsa|valija|baston)_/.test(malla.name);
+  persona.p0 = [...persona.p0.filter(esSuelta), ropaPuesta.piezas[0], cabeza.piezas[0]];
+  persona.p3 = persona.p0;
+  persona.p1 = [...persona.p1.filter(esSuelta), ropaPuesta.piezas[1], cabeza.piezas[1]];
+}
+
+function pintaModelo(colores, pone) {
+  const { piel, pelo, arriba, abajo, manos, cara, gorro } = colores;
+  pone(0, piel, 0);
+  pone(1, ...pelo);
+  pone(2, ...arriba);
+  pone(3, arriba[0], 0);
+  pone(8, ...abajo);
+  pone(9, [0, 0, 0], 0);
+  pone(12, manos, 0);
+  pone(13, cara, gorro);
+}
+
+// al llegar un modelo, se viste quien lo estaba esperando
+function visteALosQueEsperan(mundo) {
+  for (const persona of mundo.gentes.values()) if (persona.espera) viste(mundo, persona);
 }
 
 // ───── lista del cuadro ─────
@@ -2089,6 +2166,19 @@ function poneTronco(ahora) {
   ahora.giroPecho = giroPecho;
 }
 
+// si la mano quedaría adentro del cuerpo, el antebrazo la lleva hacia adelante. `frente` es hasta dónde llega el cuerpo cada siete centímetros
+function apartaDeLaPanza(ahora, codoHacia, antebrazo) {
+  const { medidas, tramos, REPOSO, persona } = ahora,
+    { frente } = persona.visto.cuerpo.ficha,
+    largo = medidas.lb2 + 0.07, // con la palma
+    [x, y, z] = [0, 1, 2].map(j => tramos.bI[j] + codoHacia[j] * medidas.lb1 + antebrazo[j] * largo),
+    altura = REPOSO[2][1] + y / medidas.hs,
+    nivel = Math.round((altura - REPOSO[0][1] + 0.1) / 0.07);
+  if (x > 0.17 || !(nivel in frente)) return antebrazo;
+  const falta = (frente[nivel] - REPOSO[2][2]) * medidas.fondo + 0.035 - z;
+  return falta > 0 ? uni([antebrazo[0], antebrazo[1], antebrazo[2] + falta / largo]) : antebrazo;
+}
+
 // hasta dónde dobla el codo para que la mano llegue adonde se pide
 function doblaBrazo(ahora, pedido, lado) {
   const { medidas, tramos } = ahora;
@@ -2112,6 +2202,7 @@ function doblaBrazo(ahora, pedido, lado) {
     codoHacia = mas(esc(direccion, coseno), esc(aCostado, seno));
     antebrazo = uni(men(esc(direccion, distancia), esc(codoHacia, medidas.lb1)));
   } else antebrazo = uni(pedido.a);
+  if (ahora.persona.visto) antebrazo = apartaDeLaPanza(ahora, codoHacia, antebrazo);
   ahora.codoHacia = codoHacia;
   ahora.antebrazo = antebrazo;
 }
@@ -2297,7 +2388,7 @@ function orientaCuerpo(ahora, matrizCuerpo) {
 
 // `ahora` se arma una sola vez y lleva lo que van necesitando las partes de un movimiento
 function mueve(mundo, persona, segundos) {
-  const { ahora, esqueleto } = mundo;
+  const { ahora } = mundo;
   const medidas = persona.C,
     tiempo = mundo.reloj + persona.t0;
   ahora.persona = persona;
@@ -2307,7 +2398,7 @@ function mueve(mundo, persona, segundos) {
   ahora.REPOSO = medidas.RE;
   ahora.tiempo = tiempo;
   ahora.datos = mundo.datos;
-  ahora.M = esqueleto.M;
+  ahora.M = medidas.molde;
   avanzaPersona(ahora);
   const { angulo, senoAn, cosAn, dist } = ahora;
   pies(persona, segundos, angulo, dist);
@@ -2380,7 +2471,9 @@ function atiendePersona(mundo, persona, cam, ojo, lente, segundos, grupos, soloS
 const herramienta = (piezas, persona, i) => (persona.herr ? piezas[persona.herr + '_' + i] : null);
 
 function pideCapa(mundo, persona) {
-  mundo.datos[(persona.fila * ANCHO + PROP + 9) * 4] = mundo.caras.pide(persona, persona.g > 0.3) + (persona.sonr || 0) * 0.4;
+  const casilla = (persona.fila * ANCHO + PROP + 9) * 4,
+    sonrisa = persona.sonr || 0;
+  mundo.datos[casilla] = persona.visto ? sonrisa : mundo.caras.pide(persona, persona.g > 0.3) + sonrisa * 0.4;
 }
 
 // reparte los cuerpos en las mallas según la distancia
@@ -2395,7 +2488,7 @@ function cargaMallas(mundo, grupos, soloSombra) {
     if (cosa) cosa.suma(persona.M, persona.fila);
   }
   for (const persona of grupos[0]) {
-    for (const malla of persona.g > 0.42 && conDetalle++ < 16 ? persona.p3 : persona.p0) malla.suma(persona.M, persona.fila);
+    for (const malla of persona.g > MUY_CERCA && conDetalle++ < 16 ? persona.p3 : persona.p0) malla.suma(persona.M, persona.fila);
     const cosa = herramienta(piezas, persona, 0);
     if (cosa) cosa.suma(persona.M, persona.fila);
   }
@@ -2410,6 +2503,7 @@ function cargaMallas(mundo, grupos, soloSombra) {
   for (const nombre in piezas) piezas[nombre].cierra();
 }
 
+const MUY_CERCA = 0.42; // qué parte del alto de la pantalla ocupa alguien para que haga falta todo el detalle
 function cuadro(mundo, segundos, cam) {
   segundos = Math.min(segundos, 0.1);
   mundo.reloj += segundos;
@@ -2431,6 +2525,7 @@ function cuadro(mundo, segundos, cam) {
     grupos[1].push(...grupos[0].splice(45));
   }
   grupos[0].sort((a, b) => b.g - a.g);
+  if (mundo.personas) mundo.personas.acerca(grupos[0].filter(persona => persona.visto && persona.g > MUY_CERCA));
   cargaMallas(mundo, grupos, soloSombra);
   cuenta.cerca = grupos[0].length;
   cuenta.medio = grupos[1].length;
@@ -2499,6 +2594,17 @@ function creaConsultas(mundo) {
   };
 }
 
+const opcionesDePersonas = mundo => ({
+  texHuesos: mundo.texHuesos,
+  max: mundo.max,
+  nivel: mundo.calidad,
+  alta: malla => {
+    mundo.piezas[malla.name] = malla;
+    mundo.grupo.add(malla);
+  },
+  llego: () => visteALosQueEsperan(mundo)
+});
+
 export function gente(THREE, { max = 300, sombra = 45, ruta = new URL('./modelos/gente.glb', import.meta.url).href } = {}) {
   const mundo = creaMundo(THREE, max, sombra, ruta),
     { grupo, caras, cuenta } = mundo,
@@ -2507,12 +2613,25 @@ export function gente(THREE, { max = 300, sombra = 45, ruta = new URL('./modelos
     armaModelos(THREE, mundo, gltf, extra);
     return api;
   });
+  // las personas nuevas van llegando aparte: si faltan, el pueblo se ve igual con los cuerpos de siempre
+  Promise.all([creaPersonas(THREE, opcionesDePersonas(mundo)), listo])
+    .then(([personas]) => {
+      mundo.personas = personas;
+      for (const persona of mundo.gentes.values()) viste(mundo, persona);
+    })
+    .catch(error => console.warn('personas', error.message));
   grupo.add(creaToque(THREE, mundo));
   const api = {
     grupo,
     pon: lista => ponLista(mundo, lista),
     cuadro: (segundos, cam) => cuadro(mundo, segundos, cam),
     de: buscaId,
+    calidad: nivel => {
+      mundo.calidad = nivel;
+      if (mundo.personas) mundo.personas.calidad(nivel);
+    },
+    // cuántos modelos faltan bajar; mientras no se sabe cuáles hacen falta, null
+    faltan: () => (mundo.personas ? mundo.personas.faltan() : null),
     listo,
     cuenta,
     ...creaConsultas(mundo)

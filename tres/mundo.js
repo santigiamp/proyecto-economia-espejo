@@ -135,6 +135,7 @@ function ponCalidad(mundo, nivel) {
   pantalla.escala = nivel > 2 ? 1.5 : Math.min(pantalla.escala, 1);
   firmamento.sol.shadow.radius = nivel > 2 ? 1.7 : 2.2;
   mundo.plantas.calidad(Math.min(nivel, 2));
+  mundo.andantes.G.calidad(nivel);
   const ladoSombra = nivel ? 4096 : 2048;
   if (firmamento.sol.shadow.mapSize.x !== ladoSombra) {
     firmamento.sol.shadow.mapSize.set(ladoSombra, ladoSombra);
