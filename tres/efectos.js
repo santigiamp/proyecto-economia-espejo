@@ -6,12 +6,17 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 const VERTICES = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   PROFUNDIDAD = `uniform sampler2D tD;uniform mat4 pI;vec3 vista(vec2 u){float z=texture2D(tD,u).r;vec4 p=pI*vec4(vec3(u,z)*2.-1.,1.);return p.xyz/p.w;}`;
-const SOMBRA_COLOR = `varying vec2 vUv;uniform mat4 pr;uniform float R;uniform vec3 sp;${PROFUNDIDAD}
-    void main(){float z=texture2D(tD,vUv).r,ra=0.,ru=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(sp.z>0.){vec2 st=(sp.xy-vUv)*(.92/float(NR)),u=vUv+st*ru;for(int i=0;i<NR;i++){u+=st;ra+=step(.999999,texture2D(tD,u).r)*(1.-float(i)/float(NR));}ra*=2./float(NR+1)*sp.z;}
-    if(z>=.999999){gl_FragColor=vec4(1.,ra,0.,1.);return;}vec3 p=vista(vUv);if(-p.z>420.){gl_FragColor=vec4(1.,ra,0.,1.);return;}vec2 e=1./vec2(textureSize(tD,0));vec3 a=vista(vUv+vec2(e.x,0.))-p,b=p-vista(vUv-vec2(e.x,0.)),c=vista(vUv+vec2(0.,e.y))-p,d=p-vista(vUv-vec2(0.,e.y));vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
-    float r=R*(1.+.012*-p.z),s=r*pr[1][1]/-p.z*.5,o=0.;ru*=6.2831;s=min(s,.16);vec2 as=vec2(pr[0][0]/pr[1][1],1.);for(int i=0;i<NA;i++){float k=(float(i)+.6)/float(NA),g=ru+float(i)*2.39996;vec3 q=vista(vUv+vec2(cos(g),sin(g))*as*s*k)-p;float l=length(q);o+=max(0.,dot(n,q)/(l+.001)-.10)*smoothstep(r*1.7,r*.35,l);}
+// Estos pases dibujan a mitad de tamaño: el centro de cada píxel cae justo en el borde entre dos de la profundidad, y el redondeo elige
+// uno u otro por franjas, que se veían como rayas o cuadraditos oscuros. Por eso se lee siempre en el centro exacto de uno.
+const PROFUNDIDAD_AL_CENTRO = `${PROFUNDIDAD}
+    vec2 alCentro(vec2 u){vec2 m=vec2(textureSize(tD,0));return (floor(u*m+.25)+.5)/m;}
+    vec3 vistaAlCentro(vec2 u){return vista(alCentro(u));}`;
+const SOMBRA_COLOR = `varying vec2 vUv;uniform mat4 pr;uniform float R;uniform vec3 sp;${PROFUNDIDAD_AL_CENTRO}
+    void main(){vec2 uv=alCentro(vUv);float z=texture2D(tD,uv).r,ra=0.,ru=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(sp.z>0.){vec2 st=(sp.xy-vUv)*(.92/float(NR)),u=vUv+st*ru;for(int i=0;i<NR;i++){u+=st;ra+=step(.999999,texture2D(tD,u).r)*(1.-float(i)/float(NR));}ra*=2./float(NR+1)*sp.z;}
+    if(z>=.999999){gl_FragColor=vec4(1.,ra,0.,1.);return;}vec3 p=vista(uv);if(-p.z>420.){gl_FragColor=vec4(1.,ra,0.,1.);return;}vec2 e=1./vec2(textureSize(tD,0));vec3 a=vista(uv+vec2(e.x,0.))-p,b=p-vista(uv-vec2(e.x,0.)),c=vista(uv+vec2(0.,e.y))-p,d=p-vista(uv-vec2(0.,e.y));vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
+    float r=R*(1.+.012*-p.z),s=r*pr[1][1]/-p.z*.5,o=0.;ru*=6.2831;s=min(s,.16);vec2 as=vec2(pr[0][0]/pr[1][1],1.);for(int i=0;i<NA;i++){float k=(float(i)+.6)/float(NA),g=ru+float(i)*2.39996;vec3 q=vistaAlCentro(uv+vec2(cos(g),sin(g))*as*s*k)-p;float l=length(q);o+=max(0.,dot(n,q)/(l+.001)-.10)*smoothstep(r*1.7,r*.35,l);}
     gl_FragColor=vec4(pow(clamp(1.-o/float(NA)*2.3,0.,1.),1.25),ra,0.,1.);}`;
-const SUAVIZADO_COLOR = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 dir;${PROFUNDIDAD}void main(){float z=vista(vUv).z,w=0.,w2=0.;vec2 s=vec2(0.);for(int i=-3;i<=3;i++){vec2 u=vUv+dir*float(i),a=texture2D(tA,u).rg;float g=exp(-float(i*i)*.16),k=g*step(abs(vista(u).z-z),.06*abs(z)*.2+.35);s+=vec2(a.r*k,a.g*g);w+=k;w2+=g;}gl_FragColor=vec4(s.x/max(w,.001),s.y/w2,0.,1.);}`;
+const SUAVIZADO_COLOR = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 dir;${PROFUNDIDAD_AL_CENTRO}void main(){float z=vistaAlCentro(vUv).z,w=0.,w2=0.;vec2 s=vec2(0.);for(int i=-3;i<=3;i++){vec2 u=vUv+dir*float(i),a=texture2D(tA,u).rg;float g=exp(-float(i*i)*.16),k=g*step(abs(vistaAlCentro(u).z-z),.06*abs(z)*.2+.35);s+=vec2(a.r*k,a.g*g);w+=k;w2+=g;}gl_FragColor=vec4(s.x/max(w,.001),s.y/w2,0.,1.);}`;
 const FINAL_COLOR =
   `varying vec2 vUv;uniform sampler2D tC,tO,tB,tN,tL;uniform int nA;uniform vec4 au[14];uniform mat4 pr,cM,vP;uniform vec3 ojo,nie,sol;uniform float oro,noc,den,exp1,t,ao,ssr,agua,lluvia,dia,nub,ray;uniform float expo;uniform sampler2D tM;${PROFUNDIDAD}
     vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
