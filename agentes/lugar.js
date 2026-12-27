@@ -102,8 +102,6 @@ const CIERRAN_LA_FALTA = new Set([
   'pero',
   'aunque',
   'porque',
-  'desde',
-  'hasta',
   'cerca',
   'aca',
   'ahi',
@@ -115,8 +113,11 @@ const CIERRAN_LA_FALTA = new Set([
 ]);
 const ARTICULOS = ['el', 'la', 'los', 'las'];
 const EN_TODO_EL_PUEBLO = / en (todo )?(el|este|mi|ese) pueblo\b/g;
-const APELLIDO_DEL_LUGAR = / (mecanico|agricola|privada|de investigacion|de materiales)\b/g; // parte del nombre: «taller mecánico», «clínica privada»
-const EN_UNA_PARTE = / en (?=(el|la|los|las|todo|toda|este|esta|mi|ese|esa) )/g; // «sin súper en el centro» habla del pueblo; «en oferta», del súper
+// lo que sigue es parte del nombre de ese lugar, y de ningún otro: «no hay escuela privada» no habla de la única escuela
+const NOMBRE_COMPLETO =
+  / (talleres|taller) mecanicos?\b| cooperativa agricola\b| clinica privada\b| instituto de investigacion\b| corralon de materiales\b/g;
+const soloElNombre = completo => ' ' + completo.trim().split(' ')[0];
+const EN_UNA_PARTE = / en (?=(todo )?el centro\b)/g; // «sin súper en el centro» habla del pueblo; «en oferta» o «en la escuela», de otra cosa
 const NIEGA_EL_SIN = / no (es|era|sea|quiero)( un| el)?( pueblo| lugar)?( que)? (sin|no \w+|faltan?)$/; // «no es un pueblo sin súper», «no es que no haya súper»
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
@@ -158,12 +159,17 @@ function estaNegado(palabras, lugarEn) {
 
 function oracionDiceQueFalta(oracion, papel) {
   const seguida = llana(oracion.replace(/[,()]/g, ' y ')); // una coma separa como un «y»
-  const palabras = seguida.replace(EN_TODO_EL_PUEBLO, '').replace(APELLIDO_DEL_LUGAR, '').replace(EN_UNA_PARTE, ' y ').trim().split(' ');
+  const palabras = seguida
+    .replace(EN_TODO_EL_PUEBLO, '')
+    .replace(NOMBRE_COMPLETO, soloElNombre)
+    .replace(EN_UNA_PARTE, ' y ')
+    .trim()
+    .split(' ');
   const nombres = PALABRAS_DEL_PAPEL[papel] || [];
   return palabras.some((palabra, lugarEn) => {
     if (!nombres.some(nombre => esFormaDe(palabra, nombre))) return false;
     const loQueSigue = palabras.slice(lugarEn + 1).find(otra => !nombraAlgunLugar(otra));
-    const terminaAhi = !loQueSigue || CIERRAN_LA_FALTA.has(loQueSigue) || /^\d/.test(loQueSigue);
+    const terminaAhi = !loQueSigue || CIERRAN_LA_FALTA.has(loQueSigue);
     return terminaAhi && estaNegado(palabras, lugarEn);
   });
 }

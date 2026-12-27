@@ -765,7 +765,7 @@ function htmlDelActa(cuenta) {
 }
 function nombresDeVinculos() {
   // sin escuela en el pueblo, los chicos se conocen por la edad
-  return faltaLugar(Motor.PAPEL.escuela) ? { ...Vinculos.TYPES, esc: 'De la misma edad' } : Vinculos.TYPES;
+  return faltaLugar(Motor.PAPEL.escuela) ? { ...Vinculos.TYPES, esc: 'De edades parecidas' } : Vinculos.TYPES;
 }
 function relaciones(id) {
   // qué vínculo tiene cada uno con los demás; sale de Motor.todosLosVinculos, igual que el grafo

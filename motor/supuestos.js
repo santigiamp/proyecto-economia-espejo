@@ -850,7 +850,7 @@ const LISTA_DE_PALANCAS = [
     'Granizo, helada, inundación o tormenta que caen solas cada tanto. En 0 el clima es estable y solo cae lo que mandes vos.'
   ],
   ['s_cho', 'sup', 'Frecuencia de choques', 0, 500, 10, '%', 100, '100 es un choque cada seis años por auto.'],
-  ['s_rob', 'sup', 'Frecuencia de robos de autos', 0, 500, 10, '%', 100, 'Sube si faltan policías en la comisaría.'],
+  ['s_rob', 'sup', 'Frecuencia de robos de autos', 0, 500, 10, '%', 100, 'Sube si faltan policías.'],
   ['s_sin', 'sup', 'Incendios y roturas', 0, 500, 10, '%', 100, 'Percances en casas y empresas.'],
   [
     's_cgo',

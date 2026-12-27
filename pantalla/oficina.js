@@ -118,7 +118,7 @@ const PEST = {
   bolsa: ['Acciones', 'Granos', 'Operaciones', 'Conducta'],
   prop: ['Hoy', 'Cambiar la regla', 'Cuánto se trabaja', 'Empresas'],
   aju: ['Productos', 'Servicios'],
-  cie: ['El instituto', 'Avances', 'Reglas'],
+  cie: ['Quién investiga', 'Avances', 'Reglas'],
   dos: ['El gráfico', 'Quién quedó con más']
 };
 function enSolapas(panel, clave, titulos) {
@@ -749,7 +749,7 @@ Object.assign(PANEL, {
     t: 'Ciencia y técnica',
     html: () =>
       `${faltaLugar(Motor.PAPEL.instituto) ? SIN_INSTITUTO : COMO_INVESTIGA + huecoVivo('es') + IR_AL_INSTITUTO}` +
-      `<h3>Qué se puede llegar a descubrir</h3>${huecoVivo('av')}<h3>Reglas</h3>${palancasHtml(['cie', 's_ava', 's_dif'])}`,
+      `<h3>Qué se puede llegar a descubrir</h3>${huecoVivo('av')}<h3>Reglas</h3>${palancasHtml(faltaLugar(Motor.PAPEL.instituto) ? ['s_ava', 's_dif'] : ['cie', 's_ava', 's_dif'])}`,
     din: {
       es: () => {
         const ciencia = A.sci,
