@@ -102,9 +102,6 @@ const CIERRAN_LA_FALTA = new Set([
   'pero',
   'aunque',
   'porque',
-  'donde',
-  'sin',
-  'por',
   'desde',
   'hasta',
   'cerca',
@@ -118,9 +115,9 @@ const CIERRAN_LA_FALTA = new Set([
 ]);
 const ARTICULOS = ['el', 'la', 'los', 'las'];
 const EN_TODO_EL_PUEBLO = / en (todo )?(el|este|mi|ese) pueblo\b/g;
-const APELLIDO_DEL_LUGAR = / (mecanico|agricola|privada|de investigacion)\b/g; // parte del nombre: «taller mecánico», «clínica privada»
+const APELLIDO_DEL_LUGAR = / (mecanico|agricola|privada|de investigacion|de materiales)\b/g; // parte del nombre: «taller mecánico», «clínica privada»
 const EN_UNA_PARTE = / en (?=(el|la|los|las|todo|toda|este|esta|mi|ese|esa) )/g; // «sin súper en el centro» habla del pueblo; «en oferta», del súper
-const NIEGA_EL_SIN = / no (es|era|sea|quiero)( un| el)?( pueblo| lugar)? sin$/; // «no es un pueblo sin súper»
+const NIEGA_EL_SIN = / no (es|era|sea|quiero)( un| el)?( pueblo| lugar)?( que)? (sin|no \w+|faltan?)$/; // «no es un pueblo sin súper», «no es que no haya súper»
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
 
@@ -161,7 +158,7 @@ function estaNegado(palabras, lugarEn) {
 
 function oracionDiceQueFalta(oracion, papel) {
   const seguida = llana(oracion.replace(/[,()]/g, ' y ')); // una coma separa como un «y»
-  const palabras = seguida.replace(EN_TODO_EL_PUEBLO, '').replace(APELLIDO_DEL_LUGAR, '').replace(EN_UNA_PARTE, ' donde ').trim().split(' ');
+  const palabras = seguida.replace(EN_TODO_EL_PUEBLO, '').replace(APELLIDO_DEL_LUGAR, '').replace(EN_UNA_PARTE, ' y ').trim().split(' ');
   const nombres = PALABRAS_DEL_PAPEL[papel] || [];
   return palabras.some((palabra, lugarEn) => {
     if (!nombres.some(nombre => esFormaDe(palabra, nombre))) return false;

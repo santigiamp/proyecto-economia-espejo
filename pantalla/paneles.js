@@ -956,7 +956,7 @@ const PANEL = {
       rl: () => {
         const elegida = A.p.find(p => p.id === interfaz.per),
           lazos = Motor.todosLosVinculos(A),
-          tipos = Vinculos.TYPES,
+          tipos = nombresDeVinculos(),
           vistos = new Set(interfaz.rel),
           cuantos = {},
           porId = new Map(A.p.map(p => [p.id, p]));

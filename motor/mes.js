@@ -33,9 +33,9 @@ const EXPORTACIONES = [
   ['Venta de energía afuera', 'Electricidad que sobra']
 ];
 const IMPORTACIONES = [
-  ['Importación', 'Productos del súper'],
+  ['Importación', 'Productos de góndola'],
   ['Insumos importados', 'Insumos para producir y mercadería de los comercios'],
-  ['Insumos de escuelas y oficinas', 'Útiles y muebles para escuela y oficinas'],
+  ['Insumos de escuelas y oficinas', 'Útiles y muebles para el Estado'],
   ['Compra de hacienda afuera', 'Animales en pie'],
   ['Importación de equipos', 'Electro, celulares y autos'],
   ['Importación de máquinas', 'Máquinas para empresas'],
@@ -47,7 +47,7 @@ const IMPORTACIONES = [
   ['Gastos de viaje', 'Gastos de viaje', 1],
   ['Pasajes', 'Pasajes de avión', 1],
   ['Servicios digitales', 'Series, música y aplicaciones', 1],
-  ['Reaseguro pagado', 'Reaseguro: la aseguradora se cubre afuera', 1],
+  ['Reaseguro pagado', 'Reaseguro: seguros que se cubren afuera', 1],
   ['Software y fletes', 'Software y fletes de las empresas', 1],
   ['Apuestas y vicios', 'Apuestas y vicios', 1]
 ];

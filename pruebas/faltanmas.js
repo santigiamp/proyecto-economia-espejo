@@ -214,6 +214,10 @@ const FRASES_PARA_ROMPERLO = [
   ['No hay súper con precios bajos', [['super', 'No hay súper']], []],
   ['No hay súper para ricos', [['super', 'No hay súper']], []],
   ['No es un pueblo sin súper', [['super', 'sin súper']], []],
+  ['No es que no haya súper', [['super', 'no haya súper']], []],
+  ['No hay súper donde comprar barato', [['super', 'No hay súper']], []],
+  ['No hay súper barato', [['super', 'No hay súper barato']], []],
+  ['No hay escuela de música', [['escuela', 'No hay escuela de música']], []],
   // lo que sigue al nombre cuenta cómo es el pueblo, no cómo es el súper
   ['Un pueblo sin súper en el centro', [['super', 'sin súper']], ['super']]
 ];
@@ -775,8 +779,11 @@ const LOS_DEL_ESTADO = /.{0,40}(?:escuela|hospital|comisar[ií]a|instituto).{0,3
 const LO_QUE_SE_OFRECE = `(() => {
   const ofrece = id => actosPosibles(id).map(accion => accion.l + '. ' + (accion.h || '')).join('\\n');
   const seguros = Motor.hogaresHabitados(A).map(id => { abrir(id); return /Seguro de la casa\\s*Sí/.test($('ficha').textContent); });
+  const lazos = [...Motor.hogaresHabitados(A), ...A.p.map(persona => 'p' + persona.id)].map(id => relaciones(id)).join(' ');
+  const robos = Motor.hogaresHabitados(A).flatMap(id => actosPosibles(id)).filter(accion => accion.id === 'robo' && /[Ll]o cubre/.test(accion.h));
   abrir(null);
-  return { gobierno: ofrece('gob'), empresa: ofrece('obra'), persona: ofrece('p' + A.p.find(persona => !persona.tx).id),
+  return { lazosDeEscuela: (lazos.match(/escuela/gi) || []).length, robosCubiertos: robos.length, gobierno: ofrece('gob'),
+    empresa: ofrece('obra'), persona: ofrece('p' + A.p.find(persona => !persona.tx).id),
     casasAseguradas: seguros.filter(Boolean).length };
 })()`;
 
@@ -788,6 +795,8 @@ function pruebaLoOfrecido(anota, visto, estan, pueblo) {
       `${pueblo}: las acciones de ${quien} ${estan ? 'los nombran' : 'no los nombran'}${dichos.length ? ' · dice: ' + dichos.join(' | ') : ''}`
     );
   }
+  anota(visto.lazosDeEscuela > 0 === estan, `${pueblo}: «Relaciones» de casas y personas dice «escuela» ${visto.lazosDeEscuela} veces`);
+  anota(visto.robosCubiertos > 0 === estan, `${pueblo}: «Que le roben el auto» dice que lo cubre un seguro en ${visto.robosCubiertos} casas`);
   anota(visto.casasAseguradas > 0 === estan, `${pueblo}: ${visto.casasAseguradas} casas dicen «Seguro de la casa: Sí»`);
 }
 

@@ -836,7 +836,7 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       'Auto y seguros',
       'robo',
       'Que le roben el auto',
-      'Lo cubre solo el seguro contra todo riesgo.',
+      hayAseguradora() ? 'Lo cubre solo el seguro contra todo riesgo.' : 'No hay seguro que lo cubra.',
       0,
       () => viveHecho('robo', id),
       { m: 1 }
