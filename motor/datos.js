@@ -232,6 +232,8 @@ const PAPEL = {
   contable: 'estu', limpieza: 'limp', taller: 'tall', inmobiliaria: 'inmo', clinica: 'clin', telefonia: 'tele', colectivo: 'trans', seguros: 'aseg', // servicios
   escuela: 'esc', hospital: 'hosp', comisaria: 'comi', instituto: 'inst' // lugares del Estado
 };
+// Los papeles que venden cosas: si en un pueblo no hay quien cumpla uno, lo que vendía se trae de afuera. Los demás dan un servicio, que no se puede traer
+const TRAE = new Set(['super', 'mayorista', 'cooperativa', 'estancia', 'combustible', 'aceitera', 'fabrica', 'materiales', 'piedra', 'electro', 'ropa', 'remedios']);
 // El campo: los que tienen hacienda y cosecha
 const DELCAMPO = ['estan', 'coop'];
 // Qué parte de la cosecha se lleva cada clima, en cada uno

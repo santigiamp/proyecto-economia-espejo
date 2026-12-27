@@ -3,6 +3,7 @@
 
 function kitchen(W) { // el bar cocina con mercadería de la distribuidora
   for (const b of delRubro(W, PAPEL.bar)) { const B = W.a[b], D = W.a[PAPEL.mayorista], L = [[0, .15], [4, .1], [10, .2], [12, .4], [13, .15]], m = Math.min(.26 * (B.rev || 0) * 7 / 30, B.dep * .3), det = []; let c = 0;
+  if (!hay(W, PAPEL.mayorista)) { pay(W, b, PAPEL.mayorista, m, 'Compra mayorista'); continue; } // sin distribuidora, la comida del bar también llega de afuera
   for (const [i, s] of L) { const x = Math.min(m * s / W.pd[i], D.st[i]); D.st[i] -= x; c += x * W.pd[i]; if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); } pay(W, b, PAPEL.mayorista, c, 'Compra mayorista', det); W.volD += sum(det.map(q => q[1] * PB[q[0]] * (1 + MD0))); }
 }
 function restock(W) { // el súper le compra a la distribuidora
@@ -10,9 +11,9 @@ function restock(W) { // el súper le compra a la distribuidora
     let x = Math.max(0, d * 13 - S.st[i]); if ((W.r.tope || law(W, 'max', i)) && W.ps[i] < W.pd[i] * (1 + W.r.iva / 100) * 1.08) x *= .2; D.dem[i] += (x / 3 - D.dem[i]) * .06; S.cost[i] = hayD ? W.pd[i] : W.pd[i] * ara; return hayD ? Math.min(x, D.st[i]) : x;
   });
   { const pers = f => able(W, f).length / Math.max(1, jobs(W, f).length), s = clamp(.35 + .65 * (hayD ? (pers(PAPEL.mayorista) + pers(PAPEL.super)) / 2 : pers(PAPEL.super)), .35, 1); want = want.map(x => x * s * (.4 + .6 * mt(W))); } // sin personal se reparte menos
-  const cost = sum(want.map((x, i) => x * W.pd[i])), k = !cost ? 0 : hayD ? Math.min(1, fund(W, PAPEL.super, cost) / cost) : Math.min(1, fund(W, PAPEL.super, cost * ara) / (cost * ara), fxi(W, cost) / cost);
+  const cost = sum(want.map((x, i) => x * W.pd[i])), k0 = !cost ? 0 : Math.min(1, fund(W, PAPEL.super, hayD ? cost : cost * ara) / (hayD ? cost : cost * ara)), k = hayD || !cost ? k0 : pay(W, PAPEL.super, PAPEL.mayorista, cost * k0, 'Compra mayorista') / cost; // de afuera entra solo lo que se llegó a pagar
   want.forEach((x, i) => { x *= k; S.st[i] += x; if (hayD) D.st[i] -= x; else { W.brt[i] += x; W.brv[i] += x * W.pd[i]; } if (x > .01) det.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]); });
-  pay(W, PAPEL.super, PAPEL.mayorista, cost * k, 'Compra mayorista', det); W.volD += sum(want.map((x, i) => x * PB[i] * (1 + MD0)));
+  if (hayD) pay(W, PAPEL.super, PAPEL.mayorista, cost * k, 'Compra mayorista', det); W.volD += sum(want.map((x, i) => x * PB[i] * (1 + MD0)));
 }
 function supply(W) { // la distribuidora le compra al campo y afuera, lo que le convenga
   const D = W.a[PAPEL.mayorista], C = W.a[PAPEL.cooperativa], dl = [], dx = [], ara = 1 + W.r.ara / 100, hayC = hay(W, PAPEL.cooperativa), L = GOODS.map(g => g.o === 'L' && hayC); if (!hay(W, PAPEL.mayorista)) return; // sin campo propio, todo se trae de afuera
@@ -29,7 +30,7 @@ const HEAD = 190; // kilos de carne por animal
 function ranch(W) { // la carne sale del rodeo: no se puede apurar
   const C = W.a[PAPEL.cooperativa], hayC = hay(W, PAPEL.cooperativa), up = clamp((W.pc[12] / W.pcm - 1) * 6, 0, 1), tot = W.herd[PAPEL.estancia] + W.herd[PAPEL.cooperativa]; if (tot < 1) return;
   const heads = Math.min(hayC ? Math.max(0, C.dem[12] * 11 - C.st[12]) / HEAD : 1e9, tot * .0011 * (1 - up * W.r.s_ret / 100)); if (heads <= 0) return; if (hayC) { C.st[12] += heads * HEAD; W.mk[12] += heads * HEAD; } // sin quien la compre acá, la hacienda se vende afuera
-  const e = heads * W.herd[PAPEL.estancia] / tot; W.herd[PAPEL.estancia] -= e; W.herd[PAPEL.cooperativa] -= heads - e; W.sold = (W.sold || 0) + e * HEAD * W.pc[12] * .62; W.head = (W.head || 0) + heads;
+  const e = heads * W.herd[PAPEL.estancia] / tot; W.herd[PAPEL.estancia] -= e; W.herd[PAPEL.cooperativa] -= heads - e; W.sold = (W.sold || 0) + e * HEAD * (hayC ? W.pc[12] : precioAfuera(W, 12)) * .62; W.head = (W.head || 0) + heads;
 }
 function breed(W) { // pariciones del mes, según el campo disponible y la lluvia
   const K = { [PAPEL.estancia]: 900 * talla(W) * W.r.cam / 100, [PAPEL.cooperativa]: 200 * talla(W) }; for (const f in K) { const n = W.herd[f]; W.herd[f] = Math.max(0, n + n * .045 * (1 - n / Math.max(1, K[f])) * (W.shock.sequia ? -.6 : 1)); }

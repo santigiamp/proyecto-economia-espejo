@@ -33,7 +33,11 @@ function vecinosNuevos(n, s, L) { // n personas más, en familias
   }
   return R;
 }
-const faltan = L => new Set((L.sin || []).map(k => PAPEL[k])); // los lugares que no hay, por su nombre de cuenta
-const sinEllos = (l, F) => !F.size ? l : l.map(([id, n, b, o, pp]) => [id, n, b, o, pp.map(p => p[2] && F.has(p[2]) ? [p[0], p[1], null, 0, undefined, ...p.slice(5)] : p)]); // quien trabajaba en un lugar que no hay empieza buscando trabajo
-const censo0 = (L, s) => sinEllos(L.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(L.gente - GENTE0, s, L)] : FAMILIES, faltan(L)); // la lista de casas de ese lugar
+const lugaresSin = L => new Set((L.sin || []).map(k => PAPEL[k])); // los lugares que no hay, por su nombre de cuenta
+const sinEllos = (l, F) => !F.size ? l : l.map(([id, n, b, o, pp]) => { o = { ...o }; if (F.has(o.alq)) { delete o.alq; delete o.am; } if (F.has(o.prop)) o.prop = 'gob'; // sin quien alquile casas, cada familia es dueña de la suya y las vacías son del Estado
+  return [id, n, b, o, pp.map(p => p[2] && F.has(p[2] === 'gob' ? place({ job: 'gob', pos: p[4] || '' }) : p[2]) ? [p[0], p[1], null, 0, undefined, ...p.slice(5)] : p)]; }); // quien trabajaba en un lugar que no hay, también si es del Estado, empieza buscando trabajo
+const sinLugar = (W, k) => !!(W.lug && W.lug.sin && W.lug.sin.some(q => PAPEL[q] === k)); // ¿ese lugar no existe en este pueblo?
+const puestos = W => W.lug && W.lug.sin ? PUB.filter(x => !sinLugar(W, x[0])) : PUB; // los oficios del Estado que hay acá
+const casera = W => hay(W, PAPEL.inmobiliaria) ? PAPEL.inmobiliaria : 'gob'; // quién se queda con una casa que nadie habita
+const censo0 = (L, s) => sinEllos(L.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(L.gente - GENTE0, s, L)] : FAMILIES, lugaresSin(L)); // la lista de casas de ese lugar
 const talla = W => W.esc || 1; // cuántas veces más grande que el pueblo del comienzo

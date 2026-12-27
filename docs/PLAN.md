@@ -133,9 +133,14 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
 - Las tablas de datos que estaban repartidas por 16 archivos del motor (de qué rubro es cada empresa, qué consume, con qué banco trabaja, dónde compra cada casa) están juntas al final de `datos.js`.
 - Donde el código necesitaba a un lugar, ahora pregunta por su papel (`PAPEL`, en `datos.js`): quién vende al público, quién reparte, quién arregla los vehículos, quién alquila. Son 25 papeles.
 - **Queda como parte del motor**, en cualquier pueblo: el Estado, el Banco Central, el exterior, la iglesia (lo único fijo del juego) y las tres redes de luz, agua y gas, que el motor simula por dentro (la represa, la planta de agua, los barcos de gas).
+- **Un pueblo puede no tener alguno de los 25 lugares.** La ficha del lugar dice cuáles faltan (`sin: ['taller', 'seguros']`) y el pueblo nace sin ellos: nadie trabaja ahí y nadie les paga. Vale una sola regla para todos, y es la misma si el lugar cierra jugando:
+  - **Lo que es una cosa se trae de afuera**, en dólares, con flete y arancel: la comida, la nafta, la ropa, los remedios, los electrodomésticos y autos, los materiales, las máquinas. Sin súper, cada casa compra la comida afuera; sin distribuidora, el súper importa; sin campo, todo lo que era de acá llega de afuera.
+  - **Lo que es un servicio no se consigue**, y esa plata queda en manos de quien iba a gastarla: bar, taller, limpieza, estudio contable, colectivo, internet, clínica, seguros.
+  - Sin escuela, hospital, comisaría o instituto, el Estado no toma a nadie para ese oficio. Sin inmobiliaria, cada familia es dueña de su casa y las vacías quedan para el Estado.
+  - Lo que se quiso comprar y no se pudo queda anotado (`W.nohay`). Una prueba levanta el pueblo sin cada lugar y lo hace vivir más de un año (`node pruebas/vacios.js`).
 
 **Falta**, en este orden:
-- **Papeles vacíos.** El motor da por hecho que en todo pueblo alguien cumple cada uno de los 25 papeles. Un pueblo sin taller o sin aseguradora hoy no anda. Hay que recorrer cada papel y decir qué pasa si no hay nadie: no se compra, se trae de afuera o lo hace otro.
+- **Que lo haga otro.** Hoy, si falta quien vende algo, se trae de afuera aunque en el pueblo haya quien podría venderlo: sin súper, la distribuidora no le vende al público. Tampoco se consigue afuera un servicio que en la vida real sí se puede (un seguro, internet). Y falta poder decirlo con palabras al armar el pueblo: hoy se dice solo en la ficha.
 - **Más de uno en un papel.** Hoy cada papel lo cumple un solo lugar (salvo los negocios de barrio y las dos constructoras). Dos súper o tres estancias todavía no entran.
 - **La cadena es la de este pueblo.** Quién le compra a quién (el campo a la distribuidora, la distribuidora al súper) sigue escrito en el código, ahora con papeles en vez de nombres. Falta que salga de lo que cada lugar hace y necesita.
 - **Las redes.** Que un pueblo pueda no tener represa o gas de red, o tenerlos de otra forma.

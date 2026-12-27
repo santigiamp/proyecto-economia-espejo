@@ -76,6 +76,7 @@ function cierraNegocio(W, f) { // el dueño baja la persiana: paga lo que debe c
   const a = W.a[f]; if (!a || !RUB[f] || a.shut || !W.neg.includes(f)) return false; const h = Object.keys(W.own[f]).filter(o => W.a[o] && W.a[o].k === 'hogar').sort((x, y) => W.own[f][y] - W.own[f][x])[0];
   for (const p of jobs(W, f)) { p.rw = p.w * .97; p.un = 0; p.job = null; p.w = 0; p.pos = 'Busca trabajo'; } if (a.iva > 0) a.iva -= tax(W, f, Math.min(a.iva, a.dep), 'IVA');
   if (a.loan > 0) { if (h && a.dep < a.loan) pay(W, h, f, Math.min(a.loan - a.dep, Math.max(0, W.a[h].dep - (W.a[h].fijo || 0))), 'Aporte de los dueños'); repay(W, f, a.loan, 'loan'); } if (h && a.dep > 0) pay(W, f, h, a.dep, 'Retiro por cierre');
+  { const d = h || 'gob'; for (const c of hogares(W)) { const C = W.a[c]; if (C.prop === f) { C.prop = d; if (C.alq === f) C.alq = d === c ? null : d; } if (C.obr && C.obr.who === f) C.obr.who = d; } W.land.o = W.land.o.map(o => o === f ? d : o); } // sus casas, sus obras y su tierra pasan al dueño
   a.shut = 1; a.op = 0; W.sedc[a.lug] = W.day; W.neg = W.neg.filter(x => x !== f); W.sed = { ...W.sed }; news(W, f, `Cerró ${a.n}.`, 'mal'); return true;
 }
 function buscaLocal(W) { // respaldo sin IA: si hay un local libre y un rubro que no da abasto, la casa de la zona que tiene con qué abre uno. Uno por mes como mucho

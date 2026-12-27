@@ -6,7 +6,7 @@ const fija = (W, k) => { let h = W.seed ^ 77; for (const c of k) h = Math.imul(h
 const runs = a => !!a.dur.auto && !(a.da > 1); // tiene auto y anda
 const COVER = ['Sin seguro', 'Contra terceros', 'Todo riesgo'];
 function cover(W, a) { // qué seguro lleva el auto: lo que se eligió a mano, o lo que decide según su bolsillo y el control
-  if (!a.dur.auto) return 0; if (a.cb !== undefined && a.cb !== null) return a.cb; const u = fija(W, 'seg' + a.id), f = a.fijo || 400; return a.dep > f * (2.2 + 2.6 * u) ? 2 : u * 100 < W.r.sob || (a.dep > f && a.cov > .95) ? 1 : 0;
+  if (!a.dur.auto || !hay(W, PAPEL.seguros)) return 0; if (a.cb !== undefined && a.cb !== null) return a.cb; const u = fija(W, 'seg' + a.id), f = a.fijo || 400; return a.dep > f * (2.2 + 2.6 * u) ? 2 : u * 100 < W.r.sob || (a.dep > f && a.cov > .95) ? 1 : 0;
 }
 const tarifa = W => W.px[PAPEL.seguros] * W.r.tar / 100 * (W.a[PAPEL.seguros].tar || 1);
 const carQ = (W, a) => W.a[PAPEL.seguros].shut ? 0 : [0, 12, 28][cover(W, a)] * tarifa(W);
@@ -17,7 +17,7 @@ function claim(W, id, x, why) { // paga lo que puede; lo que no llega a cubrir q
   if (y < x - 1) { if (!W.pend.length) news(W, PAPEL.seguros, 'A la Aseguradora no le alcanza la plata para pagar todos los siniestros: quedan reclamos en espera.', 'mal'); W.pend.push({ h: id, x: x - y, w: why }); } return y;
 }
 function insure(W) { // el día del vencimiento de las pólizas
-  const A = W.a[PAPEL.seguros]; let q = 0; if (A.shut) return; for (const f of [...firmas(W), ...BANKS]) { const a = W.a[f]; if (a.shut || f === PAPEL.seguros) continue; a.asg = !priv(a) || a.dep > a.costM * .15; if (!a.asg) continue; const x = (((.0045 + (FQ[f] || 0)) * (priv(a) ? a.costM : 6000)) + .02 * sum(jobs(W, f).map(p => p.w))) * (W.a[PAPEL.seguros].tar || 1) * W.r.tar / 100, y = pay(W, f, PAPEL.seguros, priv(a) ? Math.min(x, a.dep * .2) : x, 'Seguros de la empresa'); A.iva += y * W.r.iva / (100 + W.r.iva); q += y; }
+  const A = W.a[PAPEL.seguros]; let q = 0; if (A.shut) { for (const h of live(W)) { const a = W.a[h]; if (a.dur.auto) pay(W, h, 'gob', Math.min(ru(W, 'pat', h) * W.gIdx, a.dep * .2), 'Patente del auto'); } return; } /* sin aseguradora no hay pólizas, pero la patente se paga igual */ for (const f of [...firmas(W), ...BANKS]) { const a = W.a[f]; if (a.shut || f === PAPEL.seguros) continue; a.asg = !priv(a) || a.dep > a.costM * .15; if (!a.asg) continue; const x = (((.0045 + (FQ[f] || 0)) * (priv(a) ? a.costM : 6000)) + .02 * sum(jobs(W, f).map(p => p.w))) * (W.a[PAPEL.seguros].tar || 1) * W.r.tar / 100, y = pay(W, f, PAPEL.seguros, priv(a) ? Math.min(x, a.dep * .2) : x, 'Seguros de la empresa'); A.iva += y * W.r.iva / (100 + W.r.iva); q += y; }
   for (const h of live(W)) { const a = W.a[h], x = poliza(W, a); if (x) q += sell(W, h, PAPEL.seguros, Math.min(x, a.dep * .3), 'Seguros del hogar y del auto'); if (a.dur.auto) pay(W, h, 'gob', Math.min(ru(W, 'pat', h) * W.gIdx, a.dep * .2), 'Patente del auto'); }
   A.pq = (A.pq || 0) * .94 + q; A.sm = (A.sm || 0) * .94 + (A.sq || 0); A.sqm = (A.sqm || 0) * .6 + .4 * (A.sq || 0); A.sq = 0; const c = pay(W, PAPEL.seguros, 'ext', fx(W, Math.min(q * W.r.rea / 100 * .8, A.dep)), 'Reaseguro pagado'); W.imp += c;
   { const g = 1.35 * sum(jobs(W, PAPEL.seguros).map(p => p.w)) + A.sm * .06, need = 1.15 * g / .85 / Math.max(1, q / (1 + W.r.iva / 100)) * clamp(1 + .04 * (4 - (A.dep - A.iva) / Math.max(1, g)), .85, 1.3); A.tar = clamp((A.tar || 1) * (1 + .12 * clamp(need - 1, -.4, 1)), .6, 3); } // cubre sus gastos, el promedio de siniestros y repone reservas

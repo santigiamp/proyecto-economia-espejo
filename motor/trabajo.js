@@ -32,7 +32,7 @@ function crafts(W) { // foto del mes por oficio: n trabajan, u buscan, v vacante
   for (const e of [...firmas(W), ...BANKS, 'bc', 'gob']) if (W.a[e].op && !W.a[e].shut) g(craftOf(e)).v += W.a[e].op; for (const k in o) { const z = o[k]; z.w = z.n ? z.w / z.n : 0; z.p = clamp((z.v - Math.max(0, z.u - .5)) / Math.max(2, z.n), -1, 1); } return W.tra = o;
 }
 function workers(W, t, n) { // llega gente de un oficio y para en casas del pueblo hasta conseguir trabajo
-  const es = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut && (e === 'gob' ? PUB.some(x => x[1] === t) : HIRE[e][1] === t)); if (!es.length) return false;
+  const es = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut && (e === 'gob' ? puestos(W).some(x => x[1] === t) : HIRE[e][1] === t)); if (!es.length) return false;
   for (let i = 0; i < n; i++) { const h = live(W).filter(h => h !== 'h19' && h !== FIJA).sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0]; if (!h) return false; const e0 = 21 + Math.floor(dice(W, 'ed' + i) * 24), q = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0], p = person(W, h, q.n, q.ap, e0, 'activo', 'Busca trabajo', { mu: q.mu, ge: q.ge }); p.of = t; p.hu = 1; p.rw = HIRE[es[0]][0] * .97 * own(W, es[0]); }
   news(W, es[0], `Llegaron ${n} personas que buscan trabajo de ${t.toLowerCase()}. Paran en casas del pueblo.`, 'regla'); crafts(W); return true;
 }
@@ -60,7 +60,7 @@ function market(W) {
   if (R.ida) for (const p of un) if (!p.job && p.un > 6 && W.p.includes(p) && dice(W, 'ida' + p.id) < R.ida / 100) leave(W, p);
 }
 function take(W, e, p, w) {
-  const old = p.job, w0 = p.w; let pos = HIRE[e][1]; if (e === 'gob') pos = PUB.map(([k, n, v]) => [jobs(W, 'gob').filter(q => place(q) === k).length / v, n]).sort((a, b) => a[0] - b[0])[0][1]; if (old) quit(W, p, '');
+  const old = p.job, w0 = p.w; let pos = HIRE[e][1]; if (e === 'gob') pos = puestos(W).map(([k, n, v]) => [jobs(W, 'gob').filter(q => place(q) === k).length / v, n]).sort((a, b) => a[0] - b[0])[0][1]; if (old) quit(W, p, '');
   p.job = e; p.since = W.day; p.un = 0; p.b = HIRE[e][0] * (.78 + .5 * p.edu / 100); p.k = .85 + .3 * p.edu / 100; p.w = w; p.pos = p.fijo ? 'Desarrollador de software con IA' : pos;
   news(W, e, old ? `${p.n} ${p.ap} deja ${W.a[old].n} por ${W.a[e].n}: pasa de $${N$(Math.round(w0))} a $${N$(Math.round(w))}.` : `${W.a[e].n} contrató a ${p.n} ${p.ap} por $${N$(Math.round(w))}.`, 'bien');
 }
