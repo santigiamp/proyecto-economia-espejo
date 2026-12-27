@@ -52,7 +52,7 @@ function pideAyuda(W, casa, x, motivo) {
   return juntado;
 }
 // ───────── la iglesia: acá no se compra ni se presta, no hay precios, intereses ni impuestos ─────────
-const elSacerdote = W => W.p.find(p => p.job === 'igl' && !p.sick && !p.away); // sin sacerdote nadie reparte
+const elSacerdote = W => W.p.find(p => p.job === 'igl' && !preguntas.estaEnfermo(p) && !preguntas.estaDeViaje(p)); // sin sacerdote nadie reparte
 const austero = W => Math.max(60, W.a.h19.fijo || 200); // lo mínimo del mes en la casa parroquial: comida, luz, agua, gas y remedios
 function sustento(W) {
   // el sacerdote no cobra sueldo: una vez por semana sale de las donaciones lo justo para comer y sostener la casa. Si no hay donaciones, no hay

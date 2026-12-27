@@ -22,7 +22,7 @@ function descubreAlgo(W, avance) {
 }
 function trabajaLaCiencia(W) {
   const ciencia = W.sci,
-    equipo = W.p.filter(p => place(p) === PAPEL.instituto && !p.sick && !p.leave && !p.vac),
+    equipo = W.p.filter(p => place(p) === PAPEL.instituto && vaATrabajar(p)),
     saber = sumaDe(equipo.map(p => p.k)),
     pendientes = Object.keys(AVA).filter(k => ciencia.av[k] === undefined),
     presupuesto = W.r.cie * W.gIdx + Math.min(ciencia.fund, 900 * W.gIdx);

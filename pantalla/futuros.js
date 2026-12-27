@@ -5,6 +5,7 @@ importScripts(
     'datos',
     'supuestos',
     'base',
+    'preguntas',
     'leyes',
     'cuentas',
     'pagos',
@@ -58,7 +59,8 @@ importScripts(
     'golpes',
     'partida',
     'cambios',
-    'libreta'
+    'libreta',
+    'enchufa'
   ].map(x => `../motor/${x}.js`)
 );
 let copiasPedidas = [],

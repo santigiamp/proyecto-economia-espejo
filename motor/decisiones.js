@@ -159,7 +159,8 @@ function decideLaCasa(W, casa, integrantes, leyes) {
     const quedo = Math.round((movidas[id][0] + movidas[id][1]) * 10) / 10;
     if (quedo !== movidas[id][0]) reglas.push([id, quedo]);
   }
-  const pedido = { reg: reglas.map(([id, v]) => ({ id, x: LISTA_DE_PALANCAS.find(l => l.id === id).u === '$' ? v * PESO : v })), ley };
+  const enSuUnidad = (id, valor) => (LISTA_DE_PALANCAS.find(l => l.id === id).u === '$' ? valor * PESO : valor),
+    pedido = { reg: reglas.map(([id, valor]) => ({ id, x: enSuUnidad(id, valor) })), ley };
   if (laLey && laLey.cp && alcanza(W, laLey, casa)) {
     const votaron = miembros.filter(p => laLey.cp[p.id] !== undefined);
     if (votaron.length) pedido.cumple = Math.round(sumaDe(votaron.map(p => peso(p) * laLey.cp[p.id])) / sumaDe(votaron.map(peso)));

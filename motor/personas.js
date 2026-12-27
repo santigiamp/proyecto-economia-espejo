@@ -89,7 +89,7 @@ const gastoEnCuidados = (W, id) =>
   sumaDe(
     deCasa(W, id)
       .slice()
-      .map(p => (p.sick ? 75 : 0) + 6 + (p.age >= 80 ? 90 : p.age >= 65 ? 28 : 0))
+      .map(persona => (preguntas.estaEnfermo(persona) ? 75 : 0) + 6 + (persona.age >= 80 ? 90 : persona.age >= 65 ? 28 : 0))
   ) * W.px[PAPEL.remedios]; // enfermedad y vejez
 const actualizaHogar = (W, id) => {
   W.a[id].np = deCasa(W, id).slice().length;
@@ -490,48 +490,6 @@ function desocupaCasa(W, casa) {
     piE: 0
   });
 }
-function semanaDeClinica(W) {
-  // turnos de la semana: atiende el que tiene lugar; quien no consigue turno espera sin mejorar
-  const disponibles = filtro => W.p.filter(p => filtro(p) && !p.sick && !p.leave && !p.vac).length;
-  let enHospital = Math.floor(disponibles(p => p.job === 'gob' && place(p) === PAPEL.hospital) * 1.5),
-    enClinica = disponibles(p => p.job === PAPEL.clinica) * 2;
-  for (const persona of W.p.filter(p => p.tx && !p.away).sort((x, y) => y.tx.w - x.tx.w)) {
-    const cuenta = W.a[persona.h],
-      tratamiento = persona.tx,
-      costo = 130 * W.px[PAPEL.clinica],
-      estaba = tratamiento.at;
-    tratamiento.at = null;
-    if (cuenta.prep && enClinica) {
-      enClinica--;
-      tratamiento.at = PAPEL.clinica;
-      vendeAlHogar(W, persona.h, PAPEL.clinica, Math.min(costo * 0.2, cuenta.dep), 'Tratamiento médico', persona.n);
-    } else if (enHospital) {
-      enHospital--;
-      tratamiento.at = PAPEL.hospital;
-      pagaElEstado(W, PAPEL.remedios, 45 * W.px[PAPEL.remedios], 'Insumos del hospital');
-    } else if (enClinica && (cuenta.dep > costo * 1.5 || pideAyuda(W, persona.h, costo * 1.2, 'pagar un tratamiento') >= costo)) {
-      enClinica--;
-      tratamiento.at = PAPEL.clinica;
-      vendeAlHogar(W, persona.h, PAPEL.clinica, costo, 'Tratamiento médico', persona.n);
-    }
-    if (!tratamiento.at) {
-      tratamiento.w++;
-      if (tratamiento.w === 1 || estaba)
-        anotaNovedad(W, persona.h, `${persona.n} ${persona.ap} no consiguió turno para su tratamiento y sigue esperando.`, 'mal');
-    } else if ((tratamiento.n -= 1 + 0.7 * avanceTecnico(W, 'trata')) <= 0) {
-      delete persona.tx;
-      persona.sick = 10;
-      anotaNovedad(
-        W,
-        persona.h,
-        `${persona.n} ${persona.ap} terminó su tratamiento ${tratamiento.at === PAPEL.hospital ? 'en el hospital' : 'en la clínica'}.`,
-        'bien'
-      );
-      continue;
-    }
-    persona.sick = Math.max(persona.sick, Math.ceil(tratamiento.n) * 7 + 10);
-  }
-}
 function eligeDondeAhorrar(W, casa) {
   // compara el plazo fijo con lo que espera que suban los precios o el dólar
   const cuenta = W.a[casa];
@@ -551,4 +509,52 @@ function eligeDondeAhorrar(W, casa) {
       if (W.r.rec) cobraImpuesto(W, casa, Math.min((x * W.r.rec) / 100, cuenta.dep), 'Recargo al dólar');
     }
   } else if (cambio < -10) compraDolaresParaAhorrar(W, casa, Math.max(cambio, -cuenta.usd * W.tc));
+}
+function semanaDeClinica(W) {
+  // turnos de la semana: atiende el que tiene lugar; quien no consigue turno espera
+  const atienden = filtro => W.p.filter(p => filtro(p) && vaATrabajar(p)).length,
+    lugares = {
+      hospital: Math.floor(atienden(p => p.job === 'gob' && place(p) === PAPEL.hospital) * 1.5),
+      clinica: atienden(p => p.job === PAPEL.clinica) * 2
+    };
+  for (const persona of preguntas.esperanTurno(W)) preguntas.fueAlMedico(W, persona, consigueTurno(W, persona, lugares));
+}
+function consigueTurno(W, persona, lugares) {
+  // ocupa un lugar, paga y devuelve dónde lo atendieron
+  const cuenta = W.a[persona.h],
+    costo = 130 * W.px[PAPEL.clinica];
+  if (cuenta.prep && lugares.clinica) {
+    lugares.clinica--;
+    vendeAlHogar(W, persona.h, PAPEL.clinica, Math.min(costo * 0.2, cuenta.dep), 'Tratamiento médico', persona.n);
+    return PAPEL.clinica;
+  }
+  if (lugares.hospital) {
+    lugares.hospital--;
+    pagaElEstado(W, PAPEL.remedios, 45 * W.px[PAPEL.remedios], 'Insumos del hospital');
+    return PAPEL.hospital;
+  }
+  if (lugares.clinica && (cuenta.dep > costo * 1.5 || pideAyuda(W, persona.h, costo * 1.2, 'pagar un tratamiento') >= costo)) {
+    lugares.clinica--;
+    vendeAlHogar(W, persona.h, PAPEL.clinica, costo, 'Tratamiento médico', persona.n);
+    return PAPEL.clinica;
+  }
+  return null;
+}
+function midenElHospitalYLaEscuela(W) {
+  // cuánto dan abasto, según cuántos trabajan ahí y a cuántos atienden
+  const personalEn = lugar => W.p.filter(p => p.job === 'gob' && place(p) === lugar && vaATrabajar(p)).length,
+    chicos = W.p.filter(p => p.t === 'menor' && p.age >= 5).length;
+  W.hosp = acotaEntre(personalEn(PAPEL.hospital) / (W.p.length / 44), 0.3, 1.3);
+  W.escu = acotaEntre(personalEn(PAPEL.escuela) / Math.max(1, chicos / 9), 0.3, 1.3);
+}
+function indemnizaPorAccidente(W, persona, meses) {
+  const empresa = W.a[persona.job],
+    x = persona.w * meses,
+    y = tieneCuentaPropia(empresa)
+      ? pagaA(W, persona.job, persona.h, reunePlata(W, persona.job, x), 'Indemnización por accidente', persona.n)
+      : persona.job === 'gob'
+        ? pagaElEstado(W, persona.h, x, 'Indemnización por accidente', persona.n)
+        : pagaA(W, persona.job, persona.h, x, 'Indemnización por accidente', persona.n);
+  if (tieneCuentaPropia(empresa) && empresa.asg) pagaElSeguro(W, persona.job, y * 0.9, 'Accidente de trabajo');
+  return y;
 }

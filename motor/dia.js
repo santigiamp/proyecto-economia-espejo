@@ -362,7 +362,7 @@ function contratanLasCasas(W, hoy) {
           deCasa(W, casa).filter(p => p.age >= 80).length * 45 * W.px[PAPEL.limpieza],
         'Limpieza y cuidados'
       );
-      const sinTrabajo = deCasa(W, casa).filter(p => p.t === 'activo' && !p.job && !p.sick).length;
+      const sinTrabajo = deCasa(W, casa).filter(p => p.t === 'activo' && !p.job && !preguntas.estaEnfermo(p)).length;
       if (sinTrabajo && !W.a[PAPEL.fabrica].shut && cuenta.dep < (cuenta.fijo || 400) * 0.8)
         pagaA(
           W,
@@ -417,7 +417,7 @@ function reparteLaParroquia(W, hoy) {
   const apuroDe = casa =>
       faltanteDeComida(W, casa) +
       0.3 * Math.max(0, (W.a[casa].fijo || 400) - W.a[casa].dep) +
-      (deCasa(W, casa).some(p => p.tx && !p.tx.at) ? 120 * W.px[PAPEL.clinica] : 0),
+      (deCasa(W, casa).some(preguntas.esperaTurno) ? 120 * W.px[PAPEL.clinica] : 0),
     apurados = elSacerdote(W) ? casas.filter(h => h !== 'h19' && apuroDe(h) > 5 && known(W, h)) : [],
     total = sumaDe(apurados.map(apuroDe)),
     sobra = Math.max(0, cuenta.dep - 1.3 * austero(W)) * 0.8,
@@ -480,12 +480,9 @@ function mantienenMaquinas(W, hoy) {
     }
   }
 }
-function pasanLosReposos(W, hoy) {
+function pasanLosApuros(W, hoy) {
   const { casas } = hoy;
-  for (const persona of W.p) {
-    if (persona.sick && !--persona.sick) anotaNovedad(W, persona.h, `${persona.n} se recuperó.`, 'bien');
-    if (persona.leave) persona.leave--;
-  }
+  preguntas.pasanLosReposos(W);
   for (const casa of casas) {
     const cuenta = W.a[casa];
     if (cuenta.aco) cuenta.aco--;
@@ -983,7 +980,7 @@ function trabajaElPueblo(W, hoy) {
 // alquileres, tarjetas, préstamos, comisiones e impuestos
 function cobranLasCuentas(W, hoy) {
   const { fecha, toca } = hoy;
-  pasanLosReposos(W, hoy);
+  pasanLosApuros(W, hoy);
   if (toca(4)) cobraAlquileres(W, hoy);
   if (toca(8)) cobraCuotas(W, hoy);
   if (toca(6)) cobraComisiones(W, hoy);

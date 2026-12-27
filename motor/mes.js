@@ -212,7 +212,7 @@ function anotaLibretas(W) {
   const historias = {};
   for (const persona of W.p) {
     const historia = W.ph[persona.id] || [];
-    historia.push([redondeaCentavos(persona.w), redondeaCentavos(persona.edu), persona.sick ? 1 : 0]);
+    historia.push([redondeaCentavos(persona.w), redondeaCentavos(persona.edu), preguntas.estaEnfermo(persona) ? 1 : 0]);
     if (historia.length > 60) historia.shift();
     historias[persona.id] = historia;
   }
@@ -630,8 +630,8 @@ function anotaLaGente(W, casas, activos) {
       sumaDe(W.p.map(p => p.t === 'activo' || p.t === 'inactivo')),
       sumaDe(W.p.map(p => p.t === 'jubilado'))
     ],
-    sick: W.p.filter(p => p.sick).length,
-    trt: W.p.filter(p => p.tx && p.tx.at).length,
+    sick: W.p.filter(preguntas.estaEnfermo).length,
+    trt: W.p.filter(preguntas.estaEnTratamiento).length,
     inv: sumaDe(
       firmas(W).map(
         firma =>
@@ -650,7 +650,7 @@ function anotaLaGente(W, casas, activos) {
 function anotaBienes(W, casas) {
   return {
     froz: sumaDe([...HOGARES_INICIALES, ...firmas(W)].map(h => W.a[h].froz || 0)),
-    esp: W.p.filter(p => p.tx && !p.tx.at && p.tx.w).length,
+    esp: W.p.filter(preguntas.sigueEsperandoTurno).length,
     lent: sumaDe(W.lent.map(l => l.x)),
     gp: W.ps.map(x => +x.toFixed(2)),
     gq: W.sale.map(x => +x.toFixed(1)),

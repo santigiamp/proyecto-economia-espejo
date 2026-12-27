@@ -179,7 +179,7 @@ function presupuestoDeCasa(W, cuenta) {
 
 // ───────── la despensa ─────────
 const falta = (W, id) => {
-  const ausentes = deCasa(W, id).filter(p => p.away).length;
+  const ausentes = deCasa(W, id).filter(preguntas.estaDeViaje).length;
   return 1 - (0.8 * ausentes) / Math.max(1, W.a[id].np);
 }; // cuánto se come en la casa si parte de la familia está de viaje
 function despensa(W, id, dias = 7) {
@@ -355,7 +355,7 @@ function pagaLaCompra(W, id, compra) {
   W.volS += sumaDe(detalle.map(d => d[1] * PRODUCTOS_DEL_PUEBLO[d[0]].p));
 }
 function compraEnElSuper(W, id) {
-  const ausentes = deCasa(W, id).filter(p => p.away).length;
+  const ausentes = deCasa(W, id).filter(preguntas.estaDeViaje).length;
   if (ausentes && ausentes === W.a[id].np) return; // no hay nadie en casa
   const cuenta = W.a[id],
     haySuper = hay(W, PAPEL.super),
@@ -415,7 +415,7 @@ function club(W, casas) {
   const socios = [];
   for (const casa of casas) {
     const cuenta = W.a[casa],
-      adultos = deCasa(W, casa).filter(p => p.age >= 18 && !p.sick && !p.away),
+      adultos = quedan(W, casa).filter(p => p.age >= 18 && !preguntas.estaEnfermo(p)),
       parados = adultos.filter(p => !p.job && p.t !== 'jubilado').length;
     if (!adultos.length || !(W.r.tru || parados || cuenta.cov < 0.97 || cuenta.dep < 0.5 * (cuenta.fijo || 400) || cuenta.cr > 5)) continue;
     const necesita = (faltanteDeComida(W, casa) * 7) / 30 + (0.3 * (cuenta.fijo || 400) * 7) / 30;

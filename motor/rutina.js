@@ -1,7 +1,7 @@
 /* Economía Espejo · La rutina de cada casa: qué día sale a cada cosa. Depende de si todos trabajan, de la plata que queda y de sus costumbres. Si llueve fuerte o está cerrado, lo deja para otro día, cada una el que le quede bien. */
 'use strict';
 
-const quedan = (W, casa) => deCasa(W, casa).filter(p => !p.away),
+const quedan = (W, casa) => deCasa(W, casa).filter(p => !preguntas.estaDeViaje(p)),
   trabajanTodos = (W, casa) => {
     const adultos = quedan(W, casa).filter(p => p.age >= 18);
     return adultos.length > 0 && adultos.every(p => p.job);
@@ -73,7 +73,7 @@ function saleA(W, casa, salida) {
       fecha.d < x + Math.floor(fija(W, 'r' + salida + casa) * (y - x + 1)) ||
       malTiempo(W) ||
       (lugar && cerrado(W, lugar)) ||
-      !quedan(W, casa).some(p => p.age > 13 && (salida === 'rem' || !p.sick))
+      !quedan(W, casa).some(p => p.age > 13 && (salida === 'rem' || !preguntas.estaEnfermo(p)))
     )
       return false;
     if (

@@ -49,24 +49,14 @@ const riesgoDeMorir = (W, persona) => {
 };
 function accidenteDeTrabajo(W, persona, gravedad) {
   // gravedad: 0 fatal … 1 leve
-  const empresa = W.a[persona.job],
-    indemniza = meses => {
-      const x = persona.w * meses,
-        y = tieneCuentaPropia(empresa)
-          ? pagaA(W, persona.job, persona.h, reunePlata(W, persona.job, x), 'Indemnización por accidente', persona.n)
-          : persona.job === 'gob'
-            ? pagaElEstado(W, persona.h, x, 'Indemnización por accidente', persona.n)
-            : pagaA(W, persona.job, persona.h, x, 'Indemnización por accidente', persona.n);
-      if (tieneCuentaPropia(empresa) && empresa.asg) pagaElSeguro(W, persona.job, y * 0.9, 'Accidente de trabajo');
-      return y;
-    };
+  const empresa = W.a[persona.job];
   empresa.accs = (empresa.accs || 0) + 1;
   if (persona.fijo) gravedad = Math.max(gravedad, 0.5);
   if (gravedad < 0.05) {
-    indemniza(10);
+    indemnizaPorAccidente(W, persona, 10);
     fallece(W, persona, `en un accidente de trabajo en ${empresa.n}`);
   } else if (gravedad < 0.16) {
-    indemniza(6);
+    indemnizaPorAccidente(W, persona, 6);
     anotaNovedad(
       W,
       persona.job,
@@ -78,7 +68,7 @@ function accidenteDeTrabajo(W, persona, gravedad) {
     persona.sick = 60;
     persona.acc = 1;
   } else {
-    indemniza(1);
+    indemnizaPorAccidente(W, persona, 1);
     persona.sick = 30 + Math.round(gravedad * 110);
     persona.acc = 1;
     anotaNovedad(W, persona.job, `${persona.n} ${persona.ap} tuvo un accidente de trabajo en ${empresa.n}.`, 'mal');
@@ -100,10 +90,7 @@ function empiezaTratamiento(W, persona, enfermedad, semanas) {
 }
 function saludDelMes(W) {
   // enfermedades, accidentes, muertes y nacimientos del mes
-  const personalEn = lugar => W.p.filter(p => p.job === 'gob' && place(p) === lugar && !p.sick && !p.leave && !p.vac).length,
-    chicos = W.p.filter(p => p.t === 'menor' && p.age >= 5).length;
-  W.hosp = acotaEntre(personalEn(PAPEL.hospital) / (W.p.length / 44), 0.3, 1.3);
-  W.escu = acotaEntre(personalEn(PAPEL.escuela) / Math.max(1, chicos / 9), 0.3, 1.3);
+  midenElHospitalYLaEscuela(W);
   for (const persona of W.p.slice()) {
     const cuenta = W.a[persona.h],
       riesgo = GASTO_EN_SEGURIDAD[persona.job];
@@ -153,4 +140,35 @@ function saludDelMes(W) {
 function curaA(persona) {
   persona.sick = 0;
   delete persona.tx;
+}
+
+// ───── el tratamiento y el reposo ─────
+const esperanTurno = W => W.p.filter(p => p.tx && !p.away).sort((x, y) => y.tx.w - x.tx.w); // primero, quien más esperó
+function fueAlMedico(W, persona, lugar) {
+  // una semana de tratamiento si lo atendieron; si no, espera sin mejorar
+  const tratamiento = persona.tx,
+    estaba = tratamiento.at;
+  tratamiento.at = lugar;
+  if (!lugar) {
+    tratamiento.w++;
+    if (tratamiento.w === 1 || estaba)
+      anotaNovedad(W, persona.h, `${persona.n} ${persona.ap} no consiguió turno para su tratamiento y sigue esperando.`, 'mal');
+  } else if ((tratamiento.n -= 1 + 0.7 * avanceTecnico(W, 'trata')) <= 0) {
+    delete persona.tx;
+    persona.sick = 10;
+    anotaNovedad(
+      W,
+      persona.h,
+      `${persona.n} ${persona.ap} terminó su tratamiento ${lugar === PAPEL.hospital ? 'en el hospital' : 'en la clínica'}.`,
+      'bien'
+    );
+    return;
+  }
+  persona.sick = Math.max(persona.sick, Math.ceil(tratamiento.n) * 7 + 10);
+}
+function pasanLosReposos(W) {
+  for (const persona of W.p) {
+    if (persona.sick && !--persona.sick) anotaNovedad(W, persona.h, `${persona.n} se recuperó.`, 'bien');
+    if (persona.leave) persona.leave--;
+  }
 }

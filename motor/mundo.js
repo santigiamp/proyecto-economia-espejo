@@ -422,14 +422,14 @@ const precioAfuera = (W, i) => ((precioDeAfueraSinArancel(W, i) || (PRECIO_DE_PR
 
 // ───────── índices ─────────
 const empleadosDe = (W, empresa) => W.p.filter(p => p.job === empresa);
-const trabajanHoy = (W, empresa) => empleadosDe(W, empresa).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
+const trabajanHoy = (W, empresa) => empleadosDe(W, empresa).filter(vaATrabajar); // los que hoy están trabajando
 const gente = (W, empresa) => {
   let activa = 0,
     falta = 0;
   for (const persona of empleadosDe(W, empresa)) {
     const fuerza = persona.k * Ficha.brio(W, persona);
-    if (persona.sick || persona.leave || persona.vac) falta += fuerza;
-    else activa += fuerza;
+    if (vaATrabajar(persona)) activa += fuerza;
+    else falta += fuerza;
   }
   return activa + (empresa === PAPEL.combustible || empresa === 'luz' || empresa === 'agua' ? 1 : FIJO.cub) * Math.min(falta, activa * 0.5);
 }; // a quien falta un tiempo lo cubren en parte los compañeros; un pozo, la represa y la planta de agua siguen andando

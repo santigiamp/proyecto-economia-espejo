@@ -343,7 +343,7 @@ const primeroN = (W, casa, suRubro) => {
   const adultos = deCasa(W, casa).filter(
     persona =>
       persona.age >= 18 &&
-      !persona.away &&
+      !preguntas.estaDeViaje(persona) &&
       !persona.fijo &&
       persona.job !== 'igl' &&
       (persona.t === 'activo' || persona.job)

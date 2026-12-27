@@ -5,7 +5,7 @@ function pagaLaNomina(W) {
   for (const persona of W.p) {
     if (!persona.job || !persona.w) continue;
     const empresa = W.a[persona.job],
-      ausente = persona.sick || persona.leave,
+      ausente = faltaConPermiso(persona),
       sueldo = persona.w * (ausente ? reglaPara(W, 'lic', persona.job) / 100 : 1),
       detalle = persona.n + (ausente ? ', de licencia' : ', ' + persona.pos.toLowerCase());
     if (persona.job === 'gob') {
@@ -54,7 +54,7 @@ function dejaElPuesto(W, persona, puesto) {
   persona.job = null;
   persona.w = 0;
   persona.pos = puesto;
-  persona.vac = 0;
+  preguntas.dejoElPuesto(persona);
   persona.rw = sueldo * 0.97;
   persona.un = 0;
   if (!cuenta || cuenta.shut) return;
@@ -179,7 +179,7 @@ function cambiaQuienBusca(W) {
       persona.t === 'inactivo' &&
       persona.age >= 18 &&
       persona.age < W.r.jubi &&
-      !persona.leave &&
+      !preguntas.estaDeLicencia(persona) &&
       tiraDado(W, 'sale' + persona.id) <
         ritmo * (0.012 + 0.008 * Math.min(4, tight)) * (cuenta.cov < 0.95 || cuenta.dep < 0.4 * (cuenta.fijo || 400) ? 4 : 1)
     ) {
@@ -230,8 +230,7 @@ function candidatosPara(W, empresa) {
     .filter(
       persona =>
         persona.t === 'activo' &&
-        !persona.sick &&
-        !persona.leave &&
+        !faltaConPermiso(persona) &&
         persona.job !== empresa &&
         persona.job !== 'igl' &&
         persona.pos !== 'Intendente' &&
