@@ -13,7 +13,7 @@ function limit(W, a) {
   return base * clamp(1.15 - W.r.s_crd * real, .1, 1.8) * ease;
 }
 const liq = b => clamp(1.2 - b.red / Math.max(1, .2 * b.deps), 0, 1) * clamp(1.7 * b.deps / (b.dr || b.deps || 1) - .6, .1, 1); // un banco que pierde depósitos, o que vive de lo que le presta el Central, corta el crédito
-function borrow(W, id, x) { if (id === 'igl' || id === 'h19') return 0; // la parroquia y el sacerdote no se endeudan
+function borrow(W, id, x) { if (id === 'igl' || id === 'h19' || W.a[id].shut) return 0; // la parroquia y el sacerdote no se endeudan
  
   if (W.r.tru) return 0; const a = W.a[id], b = W.a[a.bank], cap = nfw(W, a.bank) / Math.max(1, b.loans + b.bonos);
   const ok = clamp(Math.min(x, room(W, a.bank), limit(W, a) * liq(b) * (1 - .6 * W.fear) - a.loan), 0, x);
@@ -52,7 +52,10 @@ const gpay = (W, t, x, k, det) => { govFund(W, x); return pay(W, 'gob', t, x, k,
 // impuestos nacionales: quedan adentro si sos gobierno nacional; si no, se van y vuelve una parte
 function tax(W, f, x, k) { if (inn(W)) return pay(W, f, 'gob', x, k); const y = pay(W, f, 'ext', x, k); W.nat += y; return y; }
 const va = (W, h, f) => { const a = W.a[h]; return a && a.va && a.va[f] !== undefined ? a.va[f] : 1; }; // dónde puede cada casa comprar más o menos, y cuánto decidió: 1 es como siempre
-function sell(W, h, r, x, k) { const f = negocio(W, r, h); if (f !== r) x *= W.px[f] / W.px[r]; x *= mt(W, h) * inputs(W, f) * vende(W, f, k) * (ELIGE.includes(r) && !/^Compra de /.test(k) ? va(W, h, r) : 1); if (CO[f] && CO[f].prod) { const D = W.dmd[f] = W.dmd[f] || [0, 0], g = W.rat[f] === undefined ? 1 : W.rat[f]; D[0] += x; x *= g; D[1] += x; } const y = pay(W, h, f, x, k); W.cons += y; if (!SINIVA.includes(r)) W.a[f].iva += y * W.r.iva / (100 + W.r.iva); return y; } // venta de un servicio a un hogar. `r` es el rubro: le compra al negocio de ese rubro que le queda más cerca (`negocio`), al precio de ese negocio
+function sell(W, h, r, x, k) { const f = negocio(W, r, h); if (!hay(W, f)) { const y = pay(W, h, f, x * mt(W, h) * (ELIGE.includes(r) && !/^Compra de /.test(k) ? va(W, h, r) : 1), k); W.cons += y; return y; } /* no lo hay: `pay` lo trae de afuera si es una cosa, y si no, no se compra */ if (f !== r) x *= W.px[f] / W.px[r]; x *= mt(W, h) * inputs(W, f) * vende(W, f, k) * (ELIGE.includes(r) && !/^Compra de /.test(k) ? va(W, h, r) : 1); if (CO[f] && CO[f].prod) { const D = W.dmd[f] = W.dmd[f] || [0, 0], g = W.rat[f] === undefined ? 1 : W.rat[f]; D[0] += x; x *= g; D[1] += x; } const y = pay(W, h, f, x, k); W.cons += y; if (!SINIVA.includes(r)) W.a[f].iva += y * W.r.iva / (100 + W.r.iva); return y; } // venta de un servicio a un hogar. `r` es el rubro: le compra al negocio de ese rubro que le queda más cerca (`negocio`), al precio de ese negocio
+function deAfuera(W, f, x, k, det) { // lo que no vende nadie en el pueblo y se puede traer: se paga afuera, mientras haya dólares, y con el arancel de toda importación
+  const a = W.a[f], ara = W.r.ara / 100, y = pay(W, f, 'ext', f === 'gob' ? fxi(W, x) : Math.min(a.k === 'hogar' ? fx(W, x) : fxi(W, x), a.dep / (1 + ara)), k, det); W.imp += y; if (f !== 'gob' && ara > 0) tax(W, f, Math.min(y * ara, a.dep), 'Arancel'); return y;
+}
 const social = (W, t, x, k, det) => inn(W) ? gpay(W, t, x, k, det) : pay(W, 'ext', t, x, k, det);
 const quota = (W, h, x) => { const a = W.a[h], q = ru(W, 'cup', h) >= 1000 ? 1e12 : a.cq === undefined ? 1e12 : a.cq * W.tc; return Math.min(fx(W, x), q / (1 + 0)); };
 function abroad(W, h, x, k, det) { // gasto en dólares de un hogar: descuenta del cupo y paga el recargo

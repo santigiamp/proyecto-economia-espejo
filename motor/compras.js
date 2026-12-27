@@ -67,21 +67,22 @@ const vencida = (W, G, i) => !!W.he && W.he.g.includes(i) && !(G && G.d && G.d[i
 // ───────── decisiones diarias ─────────
 function shop(W, id) {
   const out = deCasa(W, id).filter(p => p.away).length; if (out && out === W.a[id].np) return; // no hay nadie en casa
-  const a = W.a[id], S = W.a[PAPEL.super], B = budget(W, a), wk = 7 / 30 * (1 + .06 * noise(W, id));
+  const a = W.a[id], S = W.a[PAPEL.super], hayS = hay(W, PAPEL.super), B = budget(W, a), wk = 7 / 30 * (1 + .06 * noise(W, id));
   if (a.cash && a.dep < B.food * wk * 1.2) stash(W, id, a.dep - B.food * wk * 1.2);
   let m = B.food * wk * (.5 + .5 * mt(W, id)) * (1 - .8 * out / a.np) * mesa(W, a) * (a.aco > 30 ? 1.7 : 1) * va(W, id, PAPEL.super); if (!a.al) despensa(W, id, 0); const min = B.bas * wk;
   if (a.dep < Math.min(m, min)) { const q = min - a.dep; if (charge(W, id, q) < q * .95) borrow(W, id, Math.max(0, min - a.dep)); }
   let cl = 0; if (a.club) { cl = Math.min(m * .7, a.club * .7); m -= cl; a.club *= .5; }
   m = Math.min(m, Math.min(a.dep * 1.9, a.dep + (a.qb || 0) * W.qv) * .9); if (m < 1) { a.cov = a.cov * .7; return; }
   look(W, id); // llega con un plan hecho a precios viejos y recién ahí ve los nuevos
-  const G = gondola(W, id), ratio = clamp(m / Math.max(.01, seen(a) * wk), .2, 6), q = GOODS.map((g, i) => need(a, i) * wk * Math.pow(ratio, g.el) * Math.pow((G ? G.p[i] : W.ps[i]) / g.p / dear(a), -.4)); if (G) q.forEach((x, i) => { if (!G.mx[i]) q[i] = 0; }); const vg = vigilia(W, a); if (vg) { for (const i of CARNES) q[i] *= 1 - vg; q[PEZ] *= 1 + 6 * vg; q[10] *= 1 + vg; q[11] *= 1 + vg; }
-  const come = falta(W, id), sirve = andaHoy(W, PAPEL.super), sc = m / Math.max(.01, sum(q.map((x, i) => x * (G ? G.p[i] : W.ps[i])))), det = [], O = hechoHoy(W), J = W.ojo && W.day <= W.ojo.d1 ? W.ojo : null; let sob = Math.max(0, a.dep * .95 - m); if (O) enGondola(W, id); let tot = 0, cov = 0, wt = 0, ti = 0, su = 0;
+  const G = hayS ? gondola(W, id) : null, ratio = clamp(m / Math.max(.01, seen(a) * wk), .2, 6), q = GOODS.map((g, i) => need(a, i) * wk * Math.pow(ratio, g.el) * Math.pow((G ? G.p[i] : W.ps[i]) / g.p / dear(a), -.4)); if (G) q.forEach((x, i) => { if (!G.mx[i]) q[i] = 0; }); const vg = vigilia(W, a); if (vg) { for (const i of CARNES) q[i] *= 1 - vg; q[PEZ] *= 1 + 6 * vg; q[10] *= 1 + vg; q[11] *= 1 + vg; }
+  const come = falta(W, id), sirve = hayS ? andaHoy(W, PAPEL.super) : 1, got = [], sc = m / Math.max(.01, sum(q.map((x, i) => x * (G ? G.p[i] : W.ps[i])))), det = [], O = hechoHoy(W), J = W.ojo && W.day <= W.ojo.d1 ? W.ojo : null; let sob = Math.max(0, a.dep * .95 - m); if (O) enGondola(W, id); let tot = 0, cov = 0, wt = 0, ti = 0, su = 0;
   q.forEach((x, i) => {
-    x *= sc; if (G) x = Math.min(x, G.mx[i]); const hay = a.al[i], pl = x / (a.aco > 30 ? 1.7 : 1); if (!(a.aco > 30)) x = Math.max(0, x - hay); /* lo que sobró en casa no se vuelve a comprar */ const pz = W.ps[i] * (G && G.d ? 1 - G.d[i] : 1); if (a.ll && a.ll[i] && !vencida(W, G, i)) { const pv = G ? G.p[i] : W.ps[i], e = Math.min(a.ll[i], sob / (pv || 1)); x += e; sob -= e * pv; } W.dayDem[i] += x; const y = Math.min(x * sirve, S.st[i]); if (y < x * .8) W.miss[i]++;
-    S.st[i] -= y; W.sale[i] += y; tot += y * pz; if (G) { ti += y * pz * G.t[i]; su += y * pz * G.s[i]; } if (J && J.g.includes(i)) J.q[J.g.indexOf(i)] += y; a.al[i] = hay + y; a.rit[i] = pl / 7 / come; if (y > .005) det.push([i, +y.toFixed(2), +pz.toFixed(2)]);
-    const nd = need(a, i); if (nd) { const w = nd * GOODS[i].p; wt += w; cov += w * Math.min(1, a.al[i] / (nd * wk * .85)); }
+    x *= sc; if (G) x = Math.min(x, G.mx[i]); const hay = a.al[i], pl = x / (a.aco > 30 ? 1.7 : 1); if (!(a.aco > 30)) x = Math.max(0, x - hay); /* lo que sobró en casa no se vuelve a comprar */ const pz = W.ps[i] * (G && G.d ? 1 - G.d[i] : 1); if (a.ll && a.ll[i] && !vencida(W, G, i)) { const pv = G ? G.p[i] : W.ps[i], e = Math.min(a.ll[i], sob / (pv || 1)); x += e; sob -= e * pv; } W.dayDem[i] += x; const y = hayS ? Math.min(x * sirve, S.st[i]) : x; if (y < x * .8) W.miss[i]++;
+    if (hayS) S.st[i] -= y; else got.push([i, y]); W.sale[i] += y; tot += y * pz; if (G) { ti += y * pz * G.t[i]; su += y * pz * G.s[i]; } if (J && J.g.includes(i)) J.q[J.g.indexOf(i)] += y; a.al[i] = hay + y; a.rit[i] = pl / 7 / come; if (y > .005) det.push([i, +y.toFixed(2), +pz.toFixed(2)]);
   });
-  pay(W, id, PAPEL.super, tot - su, 'Compra en el súper', det); if (su) gpay(W, PAPEL.super, su, 'Subsidio a los productos'); if (ti) pay(W, id, 'gob', ti, 'Impuesto a los productos'); S.iva += tot * W.r.iva / (100 + W.r.iva); W.cons += tot; W.conS = (W.conS || 0) + tot; W.volS += sum(det.map(d => d[1] * GOODS[d[0]].p));
+  if (!hayS) { const y = pay(W, id, PAPEL.super, tot, 'Comida comprada afuera', det), k = tot > 0 ? y / tot : 0; if (k < .999) for (const [i, q] of got) { a.al[i] -= q * (1 - k); W.sale[i] -= q * (1 - k); } tot = y; } // sin quien venda comida en el pueblo, se compra afuera: llega lo que se pudo pagar
+  GOODS.forEach((g, i) => { const nd = need(a, i); if (nd) { const w = nd * GOODS[i].p; wt += w; cov += w * Math.min(1, a.al[i] / (nd * wk * .85)); } });
+  if (hayS) pay(W, id, PAPEL.super, tot - su, 'Compra en el súper', det); if (su) gpay(W, PAPEL.super, su, 'Subsidio a los productos'); if (ti) pay(W, id, 'gob', ti, 'Impuesto a los productos'); if (hayS) S.iva += tot * W.r.iva / (100 + W.r.iva); W.cons += tot; W.conS = (W.conS || 0) + tot; W.volS += sum(det.map(d => d[1] * GOODS[d[0]].p));
   if (J) { J.x += tot; J.h[id] = (J.h[id] || 0) + 1; } if (O) O.van.push([W.day, id, +tot.toFixed(2), a.fu ? 1 : 0]); delete a.fu; delete a.ll;
   a.cov = a.cov * .5 + Math.max(cov / wt, Math.min(1, cov / wt + cl / Math.max(1, min))) * .5;
 }

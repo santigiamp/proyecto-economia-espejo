@@ -30,11 +30,11 @@ function create(seed, log, border, L) { // L: la ficha del lugar (poblacion.js).
   const F = Object.fromEntries(Object.entries(CAJA0).map(([f, v]) => [f, [...v]]));
   if (k0 > 1) { W.esc = k0; W.lug = L1; W.usd0 *= k0; W.gnl.st *= k0; W.gnl.d *= k0; for (const f in W.herd) W.herd[f] *= k0; for (const f in F) F[f][1] *= k0; }
   for (const f in F) Object.assign(W.a[f], { bank: F[f][0], dep: F[f][1], loan: 0, hipo: 0, costM: F[f][1] * .8, prof: F[f][1] * .1, rev: F[f][1], iva: f === PAPEL.super ? 2000 : f === PAPEL.combustible ? 220 : 0, bad: 0, util: .85, strain: 0, piE: 0, oi: 1, vac: 0, maq: 1, pol: 'normal', acta: [], late: 0 }); capitalLocales(W);
-  for (const f of NOHAY) if (W.a[f] && W.a[f].k === 'empresa') nuncaAbrio(W, f);
   for (const e of [...Object.keys(F), ...W.neg, ...BANKS, 'bc']) W.a[e].n0 = W.p.filter(p => p.job === e).length;
   GOODS.forEach((g, i) => { W.dem[i] = g.q * sum(hogares(W).map(h => W.a[h].bk[i])) * 1.45 / 30; });
   for (const f of [PAPEL.mayorista, PAPEL.cooperativa]) W.a[f].dem = W.dem.slice(); W.a[PAPEL.super].cost = PB.map(p => p * (1 + MD0)); W.a[PAPEL.mayorista].cost = PB.slice();
   W.a[PAPEL.super].st = W.dem.map(d => d * 13); W.a[PAPEL.mayorista].st = W.dem.map(d => d * 13); W.a[PAPEL.cooperativa].st = W.dem.map((d, i) => GOODS[i].o === 'L' ? d * 9 : 0);
+  for (const f of NOHAY) if (W.a[f] && W.a[f].k === 'empresa') nuncaAbrio(W, f);
   Object.assign(W.a.gob, { cta: 5200 * k0, adel: 3000 * k0 }); Object.assign(W.a.bc, { usd: W.usd0 });
   for (const b of BANKS) {
     let d = 0, l = 0; for (const id in W.a) if (W.a[id].bank === b) { d += W.a[id].dep; l += W.a[id].loan + W.a[id].hipo; }
@@ -48,8 +48,13 @@ function create(seed, log, border, L) { // L: la ficha del lugar (poblacion.js).
 }
 
 // Un papel que nadie cumple: el lugar no abrió nunca. Queda como una empresa cerrada, sin gente, sin dueños y sin plata, y el motor lo trata igual que a una que cerró jugando
-function nuncaAbrio(W, f) { const a = W.a[f]; Object.assign(a, { shut: 1, nunca: 1, dep: 0, costM: 0, prof: 0, rev: 0, iva: 0, n0: 0, op: 0 }); W.own[f] = {}; delete W.bol.on[f]; if (W.herd[f]) W.herd[f] = 0; W.land.o = W.land.o.map(o => o === f ? 'gob' : o); }
+function nuncaAbrio(W, f) { const a = W.a[f]; Object.assign(a, { shut: 1, nunca: 1, dep: 0, costM: 0, prof: 0, rev: 0, iva: 0, n0: 0, op: 0 }); if (a.st) a.st = a.st.map(() => 0); W.own[f] = {}; delete W.bol.on[f]; if (W.herd[f]) W.herd[f] = 0; W.land.o = W.land.o.map(o => o === f ? 'gob' : o); }
 const hay = (W, f) => !!(W.a[f] && !W.a[f].shut); // ¿ese lugar existe y está abierto?
+// Qué pasa con lo que vendía un lugar que no hay. Una sola regla para todos: lo que es una cosa se trae de afuera, pagando en dólares y con flete; lo que es un servicio no se consigue, y la plata queda en manos de quien iba a pagar
+const TRAE = new Set(['super', 'mayorista', 'cooperativa', 'estancia', 'combustible', 'aceitera', 'fabrica', 'materiales', 'piedra', 'electro', 'ropa', 'remedios']), FLETE = 1.25; // los papeles que venden cosas, y cuánto encarece traerlas (estimado, el mismo que usan los insumos)
+const papelDe = id => { for (const k in PAPEL) if (PAPEL[k] === id) return k; }; // qué papel cumple ese lugar
+const seTrae = (W, id) => !hay(W, id) && TRAE.has(papelDe(id)); // no está, y lo que vendía se puede traer
+const precioAfuera = (W, i) => (world(W, i) || PB[i] * W.tc / TC0) * W.r.wal / 100; // lo que vale un producto fuera del pueblo, al por mayor
 
 // ───────── índices ─────────
 const jobs = (W, e) => W.p.filter(p => p.job === e);

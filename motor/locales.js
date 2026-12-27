@@ -21,7 +21,7 @@ const SEDES = new WeakMap(), sedes = W => { let s = SEDES.get(W.sed); if (!s) { 
 const puesto = (W, p) => { if (!W.sed) return place(p); const a = W.a[p.job]; if (a && a.lug) return a.lug; const k = claveL(p); return p.sd && p.sd[0] === k && W.sed[p.sd[1]] === k && !W.sedc[p.sd[1]] ? p.sd[1] : place(p); }; // dónde trabaja esa persona: su negocio, su local si sigue abierto, o el lugar de siempre
 const masCerca = (W, l, h) => l.reduce((a, b) => cuadrasL(W, h, b) < cuadrasL(W, h, a) - 1e-9 ? b : a);
 function localDe(W, r, h) { // a cuál de los lugares de ese rubro va esa casa (o esa empresa): el que le queda más cerca
-  if (!W.sed) return r; const s = sedes(W), l = s.r[r]; if (!l) return r; const k = r + '|' + h; let z = s.c.get(k); if (!z) s.c.set(k, z = masCerca(W, l, h)); return z;
+  if (!W.sed) return r; const s = sedes(W); let l = s.r[r]; if (!l) return r; if (l.length > 1 && !hay(W, r)) l = l.filter(x => x !== r); /* si el del centro no está, va a uno de barrio */ const k = r + '|' + h; let z = s.c.get(k); if (!z) s.c.set(k, z = masCerca(W, l, h)); return z;
 }
 const negocio = (W, r, h) => { const z = localDe(W, r, h); return z === r ? r : W.sed[z]; }; // a qué empresa le compra: la del centro (también si va a uno de sus locales) o el negocio de su barrio
 function abreLocales(W) { // al armar el pueblo: un lugar de trabajo por cada lote que ya tiene casas habitadas al lado

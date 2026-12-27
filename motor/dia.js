@@ -72,7 +72,7 @@ function step(W) {
     pay(W, PAPEL.aceitera, PAPEL.estancia, x, 'Compra de granos'); W.oil = w ? q * x / w : 0; W.silo -= W.oil; const e0 = Math.max(0, W.silo - 6000); W.silo -= e0; const e = e0 * P; // lo que no entra en los silos se exporta sin procesar
     pay(W, 'ext', PAPEL.estancia, e, 'Exportación de granos'); W.exp += e; W.a[PAPEL.aceitera].util = W.oil / Math.max(1, cap); W.a[PAPEL.estancia].util = .85;
   }
-  if (due(5) && W.sold > 1) { const x = pay(W, PAPEL.cooperativa, PAPEL.estancia, fund(W, PAPEL.cooperativa, W.sold), 'Compra de hacienda'); W.sold -= x; if (W.sold > x) W.sold = x; }
+  if (due(5) && W.sold > 1) { const x = hay(W, PAPEL.cooperativa) ? pay(W, PAPEL.cooperativa, PAPEL.estancia, fund(W, PAPEL.cooperativa, W.sold), 'Compra de hacienda') : pay(W, 'ext', PAPEL.estancia, W.sold, 'Exportación de hacienda'); if (!hay(W, PAPEL.cooperativa)) W.exp += x; W.sold -= x; if (W.sold > x) W.sold = x; }
   if (due(15)) for (const f of [...firmas(W), ...BANKS]) { // honorarios de quienes dirigen
     const a = W.a[f], n = a.dir.length; if (!n || a.pol === 'caja') continue; const x = Math.min(ru(W, 'dir', f) * W.gIdx, priv(a) ? Math.max(0, a.prof) * .25 / n : 1e9, priv(a) ? a.dep * .3 / n : 1e9); for (const [id] of a.dir) { const p = W.p.find(q => q.id === id); if (p) pay(W, f, p.h, x, 'Honorarios de directorio', p.n); }
   }
