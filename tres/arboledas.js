@@ -6,7 +6,8 @@ const ANCHO_DE_LAMINA = 1024,
   ALTO_DE_LAMINA = 256,
   VARIANTES = 2; // dibujos distintos, uno arriba del otro en la misma lámina
 const LARGO = 46, // metros que cubre cada tramo de cortina
-  ALTO = 11.5;
+  ALTO = 11.5,
+  PARTE_CON_ARBOLES = 0.9; // más arriba el dibujo está vacío, y en el borde se colaba el pasto del pie del otro
 const PASO_X = 7.4 * 2, // van sobre los bordes de las quintas que pinta suelo.js, de a dos
   PASO_Y = 5.6 * 2;
 const PUEBLO = { x0: -30, x1: 66, y0: -36 }; // hasta acá llegan las calles y los loteos: adentro no se pone ninguna
@@ -89,13 +90,13 @@ function ponTramo(malla, [x, suelo, z], angulo, variante, escala) {
     ].map(([lado, arriba]) =>
       malla.v(
         x + medioX * lado,
-        suelo - 0.3 + arriba * ALTO * escala,
+        suelo - 0.3 + arriba * PARTE_CON_ARBOLES * ALTO * escala,
         z + medioZ * lado,
         0,
         1,
         0,
         (lado + 1) / 2,
-        abajo + arriba / VARIANTES,
+        abajo + (arriba * PARTE_CON_ARBOLES) / VARIANTES,
         [1, 1, 1]
       )
     );
