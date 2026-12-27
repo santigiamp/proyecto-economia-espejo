@@ -103,13 +103,8 @@ const CIERRAN_LA_FALTA = new Set([
   'aunque',
   'porque',
   'donde',
-  'con',
   'sin',
-  'en',
-  'para',
   'por',
-  'de',
-  'del',
   'desde',
   'hasta',
   'cerca',
@@ -119,9 +114,11 @@ const CIERRAN_LA_FALTA = new Set([
   'ahora',
   'hoy',
   'todavia',
-  'tampoco',
-  'mecanico'
+  'tampoco'
 ]);
+const ARTICULOS = ['el', 'la', 'los', 'las'];
+const EN_TODO_EL_PUEBLO = / en (todo )?(el|este|mi|ese) pueblo\b/g;
+const APELLIDO_DEL_LUGAR = / (mecanico|de investigacion)\b/g; // parte del nombre: «taller mecánico», «instituto de investigación»
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
 
@@ -150,16 +147,19 @@ function hayNegacionJustoAntes(palabras, fin) {
 function estaNegado(palabras, lugarEn) {
   // del nombre hacia atrás, salteando lo permitido, hasta dar con la negación
   const tope = Math.max(0, lugarEn - PALABRAS_HASTA_LA_NEGACION);
+  let otraFrase = false; // «no hay súper y el bar…» empieza a hablar del bar; «sin el súper y la farmacia» sigue la lista
   for (let fin = lugarEn; fin > tope; fin--) {
-    if (hayNegacionJustoAntes(palabras, fin)) return true;
+    if (hayNegacionJustoAntes(palabras, fin)) return !otraFrase || ARTICULOS.includes(palabras[fin]);
     const palabra = palabras[fin - 1];
+    if (ARTICULOS.includes(palabra) && palabras[fin - 2] === 'y') otraFrase = true;
     if (!SE_SALTEAN.has(palabra) && !nombraAlgunLugar(palabra)) return false;
   }
   return false;
 }
 
 function oracionDiceQueFalta(oracion, papel) {
-  const palabras = llana(oracion.replace(/[,()]/g, ' y ')).trim().split(' '); // una coma separa como un «y»
+  const seguida = llana(oracion.replace(/[,()]/g, ' y ')); // una coma separa como un «y»
+  const palabras = seguida.replace(EN_TODO_EL_PUEBLO, '').replace(APELLIDO_DEL_LUGAR, '').trim().split(' ');
   const nombres = PALABRAS_DEL_PAPEL[papel] || [];
   return palabras.some((palabra, lugarEn) => {
     if (!nombres.some(nombre => esFormaDe(palabra, nombre))) return false;

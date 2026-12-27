@@ -66,6 +66,11 @@ const MED = {
     ]
   ]
 };
+const SIN_INSTITUTO = '<p class="mut">En este pueblo no hay instituto de investigación: nadie investiga.</p>';
+const COMO_INVESTIGA =
+  '<p class="mut">El instituto investiga todos los meses. Con más gente y mejores equipos se acerca antes a un resultado, ' +
+  'pero cuándo llega no se sabe. Después, cada avance tarda en llegar a todos.</p>';
+const IR_AL_INSTITUTO = '<div class="act"><button data-abre="inst">Ir al instituto</button></div>';
 const claveDe = id => (id === 'plaza' || !tipo(id) ? 'plaza' : id);
 function medidas(id) {
   // qué se puede mirar de cada uno: primero lo semanal, después lo que se mide una vez por mes
@@ -743,7 +748,8 @@ Object.assign(PANEL, {
   cie: {
     t: 'Ciencia y técnica',
     html: () =>
-      `<p class="mut">El instituto investiga todos los meses. Con más gente y mejores equipos se acerca antes a un resultado, pero cuándo llega no se sabe. Después, cada avance tarda en llegar a todos.</p>${huecoVivo('es')}<div class="act"><button data-abre="inst">Ir al instituto</button></div><h3>Qué se puede llegar a descubrir</h3>${huecoVivo('av')}<h3>Reglas</h3>${palancasHtml(['cie', 's_ava', 's_dif'])}`,
+      `${faltaLugar(Motor.PAPEL.instituto) ? SIN_INSTITUTO : COMO_INVESTIGA + huecoVivo('es') + IR_AL_INSTITUTO}` +
+      `<h3>Qué se puede llegar a descubrir</h3>${huecoVivo('av')}<h3>Reglas</h3>${palancasHtml(['cie', 's_ava', 's_dif'])}`,
     din: {
       es: () => {
         const ciencia = A.sci,

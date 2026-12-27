@@ -842,26 +842,27 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       () => Motor.vendeAuto(A, id),
       { no: 'Nadie en el pueblo puede pagarlo al contado.' }
     );
-    agrega(
-      'Auto y seguros',
-      'cober',
-      'Cambiar el seguro del auto',
-      `Ahora: ${iniciaEnMinuscula(Motor.COVER[Motor.seguroDelAuto(A, cuenta)])}.`,
-      [
-        campoOpciones(
-          'c',
-          'Cobertura',
-          [...Motor.COVER.map((c, i) => [i, c]), ['', 'Que decida según su bolsillo']],
-          Motor.seguroDelAuto(A, cuenta)
-        )
-      ],
-      valores => {
-        Motor.cambiaCobertura(A, id, valores.c === '' ? null : +valores.c);
-        return true;
-      }
-    );
+    if (hayAseguradora())
+      agrega(
+        'Auto y seguros',
+        'cober',
+        'Cambiar el seguro del auto',
+        `Ahora: ${iniciaEnMinuscula(Motor.COVER[Motor.seguroDelAuto(A, cuenta)])}.`,
+        [
+          campoOpciones(
+            'c',
+            'Cobertura',
+            [...Motor.COVER.map((c, i) => [i, c]), ['', 'Que decida según su bolsillo']],
+            Motor.seguroDelAuto(A, cuenta)
+          )
+        ],
+        valores => {
+          Motor.cambiaCobertura(A, id, valores.c === '' ? null : +valores.c);
+          return true;
+        }
+      );
   }
-  if (cuenta.prop === id)
+  if (cuenta.prop === id && hayAseguradora())
     agrega(
       'Auto y seguros',
       'scasa',
@@ -1578,6 +1579,7 @@ function actosDeComercio(agrega, queEs) {
     );
 }
 // la cosecha la vende la estancia y la compra la aceitera: si falta una, no hay trato
+const hayAseguradora = () => !(A.a[Motor.PAPEL.seguros] || { shut: 1 }).shut;
 const haySociosDelGrano = () => ['estancia', 'aceitera'].every(papel => (cuenta => cuenta && !cuenta.shut)(A.a[Motor.PAPEL[papel]]));
 function actosDeBolsa(agrega) {
   const cotizan = Object.keys(A.bol.on).filter(f => Motor.cotizaEnBolsa(A, f)),
@@ -1719,7 +1721,8 @@ function actosDeCalle(agrega) {
 }
 function actosDePlaza(agrega) {
   const aQuienes = () => campoOpciones('q', 'A quiénes', oQuien());
-  for (const [clave, multitud] of Object.entries(Motor.CORRIDAS))
+  const rumores = Object.entries(Motor.CORRIDAS).filter(([clave]) => clave !== 'super' || !faltaLugar(Motor.PAPEL.super));
+  for (const [clave, multitud] of rumores)
     agrega(
       'Comportamientos masivos',
       'run_' + clave,

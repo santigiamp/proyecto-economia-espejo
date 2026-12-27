@@ -876,7 +876,7 @@ function anotaVivienda({ id, cuenta, anota }) {
       ? (cuenta.da > 1 ? 'Roto, arreglo por ' + montoEnPesos(cuenta.da) : 'Anda') + `. ${Motor.COVER[Motor.seguroDelAuto(A, cuenta)]}`
       : 'No tiene'
   );
-  anota('Seguro de la casa', Motor.homeS(A, cuenta) ? 'Sí' : 'No');
+  if (hayAseguradora()) anota('Seguro de la casa', Motor.homeS(A, cuenta) ? 'Sí' : 'No');
   if (cuenta.vaca) anota('Vaca', 'Una: toman la leche y venden la que sobra');
 }
 function anotaFamiliaYBienes({ id, cuenta, anota }) {
@@ -1083,7 +1083,7 @@ function anotaCapital({ id, cuenta, anota }) {
     const x = Motor.rendimientoTecnico(A, id);
     if (x > 1.001) anota('Rinde más por los avances', conSigno((x - 1) * 100, 1) + '%');
   }
-  if (!faltaLugar('aseg')) anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
+  if (hayAseguradora()) anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
   if (cuenta.op)
     anota(
       'Busca',
@@ -1284,7 +1284,7 @@ function llenaServicio({ clase, mes, casilla, anota }) {
       cifraEntera,
       3
     );
-    anota('Multa por andar sin seguro', A.r.sob + '% de control');
+    if (hayAseguradora()) anota('Multa por andar sin seguro', A.r.sob + '% de control');
   }
 }
 function llenaCenso({ mes, casilla, anota }) {
