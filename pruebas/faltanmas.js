@@ -15,7 +15,7 @@ const ARGUMENTOS = process.argv.slice(2);
 const VER = ARGUMENTOS.includes('--ver');
 const SEMILLA = Number(ARGUMENTOS.find(texto => /^\d+$/.test(texto)) || 7);
 const AFUERA = 'ext'; // «Resto del mundo»: la salida del pueblo
-const TOPE_DE_LA_PANTALLA = 11 * 60 * 1000; // milisegundos
+const TOPE_DE_LA_PANTALLA = 14 * 60 * 1000; // milisegundos
 
 const enUnRenglon = texto => String(texto).replace(/\n+/g, ' · ');
 const muestra = (titulo, texto) => {
@@ -208,7 +208,14 @@ const FRASES_PARA_ROMPERLO = [
   ['El bar no tiene clientes', [['bar', 'El bar no tiene clientes']], []],
   ['Que no falte el bar', [['bar', 'no falte el bar']], []],
   // una palabra que empieza igual que el nombre de un lugar
-  ['Un pueblo sin supervisión', [['super', 'sin supervisión']], []]
+  ['Un pueblo sin supervisión', [['super', 'sin supervisión']], []],
+  // se niega cómo es el súper, con «de», «con» o «para», o se niega el «sin»
+  ['No hay súper de calidad', [['super', 'No hay súper']], []],
+  ['No hay súper con precios bajos', [['super', 'No hay súper']], []],
+  ['No hay súper para ricos', [['super', 'No hay súper']], []],
+  ['No es un pueblo sin súper', [['super', 'sin súper']], []],
+  // lo que sigue al nombre cuenta cómo es el pueblo, no cómo es el súper
+  ['Un pueblo sin súper en el centro', [['super', 'sin súper']], ['super']]
 ];
 const LEE_EN_EL_JUEGO = '(leido => ({ sin: leido.L.sin || [], duda: leido.duda, no: leido.no }))';
 
@@ -270,9 +277,25 @@ const LO_QUE_NO_SE_SACA = [
   ['Sin desempleo. No falta banco ni cine', ['No falta banco', 'ni cine'], 0],
   ['Un pueblo sin súper, donde no falta banco ni cine', ['no falta banco', 'ni cine'], 0],
   ['Un pueblo sin súper, donde no falta banco ni cine', ['sin súper, donde no falta banco', 'ni cine'], 0],
+  ['Un pueblo sin súper, donde no hace falta banco ni cine', ['no hace falta banco', 'ni cine'], 0],
+  ['No hay banco. Ni cine.', ['No hay banco', 'Ni cine'], 2],
   ['Que no haya banco ni cine', ['no haya banco', 'ni cine'], 2],
   ['Un pueblo que no tenga banco ni cine', ['no tenga banco', 'ni cine'], 2]
 ];
+
+async function pruebaElConsejo(juego, anota) {
+  // «Escribilo así: «sin X»»: escrito así, tiene que andar en los 25
+  const nombres = await juego.evalua(`Object.keys(Motor.PAPEL).map(papel => [papel, nombreDelPapel(papel)])`);
+  const noAndan = [];
+  for (const [papel, nombre] of nombres) {
+    const leido = await leeElTexto(juego, `Un pueblo sin ${nombre}`, [[papel, `sin ${nombre}`]]);
+    if (!leido.sin.includes(papel)) noAndan.push(nombre);
+  }
+  anota(
+    nombres.length === 25 && !noAndan.length,
+    `escribir «sin» y el nombre que muestra el juego saca cada lugar${noAndan.length ? ' · no saca: ' + noAndan.join(', ') : ''}`
+  );
+}
 
 async function pruebaLosImposibles(juego, anota) {
   for (const [texto, citas, avisos] of LO_QUE_NO_SE_SACA) {
@@ -300,7 +323,8 @@ async function armaElPuebloSin(juego, papeles, gente) {
   // un pueblo nuevo sin esos lugares, ya empezado y en pausa
   await juego.evalua(`reset(); $('comenzar').click(); 1`);
   await juego.espera(500);
-  const nombres = await juego.evalua(`${JSON.stringify(papeles)}.map(nombreDelPapel)`);
+  // con una sola palabra: si el nombre completo no se entiende, lo marca `pruebaElConsejo` y no se cae todo lo demás
+  const nombres = await juego.evalua(`${JSON.stringify(papeles)}.map(papel => PALABRAS_DEL_PAPEL[papel][0])`);
   const falta = papeles.map((papel, i) => ({ k: papel, n: `sin ${nombres[i]}` }));
   const deGente = gente ? { gente, ng: `${gente} personas` } : {};
   const texto = `${gente ? `Viven ${gente} personas. ` : ''}Un pueblo sin ${nombres.join(', sin ')}.`;
@@ -744,6 +768,35 @@ async function pruebaElPuebloConGrano(juego, anota) {
   anota(!(await juego.evalua(`${MIRA_EN_DOS_MUNDOS}('super')`)), 'pueblo completo: «Dos mundos» muestra el súper si se lo eligió');
 }
 
+// ───────── las acciones y las fichas sin escuela, hospital, comisaría, instituto ni aseguradora ─────────
+const SIN_LUGARES_DEL_ESTADO = ['escuela', 'hospital', 'comisaria', 'instituto', 'seguros'];
+const LOS_DEL_ESTADO = /.{0,40}(?:escuela|hospital|comisar[ií]a|instituto).{0,30}/gi;
+// Lo que corre dentro del juego: lo que se ofrece en el Gobierno, en una empresa y en una persona, y el renglón del seguro de cada casa
+const LO_QUE_SE_OFRECE = `(() => {
+  const ofrece = id => actosPosibles(id).map(accion => accion.l + '. ' + (accion.h || '')).join('\\n');
+  const seguros = Motor.hogaresHabitados(A).map(id => { abrir(id); return /Seguro de la casa\\s*Sí/.test($('ficha').textContent); });
+  abrir(null);
+  return { gobierno: ofrece('gob'), empresa: ofrece('obra'), persona: ofrece('p' + A.p.find(persona => !persona.tx).id),
+    casasAseguradas: seguros.filter(Boolean).length };
+})()`;
+
+function pruebaLoOfrecido(anota, visto, estan, pueblo) {
+  for (const quien of ['gobierno', 'empresa', 'persona']) {
+    const dichos = visto[quien].match(LOS_DEL_ESTADO) || [];
+    anota(
+      visto[quien].length > 100 && dichos.length > 0 === estan,
+      `${pueblo}: las acciones de ${quien} ${estan ? 'los nombran' : 'no los nombran'}${dichos.length ? ' · dice: ' + dichos.join(' | ') : ''}`
+    );
+  }
+  anota(visto.casasAseguradas > 0 === estan, `${pueblo}: ${visto.casasAseguradas} casas dicen «Seguro de la casa: Sí»`);
+}
+
+async function pruebaSinLugaresDelEstado(juego, anota) {
+  const { armado } = await armaElPuebloSin(juego, SIN_LUGARES_DEL_ESTADO);
+  anota(armado, `se arma el pueblo sin ${SIN_LUGARES_DEL_ESTADO.join(', ')}`);
+  pruebaLoOfrecido(anota, await juego.evalua(LO_QUE_SE_OFRECE), false, 'sin ellos');
+}
+
 // ───────── el título de una ley ─────────
 const TITULOS_CON_CODIGO = [
   '<img src=x class=colado onerror="window.__colado = 1">Mala',
@@ -831,7 +884,7 @@ async function pruebaLaPantalla() {
     process.exit(3);
   }
   const tope = setTimeout(() => {
-    anota(false, 'tardó más de once minutos');
+    anota(false, 'tardó más de catorce minutos');
     tribunal.fin();
     juego.cierra();
     process.exit(1);
@@ -843,6 +896,7 @@ async function pruebaLaPantalla() {
     await pruebaLosCasos(juego, anota, FRASES_PARA_ROMPERLO, 'otra frase');
     await pruebaLasDudas(juego, anota);
     await pruebaLosImposibles(juego, anota);
+    await pruebaElConsejo(juego, anota);
     await pruebaLaCaja(juego, anota);
 
     const { armado, panel } = await armaElPuebloSin(juego, CASI_TODO_AFUERA);
@@ -859,7 +913,9 @@ async function pruebaLaPantalla() {
     await pruebaLosBarrios(juego, anota);
     await pruebaQueNadaLosNombra(juego, anota);
     await pruebaElPuebloSinGrano(juego, anota);
+    await pruebaSinLugaresDelEstado(juego, anota);
     await pruebaElPuebloDeSiempre(juego, anota);
+    pruebaLoOfrecido(anota, await juego.evalua(LO_QUE_SE_OFRECE), true, 'pueblo completo');
     await pruebaQueSiEstanSeNombran(juego, anota);
     await pruebaElPuebloConGrano(juego, anota);
     await pruebaElTituloDeLaLey(juego, anota);
