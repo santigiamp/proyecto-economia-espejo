@@ -59,8 +59,9 @@ async function levanta(ren, esc, datos, sobre, opciones) {
   esc.add(terreno.grupo);
   avisaCarga(0.25, 'Plantando los árboles');
   await aire();
-  const plantas = verde(datos, terreno);
-  esc.add(plantas.grupo, arboledas(datos, terreno));
+  const plantas = verde(datos, terreno),
+    cortinas = arboledas(datos, terreno);
+  esc.add(plantas.grupo, cortinas);
   await aire();
   const firmamento = cielo(ren, esc),
     pases = efectos(ren);
@@ -87,6 +88,7 @@ async function levanta(ren, esc, datos, sobre, opciones) {
   return {
     terreno: terreno,
     plantas: plantas,
+    cortinas,
     firmamento: firmamento,
     efectos: pases,
     construido: construido,
@@ -643,6 +645,7 @@ function revisaCambios(mundo, vivos) {
     mundo.firma = firma;
     terreno.solo(datos.solo);
     plantas.solo(datos.solo);
+    mundo.cortinas.visible = !datos.solo; // las plantó la gente del campo: al empezar de cero todavía no están
     mundo.adornos.solo(datos.solo);
     terreno.pinta(W);
     plantas.mascara(W);
