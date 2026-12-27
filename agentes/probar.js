@@ -29,101 +29,113 @@ ${EXPS.flatMap(g => g[1])
 Respondé solo con un objeto JSON: {"hace":[{"que":"hecho"|"regla"|"situacion"|"ley", y sus campos}],"no":["lo que pidió y ninguna combinación de piezas puede hacer, en pocas palabras"]}.`;
 }
 const PLAZO = / (dias?|semanas?|quincenas?|mes|meses|bimestre|trimestre|semestre|anos?) /,
-  cantidad = (n, x, plazo) => {
-    const t = llana(n);
-    return CIFRAS.test(t) || (Math.abs(+x) === 1 && UNO.test(t)) || (!!plazo && PLAZO.test(t));
+  cantidad = (cita, numero, plazo) => {
+    const palabras = llana(cita);
+    return CIFRAS.test(palabras) || (Math.abs(+numero) === 1 && UNO.test(palabras)) || (!!plazo && PLAZO.test(palabras));
   }; // «un bono» no dice de cuánto: «un» vale solo si la cantidad es uno, y «una semana», solo para un plazo
-function entiende(z, txt) {
+const traeNumero = numero => numero !== '?' && numero !== '' && numero !== null && numero !== undefined && Number.isFinite(+numero),
+  cantidadDicha = (cita, numero, txt, plazo) => esCita(cita, txt) && cantidad(cita, numero, plazo);
+function armaSuceso(parte, txt) {
+  return {
+    tit: String(parte.tit || 'Algo pasa en el pueblo')
+      .replace(/[<>&"]/g, '')
+      .slice(0, 70),
+    txt:
+      String(parte.txt || '')
+        .trim()
+        .slice(0, 300) || txt.slice(0, 300),
+    ve: ['puerta', 'todos', 'les'].includes(parte.ve) ? parte.ve : 'todos',
+    lu: parte.lu && Pueblo.puerta(parte.lu) && (parte.lu === 'plaza' || (A.a[parte.lu] && A.a[parte.lu].k !== 'hogar')) ? parte.lu : '',
+    a: [].concat(parte.a || []).filter(s => Motor.valeQ(A, s))
+  };
+}
+function entiendePiezas(entendido, piezas, txt) {
+  // las piezas que el motor acepta y que no traen ningún número sin decir
+  const reglas = [];
+  for (const pieza of [].concat(piezas || []).slice(0, 8)) {
+    if (!pieza || typeof pieza !== 'object') continue;
+    const definicion = Motor.PIEZAS[pieza.v] || {};
+    if (!(definicion.sinCuanto && definicion.sinCuanto(pieza)) && !(traeNumero(pieza.x) && cantidadDicha(pieza.n, pieza.x, txt))) {
+      entendido.falta.push((typeof definicion.falta === 'function' ? definicion.falta(pieza) : definicion.falta) || 'cuánto');
+      continue;
+    }
+    if (+pieza.tarda > 0 && !cantidadDicha(pieza.nt, pieza.tarda, txt, 1)) {
+      delete pieza.tarda;
+      entendido.ojo.push('No dice cuánto tarda en llegar a todos: vale desde el primer día.');
+    }
+    const revisada = Motor.revisa(A, pieza);
+    if (typeof revisada === 'string') entendido.no.push(`Una parte quedó afuera: ${revisada}.`);
+    else {
+      reglas.push(revisada);
+      if (revisada.a && revisada.a.length && !Motor.quien(A, revisada.a, revisada.si).length)
+        entendido.ojo.push('Una parte hoy no le toca a nadie: en el pueblo no hay quien cumpla esa condición.');
+    }
+  }
+  return reglas;
+}
+function entiendeSuceso(entendido, armado, parte, txt) {
+  const suceso = armaSuceso(parte, txt),
+    reg = entiendePiezas(entendido, parte.ef, txt),
+    duracion = traeNumero(parte.t) && cantidadDicha(parte.nt, parte.t, txt, 1) ? Math.round(+parte.t) : 0;
+  if (reg.some(r => !Motor.deUna(r)) && !(duracion > 0)) entendido.falta.push('cuántos días dura');
+  if (duracion > 60) entendido.no.push('Puede durar hasta 60 días. Para algo permanente, escribilo como una regla o una ley.');
+  if (suceso.ve === 'puerta' && !suceso.lu) entendido.falta.push('en qué lugar se ve');
+  if (suceso.ve === 'les' && !suceso.a.length) entendido.falta.push('a quiénes les toca');
+  entendido.falta = [...new Set(entendido.falta)];
+  entendido.k = 'he';
+  const fondo = !duracion && Motor.esFondo(reg) ? 1 : 0;
+  if (fondo) Object.assign(suceso, { ve: 'todos', lu: '', a: [] });
+  armado.he = { ...suceso, dias: fondo || Math.min(60, duracion), reg, fondo };
+}
+function entiendeValorDeRegla(entendido, armado, parte) {
+  const regla = REGLA_POR_ID[parte.id],
+    enJuego = regla.u === '$' ? +parte.x / Motor.PESO : +parte.x,
+    loDijo = traeNumero(parte.x);
+  entendido.k = 'num';
+  armado.id = regla.id;
+  armado.v = loDijo ? Math.max(regla.min, Math.min(regla.max, enJuego)) : A.r[regla.id];
+  if (!loDijo) entendido.sin = 1;
+}
+function entiende(respuesta, txt) {
   // comprueba lo que armó la IA: queda solo lo que existe, y ningún número que no se haya dicho
-  const R = {
+  const entendido = {
       txt,
       ojo: [],
       no: []
-        .concat(z.no || [])
-        .map(x => String(x).slice(0, 160))
+        .concat(respuesta.no || [])
+        .map(texto => String(texto).slice(0, 160))
         .slice(0, 6),
       falta: [],
       k: ''
     },
-    x = {},
-    dicho = (n, x, plazo) => esCita(n, txt) && cantidad(n, x, plazo),
-    hay = v => v !== '?' && v !== '' && v !== null && v !== undefined && Number.isFinite(+v);
-  let mas = 0;
-  for (const q of [].concat(z.hace || []).slice(0, 8)) {
-    if (!q || typeof q !== 'object') continue;
-    if (R.k) {
-      mas = 1;
+    armado = {};
+  let sobran = 0;
+  for (const parte of [].concat(respuesta.hace || []).slice(0, 8)) {
+    if (!parte || typeof parte !== 'object') continue;
+    if (entendido.k) {
+      sobran = 1;
       continue;
     }
-    if (q.que === 'hecho') {
-      const reg = [],
-        H = {
-          tit: String(q.tit || 'Algo pasa en el pueblo')
-            .replace(/[<>&"]/g, '')
-            .slice(0, 70),
-          txt:
-            String(q.txt || '')
-              .trim()
-              .slice(0, 300) || txt.slice(0, 300),
-          ve: ['puerta', 'todos', 'les'].includes(q.ve) ? q.ve : 'todos',
-          lu: q.lu && Pueblo.puerta(q.lu) && (q.lu === 'plaza' || (A.a[q.lu] && A.a[q.lu].k !== 'hogar')) ? q.lu : '',
-          a: [].concat(q.a || []).filter(s => Motor.valeQ(A, s))
-        };
-      for (const e of [].concat(q.ef || []).slice(0, 8)) {
-        if (!e || typeof e !== 'object') continue;
-        const P = Motor.PIEZAS[e.v] || {};
-        if (!(P.sinCuanto && P.sinCuanto(e)) && !(hay(e.x) && dicho(e.n, e.x))) {
-          R.falta.push((typeof P.falta === 'function' ? P.falta(e) : P.falta) || 'cuánto');
-          continue;
-        }
-        if (+e.tarda > 0 && !dicho(e.nt, e.tarda, 1)) {
-          delete e.tarda;
-          R.ojo.push('No dice cuánto tarda en llegar a todos: vale desde el primer día.');
-        }
-        const c = Motor.revisa(A, e);
-        if (typeof c === 'string') R.no.push(`Una parte quedó afuera: ${c}.`);
-        else {
-          reg.push(c);
-          if (c.a && c.a.length && !Motor.quien(A, c.a, c.si).length)
-            R.ojo.push('Una parte hoy no le toca a nadie: en el pueblo no hay quien cumpla esa condición.');
-        }
-      }
-      const t = hay(q.t) && dicho(q.nt, q.t, 1) ? Math.round(+q.t) : 0;
-      if (reg.some(r => !Motor.deUna(r)) && !(t > 0)) R.falta.push('cuántos días dura');
-      if (t > 60) R.no.push('Puede durar hasta 60 días. Para algo permanente, escribilo como una regla o una ley.');
-      if (H.ve === 'puerta' && !H.lu) R.falta.push('en qué lugar se ve');
-      if (H.ve === 'les' && !H.a.length) R.falta.push('a quiénes les toca');
-      R.falta = [...new Set(R.falta)];
-      R.k = 'he';
-      const fondo = !t && Motor.esFondo(reg) ? 1 : 0;
-      if (fondo) Object.assign(H, { ve: 'todos', lu: '', a: [] });
-      x.he = { ...H, dias: fondo || Math.min(60, t), reg, fondo };
-    } else if (q.que === 'regla' && REGLA_POR_ID[q.id]) {
-      const l = REGLA_POR_ID[q.id],
-        v = l.u === '$' ? +q.x / Motor.PESO : +q.x,
-        si = hay(q.x);
-      R.k = 'num';
-      x.id = l.id;
-      x.v = si ? Math.max(l.min, Math.min(l.max, v)) : A.r[l.id];
-      if (!si) R.sin = 1;
-    } else if (q.que === 'situacion' && EXPS.some(g => g[1].some(e => e[0] === q.id))) {
-      R.k = 'sit';
-      x.e = q.id;
-    } else if (q.que === 'ley') R.k = 'ley';
-    else R.no.push(`${String(q.que || 'algo').slice(0, 40)}: no existe en el juego`);
+    if (parte.que === 'hecho') entiendeSuceso(entendido, armado, parte, txt);
+    else if (parte.que === 'regla' && REGLA_POR_ID[parte.id]) entiendeValorDeRegla(entendido, armado, parte);
+    else if (parte.que === 'situacion' && EXPS.some(g => g[1].some(e => e[0] === parte.id))) {
+      entendido.k = 'sit';
+      armado.e = parte.id;
+    } else if (parte.que === 'ley') entendido.k = 'ley';
+    else entendido.no.push(`${String(parte.que || 'algo').slice(0, 40)}: no existe en el juego`);
   }
-  if (mas) R.no.push('Se prueba de a una cosa por vez: queda la primera que dijiste.');
-  return [R, x];
+  if (sobran) entendido.no.push('Se prueba de a una cosa por vez: queda la primera que dijiste.');
+  return [entendido, armado];
 }
 const leerProbar = txt => {
   estadoIA.leo = 1;
   interfaz.x.lee = null;
   return conCalma('Leyendo lo que querés probar…', async () => {
-    const z = await pide(pedidoProbar(txt));
-    if (!z || typeof z !== 'object' || Array.isArray(z)) throw { code: 'invalid_json' };
-    const [R, x] = entiende(z, txt);
-    interfaz.x.lee = R;
-    if (R.k && R.k !== 'ley') Object.assign(interfaz.x, x, { k: R.k });
-    if (R.k === 'ley') estadoIA.txt = txt;
+    const respuesta = await pide(pedidoProbar(txt));
+    if (!respuesta || typeof respuesta !== 'object' || Array.isArray(respuesta)) throw { code: 'invalid_json' };
+    const [entendido, armado] = entiende(respuesta, txt);
+    interfaz.x.lee = entendido;
+    if (entendido.k && entendido.k !== 'ley') Object.assign(interfaz.x, armado, { k: entendido.k });
+    if (entendido.k === 'ley') estadoIA.txt = txt;
   });
 };

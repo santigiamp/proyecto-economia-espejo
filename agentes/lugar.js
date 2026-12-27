@@ -210,7 +210,7 @@ ${OFICIOSDE()}
 - "cosas": qué cosas lleva encima o usa todos los días la gente, solo si lo dice: [{"c":"la cosa, en singular","desde":edad mínima,"hasta":edad máxima (130 si no hay),"x":qué parte de esas personas la tiene, de 0 a 100,"da":"internet" si con eso alcanza para conectarse}]. "casi todos" es 95, "nadie" es 0. Si no dice nada: ${cosasTxt()}. Lo que cambia va completo.
 - "arranca": con qué problemas empieza, solo los que nombre. Por cada uno: {"x":1 si pasa o 2 si es mucho o grave,"n":"las palabras del texto que lo dicen"}. Los que hay, con sus dos grados:
 ${Object.entries(Motor.CONDS)
-  .map(([k, [t, N]]) => `${k}: ${t}. 1: ${iniciaEnMinuscula(N[1])}; 2: ${iniciaEnMinuscula(N[2])}`)
+  .map(([clave, [titulo, grados]]) => `${clave}: ${titulo}. 1: ${iniciaEnMinuscula(grados[1])}; 2: ${iniciaEnMinuscula(grados[2])}`)
   .join('\n')}
 - "falta": qué lugares dice que en el pueblo no hay, solo si lo dice: [{"k":"la clave","n":"las palabras del texto que lo dicen, con la que lo niega: 'sin súper', 'ni taller', 'no hay clínica'"}]. Solo pueden faltar estos; otro lugar que diga que no hay va en "no". Las claves y el lugar que nombra cada una:
 ${LUGARESDE()}
@@ -218,39 +218,41 @@ El pueblo es de hoy: las máquinas, los oficios, los precios y las costumbres so
 El terreno es siempre el mismo: llanura junto a un río, con puerto y salida al mar. Todo empieza con las mismas empresas, menos las que diga que faltan, y las mismas ${Motor.GENTE0} personas del centro; la ficha decide a quienes se suman.
 Respondé solo con un objeto JSON: {"gente":0,"ng":"","vive":{"rubro":número},"parejo":0,"cosas":[],"arranca":{"clave":{"x":0,"n":""}},"falta":[],"no":["lo que pidió y la ficha no puede representar, en pocas palabras"]}.`;
 }
-function entiendeLugar(z, txt) {
+function entiendeLugar(respuesta, txt) {
   // queda solo lo que existe; cuánta gente y qué problemas, solo si lo dijo
-  const no = []
-      .concat(z.no || [])
-      .map(x => String(x).slice(0, 160))
+  const afuera = []
+      .concat(respuesta.no || [])
+      .map(cita => String(cita).slice(0, 160))
       .slice(0, 5),
-    L = { vive: {} },
-    pp = {},
-    hay = v => v !== '' && v !== null && v !== undefined && Number.isFinite(+v);
-  if (hay(z.gente) && +z.gente > 0 && esCita(z.ng, txt) && cantidad(z.ng, z.gente)) {
-    L.gente = +z.gente;
-    if (L.gente > 1000) no.push('Por ahora entran hasta 1.000 personas');
-    if (L.gente < Motor.GENTE0) no.push(`Por ahora empieza con ${Motor.GENTE0} personas como mínimo`);
+    pedido = { vive: {} },
+    problemas = {},
+    hay = numero => numero !== '' && numero !== null && numero !== undefined && Number.isFinite(+numero);
+  if (hay(respuesta.gente) && +respuesta.gente > 0 && esCita(respuesta.ng, txt) && cantidad(respuesta.ng, respuesta.gente)) {
+    pedido.gente = +respuesta.gente;
+    if (pedido.gente > 1000) afuera.push('Por ahora entran hasta 1.000 personas');
+    if (pedido.gente < Motor.GENTE0) afuera.push(`Por ahora empieza con ${Motor.GENTE0} personas como mínimo`);
   }
-  for (const k in z.vive && typeof z.vive === 'object' ? z.vive : {}) if (Motor.RUBROS[k] && hay(z.vive[k])) L.vive[k] = +z.vive[k];
-  if (hay(z.parejo)) L.parejo = +z.parejo;
-  if (Array.isArray(z.cosas) && z.cosas.length) L.cosas = z.cosas;
-  for (const k in z.arranca && typeof z.arranca === 'object' ? z.arranca : {}) {
-    const q = z.arranca[k];
-    if (Motor.CONDS[k] && q && (+q.x === 1 || +q.x === 2) && esCita(q.n, txt)) pp[k] = +q.x;
+  for (const rubro in respuesta.vive && typeof respuesta.vive === 'object' ? respuesta.vive : {})
+    if (Motor.RUBROS[rubro] && hay(respuesta.vive[rubro])) pedido.vive[rubro] = +respuesta.vive[rubro];
+  if (hay(respuesta.parejo)) pedido.parejo = +respuesta.parejo;
+  if (Array.isArray(respuesta.cosas) && respuesta.cosas.length) pedido.cosas = respuesta.cosas;
+  for (const clave in respuesta.arranca && typeof respuesta.arranca === 'object' ? respuesta.arranca : {}) {
+    const problema = respuesta.arranca[clave];
+    if (Motor.CONDS[clave] && problema && (+problema.x === 1 || +problema.x === 2) && esCita(problema.n, txt))
+      problemas[clave] = +problema.x;
   }
-  const pedidoFalta = lugaresQueFaltan(z.falta, txt); // un lugar falta solo si el texto lo dice
-  if (pedidoFalta.faltan.length) L.sin = pedidoFalta.faltan;
-  no.push(...pedidoFalta.imposibles);
-  const F = Motor.lugar(L);
-  const soloCambiaLaGenteNueva = F.gente <= Motor.GENTE0 && (Object.values(F.vive).some(x => x !== 1) || F.parejo !== 50);
-  return { txt, no, duda: pedidoFalta.dudas, pp, L: F, solo: soloCambiaLaGenteNueva };
+  const pedidoFalta = lugaresQueFaltan(respuesta.falta, txt); // un lugar falta solo si el texto lo dice
+  if (pedidoFalta.faltan.length) pedido.sin = pedidoFalta.faltan;
+  afuera.push(...pedidoFalta.imposibles);
+  const ficha = Motor.lugar(pedido);
+  const soloCambiaLaGenteNueva = ficha.gente <= Motor.GENTE0 && (Object.values(ficha.vive).some(peso => peso !== 1) || ficha.parejo !== 50);
+  return { txt, no: afuera, duda: pedidoFalta.dudas, pp: problemas, L: ficha, solo: soloCambiaLaGenteNueva };
 }
 const leeLugar = txt =>
   conCalma('Leyendo cómo es el lugar…', async () => {
-    const z = await pide(pedidoLugar(txt));
-    if (!z || typeof z !== 'object' || Array.isArray(z)) throw { code: 'invalid_json' };
-    const R = entiendeLugar(z, txt);
-    interfaz.lee = R;
-    ponLugar(R.L, R.pp);
+    const respuesta = await pide(pedidoLugar(txt));
+    if (!respuesta || typeof respuesta !== 'object' || Array.isArray(respuesta)) throw { code: 'invalid_json' };
+    const entendido = entiendeLugar(respuesta, txt);
+    interfaz.lee = entendido;
+    ponLugar(entendido.L, entendido.pp);
   });

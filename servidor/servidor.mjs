@@ -17,293 +17,302 @@ export const PROVEEDORES = { claude, otro }; // para sumar uno con formato propi
 
 // ───── lo que contestó, como datos ─────
 export function lee(texto) {
-  const t = texto.replace(/```(?:json)?/g, ''),
-    i = t.search(/[[{]/),
-    f = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
-  if (i < 0 || f < i) return undefined;
+  const limpio = texto.replace(/```(?:json)?/g, ''),
+    i = limpio.search(/[[{]/),
+    fin = Math.max(limpio.lastIndexOf(']'), limpio.lastIndexOf('}'));
+  if (i < 0 || fin < i) return undefined;
   try {
-    return JSON.parse(t.slice(i, f + 1));
+    return JSON.parse(limpio.slice(i, fin + 1));
   } catch {
     return undefined;
   }
 }
 
-export async function armar({ puerto = 8765, raiz = RAIZ, datos = path.join(RAIZ, '.gasto.json'), env = path.join(RAIZ, '.env') } = {}) {
-  // ───── la cuenta ─────
-  const nueva = () => ({ desde: new Date().toISOString().slice(0, 10), usd: 0, n: 0, lee: 0, esc: 0 });
-  let G = { ...nueva(), tope: 10, modelo: 'opus' },
-    enCurso = 0;
-  if (fs.existsSync(datos)) {
+// ───── la cuenta de lo gastado ─────
+const cuentaNueva = () => ({ desde: new Date().toISOString().slice(0, 10), usd: 0, n: 0, lee: 0, esc: 0 });
+function abreCuenta(archivo) {
+  // gasto: lo que se guarda en .gasto.json; enCurso: lo apartado por las consultas que todavía no contestaron
+  let gasto = { ...cuentaNueva(), tope: 10, modelo: 'opus' };
+  if (fs.existsSync(archivo)) {
     // una cuenta que no se puede leer no se da por gastada en cero
     try {
-      G = { ...G, ...JSON.parse(fs.readFileSync(datos, 'utf8')) };
+      gasto = { ...gasto, ...JSON.parse(fs.readFileSync(archivo, 'utf8')) };
     } catch {
-      throw new Error(`No se puede leer ${datos}, donde está lo gastado. Arreglalo o borralo para empezar la cuenta de nuevo.`);
+      throw new Error(`No se puede leer ${archivo}, donde está lo gastado. Arreglalo o borralo para empezar la cuenta de nuevo.`);
     }
   }
-  const guarda = () => {
-    const t = datos + '.tmp';
-    fs.writeFileSync(t, JSON.stringify(G, null, 1));
-    fs.renameSync(t, datos);
-  };
-  const suma = c => {
-    G.usd += c.usd;
-    G.lee += c.lee;
-    G.esc += c.esc;
-    G.n++;
-    guarda();
-  };
+  return { archivo, gasto, enCurso: 0 };
+}
+function guardaCuenta({ archivo, gasto }) {
+  const temporal = archivo + '.tmp';
+  fs.writeFileSync(temporal, JSON.stringify(gasto, null, 1));
+  fs.renameSync(temporal, archivo);
+}
+function sumaGasto(cuenta, consumo) {
+  cuenta.gasto.usd += consumo.usd;
+  cuenta.gasto.lee += consumo.lee;
+  cuenta.gasto.esc += consumo.esc;
+  cuenta.gasto.n++;
+  guardaCuenta(cuenta);
+}
 
-  // ───── la conexión ─────
-  let P = null,
-    marca = null,
-    buena = 0,
-    clave = '';
-  function proveedor() {
-    // si cambió el .env, se vuelve a armar sin cerrar nada
-    let t = '';
+// ───── la conexión con el proveedor ─────
+// conexion: el proveedor armado con el .env que se leyó, cuándo anduvo por última vez y en qué estado está la credencial
+const abreConexion = env => ({ env, armado: null, marca: null, buena: 0, clave: '' });
+function proveedor(conexion) {
+  // si cambió el .env, se vuelve a armar sin cerrar nada
+  let texto = '';
+  try {
+    texto = fs.readFileSync(conexion.env, 'utf8');
+  } catch {
+    /* no hay .env */
+  }
+  if (conexion.armado && texto === conexion.marca) return conexion.armado;
+  conexion.marca = texto;
+  conexion.buena = 0;
+  const entorno = { ...process.env };
+  for (const [variable, valor] of Object.entries(parseEnv(texto))) if (!entorno[variable]) entorno[variable] = valor;
+  const nombre = (entorno.IA_PROVEEDOR || (entorno.IA_URL ? 'otro' : 'claude')).toLowerCase();
+  return (conexion.armado = (Object.hasOwn(PROVEEDORES, nombre) ? PROVEEDORES[nombre] : otro)(entorno));
+}
+const modeloElegido = ({ gasto }, prov) => prov.modelos.find(m => m.k === gasto.modelo) || prov.modelos[0];
+function porque(conexion, error) {
+  if (error && error.code && !(error instanceof Error)) {
+    if (error.code === 'clave_mala' || error.code === 'sin_clave') conexion.buena = 0;
+    return { code: error.code, ...(error.detalle ? { detalle: String(error.detalle).slice(0, 300) } : {}) };
+  }
+  console.error(error);
+  return { code: 'api', detalle: 'error del servidor local' };
+}
+function anduvo(conexion) {
+  conexion.buena = Date.now();
+  conexion.clave = 'ok';
+}
+async function estadoDe({ cuenta, conexion }) {
+  const prov = proveedor(conexion);
+  if (Date.now() - conexion.buena > 6e5) {
+    // pasaron diez minutos sin saber si la credencial sirve
     try {
-      t = fs.readFileSync(env, 'utf8');
-    } catch {
-      /* no hay .env */
+      await prov.prueba();
+      anduvo(conexion);
+    } catch (error) {
+      conexion.clave = porque(conexion, error).code;
     }
-    if (P && t === marca) return P;
-    marca = t;
-    buena = 0;
-    const e = { ...process.env };
-    for (const [k, v] of Object.entries(parseEnv(t))) if (!e[k]) e[k] = v;
-    const k = (e.IA_PROVEEDOR || (e.IA_URL ? 'otro' : 'claude')).toLowerCase();
-    return (P = (Object.hasOwn(PROVEEDORES, k) ? PROVEEDORES[k] : otro)(e));
   }
-  const modelo = p => p.modelos.find(m => m.k === G.modelo) || p.modelos[0];
-  function porque(e) {
-    if (e && e.code && !(e instanceof Error)) {
-      if (e.code === 'clave_mala' || e.code === 'sin_clave') buena = 0;
-      return { code: e.code, ...(e.detalle ? { detalle: String(e.detalle).slice(0, 300) } : {}) };
-    }
-    console.error(e);
-    return { code: 'api', detalle: 'error del servidor local' };
+  return {
+    local: 1,
+    clave: conexion.clave,
+    ...cuenta.gasto,
+    prov: prov.id,
+    nombre: prov.nombre,
+    modelo: modeloElegido(cuenta, prov).k,
+    modelos: prov.modelos.map(m => ({ k: m.k, n: m.n, p: m.p })),
+    liviano: prov.modelos.find(m => m.k === prov.liviano).n
+  };
+}
+
+async function consulta({ cuenta, conexion }, texto, tier, corta) {
+  const prov = proveedor(conexion),
+    liviano = tier === 'quick',
+    clave = liviano ? prov.liviano : modeloElegido(cuenta, prov).k,
+    aparta = prov.cuesta(clave, Math.ceil(texto.length / 3), HABITUAL);
+  if (aparta > 0 && cuenta.gasto.usd + cuenta.enCurso + aparta > cuenta.gasto.tope) return { code: 'tope' };
+  cuenta.enCurso += aparta;
+  try {
+    const contestado = await prov.pide({ k: clave, t: texto, liviano, corta });
+    sumaGasto(cuenta, contestado);
+    anduvo(conexion);
+    if (contestado.negada) return { code: 'refused' };
+    const datos = lee(contestado.txt);
+    return datos === undefined ? { code: 'invalid_json' } : { r: datos };
+  } catch (error) {
+    // cortada por larga o mal escrita: el juego la vuelve a pedir
+    if (error && error.gasto) sumaGasto(cuenta, error.gasto);
+    return porque(conexion, error);
+  } finally {
+    cuenta.enCurso -= aparta;
   }
-  async function estado() {
-    const p = proveedor();
-    if (Date.now() - buena > 6e5) {
-      try {
-        await p.prueba();
-        buena = Date.now();
-        clave = 'ok';
-      } catch (e) {
-        clave = porque(e).code;
-      }
+}
+
+// ───── los archivos del juego ─────
+const TIPO = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.glb': 'model/gltf-binary',
+  '.bin': 'application/octet-stream',
+  '.json': 'application/json'
+};
+const DEL_JUEGO = new Set(['motor', 'pueblo', 'pantalla', 'agentes', 'tres']); // lo único que se sirve, además de index.html
+function buscaArchivo(raiz, ruta) {
+  // dónde estaría en el disco, y si es de lo que se puede servir
+  let partes;
+  try {
+    partes = decodeURIComponent(ruta).split('/').filter(Boolean);
+  } catch {
+    partes = ['..'];
+  }
+  if (!partes.length) partes = ['index.html'];
+  const camino = path.join(raiz, ...partes),
+    sePuede =
+      !partes.some(x => x.startsWith('.') || /[\\\0]/.test(x)) &&
+      (partes.length === 1 ? partes[0] === 'index.html' : DEL_JUEGO.has(partes[0])) &&
+      TIPO[path.extname(camino)];
+  return { camino, sePuede };
+}
+function sirveArchivo(raiz, pedido, respuesta, ruta) {
+  const { camino, sePuede } = buscaArchivo(raiz, ruta);
+  fs.stat(camino, (error, info) => {
+    if (!sePuede || error || !info.isFile()) {
+      respuesta.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      respuesta.end('No está.');
+      return;
     }
-    return {
-      local: 1,
-      clave,
-      ...G,
-      prov: p.id,
-      nombre: p.nombre,
-      modelo: modelo(p).k,
-      modelos: p.modelos.map(m => ({ k: m.k, n: m.n, p: m.p })),
-      liviano: p.modelos.find(m => m.k === p.liviano).n
+    const cabeceras = {
+      'content-type': TIPO[path.extname(camino)],
+      'cache-control': 'no-cache',
+      etag: `"${info.size.toString(36)}-${Math.round(info.mtimeMs).toString(36)}"`
     };
-  }
-
-  async function pide(t, tier, corta) {
-    const p = proveedor(),
-      liviano = tier === 'quick',
-      k = liviano ? p.liviano : modelo(p).k,
-      aparta = p.cuesta(k, Math.ceil(t.length / 3), HABITUAL);
-    if (aparta > 0 && G.usd + enCurso + aparta > G.tope) return { code: 'tope' };
-    enCurso += aparta;
-    try {
-      const r = await p.pide({ k, t, liviano, corta });
-      suma(r);
-      buena = Date.now();
-      clave = 'ok';
-      if (r.negada) return { code: 'refused' };
-      const z = lee(r.txt);
-      return z === undefined ? { code: 'invalid_json' } : { r: z };
-    } catch (e) {
-      // cortada por larga o mal escrita: el juego la vuelve a pedir
-      if (e && e.gasto) suma(e.gasto);
-      return porque(e);
-    } finally {
-      enCurso -= aparta;
-    }
-  }
-
-  // ───── el servidor ─────
-  const TIPO = {
-    '.html': 'text/html; charset=utf-8',
-    '.js': 'text/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.webp': 'image/webp',
-    '.jpg': 'image/jpeg',
-    '.png': 'image/png',
-    '.svg': 'image/svg+xml',
-    '.glb': 'model/gltf-binary',
-    '.bin': 'application/octet-stream',
-    '.json': 'application/json'
-  };
-  const DEL_JUEGO = new Set(['motor', 'pueblo', 'pantalla', 'agentes', 'tres']); // lo único que se sirve, además de index.html
-  function archivo(q, r, ruta) {
-    let p;
-    try {
-      p = decodeURIComponent(ruta).split('/').filter(Boolean);
-    } catch {
-      p = ['..'];
-    }
-    if (!p.length) p = ['index.html'];
-    const f = path.join(raiz, ...p),
-      ok =
-        !p.some(x => x.startsWith('.') || /[\\\0]/.test(x)) &&
-        (p.length === 1 ? p[0] === 'index.html' : DEL_JUEGO.has(p[0])) &&
-        TIPO[path.extname(f)];
-    fs.stat(f, (e, s) => {
-      if (!ok || e || !s.isFile()) {
-        r.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-        r.end('No está.');
-        return;
-      }
-      const h = {
-        'content-type': TIPO[path.extname(f)],
-        'cache-control': 'no-cache',
-        etag: `"${s.size.toString(36)}-${Math.round(s.mtimeMs).toString(36)}"`
-      };
-      if (q.headers['if-none-match'] === h.etag) {
-        r.writeHead(304, h);
-        r.end();
-        return;
-      }
-      r.writeHead(200, { ...h, 'content-length': s.size });
-      if (q.method === 'HEAD') r.end();
-      else
-        fs.createReadStream(f)
-          .on('error', () => r.destroy())
-          .pipe(r);
-    });
-  }
-  const cuerpo = q =>
-    new Promise((si, no) => {
-      let n = 0;
-      const l = [];
-      q.on('data', d => {
-        n += d.length;
-        if (n > 4e6) {
-          no(new Error('largo'));
-          q.destroy();
-        } else l.push(d);
-      });
-      q.on('end', () => {
-        try {
-          si(JSON.parse(Buffer.concat(l).toString('utf8')));
-        } catch (e) {
-          no(e);
-        }
-      });
-      q.on('error', no);
-    });
-  const manda = (r, n, d) => {
-    r.writeHead(n, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    r.end(JSON.stringify(d));
-  };
-  const srv = http.createServer(async (q, r) => {
-    const pto = srv.address().port,
-      casas = [`localhost:${pto}`, `127.0.0.1:${pto}`],
-      ruta = q.url.split('?')[0];
-    if (!casas.includes(q.headers.host)) {
-      manda(r, 403, { code: 'afuera' });
-      return;
-    } // otra página no puede hacerse pasar por este servidor
-    if (!ruta.startsWith('/ia/')) {
-      if (q.method === 'GET' || q.method === 'HEAD') archivo(q, r, ruta);
-      else manda(r, 405, { code: 'no' });
+    if (pedido.headers['if-none-match'] === cabeceras.etag) {
+      respuesta.writeHead(304, cabeceras);
+      respuesta.end();
       return;
     }
-    const o = q.headers.origin,
-      sitio = q.headers['sec-fetch-site']; // ni gastar la cuenta desde otra pestaña
-    if (
-      (o && !casas.some(c => o === 'http://' + c)) ||
-      (sitio && sitio !== 'same-origin' && sitio !== 'none') ||
-      (q.method === 'POST' && !/^application\/json/.test(q.headers['content-type'] || ''))
-    ) {
-      manda(r, 403, { code: 'afuera' });
-      return;
-    }
-    if (q.method === 'GET' && ruta === '/ia/estado') {
-      manda(r, 200, await estado());
-      return;
-    }
-    if (q.method !== 'POST') {
-      manda(r, 405, { code: 'no' });
-      return;
-    }
-    let d;
-    try {
-      d = await cuerpo(q);
-    } catch {
-      if (!r.destroyed) manda(r, 400, { code: 'pedido' });
-      return;
-    }
-    if (!d || typeof d !== 'object') {
-      manda(r, 400, { code: 'pedido' });
-      return;
-    }
-    if (ruta === '/ia/ajustes') {
-      if (proveedor().modelos.some(m => m.k === d.modelo)) G.modelo = d.modelo;
-      if (Number.isFinite(d.tope) && d.tope >= 0) G.tope = Math.min(d.tope, 1000);
-      if (d.cero) Object.assign(G, nueva());
-      guarda();
-      manda(r, 200, await estado());
-      return;
-    }
-    if (ruta !== '/ia/pide' || typeof d.t !== 'string' || !d.t) {
-      manda(r, 404, { code: 'pedido' });
-      return;
-    }
-    r.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    let corta = null,
-      ido = false; // una respuesta larga tarda: cada tanto va un espacio, para que el navegador no la dé por perdida
-    const late = setInterval(() => r.write(' '), 10000);
-    r.write(' ');
-    r.on('close', () => {
-      clearInterval(late);
-      if (!r.writableFinished) {
-        ido = true;
-        if (corta) corta();
-      }
-    });
-    const z = await pide(d.t, d.tier, f => {
-      corta = f;
-      if (ido) f();
-    });
-    clearInterval(late);
-    if (!ido) r.end(JSON.stringify({ ...z, usd: G.usd, tope: G.tope, n: G.n }));
+    respuesta.writeHead(200, { ...cabeceras, 'content-length': info.size });
+    if (pedido.method === 'HEAD') respuesta.end();
+    else
+      fs.createReadStream(camino)
+        .on('error', () => respuesta.destroy())
+        .pipe(respuesta);
   });
-  await new Promise((si, no) => {
-    srv.once('error', no);
-    srv.listen(puerto, '127.0.0.1', si);
+}
+
+// ───── el servidor ─────
+const leeCuerpo = pedido =>
+  new Promise((resuelve, rechaza) => {
+    let largo = 0;
+    const partes = [];
+    pedido.on('data', trozo => {
+      largo += trozo.length;
+      if (largo > 4e6) {
+        rechaza(new Error('largo'));
+        pedido.destroy();
+      } else partes.push(trozo);
+    });
+    pedido.on('end', () => {
+      try {
+        resuelve(JSON.parse(Buffer.concat(partes).toString('utf8')));
+      } catch (error) {
+        rechaza(error);
+      }
+    });
+    pedido.on('error', rechaza);
   });
-  srv.estado = estado;
-  return srv;
+const contesta = (respuesta, codigo, datos) => {
+  respuesta.writeHead(codigo, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  respuesta.end(JSON.stringify(datos));
+};
+function vieneDeOtroLado(pedido, casas) {
+  // ni gastar la cuenta desde otra pestaña
+  const origen = pedido.headers.origin,
+    sitio = pedido.headers['sec-fetch-site'];
+  return (
+    (origen && !casas.some(c => origen === 'http://' + c)) ||
+    (sitio && sitio !== 'same-origin' && sitio !== 'none') ||
+    (pedido.method === 'POST' && !/^application\/json/.test(pedido.headers['content-type'] || ''))
+  );
+}
+async function cambiaAjustes(servicio, respuesta, datos) {
+  const { cuenta, conexion } = servicio;
+  if (proveedor(conexion).modelos.some(m => m.k === datos.modelo)) cuenta.gasto.modelo = datos.modelo;
+  if (Number.isFinite(datos.tope) && datos.tope >= 0) cuenta.gasto.tope = Math.min(datos.tope, 1000);
+  if (datos.cero) Object.assign(cuenta.gasto, cuentaNueva());
+  guardaCuenta(cuenta);
+  contesta(respuesta, 200, await estadoDe(servicio));
+}
+async function contestaConsulta(servicio, respuesta, datos) {
+  respuesta.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  let corta = null,
+    seFue = false; // una respuesta larga tarda: cada tanto va un espacio, para que el navegador no la dé por perdida
+  const latido = setInterval(() => respuesta.write(' '), 10000);
+  respuesta.write(' ');
+  respuesta.on('close', () => {
+    clearInterval(latido);
+    if (!respuesta.writableFinished) {
+      seFue = true;
+      if (corta) corta();
+    }
+  });
+  const contestado = await consulta(servicio, datos.t, datos.tier, f => {
+    corta = f;
+    if (seFue) f();
+  });
+  clearInterval(latido);
+  const { gasto } = servicio.cuenta;
+  if (!seFue) respuesta.end(JSON.stringify({ ...contestado, usd: gasto.usd, tope: gasto.tope, n: gasto.n }));
+}
+async function atiendeIA(servicio, pedido, respuesta, ruta) {
+  if (pedido.method === 'GET' && ruta === '/ia/estado') return contesta(respuesta, 200, await estadoDe(servicio));
+  if (pedido.method !== 'POST') return contesta(respuesta, 405, { code: 'no' });
+  let datos;
+  try {
+    datos = await leeCuerpo(pedido);
+  } catch {
+    if (!respuesta.destroyed) contesta(respuesta, 400, { code: 'pedido' });
+    return;
+  }
+  if (!datos || typeof datos !== 'object') return contesta(respuesta, 400, { code: 'pedido' });
+  if (ruta === '/ia/ajustes') return cambiaAjustes(servicio, respuesta, datos);
+  if (ruta !== '/ia/pide' || typeof datos.t !== 'string' || !datos.t) return contesta(respuesta, 404, { code: 'pedido' });
+  await contestaConsulta(servicio, respuesta, datos);
+}
+async function atiende(servicio, pedido, respuesta) {
+  const propio = servicio.servidor.address().port,
+    casas = [`localhost:${propio}`, `127.0.0.1:${propio}`],
+    ruta = pedido.url.split('?')[0];
+  if (!casas.includes(pedido.headers.host)) return contesta(respuesta, 403, { code: 'afuera' }); // otra página no puede hacerse pasar por este servidor
+  if (!ruta.startsWith('/ia/')) {
+    if (pedido.method === 'GET' || pedido.method === 'HEAD') sirveArchivo(servicio.raiz, pedido, respuesta, ruta);
+    else contesta(respuesta, 405, { code: 'no' });
+    return;
+  }
+  if (vieneDeOtroLado(pedido, casas)) return contesta(respuesta, 403, { code: 'afuera' });
+  await atiendeIA(servicio, pedido, respuesta, ruta);
+}
+
+export async function armar({ puerto = 8765, raiz = RAIZ, datos = path.join(RAIZ, '.gasto.json'), env = path.join(RAIZ, '.env') } = {}) {
+  const servicio = { raiz, cuenta: abreCuenta(datos), conexion: abreConexion(env), servidor: null };
+  const servidor = http.createServer((pedido, respuesta) => atiende(servicio, pedido, respuesta));
+  servicio.servidor = servidor;
+  await new Promise((resuelve, rechaza) => {
+    servidor.once('error', rechaza);
+    servidor.listen(puerto, '127.0.0.1', resuelve);
+  });
+  servidor.estado = () => estadoDe(servicio);
+  return servidor;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const puerto = +process.env.PUERTO || 8765;
   try {
-    const s = await armar({ puerto }),
-      e = await s.estado();
+    const juego = await armar({ puerto }),
+      estado = await juego.estado();
     console.log(`\nEconomía Espejo está en http://localhost:${puerto}\n`);
     console.log(
-      e.clave === 'ok'
-        ? `Conectado con ${e.nombre} (${e.modelos.find(m => m.k === e.modelo).n}). Van US$ ${e.usd.toFixed(2)} de un tope de US$ ${e.tope}.`
+      estado.clave === 'ok'
+        ? `Conectado con ${estado.nombre} (${estado.modelos.find(m => m.k === estado.modelo).n}). Van US$ ${estado.usd.toFixed(2)} de un tope de US$ ${estado.tope}.`
         : 'Todavía no hay una IA conectada. El juego anda igual, con sus reglas. Para conectarla: el menú del juego, en «Conexión con la IA», o docs/CONECTAR.md.'
     );
     console.log('Para cerrarlo: Ctrl+C.\n');
-  } catch (e) {
+  } catch (error) {
     console.error(
-      e.code === 'EADDRINUSE'
+      error.code === 'EADDRINUSE'
         ? `El puerto ${puerto} ya está ocupado: quizás el juego ya está abierto en otra terminal. Para usar otro: PUERTO=8080 npm start`
-        : e.message
+        : error.message
     );
     process.exit(1);
   }

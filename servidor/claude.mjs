@@ -11,41 +11,45 @@ const CARO = [5, 25],
   SALIDA = 32000; // si contesta un modelo que no está en la lista (el reemplazo que elige la API), se cuenta al precio de los Opus anteriores
 
 function cuesta(id, lee, esc) {
-  const m = MODELOS.find(x => x.id === id),
-    p = !m ? CARO : m.largo && lee > 100000 ? m.largo : m.p;
-  return (lee * p[0] + esc * p[1]) / 1e6;
+  const modelo = MODELOS.find(x => x.id === id),
+    precio = !modelo ? CARO : modelo.largo && lee > 100000 ? modelo.largo : modelo.p;
+  return (lee * precio[0] + esc * precio[1]) / 1e6;
 }
-const leyo = u => (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
-function cuenta(r) {
+const leyo = uso => (uso.input_tokens || 0) + (uso.cache_creation_input_tokens || 0) + (uso.cache_read_input_tokens || 0);
+function cuenta(respuesta) {
   // si un modelo no quiso contestar y siguió otro, cada intento se cobra a su precio
-  const l = r.usage.iterations && r.usage.iterations.length ? r.usage.iterations : [r.usage],
-    t = { usd: 0, lee: 0, esc: 0 };
-  for (const u of l) {
-    t.usd += cuesta(u.model || r.model, leyo(u), u.output_tokens || 0);
-    t.lee += leyo(u);
-    t.esc += u.output_tokens || 0;
+  const intentos = respuesta.usage.iterations && respuesta.usage.iterations.length ? respuesta.usage.iterations : [respuesta.usage],
+    total = { usd: 0, lee: 0, esc: 0 };
+  for (const uso of intentos) {
+    total.usd += cuesta(uso.model || respuesta.model, leyo(uso), uso.output_tokens || 0);
+    total.lee += leyo(uso);
+    total.esc += uso.output_tokens || 0;
   }
-  return t;
+  return total;
 }
-function porque(e) {
+function porque(error) {
   // qué pasó, en los códigos que entiende el juego
-  if (e instanceof Anthropic.APIUserAbortError) return { code: 'cancelled' };
-  if (e instanceof Anthropic.AuthenticationError) return { code: 'clave_mala' };
-  if (e instanceof Anthropic.PaymentRequiredError) return { code: 'sin_saldo' };
-  if (e instanceof Anthropic.RateLimitError) return { code: e.errorCode === 'enforced_spend_limit_reached' ? 'sin_saldo' : 'muchas' };
-  if (e instanceof Anthropic.APIConnectionError) return { code: 'sin_red' };
-  if (e instanceof Anthropic.APIError)
-    return e.type === 'overloaded_error'
+  if (error instanceof Anthropic.APIUserAbortError) return { code: 'cancelled' };
+  if (error instanceof Anthropic.AuthenticationError) return { code: 'clave_mala' };
+  if (error instanceof Anthropic.PaymentRequiredError) return { code: 'sin_saldo' };
+  if (error instanceof Anthropic.RateLimitError)
+    return { code: error.errorCode === 'enforced_spend_limit_reached' ? 'sin_saldo' : 'muchas' };
+  if (error instanceof Anthropic.APIConnectionError) return { code: 'sin_red' };
+  if (error instanceof Anthropic.APIError)
+    return error.type === 'overloaded_error'
       ? { code: 'ocupado' }
-      : { code: 'api', detalle: (e.error && e.error.error && e.error.error.message) || e.type || String(e.status || '') };
-  if (e instanceof Anthropic.AnthropicError) return { code: 'sin_clave' }; // sin credencial, el paquete avisa antes de mandar nada
+      : {
+          code: 'api',
+          detalle: (error.error && error.error.error && error.error.error.message) || error.type || String(error.status || '')
+        };
+  if (error instanceof Anthropic.AnthropicError) return { code: 'sin_clave' }; // sin credencial, el paquete avisa antes de mandar nada
   return null;
 }
 
 export default function claude(env) {
-  let cli = null;
-  const c = () =>
-    (cli ||= new Anthropic({
+  let abierto = null;
+  const cliente = () =>
+    (abierto ||= new Anthropic({
       maxRetries: 4,
       ...(env.ANTHROPIC_API_KEY ? { apiKey: env.ANTHROPIC_API_KEY } : {}),
       ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {})
@@ -55,51 +59,51 @@ export default function claude(env) {
     nombre: 'Claude',
     modelos: MODELOS,
     liviano: 'haiku',
-    cuesta: (k, lee, esc) => cuesta(MODELOS.find(m => m.k === k).id, lee, esc),
+    cuesta: (clave, lee, esc) => cuesta(MODELOS.find(m => m.k === clave).id, lee, esc),
     async prueba() {
       try {
-        await c().models.list({ limit: 1 }, { timeout: 15000, maxRetries: 1 });
-      } catch (e) {
-        cli = null;
-        throw porque(e) || e;
+        await cliente().models.list({ limit: 1 }, { timeout: 15000, maxRetries: 1 });
+      } catch (error) {
+        abierto = null;
+        throw porque(error) || error;
       }
     }, // pedir la lista de modelos es gratis y dice si la credencial sirve
-    async pide({ k, t, liviano, corta }) {
-      const m = MODELOS.find(x => x.k === k);
-      let s = null,
+    async pide({ k: clave, t: texto, liviano, corta }) {
+      const modelo = MODELOS.find(x => x.k === clave);
+      let flujo = null,
         escrito = 0;
       try {
-        s = c().beta.messages.stream({
-          model: m.id,
+        flujo = cliente().beta.messages.stream({
+          model: modelo.id,
           max_tokens: SALIDA,
-          messages: [{ role: 'user', content: t }],
+          messages: [{ role: 'user', content: texto }],
           output_config: { effort: liviano ? 'low' : 'medium' },
-          ...(k === 'haiku' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }) // si el modelo se niega, la API prueba con otro en el mismo pedido
+          ...(clave === 'haiku' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }) // si el modelo se niega, la API prueba con otro en el mismo pedido
         });
-        s.on('text', x => {
+        flujo.on('text', x => {
           escrito += x.length;
         });
-        corta(() => s.abort());
-        const r = await s.finalMessage();
+        corta(() => flujo.abort());
+        const mensaje = await flujo.finalMessage();
         return {
-          txt: r.content
+          txt: mensaje.content
             .filter(b => b.type === 'text')
             .map(b => b.text)
             .join(''),
-          negada: r.stop_reason === 'refusal',
-          ...cuenta(r)
+          negada: mensaje.stop_reason === 'refusal',
+          ...cuenta(mensaje)
         };
-      } catch (e) {
-        const z = porque(e);
-        if (!z) throw e;
-        if (z.code === 'clave_mala' || z.code === 'sin_clave') cli = null;
-        const q = s && s.currentMessage;
-        if (q || z.code === 'cancelled') {
-          const lee = q ? leyo(q.usage) : Math.ceil(t.length / 3),
-            esc = Math.max(q ? q.usage.output_tokens : 0, Math.ceil(escrito / 3));
-          z.gasto = { usd: cuesta(m.id, lee, esc), lee, esc };
+      } catch (error) {
+        const motivo = porque(error);
+        if (!motivo) throw error;
+        if (motivo.code === 'clave_mala' || motivo.code === 'sin_clave') abierto = null;
+        const empezado = flujo && flujo.currentMessage;
+        if (empezado || motivo.code === 'cancelled') {
+          const lee = empezado ? leyo(empezado.usage) : Math.ceil(texto.length / 3),
+            esc = Math.max(empezado ? empezado.usage.output_tokens : 0, Math.ceil(escrito / 3));
+          motivo.gasto = { usd: cuesta(modelo.id, lee, esc), lee, esc };
         } // lo que ya se había empezado se cobra igual: se anota estimado
-        throw z;
+        throw motivo;
       }
     }
   };

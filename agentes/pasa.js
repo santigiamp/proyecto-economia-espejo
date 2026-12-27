@@ -13,50 +13,47 @@ const FORMA = '{"cita":"","va":"","x":número o "?","n":""}';
 const ALFINAL = `si: depende de algo que todavía no pasó. Sin número.
 vuelve: lo decide o lo mira en otro momento. x: en cuántos días. Lleva "que": qué va a mirar, hasta 12 palabras.
 no: el juego no lo sabe hacer. Lleva "que": qué es, en pocas palabras. Sin número.`;
-const gastaHoy = h => {
-    const a = A.a[h];
-    return (Motor.gastaTot(a, Motor.gastoDe(A, a)) * a.y) / 100;
+const gastaHoy = casa => {
+    const cuenta = A.a[casa];
+    return (Motor.gastaTot(cuenta, Motor.gastoDe(A, cuenta)) * cuenta.y) / 100;
   },
-  gastoEn = (h, f) => (compraEn(h).find(x => x[0] === f) || [0, 0])[1],
+  gastoEn = (casa, lugar) => (compraEn(casa).find(x => x[0] === lugar) || [0, 0])[1],
   dolarHoy = () => (A.tc / Motor.TC0) * Motor.DOLAR;
-const palCasa = h => Motor.propias(A, h).filter(l => l.u !== 'on' && !['mpc', 'expe'].includes(l.id)); // lo que puede mover una casa; cuánto gasta va aparte, en pesos
-const sabeCasa = h => `${palCasa(h)
-  .map(l => `${l.id}: ${l.l}, de ${rangoIA(l)}`)
-  .join('\n')}
+const palCasa = casa => Motor.propias(A, casa).filter(l => l.u !== 'on' && !['mpc', 'expe'].includes(l.id)); // lo que puede mover una casa; cuánto gasta va aparte, en pesos
+const conSuNombre = lugares => lugares.map(f => `${f} (${A.a[f].n})`).join(', '),
+  conSuTitulo = opciones =>
+    Object.entries(opciones)
+      .map(([k, x]) => `${k} (${x[0]})`)
+      .join(', ');
+function sabeCasa(casa) {
+  const palancas = palCasa(casa)
+    .map(l => `${l.id}: ${l.l}, de ${rangoIA(l)}`)
+    .join('\n');
+  return `${palancas}
 gasto: cuánto gasta su casa por mes en total, en pesos.
 guarda: cuántos pesos por mes dejan de gastar para guardarlos.
 paga: cuántos pesos de lo que deben cancelan hoy.
 pide: aumento que le pide a quien dirige su trabajo, en %.
-compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${Motor.ELIGE.filter(
-  alive
-)
-  .map(f => `${f} (${A.a[f].n})`)
-  .join(', ')}.
-reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${Motor.firmas(A)
-  .filter(f => alive(f) && !Motor.ELIGE.includes(f))
-  .map(f => `${f} (${A.a[f].n})`)
-  .join(', ')}.
-rato:CUÁL: a qué le dedica el rato en su casa. Sin número. ${Object.entries(Motor.RATOS)
-  .map(([k, x]) => `${k} (${x[0]})`)
-  .join(', ')}.
+compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${conSuNombre(Motor.ELIGE.filter(alive))}.
+reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${conSuNombre(Motor.firmas(A).filter(f => alive(f) && !Motor.ELIGE.includes(f)))}.
+rato:CUÁL: a qué le dedica el rato en su casa. Sin número. ${conSuTitulo(Motor.RATOS)}.
 plantas: cuántas plantas en maceta compra hoy, de 1 a 3.
 ${estadoIA.he ? sabeHecho() : ''}${sabePlan()}`;
-const sabePlan = () =>
-  `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${Object.entries(Motor.PLANES)
-    .map(([k, x]) => `${k} (${x[0]})`)
-    .join(', ')}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${[...Motor.firmas(A), ...Motor.BANKS, 'bc', 'gob']
-    .filter(alive)
-    .map(e => `${e} (${A.a[e].n})`)
-    .join(', ')}.`;
+}
+function sabePlan() {
+  const proyectos = conSuTitulo(Motor.PLANES),
+    empleos = conSuNombre([...Motor.firmas(A), ...Motor.BANKS, 'bc', 'gob'].filter(alive));
+  return `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${proyectos}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${empleos}.`;
+}
 const sabeLugar = ids => {
-  const f = ids.filter(id => Motor.ponePx(id)),
-    t = ids.filter(id => Motor.tomaGente(id));
+  const fijan = ids.filter(id => Motor.ponePx(id)),
+    toman = ids.filter(id => Motor.tomaGente(id));
   return [
-    f.length && 'precio: en qué % cambia sus precios; negativo es bajarlos. Solo quien los fija.',
-    f.some(id => Motor.tocaIVA(A, id)) &&
+    fijan.length && 'precio: en qué % cambia sus precios; negativo es bajarlos. Solo quien los fija.',
+    fijan.some(id => Motor.tocaIVA(A, id)) &&
       'iva: qué parte del cambio del IVA queda pasada a sus precios, de 0 a 100. Solo si habló de pasar o quedarse con una parte del IVA; si habló de cuánto cambian sus precios, va en "precio".',
     'empleo: cuántos puestos suma ahora; negativo es recortar. Tomar a alguien es 1.',
-    t.length &&
+    toman.length &&
       'toma: con cuánto trabajo toma gente de ahí en más, en % de lo que el lugar puede hacer, o "nunca".\ndespide: con cuánto trabajo empieza a despedir de ahí en más, en %, o "nunca".',
     'sueldo:NÚMERO: en qué % le cambia el sueldo a esa persona de su gente.\necha:NÚMERO: despide a esa persona. Sin número.\nencarga:NÚMERO: la deja a cargo del lugar. Sin número.',
     ids.includes('bc') && 'dolar: a cuántos pesos deja hoy el dólar.'
@@ -64,46 +61,55 @@ const sabeLugar = ids => {
     .filter(Boolean)
     .join('\n');
 };
-function pedidoPasaP(H, R, l) {
-  // R: lo que dijo cada persona
+const CUMPLE_LA_LEY =
+  'cumple: cuánto de lo que manda la ley cumple, de 0 a 100; solo si dijo que no la cumple o que la cumple a medias. Los pagos de la ley los hace el juego solo.\n';
+function contestoPersona(vecino, dichos) {
+  const trabajo = vecino.job ? `, trabaja en ${A.a[vecino.job].n}` : '',
+    proyecto = vecino.pl ? `. Su proyecto: ${planTxt(vecino.pl)}` : '';
+  return `#${vecino.id} ${vecino.n}, ${vecino.age} años${trabajo}${proyecto}. CONTESTÓ: ${JSON.stringify(dichos.get(vecino.id))}`;
+}
+function contestoCasa(casa, dichos) {
+  const renglones = A.p
+    .filter(p => p.h === casa && dichos.has(p.id))
+    .map(p => contestoPersona(p, dichos))
+    .join('\n');
+  return `${retrato(casa, 1)}.${gastaTxt(casa)}\n${renglones}`;
+}
+function contestoLugar(id, dichos) {
+  const ademas = opcIA(id).replace(/\n/g, '; ') || 'nada';
+  return `${retrato(id)}${genteTxt(id)}. También: ${ademas}. CONTESTÓ: ${JSON.stringify(dichos.get(id))}`;
+}
+function pedidoPasaP(casas, dichos, ley) {
+  // dichos: lo que dijo cada persona
   return `${PASAR()}
-${l ? `\n${leyTxt(l)}\n` : ''}
+${ley ? `\n${leyTxt(ley)}\n` : ''}
 LO QUE EL JUEGO SABE HACER ("va": qué es)
-${l ? 'cumple: cuánto de lo que manda la ley cumple, de 0 a 100; solo si dijo que no la cumple o que la cumple a medias. Los pagos de la ley los hace el juego solo.\n' : ''}${sabeCasa(H[0])}
+${ley ? CUMPLE_LA_LEY : ''}${sabeCasa(casas[0])}
 ${ALFINAL}
 
 CASAS Y RESPUESTAS:
-${H.map(
-  h =>
-    `${retrato(h, 1)}.${gastaTxt(h)}\n${A.p
-      .filter(p => p.h === h && R.has(p.id))
-      .map(
-        p =>
-          `#${p.id} ${p.n}, ${p.age} años${p.job ? `, trabaja en ${A.a[p.job].n}` : ''}${p.pl ? `. Su proyecto: ${planTxt(p.pl)}` : ''}. CONTESTÓ: ${JSON.stringify(R.get(p.id))}`
-      )
-      .join('\n')}`
-).join('\n\n')}
+${casas.map(casa => contestoCasa(casa, dichos)).join('\n\n')}
 
 Respondé solo con un arreglo JSON, con un objeto por persona y en el mismo orden: {"id":número,"hace":[${FORMA}]}.`;
 }
-function pedidoPasaL(ids, R, l) {
+function pedidoPasaL(ids, dichos, ley) {
   // lo mismo, para quienes dirigen un lugar
   return `${PASAR()}
-${l ? `\n${leyTxt(l)}\n` : ''}
+${ley ? `\n${leyTxt(ley)}\n` : ''}
 LO QUE EL JUEGO SABE HACER ("va": qué es)
-${l ? 'cumple: cuánto de lo que manda la ley cumple, de 0 a 100; solo si dijo que no la cumple o que la cumple a medias. Los pagos de la ley los hace el juego solo.\n' : ''}${sabeLugar(ids)}
+${ley ? CUMPLE_LA_LEY : ''}${sabeLugar(ids)}
 Y lo que figura en el renglón de cada lugar como «También».
 ${ALFINAL}
 
 LUGARES Y RESPUESTAS:
-${ids.map(id => `${retrato(id)}${genteTxt(id)}. También: ${opcIA(id).replace(/\n/g, '; ') || 'nada'}. CONTESTÓ: ${JSON.stringify(R.get(id))}`).join('\n')}
+${ids.map(id => contestoLugar(id, dichos)).join('\n')}
 
 Respondé solo con un arreglo JSON, con un objeto por lugar y en el mismo orden: {"id":"...","hace":[${FORMA}]}.`;
 }
 // ───────── comprobar que lo copiado salga de lo que dijo ─────────
-const llana = s =>
+const llana = texto =>
   ' ' +
-  String(s === undefined || s === null ? '' : s)
+  String(texto === undefined || texto === null ? '' : texto)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -111,78 +117,92 @@ const llana = s =>
     .replace(/[^a-z0-9%]+/g, ' ')
     .trim() +
   ' ';
-function esCita(c, t) {
+function esCita(cita, dicho) {
   // sus palabras, o casi: se perdona un acento o una palabra, no un invento
-  const x = llana(c),
-    y = llana(t);
-  if (x.trim().length < 2) return false;
-  if (y.includes(x)) return true;
-  const w = x.trim().split(' ');
-  return w.length > 2 && w.filter(k => y.includes(` ${k} `)).length / w.length >= 0.85;
+  const limpio = llana(cita),
+    entero = llana(dicho);
+  if (limpio.trim().length < 2) return false;
+  if (entero.includes(limpio)) return true;
+  const palabras = limpio.trim().split(' ');
+  return palabras.length > 2 && palabras.filter(k => entero.includes(` ${k} `)).length / palabras.length >= 0.85;
 }
-const CIFRAS =
-    / (\d[\d%]*|(vein|trein|cuaren|cincuen|sesen|seten|ochen|noven)ta|veinte|veinti\w+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|cien|ciento|\w+cientos|mil|millon|millones|palos?|lucas?|mitad|tercios?|tercera|cuartos?|cuarta|par|doble|triple|tod[oa]s?|enter[oa]|complet[oa]|cero|nadie|ningun[oa]?|nada|mayoria) /,
+const PALABRAS_DE_CANTIDAD = [
+  String.raw`\d[\d%]*`,
+  '(vein|trein|cuaren|cincuen|sesen|seten|ochen|noven)ta',
+  String.raw`veinte|veinti\w+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince`,
+  String.raw`cien|ciento|\w+cientos|mil|millon|millones|palos?|lucas?`,
+  'mitad|tercios?|tercera|cuartos?|cuarta|par|doble|triple',
+  'tod[oa]s?|enter[oa]|complet[oa]|cero|nadie|ningun[oa]?|nada|mayoria'
+];
+const PALABRAS_DE_TIEMPO = [
+  'un[oa]?|semanas?|quincena|mes|meses|manana|ano|anos',
+  'lunes|martes|miercoles|jueves|viernes|sabado|domingo',
+  'fiestas|navidad|reyes|pascua',
+  'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre'
+];
+const unaDeEstas = palabras => new RegExp(` (${palabras.join('|')}) `);
+const CIFRAS = unaDeEstas(PALABRAS_DE_CANTIDAD),
   NIEGA = / (no|nunca|nada|nadie|ningun[oa]?|dej[oae]\w*|sin|basta|corto|chau) /,
   UNO = / (una?|uno|alguien|otr[oa]|mano) /,
-  TIEMPO =
-    / (un[oa]?|semanas?|quincena|mes|meses|manana|ano|anos|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fiestas|navidad|reyes|pascua|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre) /;
-function dijoCuanto(z, t) {
+  TIEMPO = unaDeEstas(PALABRAS_DE_TIEMPO);
+function dijoCuanto(renglon, dicho) {
   // el número vale solo si en sus palabras hay una cantidad
-  const n = llana(z.n),
-    x = z.x;
-  if ((x !== 'nunca' && !Number.isFinite(+x)) || x === '' || x === null || !esCita(z.n, t)) return false;
+  const palabras = llana(renglon.n),
+    cantidad = renglon.x;
+  if ((cantidad !== 'nunca' && !Number.isFinite(+cantidad)) || cantidad === '' || cantidad === null || !esCita(renglon.n, dicho))
+    return false;
   return (
-    CIFRAS.test(n) ||
-    ((+x === 0 || x === 'nunca') && NIEGA.test(n)) ||
-    (Math.abs(+x) === 1 && ['plantas', 'empleo'].includes(z.k) && UNO.test(n)) ||
-    (['vuelve', 'super'].includes(z.k) && TIEMPO.test(n)) ||
-    (z.k === 'super' && / (hoy|ahora|ya|tarde|noche|rato|vuelta|salida|camino|mediodia) /.test(n)) ||
-    (z.k === 'lleva' && UNO.test(n))
+    CIFRAS.test(palabras) ||
+    ((+cantidad === 0 || cantidad === 'nunca') && NIEGA.test(palabras)) ||
+    (Math.abs(+cantidad) === 1 && ['plantas', 'empleo'].includes(renglon.k) && UNO.test(palabras)) ||
+    (['vuelve', 'super'].includes(renglon.k) && TIEMPO.test(palabras)) ||
+    (renglon.k === 'super' && / (hoy|ahora|ya|tarde|noche|rato|vuelta|salida|camino|mediodia) /.test(palabras)) ||
+    (renglon.k === 'lleva' && UNO.test(palabras))
   );
 }
 const SINX = new Set(['cuenta', 'reclamo', 'rato', 'plan', 'echa', 'encarga', 'si', 'no', 'acto']);
-function copiado(d, t, id, t2) {
-  // deja pasar solo lo que está en sus palabras; lo que no trae número queda con «?». t2: de dónde más puede salir el número (lo que le pidieron)
-  const p = typeof id === 'number' ? persona('p' + id) : null,
-    h = p ? p.h : id,
-    ya = new Set(),
-    r = [],
-    mal = [];
-  const L = A.a[h].k === 'hogar' ? palCasa(h) : Motor.propias(A, h);
-  for (const q of [].concat((d && d.hace) || []).slice(0, 12)) {
-    if (!q || typeof q !== 'object') continue;
-    const [k, a] = String(q.va || '')
+function copiado(respuesta, dicho, id, pedido) {
+  // deja pasar solo lo que está en sus palabras; lo que no trae número queda con «?». pedido: de dónde más puede salir el número (lo que le pidieron)
+  const quien = typeof id === 'number' ? persona('p' + id) : null,
+    casa = quien ? quien.h : id,
+    vistos = new Set(),
+    renglones = [],
+    sinCita = [];
+  const palancas = A.a[casa].k === 'hogar' ? palCasa(casa) : Motor.propias(A, casa);
+  for (const crudo of [].concat((respuesta && respuesta.hace) || []).slice(0, 12)) {
+    if (!crudo || typeof crudo !== 'object') continue;
+    const [clave, destino] = String(crudo.va || '')
         .split(/:(.*)/s)
-        .map(x => String(x || '').trim()),
-      z = {
-        k,
-        a: a || '',
-        cita: String(q.cita || '').slice(0, 200),
-        x: q.x,
-        n: String(q.n || ''),
-        e: q.e,
-        que: String(q.que || q.cita || '').slice(0, 140),
-        d: q.d
+        .map(parte => String(parte || '').trim()),
+      renglon = {
+        k: clave,
+        a: destino || '',
+        cita: String(crudo.cita || '').slice(0, 200),
+        x: crudo.x,
+        n: String(crudo.n || ''),
+        e: crudo.e,
+        que: String(crudo.que || crudo.cita || '').slice(0, 140),
+        d: crudo.d
       },
-      c = k + ':' + z.a;
-    if (!esCita(z.cita, t)) {
-      mal.push(z);
+      par = clave + ':' + renglon.a;
+    if (!esCita(renglon.cita, dicho)) {
+      sinCita.push(renglon);
       continue;
     }
-    if (ya.has(c) && !['si', 'no'].includes(k)) continue;
-    const lv = L.find(l => l.id === k);
-    if ((!lv && !SINX.has(k) && !SABE.has(k)) || (DONDE[k] && !DONDE[k](z.a))) {
-      r.push({ ...z, k: 'no', x: undefined });
+    if (vistos.has(par) && !['si', 'no'].includes(clave)) continue;
+    const palanca = palancas.find(l => l.id === clave);
+    if ((!palanca && !SINX.has(clave) && !SABE.has(clave)) || (DONDE[clave] && !DONDE[clave](renglon.a))) {
+      renglones.push({ ...renglon, k: 'no', x: undefined });
       continue;
     }
-    ya.add(c);
-    if (SINX.has(k)) z.x = undefined;
-    else if (lv && lv.u === 'on') z.x = +z.x ? 1 : 0;
-    else if (!dijoCuanto(z, t + ' ' + (t2 || ''))) z.x = '?';
-    else if (z.x !== 'nunca') z.x = +z.x;
-    r.push(signo(z));
+    vistos.add(par);
+    if (SINX.has(clave)) renglon.x = undefined;
+    else if (palanca && palanca.u === 'on') renglon.x = +renglon.x ? 1 : 0;
+    else if (!dijoCuanto(renglon, dicho + ' ' + (pedido || ''))) renglon.x = '?';
+    else if (renglon.x !== 'nunca') renglon.x = +renglon.x;
+    renglones.push(signo(renglon));
   }
-  return { hace: r, mal };
+  return { hace: renglones, mal: sinCita };
 }
 const SABE = new Set([
   'super',
@@ -205,267 +225,345 @@ const SABE = new Set([
 ]);
 const DONDE = {
   super: () => !!estadoIA.he,
-  lleva: a => !!estadoIA.he && !!Motor.GOODS[+a],
-  cuenta: a => !!estadoIA.he && a in Motor.ACUENTA,
-  compra: a => Motor.ELIGE.includes(a),
-  reclamo: a => Motor.firmas(A).includes(a),
-  rato: a => a in Motor.RATOS,
-  plan: a => a === 'nada' || a in Motor.PLANES,
-  sueldo: a => !!persona('p' + a),
-  echa: a => !!persona('p' + a),
-  encarga: a => !!persona('p' + a)
+  lleva: destino => !!estadoIA.he && !!Motor.GOODS[+destino],
+  cuenta: destino => !!estadoIA.he && destino in Motor.ACUENTA,
+  compra: destino => Motor.ELIGE.includes(destino),
+  reclamo: destino => Motor.firmas(A).includes(destino),
+  rato: destino => destino in Motor.RATOS,
+  plan: destino => destino === 'nada' || destino in Motor.PLANES,
+  sueldo: destino => !!persona('p' + destino),
+  echa: destino => !!persona('p' + destino),
+  encarga: destino => !!persona('p' + destino)
 }; // a qué o a quién: si no existe, el juego no lo sabe hacer
-const signo = z => {
-  const s = llana(z.cita);
-  if (['precio', 'sueldo'].includes(z.k) && Number.isFinite(z.x)) {
-    if (z.x > 0 && / (baj|rebaj|descuent|recort)/.test(s) && !/ (sub|aument)/.test(s)) z.x = -z.x;
-    else if (z.x < 0 && / (sub|aument)/.test(s) && !/ (baj|rebaj|descuent|recort)/.test(s)) z.x = -z.x;
+const signo = renglon => {
+  const cita = llana(renglon.cita);
+  if (['precio', 'sueldo'].includes(renglon.k) && Number.isFinite(renglon.x)) {
+    if (renglon.x > 0 && / (baj|rebaj|descuent|recort)/.test(cita) && !/ (sub|aument)/.test(cita)) renglon.x = -renglon.x;
+    else if (renglon.x < 0 && / (sub|aument)/.test(cita) && !/ (baj|rebaj|descuent|recort)/.test(cita)) renglon.x = -renglon.x;
   }
-  return z;
+  return renglon;
 }; // «bajo 5» es −5, lo escriba como lo escriba
-const sinNum = d => ((d && d.hace) || []).filter(z => z.x === '?'); // lo que dijo que hace, sin decir cuánto
+const sinNum = copia => ((copia && copia.hace) || []).filter(renglon => renglon.x === '?'); // lo que dijo que hace, sin decir cuánto
 // ───────── «¿cuánto?»: se le pregunta a quien lo dijo, y a nadie más ─────────
-function cuantoDe(z, id) {
-  // la pregunta, con cómo está eso hoy
-  const p = typeof id === 'number' ? persona('p' + id) : null,
-    h = p ? p.h : id,
-    a = A.a[h],
-    l = Motor.propias(A, h).find(l => l.id === z.k),
-    q = z.k === 'sueldo' && persona('p' + z.a);
-  if (z.k === 'dato')
-    return `${z.acto}: ${iniciaEnMinuscula(z.f.l)}${
-      z.f.t === 'sel'
-        ? `. Va la clave de una de estas: ${z.f.o
-            .slice(0, 40)
-            .map(o => `${o[0]} (${o[1]})`)
-            .join(', ')}`
-        : `, de ${z.f.a} a ${z.f.b}`
-    }`;
-  if (l)
-    return `${l.l}, en ${l.u === '$' ? 'pesos' : l.u || 'número'}, de ${rangoIA(l)}. Hoy: ${valorIA(l, Motor.reglaPara(A, l.id, Motor.esDe(l.sc, h) ? h : null))}`;
-  return {
-    gasto: () =>
-      `cuántos pesos por mes querés que gaste tu casa en total. Hoy gasta ${pesosRedondos(gastaHoy(h))} y entran ${pesosRedondos(a.y)}`,
-    guarda: () =>
-      `cuántos pesos por mes dejan de gastar para guardarlos. Hoy tu casa gasta ${pesosRedondos(gastaHoy(h))} por mes y entran ${pesosRedondos(a.y)}`,
-    paga: () =>
-      `cuántos pesos de la deuda cancelan hoy. Deben ${pesosRedondos(Motor.mide(A, h, 'deuda'))} y tienen ${pesosRedondos(a.dep)} en el banco`,
-    pide: () => `qué aumento pedís, en %. Hoy ganás ${pesosRedondos(p ? p.w : 0)} por mes`,
-    compra: () =>
-      `de cada $ 100 que tu casa gasta hoy en ${NAME(z.a)}, cuántos va a gastar desde ahora. El mes pasado gastó ahí ${pesosRedondos(gastoEn(h, z.a))}`,
-    plantas: () => 'cuántas plantas, de 1 a 3',
-    cumple: () => 'cuánto de lo que manda la ley vas a cumplir, de 0 a 100',
-    vuelve: () => 'dentro de cuántos días',
-    super: () => 'dentro de cuántos días; 0 es hoy',
-    lleva: () =>
-      `cuánto de más, en ${Motor.GOODS[+z.a].u}. En tu casa quedan ${cifra((a.al || [])[+z.a] || 0, 1)}. En el súper está a ${pesosRedondos((g => (g ? g.p[+z.a] : A.ps[+z.a]))(Motor.gondola(A, h)))}`,
-    precio: () => 'en qué % cambiás tus precios; negativo si bajan',
-    iva: () => {
-      const y = Motor.pasoIVA(A, h);
-      return `qué parte del cambio del IVA querés que quede en tus precios, de 0 a 100. Con 100, cambian ${cifra(y.todo, 1)}% contando desde antes del cambio; hasta hoy ${Math.abs(y.movio) < 0.3 ? 'no los moviste' : `los moviste ${cifra(y.movio, 1)}%`}`;
-    },
-    empleo: () => 'cuántos puestos; negativo si son menos',
-    toma: () => `con cuánto trabajo tomás gente, en % de lo que pueden hacer, o "nunca". Hoy trabajan al ${cifra((a.util || 0) * 100)}%`,
-    despide: () =>
-      `con cuánto trabajo empezás a despedir, en % de lo que pueden hacer, o "nunca". Hoy trabajan al ${cifra((a.util || 0) * 100)}%`,
-    sueldo: () => (q ? `en qué % le cambiás el sueldo a ${q.n}; negativo si baja. Hoy gana ${pesosRedondos(q.w)}` : 'en qué %'),
-    dolar: () => `a cuántos pesos dejás el dólar. Hoy está a ${Math.round(dolarHoy())}`
-  }[z.k]();
+function preguntaDeDato({ acto, f: campo }) {
+  const opciones =
+    campo.t === 'sel'
+      ? `. Va la clave de una de estas: ${campo.o
+          .slice(0, 40)
+          .map(o => `${o[0]} (${o[1]})`)
+          .join(', ')}`
+      : `, de ${campo.a} a ${campo.b}`;
+  return `${acto}: ${iniciaEnMinuscula(campo.l)}${opciones}`;
 }
-function pedidoCuanto(L) {
-  // L: [[quién, lo que dijo, lo copiado]]. Cada uno contesta solo lo suyo
-  const u = L.length === 1,
-    ren = ([id, t, d]) => {
-      const p = typeof id === 'number' ? persona('p' + id) : null,
-        j = p || aCargo(id);
-      return `${p ? '#' + id : id} ${j ? `${j.n} ${j.ap}, ${j.age} años${p ? '' : `, a cargo de ${A.a[id].n}`}. Carácter: ${Motor.caracter(A, j).join('; ')}` : A.a[id].n}. ${p ? 'Su casa: ' + retrato(p.h, 1) + '.' + gastaTxt(p.h) : retrato(id) + negocioTxt(id) + '.'}\nDijo: «${t}»\n${sinNum(
-        d
-      )
-        .map((z, i) => `${'abcdefghijkl'[i]}) Por «${z.cita}»: ${cuantoDe(z, id)}.`)
-        .join('\n')}`;
-    };
+function preguntaDePalanca(palanca, casa) {
+  const unidad = palanca.u === '$' ? 'pesos' : palanca.u || 'número',
+    hoy = Motor.reglaPara(A, palanca.id, Motor.esDe(palanca.sc, casa) ? casa : null);
+  return `${palanca.l}, en ${unidad}, de ${rangoIA(palanca)}. Hoy: ${valorIA(palanca, hoy)}`;
+}
+const hoyTrabajanAl = cuenta => `Hoy trabajan al ${cifra((cuenta.util || 0) * 100)}%`;
+function preguntaDeGasto({ casa, cuenta }) {
+  const gasta = pesosRedondos(gastaHoy(casa));
+  return `cuántos pesos por mes querés que gaste tu casa en total. Hoy gasta ${gasta} y entran ${pesosRedondos(cuenta.y)}`;
+}
+function preguntaDeGuardar({ casa, cuenta }) {
+  const gasta = pesosRedondos(gastaHoy(casa));
+  return `cuántos pesos por mes dejan de gastar para guardarlos. Hoy tu casa gasta ${gasta} por mes y entran ${pesosRedondos(cuenta.y)}`;
+}
+function preguntaDeDeuda({ casa, cuenta }) {
+  const debe = pesosRedondos(Motor.mide(A, casa, 'deuda'));
+  return `cuántos pesos de la deuda cancelan hoy. Deben ${debe} y tienen ${pesosRedondos(cuenta.dep)} en el banco`;
+}
+function preguntaDeCompra({ casa, renglon }) {
+  const gastado = pesosRedondos(gastoEn(casa, renglon.a));
+  return `de cada $ 100 que tu casa gasta hoy en ${NAME(renglon.a)}, cuántos va a gastar desde ahora. El mes pasado gastó ahí ${gastado}`;
+}
+function preguntaDeLlevar({ casa, cuenta, renglon }) {
+  const producto = +renglon.a,
+    quedan = cifra((cuenta.al || [])[producto] || 0, 1),
+    gondola = Motor.gondola(A, casa),
+    precio = gondola ? gondola.p[producto] : A.ps[producto];
+  return `cuánto de más, en ${Motor.GOODS[producto].u}. En tu casa quedan ${quedan}. En el súper está a ${pesosRedondos(precio)}`;
+}
+function preguntaDeIva({ casa }) {
+  const paso = Motor.pasoIVA(A, casa),
+    movidos = Math.abs(paso.movio) < 0.3 ? 'no los moviste' : `los moviste ${cifra(paso.movio, 1)}%`;
+  return `qué parte del cambio del IVA querés que quede en tus precios, de 0 a 100. Con 100, cambian ${cifra(paso.todo, 1)}% contando desde antes del cambio; hasta hoy ${movidos}`;
+}
+function preguntaDeSueldo({ empleado }) {
+  if (!empleado) return 'en qué %';
+  return `en qué % le cambiás el sueldo a ${empleado.n}; negativo si baja. Hoy gana ${pesosRedondos(empleado.w)}`;
+}
+const PREGUNTAS_DE_CUANTO = {
+  gasto: preguntaDeGasto,
+  guarda: preguntaDeGuardar,
+  paga: preguntaDeDeuda,
+  pide: ({ quien }) => `qué aumento pedís, en %. Hoy ganás ${pesosRedondos(quien ? quien.w : 0)} por mes`,
+  compra: preguntaDeCompra,
+  plantas: () => 'cuántas plantas, de 1 a 3',
+  cumple: () => 'cuánto de lo que manda la ley vas a cumplir, de 0 a 100',
+  vuelve: () => 'dentro de cuántos días',
+  super: () => 'dentro de cuántos días; 0 es hoy',
+  lleva: preguntaDeLlevar,
+  precio: () => 'en qué % cambiás tus precios; negativo si bajan',
+  iva: preguntaDeIva,
+  empleo: () => 'cuántos puestos; negativo si son menos',
+  toma: ({ cuenta }) => `con cuánto trabajo tomás gente, en % de lo que pueden hacer, o "nunca". ${hoyTrabajanAl(cuenta)}`,
+  despide: ({ cuenta }) => `con cuánto trabajo empezás a despedir, en % de lo que pueden hacer, o "nunca". ${hoyTrabajanAl(cuenta)}`,
+  sueldo: preguntaDeSueldo,
+  dolar: () => `a cuántos pesos dejás el dólar. Hoy está a ${Math.round(dolarHoy())}`
+};
+function cuantoDe(renglon, id) {
+  // la pregunta, con cómo está eso hoy
+  const quien = typeof id === 'number' ? persona('p' + id) : null,
+    casa = quien ? quien.h : id,
+    cuenta = A.a[casa],
+    palanca = Motor.propias(A, casa).find(l => l.id === renglon.k),
+    empleado = renglon.k === 'sueldo' && persona('p' + renglon.a);
+  if (renglon.k === 'dato') return preguntaDeDato(renglon);
+  if (palanca) return preguntaDePalanca(palanca, casa);
+  return PREGUNTAS_DE_CUANTO[renglon.k]({ quien, casa, cuenta, renglon, empleado });
+}
+function quienContesta(id) {
+  // el renglón de la persona, o de quien dirige el lugar, con su carácter y cómo está
+  const quien = typeof id === 'number' ? persona('p' + id) : null,
+    habla = quien || aCargo(id),
+    donde = quien ? '' : `, a cargo de ${A.a[id].n}`,
+    presentado = habla ? `${habla.n} ${habla.ap}, ${habla.age} años${donde}. Carácter: ${Motor.caracter(A, habla).join('; ')}` : A.a[id].n,
+    situacion = quien ? 'Su casa: ' + retrato(quien.h, 1) + '.' + gastaTxt(quien.h) : retrato(id) + negocioTxt(id) + '.';
+  return `${quien ? '#' + id : id} ${presentado}. ${situacion}`;
+}
+function preguntasDe([id, dicho, copia]) {
+  const preguntas = sinNum(copia)
+    .map((renglon, i) => `${'abcdefghijkl'[i]}) Por «${renglon.cita}»: ${cuantoDe(renglon, id)}.`)
+    .join('\n');
+  return `${quienContesta(id)}\nDijo: «${dicho}»\n${preguntas}`;
+}
+function pedidoCuanto(lista) {
+  // lista: [[quién, lo que dijo, lo copiado]]. Cada uno contesta solo lo suyo
+  const sola = lista.length === 1;
   return `${AMBITO()}
-${u ? 'Sos la persona del renglón de abajo.' : 'Cada renglón es una persona aparte: ponete en el lugar de cada una, de a una por vez y sin mezclarlas.'} Dijo que va a hacer algo y no dijo cuánto. Es eso lo único que se le pregunta. Contestá desde su carácter, su situación y lo que quiso decir.
+${sola ? 'Sos la persona del renglón de abajo.' : 'Cada renglón es una persona aparte: ponete en el lugar de cada una, de a una por vez y sin mezclarlas.'} Dijo que va a hacer algo y no dijo cuánto. Es eso lo único que se le pregunta. Contestá desde su carácter, su situación y lo que quiso decir.
 Hoy es ${fechaCompleta(A.day)}.
 
 ¿CUÁNTO?
-${L.map(ren).join('\n\n')}
+${lista.map(preguntasDe).join('\n\n')}
 
-Respondé solo con un arreglo JSON, con un objeto por renglón y en el mismo orden: {"id":${typeof L[0][0] === 'number' ? 'número' : '"..."'},"x":{"a":número}}. Va un número por letra, y nada más. Si con eso no quiso decir que cambiaba algo de lo de hoy, null.`;
+Respondé solo con un arreglo JSON, con un objeto por renglón y en el mismo orden: {"id":${typeof lista[0][0] === 'number' ? 'número' : '"..."'},"x":{"a":número}}. Va un número por letra, y nada más. Si con eso no quiso decir que cambiaba algo de lo de hoy, null.`;
 }
-function ponCuanto(d, r) {
+function ponCuanto(copia, respuesta) {
   // anota lo que contestó; devuelve si contestó todo
-  const x = (r && typeof r.x === 'object' && r.x) || {};
-  let ok = true;
-  sinNum(d).forEach((z, i) => {
-    const v = x['abcdefghijkl'[i]];
-    if (v === null) z.x = null;
+  const contestado = (respuesta && typeof respuesta.x === 'object' && respuesta.x) || {};
+  let completa = true;
+  sinNum(copia).forEach((renglon, i) => {
+    const valor = contestado['abcdefghijkl'[i]];
+    if (valor === null) renglon.x = null;
     else if (
-      (v !== undefined && v !== '' && Number.isFinite(+v)) ||
-      (v === 'nunca' && ['toma', 'despide'].includes(z.k)) ||
-      (z.f && z.f.t === 'sel' && v)
+      (valor !== undefined && valor !== '' && Number.isFinite(+valor)) ||
+      (valor === 'nunca' && ['toma', 'despide'].includes(renglon.k)) ||
+      (renglon.f && renglon.f.t === 'sel' && valor)
     ) {
-      z.x = v === 'nunca' || (z.f && z.f.t === 'sel') ? String(v) : +v;
-      z.p = 1;
-      signo(z);
-    } else ok = false;
+      renglon.x = valor === 'nunca' || (renglon.f && renglon.f.t === 'sel') ? String(valor) : +valor;
+      renglon.p = 1;
+      signo(renglon);
+    } else completa = false;
   });
-  return ok;
+  return completa;
 }
 // ───────── de renglones a una decisión que el motor entiende ─────────
-function gastoDeP(p, t) {
+function gastoDeP(quien, monto) {
   // cuánto quiere que gaste su casa por mes, pasado a la cuenta del motor
-  const a = A.a[p.h],
-    s = a.dep + (a.cash || 0),
-    y = Math.max(1, a.y);
-  let u = Motor.gastaP(A, a, p)[1],
-    g = (t / Motor.PESO - u * s) / y;
-  if (g < 0.3) {
-    g = 0.3;
-    u = s > 0 ? Math.max(0, (t / Motor.PESO - 0.3 * y) / s) : 0;
+  const cuenta = A.a[quien.h],
+    ahorro = cuenta.dep + (cuenta.cash || 0),
+    ingreso = Math.max(1, cuenta.y);
+  let parte = Motor.gastaP(A, cuenta, quien)[1],
+    delIngreso = (monto / Motor.PESO - parte * ahorro) / ingreso;
+  if (delIngreso < 0.3) {
+    delIngreso = 0.3;
+    parte = ahorro > 0 ? Math.max(0, (monto / Motor.PESO - 0.3 * ingreso) / ahorro) : 0;
   }
-  return { de100: Math.min(130, g * 100), ahorros: u * 100, ...(p.cri && p.cri.f !== undefined ? { fiestas: p.cri.f } : {}) };
+  return {
+    de100: Math.min(130, delIngreso * 100),
+    ahorros: parte * 100,
+    ...(quien.cri && quien.cri.f !== undefined ? { fiestas: quien.cri.f } : {})
+  };
 }
-function decision(d, id) {
-  // lo que dijo, con sus números, en el formato de Motor.decide y Motor.decidenP
-  const p = typeof id === 'number' ? persona('p' + id) : null,
-    h = p ? p.h : id,
-    D = { reg: [], compra: [], reclamo: [], rato: [], lleva: [], cuenta: [], gente: [], no: [], si: [], sc: [], f: [], hace: d.hace },
-    pl = {};
-  const plata = v => montoEnPesos(v / Motor.PESO);
-  for (const z of d.hace) {
-    const { k, a, x } = z;
-    if (x === null) continue;
-    if (x === '?') {
-      D.sc.push(z.cita);
-      continue;
-    }
-    const l = !SABE.has(k) && !SINX.has(k);
-    if (l) D.reg.push({ id: k, x });
-    else if (k === 'no') D.no.push(z.que);
-    else if (k === 'si') D.si.push(z.cita);
-    else if (k === 'vuelve') D.vuelve = { dias: x, x: z.que };
-    else if (k === 'cumple') D.cumple = x;
-    else if (k === 'compra') D.compra.push({ id: a, x: Motor.consumoElegido(A, h, a) * x });
-    else if (k === 'reclamo') D.reclamo.push({ id: a, x: z.cita });
-    else if (k === 'rato') D.rato.push(a);
-    else if (k === 'lleva') D.lleva.push({ i: +a, x });
-    else if (k === 'cuenta') D.cuenta.push(a);
-    else if (k === 'plantas') D.plantas = x;
-    else if (k === 'plan') D.plan = { k: a, e: z.e, x: z.cita.split(' ').slice(0, 10).join(' ') };
-    else if (k === 'gasto' || k === 'guarda') {
-      const j = p || Motor.deLaCasa(A, h).find(p => p.age >= 18);
-      if (!j || j.age < 18) {
-        D.no.push(z.que);
-        continue;
-      }
-      const y = A.a[h].y * Motor.PESO,
-        t = k === 'gasto' ? x : gastaHoy(h) * Motor.PESO - x,
-        m = Math.min(y * 1.3 + Motor.saldo(A, h) * Motor.PESO, Math.max(y * 0.3, t));
-      if (Math.abs(m - t) > y * 0.02)
-        D.f.push(
-          `gastar ${plata(Math.max(0, t))} por mes: ${m > t ? 'lo menos que puede su casa es' : 'su casa no puede más de'} ${plata(m)}`
-        );
-      D.gasto = gastoDeP(j, m);
-    } else if (k === 'paga') {
-      const t = Motor.mide(A, h, 'deuda') * Motor.PESO;
-      if (t > 1) D.paga = (x / t) * 100;
-      else D.f.push('pagar deudas: su casa no debe nada');
-    } else if (k === 'pide') D.pide = x;
-    else if (k === 'toma' || k === 'despide') pl[k] = x === 'nunca' ? x : { uso: x };
-    else if (['sueldo', 'echa', 'encarga'].includes(k)) D.gente.push({ id: +a, k: k === 'echa' ? 'despide' : k, x });
-    else D[k] = x;
+const plataDicha = monto => montoEnPesos(monto / Motor.PESO);
+function anotaGasto(decidido, { k: clave, x: numero, que }, { quien, casa }) {
+  // «gasto» dice cuánto gasta la casa; «guarda», cuánto deja de gastar. Queda entre lo menos y lo más que puede
+  const adulto = quien || Motor.deLaCasa(A, casa).find(p => p.age >= 18);
+  if (!adulto || adulto.age < 18) {
+    decidido.no.push(que);
+    return;
   }
-  if (Object.keys(pl).length) D.planta = pl;
-  if (!p && A.a[h].k !== 'hogar' && D.si.length && !D.vuelve) D.vuelve = { dias: 30, x: D.si[0], si: 1 };
-  /* quien dirige un lugar y dijo «si bajan los demás, bajo»: en un mes ve cómo están y decide */ return D;
+  const ingreso = A.a[casa].y * Motor.PESO,
+    pedido = clave === 'gasto' ? numero : gastaHoy(casa) * Motor.PESO - numero,
+    posible = Math.min(ingreso * 1.3 + Motor.saldo(A, casa) * Motor.PESO, Math.max(ingreso * 0.3, pedido));
+  if (Math.abs(posible - pedido) > ingreso * 0.02) {
+    const tope = posible > pedido ? 'lo menos que puede su casa es' : 'su casa no puede más de';
+    decidido.f.push(`gastar ${plataDicha(Math.max(0, pedido))} por mes: ${tope} ${plataDicha(posible)}`);
+  }
+  decidido.gasto = gastoDeP(adulto, posible);
+}
+function anotaPago(decidido, { x: numero }, { casa }) {
+  const deuda = Motor.mide(A, casa, 'deuda') * Motor.PESO;
+  if (deuda > 1) decidido.paga = (numero / deuda) * 100;
+  else decidido.f.push('pagar deudas: su casa no debe nada');
+}
+const anotaEnSuGente = (decidido, { k: clave, a: destino, x: numero }) =>
+  decidido.gente.push({ id: +destino, k: clave === 'echa' ? 'despide' : clave, x: numero });
+const anotaEnPlanta = (decidido, { k: clave, x: numero }, { planta }) => {
+  planta[clave] = numero === 'nunca' ? numero : { uso: numero };
+};
+// dónde va cada renglón con su número. Lo que no está acá va con su mismo nombre
+const ANOTA_EN_DECISION = {
+  no: (decidido, renglon) => decidido.no.push(renglon.que),
+  si: (decidido, renglon) => decidido.si.push(renglon.cita),
+  vuelve: (decidido, renglon) => (decidido.vuelve = { dias: renglon.x, x: renglon.que }),
+  cumple: (decidido, renglon) => (decidido.cumple = renglon.x),
+  compra: (decidido, renglon, { casa }) => decidido.compra.push({ id: renglon.a, x: Motor.consumoElegido(A, casa, renglon.a) * renglon.x }),
+  reclamo: (decidido, renglon) => decidido.reclamo.push({ id: renglon.a, x: renglon.cita }),
+  rato: (decidido, renglon) => decidido.rato.push(renglon.a),
+  lleva: (decidido, renglon) => decidido.lleva.push({ i: +renglon.a, x: renglon.x }),
+  cuenta: (decidido, renglon) => decidido.cuenta.push(renglon.a),
+  plantas: (decidido, renglon) => (decidido.plantas = renglon.x),
+  plan: (decidido, renglon) => (decidido.plan = { k: renglon.a, e: renglon.e, x: renglon.cita.split(' ').slice(0, 10).join(' ') }),
+  gasto: anotaGasto,
+  guarda: anotaGasto,
+  paga: anotaPago,
+  pide: (decidido, renglon) => (decidido.pide = renglon.x),
+  toma: anotaEnPlanta,
+  despide: anotaEnPlanta,
+  sueldo: anotaEnSuGente,
+  echa: anotaEnSuGente,
+  encarga: anotaEnSuGente
+};
+function anotaRenglon(decidido, renglon, anotando) {
+  // anotando: de quién es, y lo que dijo de cuándo toma y despide gente
+  const { k: clave, x: numero } = renglon;
+  if (numero === null) return;
+  if (numero === '?') decidido.sc.push(renglon.cita);
+  else if (!SABE.has(clave) && !SINX.has(clave)) decidido.reg.push({ id: clave, x: numero });
+  else if (ANOTA_EN_DECISION[clave]) ANOTA_EN_DECISION[clave](decidido, renglon, anotando);
+  else decidido[clave] = numero;
+}
+function decision(copia, id) {
+  // lo que dijo, con sus números, en el formato de Motor.decide y Motor.decidenP
+  const quien = typeof id === 'number' ? persona('p' + id) : null,
+    casa = quien ? quien.h : id,
+    decidido = {
+      reg: [],
+      compra: [],
+      reclamo: [],
+      rato: [],
+      lleva: [],
+      cuenta: [],
+      gente: [],
+      no: [],
+      si: [],
+      sc: [],
+      f: [],
+      hace: copia.hace
+    };
+  const planta = {};
+  for (const renglon of copia.hace) anotaRenglon(decidido, renglon, { quien, casa, planta });
+  if (Object.keys(planta).length) decidido.planta = planta;
+  // quien dirige un lugar y dijo «si bajan los demás, bajo»: en un mes ve cómo están y decide
+  if (!quien && A.a[casa].k !== 'hogar' && decidido.si.length && !decidido.vuelve) decidido.vuelve = { dias: 30, x: decidido.si[0], si: 1 };
+  return decidido;
 }
 // ───────── lo mismo, para una orden a uno solo ─────────
+function presentaConCargo(quien) {
+  const lugar = dirigeA(quien),
+    cargo = lugar ? `. En su trabajo dirige${genteTxt(lugar)}. Lo que decide ahí va con "acto:j:"` : '';
+  return `#${quien.id} ${quien.n}, ${quien.age} años${cargo}`;
+}
 function pedidoPasaO(id, txt, dice) {
   // el número también puede salir de lo que le pidieron, si dijo que sí
-  const { h, p, T } = queSabe(id),
-    casa = A.a[h].k === 'hogar';
+  const { h: casa, p: quien, T: acciones } = queSabe(id),
+    esCasa = A.a[casa].k === 'hogar';
   return `${PASAR()}
 Lo que dicen los datos de una acción (a quién, cuánto) va en "d". Lo que no se dijo, "?".
 
-QUIÉN CONTESTÓ: ${p ? `#${p.id} ${p.n}, ${p.age} años${dirigeA(p) ? `. En su trabajo dirige${genteTxt(dirigeA(p))}. Lo que decide ahí va con "acto:j:"` : ''}` : NAME(id)}. ${retrato(h)}${casa ? gastaTxt(h) : genteTxt(h)}
+QUIÉN CONTESTÓ: ${quien ? presentaConCargo(quien) : NAME(id)}. ${retrato(casa)}${esCasa ? gastaTxt(casa) : genteTxt(casa)}
 LE PIDIERON: ${JSON.stringify(txt)}
 CONTESTÓ: ${JSON.stringify(dice)}
 
 LO QUE EL JUEGO SABE HACER ("va": qué es)
-${T.map(
-  ([z, a]) =>
-    `acto:${z}${a.id}: ${a.l}. ${a.h}${
-      a.f.length
-        ? ' Datos ("d"): ' +
-          a.f
-            .map(
-              f =>
-                `${f.k} = ${f.l}${
-                  f.t === 'sel'
-                    ? ' [' +
-                      f.o
-                        .slice(0, 60)
-                        .map(o => `${o[0] === '' ? '""' : o[0]}: ${o[1]}`)
-                        .join(', ') +
-                      ']'
-                    : f.t === 'date'
-                      ? ', fecha AAAA-MM-DD'
-                      : `, número de ${f.a} a ${f.b}`
-                }`
-            )
-            .join('; ')
-        : ' Sin número.'
-    }`
-).join('\n')}
+${acciones
+  .map(
+    ([prefijo, accion]) =>
+      `acto:${prefijo}${accion.id}: ${accion.l}. ${accion.h}${
+        accion.f.length
+          ? ' Datos ("d"): ' +
+            accion.f
+              .map(
+                campo =>
+                  `${campo.k} = ${campo.l}${
+                    campo.t === 'sel'
+                      ? ' [' +
+                        campo.o
+                          .slice(0, 60)
+                          .map(o => `${o[0] === '' ? '""' : o[0]}: ${o[1]}`)
+                          .join(', ') +
+                        ']'
+                      : campo.t === 'date'
+                        ? ', fecha AAAA-MM-DD'
+                        : `, número de ${campo.a} a ${campo.b}`
+                  }`
+              )
+              .join('; ')
+          : ' Sin número.'
+      }`
+  )
+  .join('\n')}
 ${
-  p
-    ? sabeCasa(h)
-    : casa
-      ? `${palCasa(h)
+  quien
+    ? sabeCasa(casa)
+    : esCasa
+      ? `${palCasa(casa)
           .map(l => `${l.id}: ${l.l}, de ${rangoIA(l)}`)
           .join(
             '\n'
           )}\ngasto: cuánto gasta la casa por mes en total, en pesos.\nguarda: cuántos pesos por mes dejan de gastar para guardarlos.`
-      : `${opcIA(h)}\n${sabeLugar([h])}`
+      : `${opcIA(casa)}\n${sabeLugar([casa])}`
 }
 ${ALFINAL}
 
 Respondé solo con un objeto JSON: {"hace":[{"cita":"","va":"","x":número o "?","n":"","d":{"dato":valor}}]}.`;
 }
-async function cierraO(id, txt, dice, z0) {
+async function cierraO(id, txt, dice, copiaCruda) {
   // comprueba lo copiado, pregunta lo que falta y lo deja listo para aplicar
-  const { T } = queSabe(id),
-    yo = tipo(id) === 'persona' ? persona(id).id : id,
-    d = copiado(z0, dice, yo, txt),
-    hay = CIFRAS.test(llana(txt + ' ' + dice)),
-    dat = [];
-  for (const z of d.hace.filter(z => z.k === 'acto')) {
-    const t = T.find(([p, a]) => p + a.id === z.a);
-    if (!t) {
-      z.k = 'no';
+  const { T: acciones } = queSabe(id),
+    quienId = tipo(id) === 'persona' ? persona(id).id : id,
+    copia = copiado(copiaCruda, dice, quienId, txt),
+    hayCifras = CIFRAS.test(llana(txt + ' ' + dice)),
+    faltantes = [];
+  for (const renglon of copia.hace.filter(renglon => renglon.k === 'acto')) {
+    const hallada = acciones.find(([p, a]) => p + a.id === renglon.a);
+    if (!hallada) {
+      renglon.k = 'no';
       continue;
     }
-    z.d = z.d && typeof z.d === 'object' ? { ...z.d } : {};
-    for (const f of t[1].f)
-      if (f.t !== 'date' && (z.d[f.k] === '?' || z.d[f.k] === undefined || (f.t !== 'sel' && !hay)))
-        dat.push({ k: 'dato', a: f.k, f, z, cita: z.cita, x: '?', acto: t[1].l });
+    renglon.d = renglon.d && typeof renglon.d === 'object' ? { ...renglon.d } : {};
+    for (const campo of hallada[1].f)
+      if (campo.t !== 'date' && (renglon.d[campo.k] === '?' || renglon.d[campo.k] === undefined || (campo.t !== 'sel' && !hayCifras)))
+        faltantes.push({ k: 'dato', a: campo.k, f: campo, z: renglon, cita: renglon.cita, x: '?', acto: hallada[1].l });
   }
-  d.hace.push(...dat);
-  for (let i = 0; i < 2 && sinNum(d).length; i++) {
-    const r = await pide(pedidoCuanto([[yo, dice, d]]));
-    if (ponCuanto(d, Array.isArray(r) ? r[0] : r)) break;
+  copia.hace.push(...faltantes);
+  for (let i = 0; i < 2 && sinNum(copia).length; i++) {
+    const respuesta = await pide(pedidoCuanto([[quienId, dice, copia]]));
+    if (ponCuanto(copia, Array.isArray(respuesta) ? respuesta[0] : respuesta)) break;
   }
-  for (const q of dat)
-    if (q.x === '?' || q.x === null) q.z.x = q.x;
+  for (const faltante of faltantes)
+    if (faltante.x === '?' || faltante.x === null) faltante.z.x = faltante.x;
     else {
-      q.z.d[q.a] = q.x;
+      faltante.z.d[faltante.a] = faltante.x;
     }
-  const A1 = d.hace.filter(z => z.k === 'acto'),
-    D = decision({ hace: d.hace.filter(z => z.k !== 'acto' && z.k !== 'dato') }, yo);
-  for (const z of A1) if (z.x === '?') D.sc.push(z.cita);
-  D.algo =
-    D.reg.length + D.compra.length + D.reclamo.length + D.rato.length + D.gente.length > 0 ||
-    ['precio', 'iva', 'empleo', 'gasto', 'planta', 'plan', 'paga', 'pide', 'plantas', 'dolar'].some(k => D[k] !== undefined);
-  return { ...D, dice, hace: A1.filter(z => z.x === undefined).map(z => ({ id: z.a, d: z.d })) };
+  const actos = copia.hace.filter(renglon => renglon.k === 'acto'),
+    decidido = decision({ hace: copia.hace.filter(renglon => renglon.k !== 'acto' && renglon.k !== 'dato') }, quienId);
+  for (const renglon of actos) if (renglon.x === '?') decidido.sc.push(renglon.cita);
+  decidido.algo =
+    decidido.reg.length + decidido.compra.length + decidido.reclamo.length + decidido.rato.length + decidido.gente.length > 0 ||
+    ['precio', 'iva', 'empleo', 'gasto', 'planta', 'plan', 'paga', 'pide', 'plantas', 'dolar'].some(k => decidido[k] !== undefined);
+  return { ...decidido, dice, hace: actos.filter(renglon => renglon.x === undefined).map(renglon => ({ id: renglon.a, d: renglon.d })) };
 }

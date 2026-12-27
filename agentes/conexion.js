@@ -2,13 +2,13 @@
 'use strict';
 const conexionIA = { e: null, va: null, mal: '' }; // e: lo que dice el servidor local (credencial, modelo, gasto y tope)
 const enLocal = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname),
-  uss = x => 'US$ ' + cifra(x, x && x < 0.1 ? 3 : 2);
-const pideCX = async (ruta, d, signal) => {
-  const r = await fetch(
+  uss = usd => 'US$ ' + cifra(usd, usd && usd < 0.1 ? 3 : 2);
+const pideCX = async (ruta, datos, signal) => {
+  const respuesta = await fetch(
     ruta,
-    d ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d), signal } : { signal }
+    datos ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos), signal } : { signal }
   );
-  return JSON.parse(await r.text());
+  return JSON.parse(await respuesta.text());
 };
 function miraCX() {
   // pregunta una vez y se queda con la respuesta; si el servidor es otro, no hay conexión
@@ -30,26 +30,26 @@ function miraCX() {
       }));
 }
 const porLocal = {
-  async json(t, o) {
-    let z;
+  async json(pedido, opciones) {
+    let dicho;
     try {
-      z = await pideCX('ia/pide', { t, tier: o.modelTier }, o.signal);
-    } catch (e) {
-      throw { code: o.signal && o.signal.aborted ? 'cancelled' : 'sin_servidor' };
+      dicho = await pideCX('ia/pide', { t: pedido, tier: opciones.modelTier }, opciones.signal);
+    } catch (error) {
+      throw { code: opciones.signal && opciones.signal.aborted ? 'cancelled' : 'sin_servidor' };
     }
-    if (conexionIA.e && z.usd !== undefined) Object.assign(conexionIA.e, { usd: z.usd, tope: z.tope, n: z.n });
-    if (z.code) {
-      if (z.code === 'api') FALLA.api = `El proveedor no pudo contestar. Dijo: «${escapaHtml(z.detalle || '')}»`;
-      if (z.code === 'clave_mala' || z.code === 'sin_clave') conexionIA.e.clave = z.code;
-      throw { code: z.code };
+    if (conexionIA.e && dicho.usd !== undefined) Object.assign(conexionIA.e, { usd: dicho.usd, tope: dicho.tope, n: dicho.n });
+    if (dicho.code) {
+      if (dicho.code === 'api') FALLA.api = `El proveedor no pudo contestar. Dijo: «${escapaHtml(dicho.detalle || '')}»`;
+      if (dicho.code === 'clave_mala' || dicho.code === 'sin_clave') conexionIA.e.clave = dicho.code;
+      throw { code: dicho.code };
     }
-    return z.r;
+    return dicho.r;
   }
 };
 async function conLocal() {
-  const e = conexionIA.e && conexionIA.e.clave === 'ok' ? conexionIA.e : await miraCX();
-  if (!e) return null;
-  if (e.clave !== 'ok') throw { code: e.clave };
+  const estado = conexionIA.e && conexionIA.e.clave === 'ok' ? conexionIA.e : await miraCX();
+  if (!estado) return null;
+  if (estado.clave !== 'ok') throw { code: estado.clave };
   return porLocal;
 }
 const CORTAN = [
@@ -72,7 +72,7 @@ const CORTAN = [
   'api'
 ]; // con esto no tiene sentido seguir preguntando
 const gratisCX = () => conexionIA.e.modelos.every(m => m.p && !m.p[0] && !m.p[1]),
-  precioCX = x => cifra(x, x % 1 ? 2 : 0);
+  precioCX = precio => cifra(precio, precio % 1 ? 2 : 0);
 const conQue = () =>
   conexionIA.e
     ? conexionIA.e.clave === 'ok'
