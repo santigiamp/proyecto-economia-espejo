@@ -12,7 +12,7 @@ const mundos = () => interfaz.x.ms || [],
         ? `${regla.l}: ${iniciaEnMinuscula(textoDelValor(regla, ajuste.v))}`
         : `${regla.l}: de ${textoDelValor(regla, antes)} a ${textoDelValor(regla, ajuste.v)}`;
     }
-    return EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[1];
+    return Motor.situacionArmada(ajuste.e)[1];
   };
 const nomMu = ajustes => ajustes.map(nomC).join(' + '),
   actual = () => (interfaz.x.k === 'num' ? { k: 'num', id: interfaz.x.id, v: interfaz.x.v } : { k: 'sit', e: interfaz.x.e }),
@@ -114,7 +114,7 @@ function correMundos(dias) {
     let posible = true;
     for (const ajuste of ajustes) {
       if (ajuste.k === 'num') Motor.ponRegla(copiado, ajuste.id, ajuste.v);
-      else if (EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[3](copiado) === false) posible = false;
+      else if (Motor.situacionArmada(ajuste.e)[3](copiado) === false) posible = false;
     }
     if (!posible) {
       aviso(`Ahora no se puede: ${nomMu(ajustes)}.`);

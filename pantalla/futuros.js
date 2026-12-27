@@ -42,6 +42,7 @@ importScripts(
     'criterio',
     'ratos',
     'ordenes',
+    'situaciones',
     'golpes',
     'partida'
   ].map(x => `../motor/${x}.js`)

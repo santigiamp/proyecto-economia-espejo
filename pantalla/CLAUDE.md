@@ -3,7 +3,7 @@ Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CL
 
 | Archivo | Qué hace |
 |---|---|
-| `pantalla/textos.js`, `pantalla/acciones.js` | Textos, experimentos y qué puede hacer cada uno |
+| `pantalla/textos.js`, `pantalla/acciones.js` | Textos y qué puede hacer cada uno. Las situaciones ya armadas están en `motor/situaciones.js` |
 | `pantalla/tableros.js`, `pantalla/envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
 | `pantalla/paneles.js`, `pantalla/oficina.js`, `pantalla/experimento.js` | Paneles, libros contables, experimento e informe |
 | `pantalla/partida.js` | Elegir el punto de partida y seguir cómo va ese problema |

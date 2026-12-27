@@ -1460,7 +1460,7 @@ function empezar(conecto) {
       () => {}
     );
   } else {
-    const experimento = EXPS.flatMap(g => g[1]).find(q => q[0] === x.e);
+    const experimento = Motor.situacionArmada(x.e);
     ensayo = cambio(experimento[1], FOCO[experimento[0]] || 'plaza', 'exp' + experimento[0], () => experimento[3](A), reglasDelPunto);
   }
   if (ensayo === false) {

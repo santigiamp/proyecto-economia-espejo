@@ -22,7 +22,7 @@ PIEZAS (campo "v"):
 ${piezasTxt(1)}
 
 SITUACIONES (id: qué es):
-${EXPS.flatMap(g => g[1])
+${Motor.SITUACIONES.flatMap(g => g[1])
   .map(e => `${e[0]}: ${e[1]}`)
   .join('\n')}
 
@@ -118,7 +118,7 @@ function entiende(respuesta, txt) {
     }
     if (parte.que === 'hecho') entiendeSuceso(entendido, armado, parte, txt);
     else if (parte.que === 'regla' && REGLA_POR_ID[parte.id]) entiendeValorDeRegla(entendido, armado, parte);
-    else if (parte.que === 'situacion' && EXPS.some(g => g[1].some(e => e[0] === parte.id))) {
+    else if (parte.que === 'situacion' && Motor.situacionArmada(parte.id)) {
       entendido.k = 'sit';
       armado.e = parte.id;
     } else if (parte.que === 'ley') entendido.k = 'ley';

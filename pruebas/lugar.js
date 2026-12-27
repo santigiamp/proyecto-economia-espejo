@@ -25,7 +25,7 @@ const { RAIZ, juez } = require('./carga.js'),
   prueba = juez('Lugar'),
   PIDE = process.argv.slice(2).find(a => !a.startsWith('--')),
   TODO = process.argv.includes('--todo');
-const NO_SON = { bar: 12, super: 3, obra: 1, esc: 1, hosp: 1 }; // la misma palabra usada para otra cosa, que no es el lugar: «bar» es también un gusto de cada persona y una salida; «super», un tipo de corrida; «obra», la etiqueta de un sorteo; «esc», un vínculo entre chicos; «hosp», cuánto da abasto el hospital
+const NO_SON = { bar: 12, super: 4, obra: 1, esc: 1, hosp: 1 }; // la misma palabra usada para otra cosa, que no es el lugar: «bar» es también un gusto de cada persona y una salida; «super», un tipo de corrida; «obra», la etiqueta de un sorteo; «esc», un vínculo entre chicos; «hosp», cuánto da abasto el hospital
 const DEL_PUEBLO = ['datos.js', 'supuestos.js']; // lo que es de este pueblo y puede nombrar a quien quiera
 const ctx = {};
 require('vm').runInNewContext(fs.readFileSync(path.join(RAIZ, 'motor/datos.js'), 'utf8') + '\n;this.N = NODES; this.P = PUB;', ctx);

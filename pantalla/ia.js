@@ -333,7 +333,7 @@ const cambiaX = () => {
       : `<p><b>Esto va a cambiar:</b> ${nomC(actual())}</p><p class="mut">${regla.h}</p>`;
 };
 const situaX = () => {
-  const experimento = EXPS.flatMap(g => g[1]).find(q => q[0] === interfaz.x.e);
+  const experimento = Motor.situacionArmada(interfaz.x.e);
   return `<p><b>Esto va a pasar:</b> ${experimento[1]}</p><p>${experimento[2]}</p><p class="mut">Arranca desde las reglas iniciales.</p>`;
 };
 function htmlLoQuePasaria(hecho) {

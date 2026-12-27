@@ -667,6 +667,8 @@ const Motor = {
   empleadosDe,
   acotaEntre,
   sumaDe,
-  presupuestoDeCasa
+  presupuestoDeCasa,
+  SITUACIONES,
+  situacionArmada
 };
 globalThis.Motor = Motor;
