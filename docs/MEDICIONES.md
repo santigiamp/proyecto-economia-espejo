@@ -133,6 +133,22 @@ Un pueblo de 1.000 ocupa unos 5 MB al guardarse. Cuánto consume la IA con esa g
 
 La prueba del día entero con 1.000 personas se repitió con el trazado de manzanas grandes y dio bien. Los tiempos de la tabla y los de la calle son anteriores a ese trazado y no se volvieron a medir.
 
+## La economía sola
+
+Un año de partida con el motor sin la vida ni el clima enchufados, al lado del juego completo. Semillas 7, 11 y 23, sin IA. 27 de diciembre de 2026.
+
+| | 157, sola | 157, completo | 1.000, sola | 1.000, completo |
+|---|---|---|---|---|
+| Personas al final | 157, 157, 157 | 161, 160, 157 | 1.000, 1.000, 1.000 | 981, 973, 969 |
+| Producto del último mes, sin inflación (miles) | 76, 89, 72 | 78, 81, 81 | 522, 497, 502 | 475, 460, 474 |
+| Índice de precios | 99, 91, 101 | 108, 99, 110 | 86, 90, 88 | 95, 120, 97 |
+| Desempleo | 0%, 0%, 0% | 0%, 0%, 0% | 5,5%, 7,3%, 6,2% | 3,0%, 2,0%, 1,9% |
+| Reservas (miles) | 5,8, 14,1, 5,8 | 1,3, 6,9, 1,4 | 71, 54, 59 | 47, 33, 42 |
+
+Las dos cierran las cuentas todos los días y nadie queda con la cuenta bajo cero. **No tienen por qué dar igual:** sin la vida nadie se enferma, nadie viaja, nadie nace ni se va, y todos gastan como el promedio. Con 1.000 personas hay más desempleo; una parte se explica porque quien no consigue trabajo no se va del pueblo, pero no se midió cuánto. Con 1.000 personas, un día tardó entre 15 y 19 milésimas de segundo sola y entre 24 y 30 completo, con otras pruebas corriendo a la vez.
+
+Separar las partes no movió los números del juego: un año con 157, 500 y 1.000 personas y las semillas 7, 11 y 23 da el mismo pueblo que antes, dato por dato.
+
 ## Cambios técnicos
 
 Cada uno probado solo, al lado del mismo pueblo sin eso, con una semilla (`node pruebas/piezas.js 7`). Muestra que la pieza hace lo que dice, no lo que pasaría en la realidad.
