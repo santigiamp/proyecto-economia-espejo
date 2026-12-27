@@ -330,7 +330,7 @@ function dibujaLoQueSeMueve(gente, vehiculos, toma, cam) {
 
 // gente.js y vehiculos.js; si alguno no carga, el pueblo sigue sin eso
 async function abreModelos(ren) {
-  const nada = () => ({ grupo: new T.Group(), pon() {}, cuadro() {} });
+  const nada = () => ({ grupo: new T.Group(), pon() {}, cuadro() {}, calidad() {} });
   const [modGente, modVehiculos] = await Promise.all([
     import('./gente.js').catch(e => (console.warn('gente', e.message), null)),
     import('./vehiculos.js').catch(e => (console.warn('vehiculos', e.message), null))

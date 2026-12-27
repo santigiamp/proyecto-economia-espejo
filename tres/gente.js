@@ -997,11 +997,16 @@ function armaFicha(persona, medida, escalas, REPOSO, molde) {
     largo2: 0,
     tob: REPOSO[15][1] * escala,
     pie: escala,
+    // cuánto levanta el pecho en la cama quien tiene la cabeza más atrás que la espalda, para que no se hunda en la almohada
+    recuesta: Math.max(0, -molde[4][2]) / (molde[4][1] - REPOSO[0][1]) + (persona.visto ? 0.03 : 0),
+    // a los más chicos no les llega la rodilla al borde del asiento: se sientan más adelante
+    adelanta: 0,
     sep: (mujer ? 0.062 : 0.078) * mix(1, 0.75, j) * W,
     panza: (acota(W - 1, 0, 0.2) * 0.3 + (edad > 40 && !mujer ? azar(persona.sem + 4) * 0.035 : 0)) * (1 - j)
   };
 }
 
+const HASTA_EL_BORDE = 0.36; // metros de la cadera al borde del asiento
 // largo y dirección de cada tramo del esqueleto, ya a la medida
 function mideTramos(molde, medidas, escalas, REPOSO, escalaCabeza) {
   const hueso = (i, hasta) => {
@@ -1050,6 +1055,7 @@ function cuerpo(mundo, persona) {
     escalas = escalaHuesos(esqueleto.n, medida);
   armaFicha(persona, medida, escalas, REPOSO, molde);
   mideTramos(molde, persona.C, escalas, REPOSO, medida.escalaCabeza);
+  if (visto) persona.C.adelanta = Math.max(0, HASTA_EL_BORDE - persona.C.largo1);
 }
 
 // la piel, el pelo, la ropa, los zapatos, los ojos y los labios
@@ -1143,8 +1149,8 @@ function viste(mundo, persona) {
   persona.p0 = ropa.piezas.map(n => piezas[n + '_0']).filter(Boolean);
   persona.p3 = ropa.piezas.map(n => piezas[n + '_3'] || piezas[n + '_0']).filter(Boolean);
   persona.p1 = ropa.piezas.map(n => piezas[n + '_1']).filter(Boolean);
-  persona.p2 = piezas[ropa.lejos];
-  if (persona.visto) ponModelo(persona);
+  persona.p2 = [piezas[ropa.lejos]];
+  if (persona.visto) ponModelo(piezas, persona);
   const base = (persona.fila * ANCHO + PROP) * 4,
     pone = (i, color, extra) => {
       datos[base + i * 4] = color[0];
@@ -1185,13 +1191,47 @@ function buscaModelo(mundo, persona, ropa) {
   return true;
 }
 
+// La mochila está hecha para la espalda del cuerpo de respaldo: se copia a la medida de cada esqueleto de personas.js,
+// que además es más angosto y más chato: sin ajustarla, las tiras quedan en el aire
+const ANGOSTA = 0.85,
+  CHATA = 0.72,
+  APOYO = -0.143; // metros: dónde toca la espalda, en el modelo
+const PECHO = 2,
+  CUELLO = 3;
+function mideMochilas(THREE, mundo, reposos) {
+  const { piezas, esqueleto, max } = mundo,
+    espalda = reposo => reposo[CUELLO][1] - reposo[PECHO][1],
+    [, altoPecho, fondoPecho] = esqueleto.M[PECHO];
+  for (const nombre in reposos)
+    for (const nivel of [0, 1]) {
+      const original = piezas['mochila_' + nivel],
+        [, alto, fondo] = reposos[nombre][PECHO],
+        escala = espalda(reposos[nombre]) / espalda(esqueleto.M),
+        geometria = original.geometry.clone();
+      const apoyaEn = fondo + (APOYO - fondoPecho) * escala * 0.85;
+      geometria
+        .translate(0, -altoPecho, -APOYO)
+        .scale(escala * ANGOSTA, escala, escala * CHATA)
+        .translate(0, alto, apoyaEn);
+      const malla = pieza(THREE, geometria, original.material, original.customDepthMaterial, max);
+      malla.name = `mochila_${nombre}_${nivel}`;
+      piezas[malla.name] = malla;
+      mundo.grupo.add(malla);
+    }
+}
+
 // lo que lleva encima sigue siendo de gente.glb; el resto es el modelo entero
-function ponModelo(persona) {
-  const { cuerpo: ropaPuesta, cabeza } = persona.visto,
-    esSuelta = malla => /^(mochila|bolsa|valija|baston)_/.test(malla.name);
-  persona.p0 = [...persona.p0.filter(esSuelta), ropaPuesta.piezas[0], cabeza.piezas[0]];
+function ponModelo(piezas, persona) {
+  const { cuerpo: ropaPuesta, cabeza, esqueleto } = persona.visto,
+    sueltasDe = mallas =>
+      mallas
+        .filter(malla => /^(mochila|bolsa|valija|baston)_/.test(malla.name))
+        .map(malla => piezas[malla.name.replace('mochila_', `mochila_${esqueleto}_`)]),
+    sueltas = sueltasDe(persona.p1);
+  persona.p0 = [...sueltasDe(persona.p0), ropaPuesta.piezas[0], cabeza.piezas[0]];
   persona.p3 = persona.p0;
-  persona.p1 = [...persona.p1.filter(esSuelta), ropaPuesta.piezas[1], cabeza.piezas[1]];
+  persona.p1 = [...sueltas, ropaPuesta.piezas[1], cabeza.piezas[1]];
+  persona.p2 = [...sueltas, ropaPuesta.piezas[2], cabeza.piezas[2]];
 }
 
 function pintaModelo(colores, pone) {
@@ -1528,7 +1568,7 @@ function poseArrodilla(pose, persona, tiempo, vaiven) {
 function poseAcuesta(pose, persona, tiempo) {
   const semilla = persona.sem;
   pose.yace = 1;
-  pose.ap = 0;
+  pose.ap = persona.C.recuesta;
   pose.ac = 0.16;
   pose.cab = (azar(semilla + 14) - 0.5) * 0.7;
   pose.rc = 0;
@@ -2077,6 +2117,7 @@ function reubicaPies(ahora) {
     if (cuelga > 0)
       tob.forEach(pie => {
         pie.y += cuelga * actual.sen;
+        pie.z += medidas.adelanta * actual.sen;
       });
   }
   if (rodilla > 0.001)
@@ -2138,7 +2179,8 @@ function mideCadera(ahora) {
 
 function poneTronco(ahora) {
   const { persona, datos, M, medidas, tramos, REPOSO, actual, giroCadera } = ahora;
-  const cad = [actual.sx * medidas.r, actual.hy, actual.sen * -0.05];
+  const enSilla = persona.pose === 'piso' ? 0 : actual.sen,
+    cad = [actual.sx * medidas.r, actual.hy, actual.sen * -0.05 + enSilla * medidas.adelanta];
   const inclinaElPecho = actual.ap + (actual.inc || 0),
     giroPecho = giro(actual.pec, inclinaElPecho, actual.rp),
     giroMedio = giro((actual.cad + actual.pec) / 2, inclinaElPecho * 0.5 + actual.ai * actual.sen * 0.4, (actual.roll + actual.rp) / 2),
@@ -2492,7 +2534,7 @@ function cargaMallas(mundo, grupos, soloSombra) {
     const cosa = herramienta(piezas, persona, 0);
     if (cosa) cosa.suma(persona.M, persona.fila);
   }
-  for (const persona of grupos[2]) persona.p2.suma(persona.M, persona.fila);
+  for (const persona of grupos[2]) for (const malla of persona.p2) malla.suma(persona.M, persona.fila);
   for (const nombre in piezas) piezas[nombre].n = piezas[nombre].ns;
   for (const grupo of [grupos[0], soloSombra])
     for (const persona of grupo) {
@@ -2617,6 +2659,7 @@ export function gente(THREE, { max = 300, sombra = 45, ruta = new URL('./modelos
   Promise.all([creaPersonas(THREE, opcionesDePersonas(mundo)), listo])
     .then(([personas]) => {
       mundo.personas = personas;
+      mideMochilas(THREE, mundo, personas.reposos);
       for (const persona of mundo.gentes.values()) viste(mundo, persona);
     })
     .catch(error => console.warn('personas', error.message));

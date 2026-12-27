@@ -54,6 +54,11 @@ flat varying float vFi; varying vec3 vZona; float piel_ = 0.;${GLSL_PROPIO}
 vec3 tine_(vec3 color, vec4 tinta, float claroMedio, float cuanto) {
 	float claro = min(dot(color, vec3(.2126, .7152, .0722)) / claroMedio, 2.6);
 	return mix(color, tinta.rgb * claro, cuanto * tinta.w);
+}
+// el pelo, con menos diferencia entre lo claro y lo oscuro: teñido de blanco, los brillos de la foto parecerían una gorra
+vec3 tinePelo_(vec3 color, vec4 tinta, float claroMedio, float cuanto) {
+	float claro = pow(min(dot(color, vec3(.2126, .7152, .0722)) / claroMedio, 4.), .5);
+	return mix(color, tinta.rgb * claro, cuanto * tinta.w);
 }`;
 
 // En el cuerpo, lo medio transparente de la imagen marca la piel; en los mechones, es la transparencia de verdad.
@@ -67,7 +72,7 @@ const PINTA = `
 	float ropa_ = (texture2D(normalMap, vNormalMapUv).a - .565) * 2.3;
 	co_ = tine_(co_, pr(2), medias.x, vZona.x * (1. - esCabeza) * clamp(ropa_, 0., 1.) * (1. - esPiel_));
 	co_ = tine_(co_, pr(8), medias.y, vZona.x * clamp(-ropa_, 0., 1.) * (1. - esPiel_));
-	co_ = tine_(co_, pr(1), medias.z, max(vZona.z, esCabeza * clamp(ropa_, 0., 1.)) * (1. - esPiel_));
+	co_ = tinePelo_(co_, pr(1), medias.z, max(vZona.z, esCabeza * clamp(ropa_, 0., 1.)) * (1. - esPiel_));
 	co_ *= mix(vec3(1.), esCabeza > .5 ? pr(13).rgb : pr(12).rgb, esPiel_);
 	diffuseColor.rgb *= co_;`;
 
@@ -176,7 +181,8 @@ async function bajaModelo(caja, id) {
   gltf.scene.traverse(objeto => {
     if (!objeto.isMesh) return;
     const nivel = +objeto.name.slice(-1),
-      malla = pieza(THREE, objeto.geometry, materiales[nivel], nivel ? sombra : null, caja.max);
+      // de lejos va sin sombra propia, y con el mismo sombreado que a media distancia
+      malla = pieza(THREE, objeto.geometry, materiales[Math.min(nivel, 1)], nivel === 1 ? sombra : null, caja.max);
     malla.name = id + '_' + nivel;
     modelo.piezas[nivel] = malla;
     caja.alta(malla);
@@ -251,16 +257,28 @@ function eligeCabeza(lista, persona, esqueleto) {
       Math.min(3, fueraDeEdad(ficha, ropa.a) * 0.3) +
       Math.max(0, 9 - lista.roperos[id]) * 0.2 + // si casi ninguna ropa le va, que salga menos
       (otroPelado ? 2 : ficha.corte === corte ? 0 : 0.6) +
-      (ficha.pelo ? Math.min(1.5, Math.max(0, claridad(ficha.pelo) - claridadHex(ropa.pelo)) * 4) : 0) + // un rubio no se tiñe bien de morocho
+      // un rubio no se tiñe bien de morocho, ni un morocho de canoso
+      (ficha.pelo ? Math.min(1.8, Math.abs(claridad(ficha.pelo) - claridadHex(ropa.pelo)) * 4) : 0) +
       (!!asp.barba === !!ficha.barba ? 0 : 0.8)
     );
   });
 }
 
+// Crecer no cambia la cara: se queda con la primera que le tocó, mientras no le quede muy lejos de su edad
+const ANIOS_DE_MAS = 12;
+function suCabeza(caja, persona, esqueleto) {
+  const { lista, caras } = caja,
+    clave = persona.sem + esqueleto,
+    ficha = lista.cabezas[caras.get(clave)];
+  if (!ficha || fueraDeEdad(ficha, persona.ropa.a) > ANIOS_DE_MAS) caras.set(clave, eligeCabeza(lista, persona, esqueleto));
+  return caras.get(clave);
+}
+
 function eligeCuerpo(lista, persona, esqueleto, cabeza) {
   const { ropa } = persona,
-    tieneUniforme = Object.values(lista.cuerpos).some(ficha => ficha.esqueleto === esqueleto && ficha.oficios.includes(ropa.r)),
-    oficio = tieneUniforme ? ropa.r : '',
+    motivo = persona.oficio === 'pijama' ? 'pijama' : ropa.r,
+    tieneUniforme = Object.values(lista.cuerpos).some(ficha => ficha.esqueleto === esqueleto && ficha.oficios.includes(motivo)),
+    oficio = tieneUniforme ? motivo : '',
     escote = lista.cabezas[cabeza].escote;
   return elige(lista.cuerpos, persona.sem + 101, ficha => {
     if (ficha.esqueleto !== esqueleto || !ficha.oficios.includes(oficio)) return Infinity;
@@ -285,8 +303,10 @@ function coloresDe(THREE, persona, cuerpo, cabeza, tela) {
   const { ropa, sem } = persona,
     esCura = ropa.r === 'cura',
     [arriba, abajo] = esCura ? [NEGRO, NEGRO] : [ropa.nino && persona.mochila ? GUARDAPOLVO : ropa.c1, ropa.c2],
+    tenido = esCura ? 1 : TENIDO,
+    entero = esCura || persona.oficio === 'pijama', // las dos prendas hacen juego
     // cuatro de cada diez prendas quedan del color que traen
-    seTine = letra => cuerpo.tela.includes(letra) && (esCura || azar(sem * 17 + letra.charCodeAt(0)) > 0.4),
+    seTine = letra => cuerpo.tela.includes(letra) && (entero || azar(sem * 17 + letra.charCodeAt(0)) > 0.4),
     // el color que ya trae la foto, para verla igual de lejos cuando no se tiñe
     deFoto = color => (color || [0.3, 0.3, 0.3]).map(canal => canal ** 2.2);
   const aclara = Math.max(0.86, Math.min(1.16, claridadHex(ropa.tono) / (CLARO_DE_FOTO * claridad(cabeza.piel)))),
@@ -294,9 +314,9 @@ function coloresDe(THREE, persona, cuerpo, cabeza, tela) {
     pielCuerpo = deFoto(cuerpo.piel);
   return {
     piel: pielCabeza.map(canal => canal * aclara),
-    pelo: [cabeza.pelo ? apaga(lineal(THREE, ropa.pelo)) : pielCabeza, cabeza.pelo ? 0.72 : 0],
-    arriba: seTine('a') ? [apaga(tela(arriba)), TENIDO] : [deFoto(cuerpo.arriba), 0],
-    abajo: seTine('b') ? [apaga(tela(abajo)), TENIDO] : [deFoto(cuerpo.abajo), 0],
+    pelo: [cabeza.pelo ? apaga(lineal(THREE, ropa.pelo)) : pielCabeza, cabeza.pelo && cabeza.seTine ? 0.72 : 0],
+    arriba: seTine('a') ? [apaga(tela(arriba)), tenido] : [deFoto(cuerpo.arriba), 0],
+    abajo: seTine('b') ? [apaga(tela(abajo)), tenido] : [deFoto(cuerpo.abajo), 0],
     manos: pielCabeza.map((canal, i) => (canal / pielCuerpo[i]) * aclara),
     cara: [aclara, aclara, aclara],
     gorro: cuerpo.gorro ? 1 : 0
@@ -319,6 +339,7 @@ export async function creaPersonas(THREE, { texHuesos, max, nivel, alta, llego }
     lector: new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
     modelos: new Map(),
     pedidos: new Set(),
+    caras: new Map(), // la cabeza que le tocó a cada uno
     cola: [],
     bajando: 0,
     turno: 0,
@@ -332,12 +353,13 @@ export async function creaPersonas(THREE, { texHuesos, max, nivel, alta, llego }
       const { ropa, asp } = persona;
       if (ropa.a < 1 || (asp && asp.rasgos)) return { hay: false };
       const esqueleto = esqueletoDe(ropa),
-        idCabeza = eligeCabeza(lista, persona, esqueleto),
+        idCabeza = suCabeza(caja, persona, esqueleto),
         cabeza = pideModelo(caja, idCabeza),
         cuerpo = pideModelo(caja, eligeCuerpo(lista, persona, esqueleto, idCabeza));
-      return { hay: true, cuerpo, cabeza, reposo: lista.reposo[esqueleto] };
+      return { hay: true, cuerpo, cabeza, esqueleto, reposo: lista.reposo[esqueleto] };
     },
     colores: (persona, visto, tela) => coloresDe(THREE, persona, visto.cuerpo.ficha, visto.cabeza.ficha, tela),
+    reposos: lista.reposo,
     altoDe: reposo => reposo[CABEZA][1] + CORONILLA,
     faltan: () => caja.cola.length + caja.bajando,
     calidad: elegida => (caja.nivel = elegida),
