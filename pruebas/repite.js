@@ -30,9 +30,9 @@ const corre = (W, fin) => {
     W = structuredClone(W);
     motor.completa(W, W);
     while (W.day < fin) {
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
-      peor = Math.max(peor, Math.abs(motor.audit(W)));
+      peor = Math.max(peor, Math.abs(motor.revisaLasCuentas(W)));
     }
     return [W, peor];
   },
@@ -41,7 +41,9 @@ const nombreDelExperimento = limpio(guardado.n),
   personas = guardado.con.p.length,
   dias = guardado.corridas[0].fin - guardado.con.day,
   corridas = guardado.corridas.length;
-console.log(`${nombreDelExperimento}\n${personas} personas, ${dias} días, ${corridas} ${corridas > 1 ? 'corridas' : 'corrida'} en el archivo\n`);
+console.log(
+  `${nombreDelExperimento}\n${personas} personas, ${dias} días, ${corridas} ${corridas > 1 ? 'corridas' : 'corrida'} en el archivo\n`
+);
 let mal = 0;
 const mira = (titulo, partida, z) => {
   if (!z) {

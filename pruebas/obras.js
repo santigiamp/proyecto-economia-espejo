@@ -5,7 +5,7 @@
    la casa se termina recién cuando se pagó su precio entero, ni una cuota menos ni una de más, tampoco si lo que faltó fue en la última. Y se termina: lo que faltó se paga y la obra no queda a medio hacer para siempre.
    Esto se sigue hasta el final de una obra: cada pago se mide en cuotas (lo pagado sobre lo que valía la cuota entera ese día, que cambia con el precio de la constructora) y tienen que sumar justo las que faltaban.
    Cómo se prueba: se lleva el pueblo hasta la víspera del día en que se pagan las obras; a cada familia que paga una se la deja con una parte de la cuota
-   (de 0% a 102%, más fino cerca del 100%), se hace correr ese día y se mira cómo quedó. La plata se le saca o se le da con un pago (`pay`) contra el Estado, no tocando el número.
+   (de 0% a 102%, más fino cerca del 100%), se hace correr ese día y se mira cómo quedó. La plata se le saca o se le da con un pago (`pagaA`) contra el Estado, no tocando el número.
    Uso: node pruebas/obras.js [semilla] [--gente 400] [--sin taller,super] [--todo, para ver cada familia y cada pago] [--corto: sin seguir la obra hasta el final]
         ... --solo "le faltó 0,0001 el primer mes"   un solo caso de la obra seguida hasta el final, con cada pago */
 'use strict';
@@ -24,19 +24,19 @@ const semilla = +(pos[0] || 7),
   { M: motor, c: contexto } = abre(semilla),
   PAPEL = vm.runInContext('PAPEL', contexto),
   SIN = (opciones.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k)),
-  pay = vm.runInContext('pay', contexto),
+  pay = vm.runInContext('pagaA', contexto),
   concepto = 'Construcción de viviendas';
 const rotulo = `semilla ${semilla}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, sin ${SIN.join(', ')}` : ''}`,
   conDos = x => x.toFixed(2),
   comoPorciento = x => (x * 100).toFixed(1) + '%';
 const puebloBase = pueblo(motor, semilla, { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) }),
   casa = (W, id) => W.a[id] && W.a[id].k === 'hogar',
-  pagos = (eventos, familia) => motor.sum(eventos.filter(e => e.f === familia && e.k === concepto).map(e => e.x));
+  pagos = (eventos, familia) => motor.sumaDe(eventos.filter(e => e.f === familia && e.k === concepto).map(e => e.x));
 const dia = W => {
     W.log = true;
     W.ev = [];
     W.tx = [];
-    motor.step(W);
+    motor.pasaUnDia(W);
     const eventos = W.ev;
     W.ev = [];
     W.tx = [];
@@ -99,7 +99,7 @@ if (!vispera) {
     usadas = 0,
     regalo = [],
     medidas = 0;
-  const falta = (W, familia) => motor.sum(suyas(W, familia).map(h => W.a[h].obr.left));
+  const falta = (W, familia) => motor.sumaDe(suyas(W, familia).map(h => W.a[h].obr.left));
   for (const familia of paga) {
     const holgada = structuredClone(vispera);
     pay(holgada, 'gob', familia, 1e5, 'Prueba: se le da');
@@ -112,14 +112,14 @@ if (!vispera) {
     for (const cred of [1, 0])
       for (const parte of PARTES) {
         const W = structuredClone(vispera);
-        if (!cred) motor.setRule(W, 'cre', 0);
+        if (!cred) motor.ponRegla(W, 'cre', 0);
         deja(W, familia, parte * x);
-        const desvioAntes = Math.abs(motor.audit(W)),
+        const desvioAntes = Math.abs(motor.revisaLasCuentas(W)),
           eventos = dia(W),
           pago = pagos(eventos, familia),
           cuenta = W.a[familia];
         probados++;
-        peor = Math.max(peor, desvioAntes, Math.abs(motor.audit(W)));
+        peor = Math.max(peor, desvioAntes, Math.abs(motor.revisaLasCuentas(W)));
         tanda.min = Math.min(tanda.min, cuenta.dep);
         for (const id in W.a)
           if (W.a[id].dep < -1e-9)
@@ -185,7 +185,7 @@ if (!vispera) {
       const mal = Object.keys(W.a).some(id => W.a[id].dep < -1e-9);
       copia.a[familia].dep -= 5;
       prueba.ve(
-        mal && Math.abs(motor.audit(copia)) > 1,
+        mal && Math.abs(motor.revisaLasCuentas(copia)) > 1,
         '(control) si una cuenta quedara bajo cero o la plata no cerrara, la prueba lo vería'
       );
     }
@@ -238,7 +238,7 @@ function eligeObra() {
   return candidatas[0];
 }
 function precioDeCuota(W, constructora) {
-  return (motor.HOUSE / 14) * W.px[constructora];
+  return (motor.COSTO_DE_CASA / 14) * W.px[constructora];
 }
 function parteDeCasa(hogar, familia) {
   const copia = structuredClone(vispera),
@@ -260,7 +260,7 @@ function llena(W, familia, cuota) {
 function paraPagar(W, familia, x, objetivo) {
   const con = y => {
     const copia = structuredClone(W);
-    motor.setRule(copia, 'cre', 0);
+    motor.ponRegla(copia, 'cre', 0);
     deja(copia, familia, y);
     return pagos(dia(copia), familia);
   };
@@ -300,12 +300,12 @@ function acomodaLaPlata(obra, caso, W, cuota) {
     return { x, cre: null };
   }
   const cre = W.r.cre;
-  motor.setRule(W, 'cre', 0);
+  motor.ponRegla(W, 'cre', 0);
   deja(W, familia, y);
   return { x, cre };
 }
 function miraCuentas(corrida, W) {
-  const desvio = Math.abs(motor.audit(W));
+  const desvio = Math.abs(motor.revisaLasCuentas(W));
   if (desvio > corrida.peor) corrida.peor = desvio;
   for (const id in W.a)
     if (W.a[id].dep < -1e-6 && corrida.rojo.length < 5) corrida.rojo.push(`${id} con ${W.a[id].dep.toFixed(6)} el día ${W.day}`);
@@ -330,7 +330,7 @@ function sigueObra(obra, cuanto, diasDePago) {
     }
     if (hay) ({ x, cre } = acomodaLaPlata(obra, caso, W, cuota));
     const pago = pagos(dia(W), familia);
-    if (cre !== null) motor.setRule(W, 'cre', cre);
+    if (cre !== null) motor.ponRegla(W, 'cre', cre);
     miraCuentas(corrida, W);
     if (pago > 0 && !hay) corrida.tras += pago;
     if (pago > 0 && hay) {
@@ -354,7 +354,7 @@ function sigueObra(obra, cuanto, diasDePago) {
     }
   }
   corrida.left = W.a[hogar].obr ? W.a[hogar].obr.left : 0;
-  corrida.tot = motor.sum(pagados.map(q => q.p));
+  corrida.tot = motor.sumaDe(pagados.map(q => q.p));
   return corrida;
 }
 // con plata de sobra: los días en que se paga, comprobando que la cuota de cada mes sale bien. Nada si no se pudo

@@ -1,7 +1,7 @@
 /* Economía Espejo · Campo, distribuidora, bar, cómo se fija cada precio. */
 'use strict';
 
-function kitchen(W) {
+function cocinaElBar(W) {
   // el bar cocina con mercadería de la distribuidora
   for (const bar of delRubro(W, PAPEL.bar)) {
     const B = W.a[bar],
@@ -17,7 +17,7 @@ function kitchen(W) {
       detalle = [];
     let costo = 0;
     if (!hay(W, PAPEL.mayorista)) {
-      pay(W, bar, PAPEL.mayorista, presupuesto, 'Compra mayorista');
+      pagaA(W, bar, PAPEL.mayorista, presupuesto, 'Compra mayorista');
       continue;
     } // sin distribuidora, la comida del bar también llega de afuera
     for (const [i, parte] of receta) {
@@ -26,11 +26,11 @@ function kitchen(W) {
       costo += x * W.pd[i];
       if (x > 0.01) detalle.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]);
     }
-    pay(W, bar, PAPEL.mayorista, costo, 'Compra mayorista', detalle);
-    W.volD += sum(detalle.map(q => q[1] * PRECIO_DE_PRODUCTOR[q[0]] * (1 + MD0)));
+    pagaA(W, bar, PAPEL.mayorista, costo, 'Compra mayorista', detalle);
+    W.volD += sumaDe(detalle.map(q => q[1] * PRECIO_DE_PRODUCTOR[q[0]] * (1 + MD0)));
   }
 }
-function restock(W) {
+function abasteceElSuper(W) {
   // el súper le compra a la distribuidora
   const supermercado = W.a[PAPEL.super],
     distribuidora = W.a[PAPEL.mayorista],
@@ -41,25 +41,26 @@ function restock(W) {
   let pedido = W.dem.map((demanda, i) => {
     // sin distribuidora, el súper trae todo de afuera
     let x = Math.max(0, demanda * 13 - supermercado.st[i]);
-    if ((W.r.tope || law(W, 'max', i)) && W.ps[i] < W.pd[i] * (1 + W.r.iva / 100) * 1.08) x *= 0.2;
+    if ((W.r.tope || hayLey(W, 'max', i)) && W.ps[i] < W.pd[i] * (1 + W.r.iva / 100) * 1.08) x *= 0.2;
     distribuidora.dem[i] += (x / 3 - distribuidora.dem[i]) * 0.06;
     supermercado.cost[i] = hayMayorista ? W.pd[i] : W.pd[i] * arancel;
     return hayMayorista ? Math.min(x, distribuidora.st[i]) : x;
   });
   {
     const asistencia = empresa => trabajanHoy(W, empresa).length / Math.max(1, empleadosDe(W, empresa).length),
-      ritmo = clamp(
+      ritmo = acotaEntre(
         0.35 + 0.65 * (hayMayorista ? (asistencia(PAPEL.mayorista) + asistencia(PAPEL.super)) / 2 : asistencia(PAPEL.super)),
         0.35,
         1
       );
     pedido = pedido.map(x => x * ritmo * (0.4 + 0.6 * chanceDeTrueque(W)));
   } // sin personal se reparte menos
-  const costo = sum(pedido.map((x, i) => x * W.pd[i])),
+  const costo = sumaDe(pedido.map((x, i) => x * W.pd[i])),
     partePagable = !costo
       ? 0
       : Math.min(1, reunePlata(W, PAPEL.super, hayMayorista ? costo : costo * arancel) / (hayMayorista ? costo : costo * arancel)),
-    parte = hayMayorista || !costo ? partePagable : pay(W, PAPEL.super, PAPEL.mayorista, costo * partePagable, 'Compra mayorista') / costo; // de afuera entra solo lo que se llegó a pagar
+    parte =
+      hayMayorista || !costo ? partePagable : pagaA(W, PAPEL.super, PAPEL.mayorista, costo * partePagable, 'Compra mayorista') / costo; // de afuera entra solo lo que se llegó a pagar
   pedido.forEach((x, i) => {
     x *= parte;
     supermercado.st[i] += x;
@@ -70,8 +71,8 @@ function restock(W) {
     }
     if (x > 0.01) detalle.push([i, +x.toFixed(1), +W.pd[i].toFixed(2)]);
   });
-  if (hayMayorista) pay(W, PAPEL.super, PAPEL.mayorista, costo * parte, 'Compra mayorista', detalle);
-  W.volD += sum(pedido.map((x, i) => x * PRECIO_DE_PRODUCTOR[i] * (1 + MD0)));
+  if (hayMayorista) pagaA(W, PAPEL.super, PAPEL.mayorista, costo * parte, 'Compra mayorista', detalle);
+  W.volD += sumaDe(pedido.map((x, i) => x * PRECIO_DE_PRODUCTOR[i] * (1 + MD0)));
 }
 // cuánto de cada producto se le pide al campo y cuánto afuera, según precios y lo que el campo tiene
 function reparteEntreCampoYAfuera(W, { pedido, esLocal, importable, precioImportado, arancel }) {
@@ -83,9 +84,9 @@ function reparteEntreCampoYAfuera(W, { pedido, esLocal, importable, precioImport
       parteImportada = !esLocal[i]
         ? 1
         : importable[i]
-          ? share(W, W.pc[i], precioImportado[i] * arancel)
+          ? parteQueSeTraeDeAfuera(W, W.pc[i], precioImportado[i] * arancel)
           : precioImportado[i]
-            ? clamp((W.pc[i] / (precioImportado[i] * arancel) - 1) * 3, 0, 1) * apertura
+            ? acotaEntre((W.pc[i] / (precioImportado[i] * arancel) - 1) * 3, 0, 1) * apertura
             : 0;
     delCampo[i] = x * (1 - parteImportada);
     importado[i] = x * parteImportada;
@@ -124,50 +125,50 @@ function recibeMercaderia(W, { pedido, esLocal, delCampo, importado, precioImpor
   });
   return { detalleLocal, detalleImportado };
 }
-function supply(W) {
+function abasteceLaDistribuidora(W) {
   // la distribuidora le compra al campo y afuera, lo que le convenga
   const distribuidora = W.a[PAPEL.mayorista],
     arancel = 1 + W.r.ara / 100,
     hayCampo = hay(W, PAPEL.cooperativa),
-    esLocal = GOODS.map(g => g.o === 'L' && hayCampo);
+    esLocal = PRODUCTOS_DEL_PUEBLO.map(g => g.o === 'L' && hayCampo);
   if (!hay(W, PAPEL.mayorista)) return; // sin campo propio, todo se trae de afuera
   const pedido = distribuidora.dem.map((demanda, i) => Math.max(0, demanda * 14 - distribuidora.st[i]) * (0.4 + 0.6 * chanceDeTrueque(W))),
-    importable = pedido.map((x, i) => esLocal[i] && world(W, i) > 0),
+    importable = pedido.map((x, i) => esLocal[i] && precioDeAfueraSinArancel(W, i) > 0),
     precioImportado = pedido.map((x, i) =>
       !esLocal[i]
         ? W.pc[i]
         : importable[i]
-          ? (world(W, i) * W.r.wal) / 100
+          ? (precioDeAfueraSinArancel(W, i) * W.r.wal) / 100
           : W.r.fal
             ? (((1.35 * PRECIO_DE_PRODUCTOR[i] * W.tc) / TC0) * W.r.wal) / 100
             : 0
     ),
     { delCampo, importado } = reparteEntreCampoYAfuera(W, { pedido, esLocal, importable, precioImportado, arancel });
-  const costoLocal = sum(delCampo.map((x, i) => x * W.pc[i])),
-    costoImportado = sum(importado.map((x, i) => x * precioImportado[i])),
-    normal = sum(importado.map((x, i) => (x > 0 ? W.dem[i] * 5.3 * precioImportado[i] : 0))),
+  const costoLocal = sumaDe(delCampo.map((x, i) => x * W.pc[i])),
+    costoImportado = sumaDe(importado.map((x, i) => x * precioImportado[i])),
+    normal = sumaDe(importado.map((x, i) => (x > 0 ? W.dem[i] * 5.3 * precioImportado[i] : 0))),
     conDolares = costoImportado ? dolaresParaImportar(W, costoImportado) / costoImportado : 0,
     limite = conDolares < 0.999 && costoImportado ? Math.min(1, (conDolares * normal) / costoImportado) : conDolares,
     necesario = costoLocal + costoImportado * limite * arancel,
     parte = necesario ? Math.min(1, reunePlata(W, PAPEL.mayorista, necesario) / necesario) : 0;
   const llegada = { pedido, esLocal, delCampo, importado, precioImportado, arancel, parte, limite },
     { detalleLocal, detalleImportado } = recibeMercaderia(W, llegada);
-  pay(W, PAPEL.mayorista, PAPEL.cooperativa, costoLocal * parte, 'Compra de cosecha', detalleLocal);
-  pay(W, PAPEL.mayorista, 'ext', costoImportado * parte * limite, 'Importación', detalleImportado);
+  pagaA(W, PAPEL.mayorista, PAPEL.cooperativa, costoLocal * parte, 'Compra de cosecha', detalleLocal);
+  pagaA(W, PAPEL.mayorista, 'ext', costoImportado * parte * limite, 'Importación', detalleImportado);
   W.imp += costoImportado * parte * limite;
   cobraImpuesto(W, PAPEL.mayorista, costoImportado * parte * limite * (arancel - 1), 'Arancel');
   if (limite < 0.7 && costoImportado > 1 && !W.shock.fxw) {
     W.shock.fxw = 30;
-    news(W, 'bc', 'Faltan dólares: el Central raciona las importaciones y empiezan a faltar productos de afuera.', 'mal');
+    anotaNovedad(W, 'bc', 'Faltan dólares: el Central raciona las importaciones y empiezan a faltar productos de afuera.', 'mal');
   }
 }
-const harvest = W => (W.r.pro / 100) * (W.shock.sequia ? 0.4 + 0.35 * avanceTecnico(W, 'semilla') : 1) * W.yl[PAPEL.cooperativa];
+const rindeDeLaCosecha = W => (W.r.pro / 100) * (W.shock.sequia ? 0.4 + 0.35 * avanceTecnico(W, 'semilla') : 1) * W.yl[PAPEL.cooperativa];
 const HEAD = 190; // kilos de carne por animal
-function ranch(W) {
+function mandaHaciendaAFaena(W) {
   // la carne sale del rodeo: no se puede apurar
   const cooperativa = W.a[PAPEL.cooperativa],
     hayCampo = hay(W, PAPEL.cooperativa),
-    subaCarne = clamp((W.pc[12] / W.pcm - 1) * 6, 0, 1),
+    subaCarne = acotaEntre((W.pc[12] / W.pcm - 1) * 6, 0, 1),
     rodeo = W.herd[PAPEL.estancia] + W.herd[PAPEL.cooperativa];
   if (rodeo < 1) return;
   const heads = Math.min(
@@ -185,7 +186,7 @@ function ranch(W) {
   W.sold = (W.sold || 0) + deEstancia * HEAD * (hayCampo ? W.pc[12] : precioAfuera(W, 12)) * 0.62;
   W.head = (W.head || 0) + heads;
 }
-function breed(W) {
+function nacenTerneros(W) {
   // pariciones del mes, según el campo disponible y la lluvia
   const capacidad = { [PAPEL.estancia]: (900 * talla(W) * W.r.cam) / 100, [PAPEL.cooperativa]: 200 * talla(W) };
   for (const empresa in capacidad) {
@@ -199,10 +200,12 @@ function breed(W) {
 }
 function produce(W) {
   const cooperativa = W.a[PAPEL.cooperativa],
-    capacidad = trabajoEfectivo(W, PAPEL.cooperativa) * 41 * harvest(W);
-  ranch(W);
-  const falta = cooperativa.dem.map((demanda, i) => (GOODS[i].o === 'L' && i !== 12 ? Math.max(0, demanda * 11 - cooperativa.st[i]) : 0)),
-    valorFalta = sum(falta.map((g, i) => (g * PRECIO_DE_PRODUCTOR[i]) / factorDeTemporada(W, i)));
+    capacidad = trabajoEfectivo(W, PAPEL.cooperativa) * 41 * rindeDeLaCosecha(W);
+  mandaHaciendaAFaena(W);
+  const falta = cooperativa.dem.map((demanda, i) =>
+      PRODUCTOS_DEL_PUEBLO[i].o === 'L' && i !== 12 ? Math.max(0, demanda * 11 - cooperativa.st[i]) : 0
+    ),
+    valorFalta = sumaDe(falta.map((g, i) => (g * PRECIO_DE_PRODUCTOR[i]) / factorDeTemporada(W, i)));
   const parte = valorFalta ? Math.min(1, capacidad / valorFalta) : 0;
   falta.forEach((g, i) => {
     cooperativa.st[i] += g * parte;
@@ -212,7 +215,7 @@ function produce(W) {
   cooperativa.capA += capacidad;
   cooperativa.useA += Math.min(valorFalta, capacidad * 1.3);
   const worth = ((((W.tc / TC0) * W.r.wal) / 100) * (1 - W.r.ret / 100)) / subaDeSueldos(W, PAPEL.cooperativa);
-  W.expAcc += (capacidad - usado) * clamp((worth - 0.55) * 1.6, 0, 0.8);
+  W.expAcc += (capacidad - usado) * acotaEntre((worth - 0.55) * 1.6, 0, 0.8);
   W.made += usado;
 }
 // Cuando cambia el IVA, el precio no se mueve solo: cada empresa decide qué parte traslada, según cómo le va, y va remarcando de a poco.
@@ -232,12 +235,15 @@ function veIVA(W, empresa, mudo) {
     const baja = iva < cuenta.tv,
       uso = cuenta.ud || cuenta.util || 0.85,
       parte = baja
-        ? clamp(
-            FIJO.tBaj + clamp((0.85 - uso) * 1.2, -0.2, 0.35) - (cuenta.dep < cuenta.costM ? 0.2 : 0) + 0.2 * noise(W, 'tras' + empresa),
+        ? acotaEntre(
+            FIJO.tBaj +
+              acotaEntre((0.85 - uso) * 1.2, -0.2, 0.35) -
+              (cuenta.dep < cuenta.costM ? 0.2 : 0) +
+              0.2 * azarFijo(W, 'tras' + empresa),
             0.1,
             1
           )
-        : clamp(FIJO.tSub + 0.1 * noise(W, 'tras' + empresa), 0.5, 1);
+        : acotaEntre(FIJO.tSub + 0.1 * azarFijo(W, 'tras' + empresa), 0.5, 1);
     cuenta.t0 = cuenta.ti;
     cuenta.tm = marca(W, empresa);
     cuenta.tx = undefined;
@@ -245,7 +251,7 @@ function veIVA(W, empresa, mudo) {
     cuenta.tv = iva;
     cuenta.tk = cuenta.ti + (iva - cuenta.ti) * parte;
     if (!mudo && AVISAN.includes(empresa))
-      news(
+      anotaNovedad(
         W,
         empresa,
         `${cuenta.n}: ${baja ? `le bajan el IVA y piensa pasar a los precios ${Math.round(parte * 100)} de cada 100 pesos` : `le suben el IVA y piensa cargar en los precios ${Math.round(parte * 100)} de cada 100 pesos`}.`,
@@ -325,23 +331,23 @@ const PRICE = {
       porExportar = ((((W.tc / TC0) * W.r.wal) / 100) * (1 - W.r.ret / 100)) / 0.95;
     let sumaAntes = 0,
       sumaDespues = 0;
-    GOODS.forEach((producto, i) => {
+    PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
       sumaAntes += W.pc[i];
       if (producto.o === 'X' || !hayCampo)
         W.pc[i] += ((precioAfuera(W, i) * (producto.o === 'X' ? 1 : FLETE) - W.pc[i]) * W.r.s_rem) / 100; // precio de lista del importador
       else {
         const cobertura = cooperativa.st[i] / Math.max(0.01, cooperativa.dem[i] * 11);
-        W.scar[i] = clamp(W.scar[i] * (1 + clamp((0.6 - cobertura) * 0.12, 0, 0.06)) + (1 - W.scar[i]) * 0.08, 0.85, 3);
+        W.scar[i] = acotaEntre(W.scar[i] * (1 + acotaEntre((0.6 - cobertura) * 0.12, 0, 0.06)) + (1 - W.scar[i]) * 0.08, 0.85, 3);
         W.pc[i] +=
           (((PRECIO_DE_PRODUCTOR[i] *
             marca(W, PAPEL.cooperativa) *
             (0.55 * porSueldos + 0.1 * porNafta + 0.35 * porExportar) *
-            Math.pow(W.scar[i], adj(W, 'g' + i) / 50)) /
+            Math.pow(W.scar[i], ajusteDe(W, 'g' + i) / 50)) /
             factorDeTemporada(W, i, 0.6) -
             W.pc[i]) *
             W.r.s_rem) /
           100;
-        const sosten = law(W, 'sos', i);
+        const sosten = hayLey(W, 'sos', i);
         if (sosten) W.pc[i] = Math.max(W.pc[i], sosten.v);
       }
       sumaDespues += W.pc[i];
@@ -353,14 +359,14 @@ const PRICE = {
       porSueldos = subaDeSueldos(W, PAPEL.mayorista) / rendimientoTecnico(W, PAPEL.mayorista),
       porNafta = W.pf / PF0,
       margen = reglaPara(W, 'md', PAPEL.mayorista) / 100,
-      sumaAntes = sum(W.pd);
+      sumaAntes = sumaDe(W.pd);
     if (!hay(W, PAPEL.mayorista)) {
-      GOODS.forEach((producto, i) => {
+      PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
         W.pd[i] += ((precioAfuera(W, i) * (1 + MD0) * FLETE - W.pd[i]) * W.r.s_rem) / 100;
       });
-      return sum(W.pd) / sumaAntes;
+      return sumaDe(W.pd) / sumaAntes;
     }
-    GOODS.forEach((producto, i) => {
+    PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
       W.pd[i] +=
         (((distribuidora.cost[i] +
           margen * (0.55 * PRECIO_DE_PRODUCTOR[i] * porSueldos + 0.15 * PRECIO_DE_PRODUCTOR[i] * porNafta + 0.3 * distribuidora.cost[i])) *
@@ -369,57 +375,60 @@ const PRICE = {
           W.r.s_rem) /
         100;
     });
-    return sum(W.pd) / sumaAntes;
+    return sumaDe(W.pd) / sumaAntes;
   },
   [PAPEL.super](W) {
     const supermercado = W.a[PAPEL.super],
       porSueldos = subaDeSueldos(W, PAPEL.super) / rendimientoTecnico(W, PAPEL.super),
       porNafta = W.pf / PF0,
       margen = W.r.ms / 100,
-      sumaAntes = sum(W.ps);
+      sumaAntes = sumaDe(W.ps);
     if (!hay(W, PAPEL.super)) {
-      GOODS.forEach((producto, i) => {
+      PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
         W.ps[i] += ((precioAfuera(W, i) * (1 + MD0) * (1 + MS0) * (1 + IVA0) * FLETE - W.ps[i]) * W.r.s_rem) / 100;
       });
-      return sum(W.ps) / sumaAntes;
+      return sumaDe(W.ps) / sumaAntes;
     } // sin quien venda acá, el precio es el de un negocio de afuera más el viaje
-    GOODS.forEach((producto, i) => {
+    PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
       const base = PRECIO_DE_PRODUCTOR[i] * (1 + MD0),
-        empty = clamp(1 - supermercado.st[i] / Math.max(0.01, W.dem[i] * 5), 0, 1),
+        empty = acotaEntre(1 - supermercado.st[i] / Math.max(0.01, W.dem[i] * 5), 0, 1),
         meta =
           (supermercado.cost[i] + margen * (0.6 * base * porSueldos + 0.1 * base * porNafta + 0.3 * supermercado.cost[i])) *
           (1 + IVA0) *
           carga(W, PAPEL.super) *
           marca(W, PAPEL.super) *
-          (1 + ((0.25 * empty * adj(W, 'g' + i)) / 50) * (adj(W, 'g' + i) > 50 ? 2 : 1));
+          (1 + ((0.25 * empty * ajusteDe(W, 'g' + i)) / 50) * (ajusteDe(W, 'g' + i) > 50 ? 2 : 1));
       const precio = W.ps[i] + ((meta - W.ps[i]) * W.r.s_rem) / 100;
-      const techo = law(W, 'max', i),
-        piso = law(W, 'min', i);
-      W.ps[i] = clamp(W.r.tope ? Math.min(precio, W.ps[i]) : precio, piso ? piso.v : 0, techo ? techo.v : 1e12);
+      const techo = hayLey(W, 'max', i),
+        piso = hayLey(W, 'min', i);
+      W.ps[i] = acotaEntre(W.r.tope ? Math.min(precio, W.ps[i]) : precio, piso ? piso.v : 0, techo ? techo.v : 1e12);
     });
-    return sum(W.ps) / sumaAntes;
+    return sumaDe(W.ps) / sumaAntes;
   }
 };
-const elec = W => {
-  const ley = law(W, 'open', 'elec');
+const precioDeLoElectronico = W => {
+  const ley = hayLey(W, 'open', 'elec');
   return ley ? ley.v / 100 : 1;
 };
-function services(W) {
+function ajustaPreciosDeServicios(W) {
   for (const empresa of tasadas(W)) {
     const [pesoSueldos, pesoNafta, x] = DATOS_DE_EMPRESA[empresa].w,
       meta =
         (pesoSueldos * subaDeSueldos(W, empresa)) / rendimientoTecnico(W, empresa) +
         ((pesoNafta * W.pf) / PF0) * cambiaTec(W, empresa, 'nafta') +
-        (((x * cambiaTec(W, empresa, 'insumos') * (empresa === PAPEL.electro ? elec(W) : empresa === 'gas' ? W.r.wgn / 100 : 1) * W.tc) /
+        (((x *
+          cambiaTec(W, empresa, 'insumos') *
+          (empresa === PAPEL.electro ? precioDeLoElectronico(W) : empresa === 'gas' ? W.r.wgn / 100 : 1) *
+          W.tc) /
           TC0) *
           (1 + W.r.ara / 100)) /
           1.1,
       uso = W.a[empresa].ud === undefined ? W.a[empresa].util || 0.85 : W.a[empresa].ud,
-      ajuste = adj(W, rubro(empresa)) / 50,
+      ajuste = ajusteDe(W, rubro(empresa)) / 50,
       antes = W.px[empresa],
       z = DATOS_DE_EMPRESA[empresa].prod
         ? 1 +
-          (CONSTRUCTORAS.includes(empresa) ? 0.15 * clamp((W.a[empresa].util || 0.8) - 0.8, -0.8, 0.6) * Math.min(1, ajuste) : 0) +
+          (CONSTRUCTORAS.includes(empresa) ? 0.15 * acotaEntre((W.a[empresa].util || 0.8) - 0.8, -0.8, 0.6) * Math.min(1, ajuste) : 0) +
           0.5 * ajuste * ajuste * Math.max(0, uso - 1.05)
         : empresa === 'gas'
           ? 1 + 1.2 * ajuste * ajuste * W.gnl.cut
@@ -434,12 +443,12 @@ function services(W) {
     cuenta.piE += (((W.px[empresa] / antes - 1) * 30) / 7 - cuenta.piE) * 0.15;
   }
 }
-function reprice(W, empresa) {
+function cambiaPrecios(W, empresa) {
   const cuenta = W.a[empresa],
     cambio = PRICE[empresa](W) - 1;
   cuenta.piE += ((cambio * 30) / 7 - cuenta.piE) * 0.15;
 } // lo que espera de los precios sale de los suyos
-function scrip(W, casa, x, detalle) {
+function pagaEnBonos(W, casa, x, detalle) {
   // sueldo pagado con bonos: nace una deuda del gobierno que circula como moneda
   if (!(x > 0)) return;
   const cuenta = W.a[casa],

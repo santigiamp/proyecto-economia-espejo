@@ -10,7 +10,7 @@
         ... --solo "éxodo y cierra un banco"     un solo caso, con cada falla y su día (para repetir un problema)
         ... --corto                               solo los siete casos principales (para un pueblo grande, que tarda)
         ... --todo                                cuenta además cómo quedó cada pueblo
-   Las reservas se vacían con un pago del Estado hacia afuera (`pay`), no tocando el número: así la plata sigue cerrando. */
+   Las reservas se vacían con un pago del Estado hacia afuera (`pagaA`), no tocando el número: así la plata sigue cerrando. */
 'use strict';
 const vm = require('vm'),
   { abre, juez } = require('./carga.js'),
@@ -28,7 +28,7 @@ const semilla = +(pos[0] || 7),
   { M: Motor, c: contexto } = abre(semilla),
   PAPEL = vm.runInContext('PAPEL', contexto),
   SIN = (opciones.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k));
-const internas = vm.runInContext('({ pay, leave, arrive, ausentes, succession, closeBank, die, deCasa })', contexto),
+const internas = vm.runInContext('({ pay: pagaA, leave: seVaDelPueblo, arrive: ocupanCasaNueva, ausentes, succession: reparteHerencia, closeBank: cierraBanco, die: fallece, deCasa })', contexto),
   [fecha, PRIMER_DIA] = Motor.arranque(new Date(2026, 11, 24, 12));
 Motor.ponFecha(fecha);
 const titulo = `semilla ${semilla}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, sin ${SIN.join(', ')}` : ''}`,
@@ -36,16 +36,16 @@ const titulo = `semilla ${semilla}${GENTE ? `, ${GENTE} personas` : ''}${SIN.len
   B = Motor.BANKS,
   conUnDecimal = x => x.toFixed(1);
 const nace = () => {
-  const W = Motor.create(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) });
+  const W = Motor.creaPueblo(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) });
   while (W.day < PRIMER_DIA) {
-    Motor.step(W);
+    Motor.pasaUnDia(W);
     W.ev = [];
   }
   Motor.doceJustos(W);
   return W;
 };
 const aus = (W, banco) => (W.aus && W.aus[banco]) || 0,
-  resto = W => Motor.sum(B.map(b => aus(W, b))),
+  resto = W => Motor.sumaDe(B.map(b => aus(W, b))),
   restos = W => Object.fromEntries(B.filter(b => aus(W, b)).map(b => [b, aus(W, b)]));
 // el mismo pueblo si ese resto nunca hubiera estado en el banco: sale de lo que el banco debe y de lo que tiene guardado, y la plata sigue cerrando
 const sinResto = W => {
@@ -109,7 +109,7 @@ const tasas = (W, pagos) => {
       r: media,
       n: lista.length,
       ig: lista.filter(x => Math.abs(x / media - 1) < 1e-9).length,
-      pago: Motor.sum(pagos.filter(e => e.k === INTERESES && e.f === banco).map(e => e.x))
+      pago: Motor.sumaDe(pagos.filter(e => e.k === INTERESES && e.f === banco).map(e => e.x))
     };
   }
   return porBanco;
@@ -127,7 +127,7 @@ function mira(W, cuaderno, antes, pagos) {
 }
 // que la plata cierre, las reservas no bajen de cero y no haya números rotos
 function miraLaPlata(W, cuaderno, pon) {
-  const desvio = Math.abs(Motor.audit(W));
+  const desvio = Math.abs(Motor.revisaLasCuentas(W));
   if (desvio > cuaderno.peor) cuaderno.peor = desvio;
   if (!(desvio < 1e-6)) pon(`la plata no cierra: desvío ${desvio.toExponential(1)}`);
   if (W.a.bc.usd < cuaderno.min) {
@@ -173,8 +173,8 @@ function miraElResto(W, cuaderno, antes, pagos, pon) {
   else cuaderno.salio += salio;
   // esperado: lo que tenía que rendir hoy el resto, con la tasa que cobraron los clientes de cada banco. Si ese día además salió una parte, vale haber rendido antes o después de salir
   const tasasHoy = tasas(W, pagos),
-    rindeAntes = Motor.sum(B.map(b => antes.b[b] * tasasHoy[b].r)),
-    rindeDespues = Motor.sum(B.map(b => (aus(W, b) * tasasHoy[b].r) / (1 + tasasHoy[b].r))),
+    rindeAntes = Motor.sumaDe(B.map(b => antes.b[b] * tasasHoy[b].r)),
+    rindeDespues = Motor.sumaDe(B.map(b => (aus(W, b) * tasasHoy[b].r) / (1 + tasasHoy[b].r))),
     esperado = Math.abs(entro - rindeDespues) < Math.abs(entro - rindeAntes) ? rindeDespues : rindeAntes,
     tolerancia = 1e-6 + 1e-9 * antes.t,
     seFueAlguien = W.gone > antes.g;
@@ -233,7 +233,7 @@ function vive(W, dias, cuaderno = libro(), cada) {
     const antes = foto(W),
       salidoAntes = cuaderno.salio,
       dolaresAntes = W.a.bc.usd * W.tc;
-    Motor.step(W);
+    Motor.pasaUnDia(W);
     const pagos = W.ev;
     W.ev = [];
     mira(W, cuaderno, antes, pagos);
@@ -248,7 +248,7 @@ function seco(copia, dias, cuaderno, cada) {
   for (let i = 0; i < dias; i++) {
     seca(copia);
     const antes = foto(copia);
-    Motor.step(copia);
+    Motor.pasaUnDia(copia);
     const pagos = copia.ev;
     copia.ev = [];
     mira(copia, cuaderno, antes, pagos);
@@ -268,7 +268,7 @@ const fallas = cuaderno => Object.values(cuaderno.v),
       : '';
 
 const puebloBase = nace(),
-  exodo = W => Motor.shock(W, 'exodo');
+  exodo = W => Motor.sacude(W, 'exodo');
 // ───────── casos de un año: qué se le hace al pueblo el día que empieza ─────────
 const CASOS = {
   'sin tocar nada': { haz: () => 0, sobra: 1 },
@@ -294,7 +294,7 @@ const CASOS = {
     haz: W => {
       seca(W);
       exodo(W);
-      Motor.setRule(W, 'ida', 100);
+      Motor.ponRegla(W, 'ida', 100);
     },
     cada: (W, i) => {
       if (i < 120) seca(W);
@@ -306,13 +306,13 @@ const CASOS = {
     haz: W => {
       seca(W, 5);
       exodo(W);
-      Motor.shock(W, 'cierran');
+      Motor.sacude(W, 'cierran');
     }
   },
   'cierra un banco y después éxodo': {
     haz: W => {
       seca(W, 5);
-      Motor.shock(W, 'cierras');
+      Motor.sacude(W, 'cierras');
       exodo(W);
     }
   },
@@ -339,15 +339,15 @@ const CASOS = {
       if (i < 20) seca(W);
       if (i === 1) {
         const banco = Object.keys(restos(W))[0];
-        if (banco) Motor.stir(W, 'banco', banco, 60);
+        if (banco) Motor.empiezaRumor(W, 'banco', banco, 60);
       }
     },
     quieto: 20
   },
   'corralito y éxodo': {
     haz: W => {
-      Motor.setRule(W, 'cor', 70);
-      Motor.step(W);
+      Motor.ponRegla(W, 'cor', 70);
+      Motor.pasaUnDia(W);
       W.ev = [];
       seca(W, 5);
       exodo(W);
@@ -357,41 +357,41 @@ const CASOS = {
     haz: W => {
       seca(W, 5);
       exodo(W);
-      Motor.setRule(W, 'cor', 70);
+      Motor.ponRegla(W, 'cor', 70);
     },
     cada: (W, i) => {
-      if (i === 90) Motor.setRule(W, 'cor', 0);
+      if (i === 90) Motor.ponRegla(W, 'cor', 0);
     }
   },
   'éxodo y todo pasa al Estado': {
     haz: W => {
       seca(W, 5);
       exodo(W);
-      Motor.regime(W, 'estado', 0);
+      Motor.cambiaElRegimen(W, 'estado', 0);
     }
   },
   'éxodo y todo pasa a quienes trabajan, y vuelta': {
     haz: W => {
       seca(W, 5);
       exodo(W);
-      Motor.regime(W, 'trab', 0);
+      Motor.cambiaElRegimen(W, 'trab', 0);
     },
     cada: (W, i) => {
-      if (i === 40) Motor.regime(W, 'priv', 0, 'todos');
+      if (i === 40) Motor.cambiaElRegimen(W, 'priv', 0, 'todos');
     }
   },
   'éxodo y sin propiedad': {
     haz: W => {
       seca(W, 5);
       exodo(W);
-      Motor.regime(W, 'nada', 0);
+      Motor.cambiaElRegimen(W, 'nada', 0);
     }
   },
   'éxodo y todos arrancan igual': {
     haz: W => {
       seca(W, 5);
       exodo(W);
-      Motor.level(W, true);
+      Motor.reparteTodoIgual(W, true);
     }
   },
   'dólar fijo, sin dólares y éxodo': {
@@ -403,22 +403,22 @@ const CASOS = {
   },
   'sin un dólar, éxodo y encaje del 0%': {
     haz: W => {
-      Motor.setRule(W, 'enc', 0);
+      Motor.ponRegla(W, 'enc', 0);
       seca(W);
       exodo(W);
     }
   },
   'sin un dólar, éxodo y encaje del 100%': {
     haz: W => {
-      Motor.setRule(W, 'enc', 100);
+      Motor.ponRegla(W, 'enc', 100);
       seca(W);
       exodo(W);
     }
   },
   'sin un dólar dos meses, éxodo, crédito al máximo y encaje del 0%': {
     haz: W => {
-      Motor.setRule(W, 'enc', 0);
-      Motor.setRule(W, 'cre', 250);
+      Motor.ponRegla(W, 'enc', 0);
+      Motor.ponRegla(W, 'cre', 250);
       seca(W);
       exodo(W);
     },
@@ -429,8 +429,8 @@ const CASOS = {
   },
   'devaluación, importaciones al máximo y éxodo': {
     haz: W => {
-      Motor.shock(W, 'deva');
-      Motor.setRule(W, 'ara', 0);
+      Motor.sacude(W, 'deva');
+      Motor.ponRegla(W, 'ara', 0);
       seca(W, 1);
       exodo(W);
     }
@@ -574,7 +574,7 @@ if (!opciones.solo) {
       quedo = resto(W),
       suBanco = cuenta.bank,
       otroBanco = B.find(q => q !== suBanco),
-      cierraPlata = copia => Math.abs(Motor.audit(copia || W)) < 1e-6,
+      cierraPlata = copia => Math.abs(Motor.revisaLasCuentas(copia || W)) < 1e-6,
       igual = () => Math.abs(resto(W) - quedo) < 1e-9 && cierraPlata();
     W.ev = [];
     informe.ve(
@@ -637,15 +637,15 @@ if (!opciones.solo) {
       );
     }
     for (const [nombre, cambiaAlgo] of [
-      ['todo pasa al Estado', copia => Motor.regime(copia, 'estado', 0)],
-      ['sin propiedad', copia => Motor.regime(copia, 'nada', 0)],
-      ['todo pasa a quienes trabajan', copia => Motor.regime(copia, 'trab', 0)],
-      ['todos arrancan igual', copia => Motor.level(copia, true)],
+      ['todo pasa al Estado', copia => Motor.cambiaElRegimen(copia, 'estado', 0)],
+      ['sin propiedad', copia => Motor.cambiaElRegimen(copia, 'nada', 0)],
+      ['todo pasa a quienes trabajan', copia => Motor.cambiaElRegimen(copia, 'trab', 0)],
+      ['todos arrancan igual', copia => Motor.reparteTodoIgual(copia, true)],
       [
         'corralito',
         copia => {
-          Motor.setRule(copia, 'cor', 70);
-          Motor.step(copia);
+          Motor.ponRegla(copia, 'cor', 70);
+          Motor.pasaUnDia(copia);
         }
       ],
       [
@@ -681,10 +681,10 @@ if (!opciones.solo) {
     {
       const sinAjeno = sinResto(structuredClone(W)),
         ids = Object.keys(W.a).filter(id => ['hogar', 'empresa', 'iglesia'].includes(W.a[id].k)),
-        sinElResto = Motor.wealth(sinAjeno, casaIda),
-        conElResto = Motor.wealth(W, casaIda),
-        peor = Math.max(...ids.map(id => Math.abs(Motor.wealth(W, id) - Motor.wealth(sinAjeno, id)))),
-        todas = Motor.sum(Motor.hogares(W).map(k => Motor.wealth(W, k)));
+        sinElResto = Motor.patrimonioTotal(sinAjeno, casaIda),
+        conElResto = Motor.patrimonioTotal(W, casaIda),
+        peor = Math.max(...ids.map(id => Math.abs(Motor.patrimonioTotal(W, id) - Motor.patrimonioTotal(sinAjeno, id)))),
+        todas = Motor.sumaDe(Motor.hogares(W).map(k => Motor.patrimonioTotal(W, k)));
       informe.ve(
         cierraPlata(sinAjeno) && Math.abs(conElResto - sinElResto) < 0.01 && peor < 0.01,
         `${titulo}: el resto no figura en el patrimonio de nadie del pueblo, tampoco en el de la familia nueva (figura con ${conUnDecimal(conElResto)}; sin el resto ajeno serían ${conUnDecimal(sinElResto)}; entre ${ids.length} casas y lugares, la mayor diferencia es ${peor.toFixed(3)}; todas las casas juntas tienen ${conUnDecimal(todas)})`
@@ -735,7 +735,7 @@ if (!opciones.solo) {
         `${titulo}: para prestar, el banco cuenta el resto como cualquier depósito (puede prestar ${conUnDecimal(cupoCon)}; si esa plata fuera el depósito de un vecino, ${conUnDecimal(cupoConVecino)}; si no estuviera, ${conUnDecimal(cupoSin)})`
       );
       const encajeTotal = structuredClone(W);
-      Motor.setRule(encajeTotal, 'enc', 100);
+      Motor.ponRegla(encajeTotal, 'enc', 100);
       const totalCon = Motor.cupoDeCredito(encajeTotal, banco);
       sinResto(encajeTotal);
       const totalSin = Motor.cupoDeCredito(encajeTotal, banco);
@@ -759,7 +759,7 @@ if (!opciones.solo) {
         ]) {
           seca(copia);
           const antes = signo === 1 ? foto(copia) : null;
-          Motor.step(copia);
+          Motor.pasaUnDia(copia);
           if (antes) mira(copia, cuaderno, antes, copia.ev);
           for (const pago of copia.ev)
             if (pago.f === 'bc' || pago.t === 'bc' || /bonos|Préstamo nuevo/.test(pago.k)) {
@@ -802,7 +802,7 @@ if (!opciones.solo) {
       ['con un encaje del 97%', 97]
     ]) {
       const conEncaje = structuredClone(W);
-      if (enc) Motor.setRule(conEncaje, 'enc', enc);
+      if (enc) Motor.ponRegla(conEncaje, 'enc', enc);
       const uso = usaResto(conEncaje, sinResto(structuredClone(conEncaje)));
       const loUsa = enc ? uso.presto + uso.bonos - uso.red > 0.5 * (1 - enc / 100) * quedo : uso.pases > 0.01 && uso.bonos > -0.01;
       /* con ese encaje le queda libre el 3% del resto: se mira que lo use, prestando, comprando bonos o pidiéndole menos al Central */ if (
@@ -837,7 +837,7 @@ if (!opciones.solo) {
       const copia = structuredClone(W),
         teniaAntes = copia.a[casaIda].dep,
         restoAntes = resto(copia),
-        depositos = Motor.sum(B.map(b => copia.a[b].deps));
+        depositos = Motor.sumaDe(B.map(b => copia.a[b].deps));
       vuelven(copia, (restoAntes / copia.tc) * 1.5 + 10);
       const reservas = copia.a.bc.usd,
         flujos = JSON.stringify(copia.flu),
@@ -848,7 +848,7 @@ if (!opciones.solo) {
         resto(copia) < 1e-9 &&
           Math.abs(copia.a[casaIda].dep - teniaAntes) < 1e-9 &&
           Math.abs((reservas - copia.a.bc.usd) * copia.tc - restoAntes) < 1e-6 &&
-          Math.abs(depositos - Motor.sum(B.map(b => copia.a[b].deps)) - restoAntes) < 1e-6 &&
+          Math.abs(depositos - Motor.sumaDe(B.map(b => copia.a[b].deps)) - restoAntes) < 1e-6 &&
           Math.abs((copia.ausS || 0) - (W.ausS || 0) - restoAntes) < 1e-6 &&
           cierraPlata(copia),
         `${titulo}: vuelven los dólares: sale justo el resto (${conUnDecimal(restoAntes)}), de las reservas y de los bancos, y la familia nueva queda con lo suyo (${conUnDecimal(copia.a[casaIda].dep)})`
@@ -881,7 +881,7 @@ if (!opciones.solo) {
       seca(copia);
       informe.ve(
         Math.abs(resto(copia) - quedo) < 1e-9 && cierraPlata(copia),
-        `${titulo}: mueren los adultos de la familia nueva: ni los herederos ni el Estado reciben el resto (${conUnDecimal(resto(copia))}; la herencia fue de ${conUnDecimal(Motor.sum(copia.ev.filter(e => e.k === 'Herencia').map(e => e.x)))})`
+        `${titulo}: mueren los adultos de la familia nueva: ni los herederos ni el Estado reciben el resto (${conUnDecimal(resto(copia))}; la herencia fue de ${conUnDecimal(Motor.sumaDe(copia.ev.filter(e => e.k === 'Herencia').map(e => e.x)))})`
       );
     }
     {
@@ -926,7 +926,7 @@ if (!opciones.solo) {
       {
         const sinAjeno = sinResto(structuredClone(copia)),
           ids = Object.keys(copia.a).filter(id => ['hogar', 'empresa', 'iglesia'].includes(copia.a[id].k)),
-          peor = Math.max(...ids.map(id => Math.abs(Motor.wealth(copia, id) - Motor.wealth(sinAjeno, id))));
+          peor = Math.max(...ids.map(id => Math.abs(Motor.patrimonioTotal(copia, id) - Motor.patrimonioTotal(sinAjeno, id))));
         informe.ve(
           cierraPlata(sinAjeno) && peor < 0.01 && !ids.some(id => copia.a[id].aus),
           `${titulo}: lo que rindió tampoco es de nadie del pueblo: sacando el resto con sus intereses, el patrimonio de ${ids.length} casas y lugares no cambia (mayor diferencia ${peor.toFixed(3)})`
@@ -951,7 +951,7 @@ if (!opciones.solo) {
         const encajeTotal = structuredClone(W),
           cuadernoTotal = libro();
         let cobros = 0;
-        Motor.setRule(encajeTotal, 'enc', 100);
+        Motor.ponRegla(encajeTotal, 'enc', 100);
         seco(encajeTotal, 65, cuadernoTotal, (antes, pagos) => {
           cobros += pagos.filter(e => e.k === INTERESES).length;
         });
@@ -1020,8 +1020,8 @@ if (!opciones.solo) {
       const borrado = structuredClone(W);
       borrado.aus[suBanco] = 0;
       informe.ve(
-        Math.abs(Motor.audit(borrado)) > 1,
-        `(control) si el resto desapareciera, la prueba lo vería: la plata dejaría de cerrar por ${conUnDecimal(Math.abs(Motor.audit(borrado)))}`
+        Math.abs(Motor.revisaLasCuentas(borrado)) > 1,
+        `(control) si el resto desapareciera, la prueba lo vería: la plata dejaría de cerrar por ${conUnDecimal(Math.abs(Motor.revisaLasCuentas(borrado)))}`
       );
       const cuaderno = libro(),
         robado = structuredClone(W),
@@ -1031,11 +1031,11 @@ if (!opciones.solo) {
       mira(robado, cuaderno, antes, []);
       informe.ve(fallas(cuaderno).length > 0, `(control) si la familia nueva se quedara con 10 del resto, la prueba lo vería`);
       const devuelto = structuredClone(W),
-        teniaAntes = Motor.wealth(devuelto, casaIda);
+        teniaAntes = Motor.patrimonioTotal(devuelto, casaIda);
       devuelto.a[casaIda].dep += quedo;
       devuelto.aus[suBanco] = 0;
       informe.ve(
-        Motor.wealth(devuelto, casaIda) - teniaAntes > quedo - 0.01,
+        Motor.patrimonioTotal(devuelto, casaIda) - teniaAntes > quedo - 0.01,
         `(control) si el resto volviera a la cuenta de la casa, figuraría en el patrimonio de la familia nueva`
       );
     }

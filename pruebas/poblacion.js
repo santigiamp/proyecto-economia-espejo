@@ -7,7 +7,7 @@ const { abre, juez } = require('./carga.js'),
   { M: motor } = abre(semilla),
   [epoca] = motor.arranque(new Date(2026, 11, 24, 12));
 motor.ponFecha(epoca);
-const nace = ficha => motor.create(semilla, true, 'pais', ficha),
+const nace = ficha => motor.creaPueblo(semilla, true, 'pais', ficha),
   porc = (W, rubro) => {
     const empleados = W.p.filter(p => p.job);
     return (empleados.filter(p => motor.RUBROS[rubro].includes(p.job)).length / empleados.length) * 100;
@@ -18,8 +18,8 @@ const nace = ficha => motor.create(semilla, true, 'pais', ficha),
         .filter(h => !motor.HOGARES_INICIALES.includes(h))
         .map(h => W.a[h].dep)
         .sort((a, b) => b - a),
-      total = motor.sum(ahorros);
-    return (motor.sum(ahorros.slice(0, Math.ceil(ahorros.length / 10))) / total) * 100;
+      total = motor.sumaDe(ahorros);
+    return (motor.sumaDe(ahorros.slice(0, Math.ceil(ahorros.length / 10))) / total) * 100;
   };
 const base = nace(),
   originales = JSON.stringify(base.p.map(p => [p.n, p.ap, p.job])),
@@ -44,7 +44,7 @@ prueba.ve(
   `las ${motor.hogaresHabitados(W).length} casas con gente cuentan para la economía`
 );
 prueba.ve(
-  Math.abs(motor.audit(W)) < 1e-6 && W.p.filter(p => p.fe === 2).length <= 12,
+  Math.abs(motor.revisaLasCuentas(W)) < 1e-6 && W.p.filter(p => p.fe === 2).length <= 12,
   'la plata cierra al nacer y la comunidad sigue empezando con doce'
 );
 {
@@ -69,18 +69,18 @@ prueba.ve(
     peor = 0,
     bajo = 0;
   while (dias < 90) {
-    motor.step(W);
+    motor.pasaUnDia(W);
     W.ev = [];
     dias++;
-    peor = Math.max(peor, Math.abs(motor.audit(W)));
+    peor = Math.max(peor, Math.abs(motor.revisaLasCuentas(W)));
     if (W.a.bc.usd < -1e-6 || Object.values(W.a).some(a => a.dep < -0.01)) bajo = bajo || W.day;
   }
   const mes = W.hist.at(-1);
   prueba.ve(peor < 1e-6, `la plata cierra cada uno de los ${dias} días (peor desvío ${peor.toExponential(1)})`);
   prueba.ve(!bajo, `ninguna cuenta ni las reservas quedan bajo cero${bajo ? ` (día ${bajo})` : ''}`);
   prueba.ve(
-    Math.abs(motor.audit(W)) < 1e-6 &&
-      motor.FIRMS.every(f => !W.a[f].shut) &&
+    Math.abs(motor.revisaLasCuentas(W)) < 1e-6 &&
+      motor.EMPRESAS.every(f => !W.a[f].shut) &&
       mes.un < 15 &&
       mes.gdp / W.p.length > 300 &&
       W.luz.cut < 0.05 &&

@@ -126,7 +126,7 @@ function propio(id) {
     if (!conCambio.length || !sinCambio.length) continue;
     const promedia = lista => {
       const ultimos = lista.slice(/mes|semana|Sueldo|Resultado/.test(titulo) ? -meses : -1);
-      return Motor.sum(ultimos.map(x => x[1])) / ultimos.length;
+      return Motor.sumaDe(ultimos.map(x => x[1])) / ultimos.length;
     };
     anota('p:' + titulo, titulo, promedia(conCambio), promedia(sinCambio), formato, modo, serie);
   }
@@ -134,7 +134,7 @@ function propio(id) {
     anota('p:px', 'Sus precios (100 al comienzo)', A.px[id] * 100, B.px[id] * 100, v => cifra(v), 1);
   const compradoAfuera = W =>
       W.prev[id]
-        ? Motor.sum(
+        ? Motor.sumaDe(
             Object.entries(W.prev[id].out)
               .filter(([k]) => /mporta|afuera/.test(k))
               .map(x => x[1])
@@ -150,7 +150,7 @@ function separan() {
   const meses = MESES(),
     mideEn = (W, clave, porMes) => {
       const historial = W.hist.slice(porMes ? -meses : -1);
-      return Motor.sum(historial.map(x => dato(x, clave))) / Math.max(1, historial.length);
+      return Motor.sumaDe(historial.map(x => dato(x, clave))) / Math.max(1, historial.length);
     };
   const producto = Math.max(1, mideEn(B, 'gdpR', 1));
   return COMPARA.map(([clave, titulo, formato, modo, umbral, porMes, contraProducto]) => {
@@ -236,7 +236,7 @@ function mide01(conEl, sinEl, desde) {
           ? Math.max(...meses.map(x => x.tc))
           : clave === 'cpi' || clave === 'tc'
             ? valorDe(meses.at(-1))
-            : Motor.sum(meses.map(valorDe)) / meses.length;
+            : Motor.sumaDe(meses.map(valorDe)) / meses.length;
     };
   return PASO01.map(paso => {
     const conCambio = mideAnio(conEl, paso[4]),
@@ -342,12 +342,12 @@ function agrupaLosPagos(huella, primero, demas) {
     if (motivo) (cadenas[motivo[1]] = cadenas[motivo[1]] || []).push([id, motivo]);
   }
   return Object.values(cadenas)
-    .sort((uno, otro) => Motor.sum(otro.map(x => Math.abs(x[1][2]))) - Motor.sum(uno.map(x => Math.abs(x[1][2]))))
+    .sort((uno, otro) => Motor.sumaDe(otro.map(x => Math.abs(x[1][2]))) - Motor.sumaDe(uno.map(x => Math.abs(x[1][2]))))
     .slice(0, 3);
 }
 function fraseDeGrupo(grupo, i) {
   const esUno = grupo.length === 1,
-    monto = montoEnPesos(Motor.sum(grupo.map(x => Math.abs(x[1][2]))));
+    monto = montoEnPesos(Motor.sumaDe(grupo.map(x => Math.abs(x[1][2]))));
   const nombres = [...grupo.slice(0, 3).map(x => nom(x[0])), ...(grupo.length > 3 ? [`${grupo.length - 3} más`] : [])];
   const signo = grupo[0][1][2] < 0 ? 'menos' : 'más';
   return `${i ? 'También' : 'De ahí pasó'} ${aLo(enFila(nombres))}: ${monto} ${signo}${esUno ? '' : ' entre todos'}, por ${iniciaEnMinuscula(grupo[0][1][1])}.`;
@@ -1122,9 +1122,9 @@ function finX(alTerminar) {
   const x = interfaz.x,
     abreResultado = () => {
       x.paso = 'ver';
-      playing(false);
+      ponEnMarcha(false);
       interfaz.panel = 'exps';
-      render(true);
+      dibujaFicha(true);
       $('ficha').focus({ preventScroll: true });
       cierraR();
       if (alTerminar) alTerminar();
@@ -1148,8 +1148,8 @@ async function correrIA(dias) {
   apunta('ia');
   futuros(x.d1);
   interfaz.panel = 'exps';
-  playing(false);
-  render(true);
+  ponEnMarcha(false);
+  dibujaFicha(true);
   if (await pasaIA(ensayo, x.d1)) {
     finX();
   }
@@ -1165,7 +1165,7 @@ async function pasaIA(ensayo, hasta) {
       fallos = (await decidenExp(quienes)) ? 0 : 1;
       if (separados.antes !== ensayo) return false;
       atento.listo(quienes);
-      render();
+      dibujaFicha();
     }
   }
   while (A.day < hasta) {
@@ -1177,7 +1177,7 @@ async function pasaIA(ensayo, hasta) {
     fallos = (await decidenExp(quienes)) ? 0 : fallos + 1;
     if (separados.antes !== ensayo) return false;
     atento.listo(quienes);
-    render();
+    dibujaFicha();
   }
   const corrida = corridaR();
   if (corrida) corrida.iaf = [x.d1, A.day];
@@ -1223,7 +1223,7 @@ function cuando(ensayo) {
   // cuántas veces se frenó el tiempo, a cuántos les pasó algo y qué
   if (!ensayo.ia.some(z => z.q))
     return ensayo.ia.map(z => `A ${enSer(z.d - ensayo.d).replace(/^a /, '')}, contestaron ${z.r} de ${z.t}`).join('. ') + '.';
-  const suma = campo => Motor.sum(ensayo.ia.map(z => z[campo])),
+  const suma = campo => Motor.sumaDe(ensayo.ia.map(z => z[campo])),
     veces = ensayo.ia.length,
     lista = listaDeMotivos(ensayo);
   const respuestas = `${suma('r')} respuestas${suma('r') < suma('t') ? ` de ${suma('t')} pedidas` : ''}`,
@@ -1267,7 +1267,7 @@ function tresMundos(ensayo) {
   const meses = MESES(),
     mideEn = (mundo, clave, porMes) => {
       const historial = mundo.hist.slice(porMes ? -meses : -1);
-      return Motor.sum(historial.map(x => dato(x, clave))) / Math.max(1, historial.length);
+      return Motor.sumaDe(historial.map(x => dato(x, clave))) / Math.max(1, historial.length);
     },
     elegidos = COMPARA.filter(c => ['gdpR', 'com', 'aho', 'cpi', 'gin', 'usd'].includes(c[0]));
   const renglones = elegidos.map(indicador => {
@@ -1370,8 +1370,8 @@ function correr(dias) {
     x.seco = '';
     x.q = '';
     interfaz.panel = 'exps';
-    playing(true);
-    render(true);
+    ponEnMarcha(true);
+    dibujaFicha(true);
     return;
   }
   if (x.paso !== 'corre') {
@@ -1385,8 +1385,8 @@ function correr(dias) {
   futuros(x.d1);
   x.paso = 'corre';
   interfaz.panel = 'exps';
-  playing(false);
-  render(true);
+  ponEnMarcha(false);
+  dibujaFicha(true);
   adelantar(dias, finX);
 }
 function empezar(conecto) {
@@ -1399,7 +1399,7 @@ function empezar(conecto) {
       () => empezar(1),
       error => {
         estadoIA.err = FALLA[error.code] || 'No se pudo consultar a la IA.';
-        render();
+        dibujaFicha();
       }
     );
     return;
@@ -1449,17 +1449,19 @@ function empezar(conecto) {
       return;
     }
     ensayo = cambio(
-      regla.u === 'on' ? `${regla.l}: ${iniciaEnMinuscula(val(regla, x.v))}` : `${regla.l}: de ${val(regla, antes)} a ${val(regla, x.v)}`,
+      regla.u === 'on'
+        ? `${regla.l}: ${iniciaEnMinuscula(textoDelValor(regla, x.v))}`
+        : `${regla.l}: de ${textoDelValor(regla, antes)} a ${textoDelValor(regla, x.v)}`,
       A.a[regla.a] ? regla.a : 'plaza',
       'x' + regla.id,
       () => {
-        Motor.setRule(A, regla.id, x.v);
+        Motor.ponRegla(A, regla.id, x.v);
       },
       () => {}
     );
   } else {
     const experimento = EXPS.flatMap(g => g[1]).find(q => q[0] === x.e);
-    ensayo = cambio(experimento[1], FOCO[experimento[0]] || 'plaza', 'exp' + experimento[0], () => experimento[3](A), baseRules);
+    ensayo = cambio(experimento[1], FOCO[experimento[0]] || 'plaza', 'exp' + experimento[0], () => experimento[3](A), reglasDelPunto);
   }
   if (ensayo === false) {
     aviso('Ahora no se puede.');
@@ -1479,12 +1481,12 @@ function tocaX(datos, boton) {
     x.ia = +datos.xia;
     if (x.ia && (x.k !== 'he' || x.he.fondo)) x.t = 365;
     estadoIA.err = '';
-    render();
+    dibujaFicha();
     enfoca(`[data-xia="${datos.xia}"]`);
   } else if (datos.xt) {
     x.t = +datos.xt;
     if (x.t !== 365) x.ia = 0;
-    render();
+    dibujaFicha();
     enfoca(`[data-xt="${datos.xt}"]`);
   } else if ('xgo' in datos) empezar();
   else if ('xcorta' in datos) {
@@ -1494,18 +1496,18 @@ function tocaX(datos, boton) {
     if ('xotro' in datos) vuelveR();
     Object.assign(x, { paso: 'armar', lee: null, txt: '', ms: [] });
     estadoIA.err = '';
-    render(true);
+    dibujaFicha(true);
   } else if (datos.xvi) {
     x.vi = datos.xvi;
     x.q = '';
-    render(true);
+    dibujaFicha(true);
     enfoca(`[data-xvi="${datos.xvi}"]`);
   } else if ('xver' in datos) {
     if (mio()) futuros(A.day);
     x.paso = 'ver';
-    playing(interfaz.modo === 'libre' && interfaz.play);
+    ponEnMarcha(interfaz.modo === 'libre' && interfaz.play);
     interfaz.panel = 'exps';
-    render(true);
+    dibujaFicha(true);
   } else if (datos.xq) {
     x.q = datos.xq;
     boton.blur();
@@ -1515,7 +1517,7 @@ function tocaX(datos, boton) {
   else if ('xquien' in datos) {
     interfaz.tb.dos = 'Quién quedó con más';
     interfaz.panel = 'dos';
-    render(true);
+    dibujaFicha(true);
   } else if (datos.pasa) correr(+datos.pasa);
   else return false;
   return true;

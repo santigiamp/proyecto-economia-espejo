@@ -29,14 +29,14 @@ const ORDP = {
   ORDH = {
     n: ['Apellido', (una, otra) => A.a[una].n.localeCompare(A.a[otra].n)],
     y: ['Ingreso', (una, otra) => A.a[otra].y - A.a[una].y],
-    w: ['Patrimonio', (una, otra) => Motor.wealth(A, otra) - Motor.wealth(A, una)],
+    w: ['Patrimonio', (una, otra) => Motor.patrimonioTotal(A, otra) - Motor.patrimonioTotal(A, una)],
     np: ['Habitantes', (una, otra) => A.a[otra].np - A.a[una].np]
   };
 
 // ───── dos mundos: una línea que se abre en dos ─────
 const MED = {
   hogar: [
-    ['Patrimonio', (W, casa) => Motor.wealth(W, casa)],
+    ['Patrimonio', (W, casa) => Motor.patrimonioTotal(W, casa)],
     [
       'Ahorros',
       (W, casa) => {
@@ -269,16 +269,16 @@ const cierreDe = libro => `Mes cerrado el ${fechaCompleta(libro.p.d)}`;
 function graficaLosMeses(meses) {
   const grafico = (clave, titulo, columna) =>
     figura(clave, titulo, {
-      a: meses.map(h => [Motor.cal(h[0]).n, h[columna]]),
+      a: meses.map(h => [Motor.fechaDelDia(h[0]).n, h[columna]]),
       f: montoEnPesos,
       m: 1,
-      d0: Motor.cal(meses[0][0]).n,
+      d0: Motor.fechaDelDia(meses[0][0]).n,
       br: 1e9,
       fecha: mesYAno,
       cero: 1
     });
   const graficos = grafico('l_v', 'Ventas por mes', 1) + grafico('l_r', 'Resultado por mes', 4);
-  const ultimoAno = () => Motor.sum(meses.slice(-12).map(h => h[4]));
+  const ultimoAno = () => Motor.sumaDe(meses.slice(-12).map(h => h[4]));
   return (
     `<div class="figs">${graficos}</div>` +
     `<p>En los últimos ${Math.min(12, meses.length)} meses ${ultimoAno() >= 0 ? 'ganó' : 'perdió'} ` +
@@ -295,7 +295,7 @@ const LIBROS = {
         .filter(cuenta => Motor.CTA[cuenta][1] === 'GA' && !['cmv', 'iga'].includes(cuenta) && Math.abs(saldos[cuenta]) > 0.5)
         .sort((x, y) => saldos[x] - saldos[y]),
       bruta = ventas + (saldos.cmv || 0),
-      antes = Motor.sum(
+      antes = Motor.sumaDe(
         Object.keys(saldos)
           .filter(k => k !== 'iga')
           .map(k => saldos[k])
@@ -375,8 +375,8 @@ const LIBROS = {
   may: (empresa, libro) => {
     const mayor = libro.p.may,
       cuentas = Object.keys(mayor).sort((x, y) => Object.keys(Motor.CTA).indexOf(x) - Object.keys(Motor.CTA).indexOf(y)),
-      totalDebe = Motor.sum(cuentas.map(c => mayor[c][1])),
-      totalHaber = Motor.sum(cuentas.map(c => mayor[c][2])),
+      totalDebe = Motor.sumaDe(cuentas.map(c => mayor[c][1])),
+      totalHaber = Motor.sumaDe(cuentas.map(c => mayor[c][2])),
       sel = cuentas.includes(interfaz.cu) ? interfaz.cu : 'ban',
       mov = libro.p.asi
         .filter(x => x[2] === sel || x[3] === sel)
@@ -453,15 +453,15 @@ function detallaCostos(empresa, costos, iva) {
     ])}`;
   if (empresa === 'estan')
     return `<h4>Granos y hacienda</h4>${listaDeDatos([
-      ['Un animal vale', montoEnPesos(Motor.headPrice(A))],
-      ['El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.parity(A) - 1) * 100, 0) + '%']
+      ['Un animal vale', montoEnPesos(Motor.precioPorCabeza(A))],
+      ['El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.paridadDeExportacion(A) - 1) * 100, 0) + '%']
     ])}`;
   if (costos.v > 1) return `<p>De cada $ 100 que cobra, $ ${cifra(((costos.va + costos.fi) / costos.v) * 100)} se van en costos.</p>`;
   return '';
 }
 function detallaProductos(empresa, costos, iva) {
   const esSuper = empresa === 'super',
-    productos = Motor.GOODS.map((producto, i) => {
+    productos = Motor.PRODUCTOS_DEL_PUEBLO.map((producto, i) => {
       const precio = esSuper ? A.ps[i] / iva : A.pd[i],
         costo = esSuper ? A.pd[i] : A.a.dist.cost[i],
         vendido = esSuper ? A.hist.at(-1).gq[i] : null;
@@ -488,7 +488,7 @@ const AJN = [
     [50, 'Un poco de cada uno'],
     [100, 'Precio']
   ],
-  ajs = clave => `<select data-aj="${clave}" aria-label="Cómo ajusta">${opcionesHtml(AJN, Motor.adj(A, clave))}</select>`;
+  ajs = clave => `<select data-aj="${clave}" aria-label="Cómo ajusta">${opcionesHtml(AJN, Motor.ajusteDe(A, clave))}</select>`;
 function fueron(x) {
   // en una frase, qué se movió más
   if (!x) return 's/d';
@@ -552,7 +552,7 @@ Object.assign(PANEL, {
                   cuenta.np,
                   montoEnPesos(cuenta.y),
                   montoEnPesos(MED.hogar[1][1](A, casa)),
-                  montoEnPesos(Motor.wealth(A, casa))
+                  montoEnPesos(Motor.patrimonioTotal(A, casa))
                 ];
               })
             )
@@ -609,7 +609,7 @@ Object.assign(PANEL, {
       `<p class="mut">Una rueda por semana, los viernes. Nadie fija el precio: sube si hay más plata queriendo comprar que vender, y baja al revés.</p><h3>Acciones</h3>${huecoVivo('ac')}<div class="act"><button data-abre="bolsa">Ir al edificio y operar</button></div><h3>Granos</h3>${huecoVivo('gr')}<h3>Últimas operaciones</h3>${huecoVivo('op')}<h3>Cómo se comportan</h3>${palancasHtml(['s_mom', 's_exp'])}`,
     din: {
       ac: () => {
-        const empresas = Object.keys(A.bol.on).filter(f => Motor.listed(A, f));
+        const empresas = Object.keys(A.bol.on).filter(f => Motor.cotizaEnBolsa(A, f));
         return (
           RUEDA() ||
           (A.hist.length > 1
@@ -636,11 +636,11 @@ Object.assign(PANEL, {
       },
       gr: () => {
         const granos = A.bol.gr,
-          semanal = semanas(granos.h.slice(-104), 100 / Motor.parity(A)),
+          semanal = semanas(granos.h.slice(-104), 100 / Motor.paridadDeExportacion(A)),
           puntos = Object.values({ 0: semanal })[0];
-        const hoy = `<p>Lo que la aceitera le paga hoy a la estancia: <b>${cifra((granos.p / Motor.parity(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
+        const hoy = `<p>Lo que la aceitera le paga hoy a la estancia: <b>${cifra((granos.p / Motor.paridadDeExportacion(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
         const adelantado = granos.fwd
-          ? ` La cosecha está vendida por adelantado: faltan ${granos.fwd.left} meses a ${cifra((granos.fwd.p / Motor.parity(A)) * 100)}.`
+          ? ` La cosecha está vendida por adelantado: faltan ${granos.fwd.left} meses a ${cifra((granos.fwd.p / Motor.paridadDeExportacion(A)) * 100)}.`
           : '';
         const grafico =
           puntos.length > 2
@@ -648,7 +648,7 @@ Object.assign(PANEL, {
             : '';
         const existencias = listaDeDatos([
           ['Granos guardados en los silos', cifra(A.silo)],
-          ['Un animal de la estancia', montoEnPesos(Motor.headPrice(A))]
+          ['Un animal de la estancia', montoEnPesos(Motor.precioPorCabeza(A))]
         ]);
         return `${hoy}${adelantado}</p>${grafico}${existencias}`;
       },
@@ -700,7 +700,7 @@ Object.assign(PANEL, {
           ['Casas donde vive su dueño', `${propias} de ${casas.length}`],
           ['Casas del Estado', cifra(estatales)],
           ['Lotes de campo del Estado', `${A.land.o.filter(o => o === 'gob').length} de ${A.land.o.length}`],
-          ['Miedo a otra expropiación, de 0 a 100', cifra(Motor.risk(A) * 100)]
+          ['Miedo a otra expropiación, de 0 a 100', cifra(Motor.miedoAExpropiacion(A) * 100)]
         ]);
       },
       reg: () =>
@@ -727,7 +727,7 @@ Object.assign(PANEL, {
                       .map(([o, v]) => `${nombreDelDueno(o)} ${cifra(v * 100)}%`)
                       .join(', ')
               }</span>`,
-              montoEnPesos(Motor.firmVal(A, empresa))
+              montoEnPesos(Motor.valorDeEmpresa(A, empresa))
             ])
         )
     }

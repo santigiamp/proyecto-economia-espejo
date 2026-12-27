@@ -1613,7 +1613,7 @@ export function despensa(taller, mueble, cuenta, motor, COSA) {
   for (let fila = 0; fila < 5; fila++)
     for (let columna = 0; columna < 4; columna++) {
       const i = fila * 4 + columna;
-      if (!motor.GOODS[i] || !cuenta.al) continue;
+      if (!motor.PRODUCTOS_DEL_PUEBLO[i] || !cuenta.al) continue;
       const dias = cuenta.rit && cuenta.rit[i] > 1e-6 ? motor.diasDe(cuenta, i) : 0,
         unidades = dias < 0.3 ? 0 : Math.min(4, Math.ceil(dias / 2)),
         y = mueble.y + 0.1 + columna * 0.285;
@@ -1723,7 +1723,7 @@ function apilaCajas(pon, largo, hondo, nivel, z) {
   }
 }
 function llenaGondola(pon, mueble, extras, largo, nivel, z) {
-  const cuantos = extras.M.GOODS.length;
+  const cuantos = extras.M.PRODUCTOS_DEL_PUEBLO.length;
   for (let j = 0; j < Math.floor((largo - 0.1) / 0.145); j++) {
     const i = (mueble.f * 7 + nivel * 3 + Math.floor(j / 5)) % cuantos;
     if (((j * 7) % 11) / 11 > llena(extras.W, extras.M, i)) continue;

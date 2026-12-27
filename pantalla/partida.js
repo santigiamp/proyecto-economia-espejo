@@ -11,14 +11,14 @@ let NACE = null; // los que ya se armaron en esta pantalla, y el que se está ar
 function cuna(epoca, diaFinal, lugar) {
   const [era, dia] = epoca ? [epoca, diaFinal] : Motor.arranque();
   Motor.ponFecha(era);
-  const W = Motor.create(7, true, 'pais', lugar);
+  const W = Motor.creaPueblo(7, true, 'pais', lugar);
   W.marks = [];
   W.sem = [];
   return [W, dia];
 }
 function vive(W, condiciones, diaFinal) {
   Motor.previa(W, condiciones, diaFinal);
-  Motor.step(W);
+  Motor.pasaUnDia(W);
   W.ev = [];
   if (W.day > diaFinal - 65 && W.day % 7 === 0) muestra(W);
 }
@@ -35,8 +35,8 @@ function nacido(W, condiciones, partida) {
     n: { ...condiciones },
     d0: W.day,
     e: Motor.situacion(W),
-    r: clone(W.r),
-    ov: clone(W.ov)
+    r: copiaDe(W.r),
+    ov: copiaDe(W.ov)
   };
   return W;
 }
@@ -54,7 +54,7 @@ function nacer(condiciones, partida, alTerminar, desde, lugar) {
       const z = performance.now();
       while (W.day < diaFinal && performance.now() - z < 40) vive(W, condiciones, diaFinal);
       if (W.day < diaFinal) {
-        refresh();
+        refrescaPantalla();
         setTimeout(avanza);
       } else {
         NACE = null;
@@ -83,21 +83,21 @@ function armaP(condiciones) {
   interfaz.pp = { ...condiciones };
   NACE = null;
   if (A.par && claveN(A.par.n, A.lug) === clave) {
-    render();
+    dibujaFicha();
     return;
   }
   const listo = W => {
     NACIDOS.set(clave, W);
     if (NACIDOS.size > 4) NACIDOS.delete([...NACIDOS.keys()].find(x => x !== clave));
     ponPueblo(W);
-    render();
+    dibujaFicha();
   };
   if (NACIDOS.has(clave)) listo(NACIDOS.get(clave));
   else {
-    render();
+    dibujaFicha();
     setTimeout(() => {
       nacer(condiciones, partida, listo, null, lugar);
-      render();
+      dibujaFicha();
     }, 30);
   }
 }
@@ -114,7 +114,7 @@ function eligeP() {
   interfaz.panel = 'partida';
   interfaz.sel = null;
   Interior.salir();
-  render(true);
+  dibujaFicha(true);
   $('ficha').focus({ preventScroll: true });
 }
 
@@ -170,7 +170,7 @@ function siNada() {
         soloA = 1;
         ponerse(W, () => {
           soloA = 0;
-          refresh();
+          refrescaPantalla();
         });
       }
       return null;
@@ -192,7 +192,7 @@ function siNada() {
       W => {
         W.log = false;
         SOLO = W;
-        refresh();
+        refrescaPantalla();
       },
       [epoca, partida.d0],
       A.lug

@@ -1,11 +1,11 @@
 /* Economía Espejo · La población: quiénes viven acá. Está aparte de todo lo demás para que pueda crecer sin tocar el resto.
-   El comienzo es siempre la gente de `FAMILIES` (datos.js). De ahí en más, cada casa se arma sola: la familia sale de `Ficha.familia` (nadie se repite: nombre, carácter, historia, gustos, sueño y contradicción propios) y acá se le da casa, trabajo, cuentas y vecinos.
-   Lo que entrega es lo mismo que está escrito a mano en `FAMILIES`: una lista de casas con su gente. `create` (mundo.js) no sabe si las escribió alguien o salieron de acá. Otra manera de poblar (un censo, una IA, otra cultura) solo tiene que devolver esa lista. */
+   El comienzo es siempre la gente de `FAMILIAS` (datos.js). De ahí en más, cada casa se arma sola: la familia sale de `Ficha.familia` (nadie se repite: nombre, carácter, historia, gustos, sueño y contradicción propios) y acá se le da casa, trabajo, cuentas y vecinos.
+   Lo que entrega es lo mismo que está escrito a mano en `FAMILIAS`: una lista de casas con su gente. `creaPueblo` (mundo.js) no sabe si las escribió alguien o salieron de acá. Otra manera de poblar (un censo, una IA, otra cultura) solo tiene que devolver esa lista. */
 'use strict';
 
-const GENTE0 = FAMILIES.reduce((t, f) => t + f[4].length, 0),
+const GENTE0 = FAMILIAS.reduce((t, f) => t + f[4].length, 0),
   UNICOS = /Gerente|Director|Directora|Intendente|Presidente|Párroco|Encargad|Administrador$/; // UNICOS: puestos que hay uno solo por lugar
-const OFICIOS = FAMILIES.flatMap(f => (f[0] === FIJA ? [] : f[4]))
+const OFICIOS = FAMILIAS.flatMap(f => (f[0] === FIJA ? [] : f[4]))
   .filter(p => p[2] && p[2] !== 'igl' && !UNICOS.test(p[4] || ''))
   .map(p => [p[2], p[3], p[4]]); // de qué se trabaja acá, en la misma proporción que al comienzo
 const CASAS = [
@@ -39,7 +39,7 @@ function lugar(ficha) {
     vive = {};
   for (const rubro in RUBROS) {
     const x = aNumero((z.vive || {})[rubro]);
-    vive[rubro] = Number.isFinite(x) ? clamp(x, 0, 10) : 1;
+    vive[rubro] = Number.isFinite(x) ? acotaEntre(x, 0, 10) : 1;
   }
   if (!Object.values(vive).some(x => x > 0)) for (const rubro in vive) vive[rubro] = 1;
   const cosas = enLista(z.cosas)
@@ -49,9 +49,9 @@ function lugar(ficha) {
     .map(c => ({ ...c, a: ['hogares'] })); // qué cosas tiene la gente al empezar, además de lo de siempre
   const sin = [...new Set(enLista(z.sin).filter(k => typeof k === 'string' && Object.hasOwn(PAPEL, k)))]; // qué papeles no cumple nadie en este lugar (los nombres están en PAPEL, datos.js)
   return {
-    gente: clamp(Math.round(aNumero(z.gente) || GENTE0), GENTE0, 1000),
+    gente: acotaEntre(Math.round(aNumero(z.gente) || GENTE0), GENTE0, 1000),
     vive,
-    parejo: Number.isFinite(aNumero(z.parejo)) ? clamp(aNumero(z.parejo), 0, 100) : 50,
+    parejo: Number.isFinite(aNumero(z.parejo)) ? acotaEntre(aNumero(z.parejo), 0, 100) : 50,
     ...(cosas.length ? { cosas } : {}),
     ...(sin.length ? { sin } : {})
   };
@@ -74,7 +74,7 @@ function nivelesSegunParejo(parejo) {
   ]);
 }
 function lotesPorNivel() {
-  const primera = Math.max(...FAMILIES.map(f => +f[0].slice(1))) + 1,
+  const primera = Math.max(...FAMILIAS.map(f => +f[0].slice(1))) + 1,
     queda = { bajo: [], medio: [], alto: [] };
   for (let lote = 0; lote < LOTES; lote++) queda[LOTE(lote)].push('h' + (primera + lote));
   return queda;
@@ -127,7 +127,7 @@ function vecinosNuevos(cuantos, semilla, ficha) {
   const casas = [],
     oficios = oficiosSegunVive(ficha),
     niveles = nivelesSegunParejo(ficha.parejo),
-    usados = new Set(FAMILIES.flatMap(f => f[4].map(p => p[0] + ' ' + f[1]))),
+    usados = new Set(FAMILIAS.flatMap(f => f[4].map(p => p[0] + ' ' + f[1]))),
     queda = lotesPorNivel();
   let sumados = 0;
   for (let i = 0; sumados < cuantos; i++) {
@@ -170,5 +170,5 @@ const sinLugar = (W, papel) => !!(W.lug && W.lug.sin && W.lug.sin.some(q => PAPE
 const puestos = W => (W.lug && W.lug.sin ? PUB.filter(x => !sinLugar(W, x[0])) : PUB); // los oficios del Estado que hay acá
 const casera = W => (hay(W, PAPEL.inmobiliaria) ? PAPEL.inmobiliaria : 'gob'); // quién se queda con una casa que nadie habita
 const censo0 = (ficha, semilla) =>
-  sinEllos(ficha.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(ficha.gente - GENTE0, semilla, ficha)] : FAMILIES, lugaresSin(ficha)); // la lista de casas de ese lugar
+  sinEllos(ficha.gente > GENTE0 ? [...FAMILIAS, ...vecinosNuevos(ficha.gente - GENTE0, semilla, ficha)] : FAMILIAS, lugaresSin(ficha)); // la lista de casas de ese lugar
 const talla = W => W.esc || 1; // cuántas veces más grande que el pueblo del comienzo

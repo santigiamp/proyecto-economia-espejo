@@ -35,7 +35,7 @@ let trabados = 0,
   rapido = 0,
   numerados = 0;
 for (let dia = 0; dia < DIAS; dia++) {
-  Motor.step(W);
+  Motor.pasaUnDia(W);
   const pagos = W.ev;
   W.ev = [];
   const cola = pagos

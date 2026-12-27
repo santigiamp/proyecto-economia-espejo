@@ -6,7 +6,7 @@
 const PESO = 3500,
   DOLAR = 1655,
   USDK = (10 * PESO) / DOLAR; // USDK: dólares reales que representa cada dólar interno
-const GOODS = [
+const PRODUCTOS_DEL_PUEBLO = [
   ['Pan', 'kg', 7, 5120.73, 0.3, 'L'],
   ['Harina', 'kg', 1.5, 1145.52, 0.2, 'L'],
   ['Arroz', 'kg', 1.5, 2085.42, 0.2, 'X'],
@@ -40,11 +40,11 @@ const GOODS = [
   ['Champú', 'botella de 400 cc', 0.6, 7843.44, 0.7, 'X'],
   ['Agua mineral', 'botella de 1,5 l', 3, 1864.2, 0.8, 'X']
 ].map(([n, u, q, p, el, o]) => ({ n, u, q, p: p / PESO, el, o }));
-const CANTIDAD_DE_PRODUCTOS = GOODS.length,
+const CANTIDAD_DE_PRODUCTOS = PRODUCTOS_DEL_PUEBLO.length,
   IVA0 = 0.21,
   MS0 = 0.38,
   MD0 = 0.35;
-const PRECIO_DE_PRODUCTOR = GOODS.map(g => g.p / (1 + IVA0) / (1 + MS0) / (1 + MD0)); // precio de productor inicial
+const PRECIO_DE_PRODUCTOR = PRODUCTOS_DEL_PUEBLO.map(g => g.p / (1 + IVA0) / (1 + MS0) / (1 + MD0)); // precio de productor inicial
 const CAPH = 282,
   TC0 = 10,
   PF0 = 12;
@@ -52,7 +52,7 @@ const CAPH = 282,
 // Hogares: [id, apellido, banco, opciones, gente]. Opciones: dep, hipo, alq (dueño de la casa), am (alquiler relativo),
 // niv (tipo de casa y barrio: alto, medio, bajo, campo, country, villa), sin (sin conexión propia a los servicios ni escritura), dur (h heladera, c computadora, a auto, p prepaga), par (pareja), kin (parientes)
 // Gente: [nombre, edad, empleo | null busca trabajo | false no busca, sueldo inicial, puesto]
-const FAMILIES = [
+const FAMILIAS = [
   [
     'h1',
     'Acosta',
@@ -640,12 +640,12 @@ const LARGOS = new Set([
   CORTOS = new Set(['Bautista', 'Luca', 'Joshua', 'Elías']); // para saber quién es mujer por el nombre
 const mujer = persona =>
   persona.mu !== undefined ? !!persona.mu : LARGOS.has(persona.n) || (/a$/.test(persona.n) && !CORTOS.has(persona.n));
-const FIRMS = Object.keys(NODES).filter(k => NODES[k][0] === 'empresa'),
+const EMPRESAS = Object.keys(NODES).filter(k => NODES[k][0] === 'empresa'),
   BANKS = ['bn', 'bs'],
-  HOGARES_INICIALES = FAMILIES.map(f => f[0]),
+  HOGARES_INICIALES = FAMILIAS.map(f => f[0]),
   FIJA = 'h41'; // FIJA: un hogar que está siempre, con su oficio y su conducta
 // de quién es cada empresa al empezar; después cambia con las herencias (W.own)
-const OWN = {
+const DUEÑOS_INICIALES = {
   super: { h5: 1 },
   dist: { h5: 0.5, h6: 0.5 },
   hidro: { ext: 0.42, h43: 0.08, gob: 0.3, h5: 0.06, h13: 0.05, h11: 0.05, h8: 0.04 },
@@ -677,7 +677,7 @@ const OWN = {
   bs: { h11: 0.75, h13: 0.1, h5: 0.1, h3: 0.05 }
 };
 // sueldo de entrada y puesto
-const HIRE = {
+const PUESTO_POR_EMPRESA = {
   super: [370, 'Repositor/a'],
   dist: [420, 'Fletero/a'],
   hidro: [600, 'Operario/a'],
@@ -818,17 +818,17 @@ const INS = {
 const MATS = [];
 for (const empresa in INS)
   for (const [insumo, , proveedor] of INS[empresa]) if (!MATS.some(m => m[0] === insumo)) MATS.push([insumo, proveedor]); // lista única: [insumo, quién lo provee en el pueblo]
-const HOUSE = 20500,
+const COSTO_DE_CASA = 20500,
   KAS = { alto: 1.9, medio: 1, bajo: 0.6, campo: 0.8, country: 2.6, villa: 0.2 }; // lo que cuesta construir una casa y cuánto vale cada tipo comparada con una común
-const PRICED = Object.keys(DATOS_DE_EMPRESA).filter(f => DATOS_DE_EMPRESA[f].w),
+const AJUSTAN_PRECIO = Object.keys(DATOS_DE_EMPRESA).filter(f => DATOS_DE_EMPRESA[f].w),
   STEADY = ['aseg', 'hidro', 'estan', 'acei', 'tele', 'trans', 'inmo', 'luz', 'agua', 'gas', ...BANKS, 'bc']; // STEADY: planta fija, solo reemplazan a quien se va
 // Bienes que duran y dan ventaja: [nombre, precio inicial, meses que dura, qué ventaja da]
-const DUR = {
+const DURABLES = {
   hela: ['Heladera nueva', 211, 110, 'Se tira menos comida: la misma compra rinde 7% más.'],
   compu: ['Computadora con internet', 240, 60, 'Los chicos aprenden más, los adultos progresan en el trabajo y consiguen empleo antes.'],
   auto: ['Auto', 4300, 130, 'No paga boleto y tiene prioridad para los trabajos que quedan lejos. Gasta más combustible.']
 };
-const RISK = {
+const GASTO_EN_SEGURIDAD = {
   tall: 0.003,
   hidro: 0.005,
   obra: 0.008,
@@ -925,7 +925,7 @@ const CTN = {
 // Años de ganancia que valen los bienes de cada empresa al empezar (estimado)
 const BIE = { hidro: 9, luz: 14, agua: 8, gas: 4, acei: 7, fab: 6, cant: 6, trans: 5, tele: 5, coop: 5, estan: 5, clin: 4, bar: 4 };
 // Qué parte de su actividad necesita insumos o mercadería de afuera
-const NEED = {
+const DEPENDE_DE_INSUMOS = {
   tecno: 0.9,
   ropa: 0.8,
   farm: 0.7,
@@ -1010,7 +1010,7 @@ const EXENTAS = ['clin', 'farm', 'trans', 'obra', 'obr2'];
 // Lo que cada casa hace una vez por mes: entre qué días cae su costumbre y qué lugar tiene que estar abierto
 const SALIDAS = { com: [6, 26, 'ropa'], ofi: [5, 27, 'pelu'], rem: [4, 26, 'farm'], dur: [7, 27, 'tecno'], don: [1, 21, ''] };
 // Quién trabaja cada lote del campo
-const PLOTS = [...Array(8).fill('estan'), ...Array(6).fill('coop')];
+const QUIEN_TRABAJA_EL_LOTE = [...Array(8).fill('estan'), ...Array(6).fill('coop')];
 // El campo también asegura la cosecha: qué parte de lo que vende paga de seguro
 const FALLAS_DE_MAS = { coop: 0.008, estan: 0.008 };
 // Con qué banco trabaja cada lugar y cuánta plata tiene en la cuenta al empezar
@@ -1065,7 +1065,7 @@ const LIVE = [
   ['Gas', ['Gas'], 'gas'],
   ['Seguros', ['Seguros del hogar y del auto'], 'aseg'],
   ['Ropa y cosas para la casa', ['Ropa y cosas para la casa', 'Plantas y macetas', 'Compras por impulso'], 'ropa'],
-  ['Electro, celulares y autos', ['Celulares y electro', ...Object.values(DUR).map(d => 'Compra de ' + d[0].toLowerCase())], 'tecno'],
+  ['Electro, celulares y autos', ['Celulares y electro', ...Object.values(DURABLES).map(d => 'Compra de ' + d[0].toLowerCase())], 'tecno'],
   ['Internet y teléfono', ['Internet y teléfono'], 'tele'],
   ['Remedios', ['Remedios y cuidados'], 'farm'],
   ['Prepaga y tratamientos', ['Prepaga', 'Tratamiento médico'], 'clin'],

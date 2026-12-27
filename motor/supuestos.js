@@ -2,7 +2,7 @@
 'use strict';
 
 // Palancas: id, actor, etiqueta, min, max, paso, unidad, inicial, ayuda
-const LEVERS = [
+const LISTA_DE_PALANCAS = [
   ['iva', 'gob', 'IVA', 0, 35, 1, '%', 21, 'Se suma al precio de góndola y se cobra con un mes de rezago.'],
   ['gan', 'gob', 'Impuesto a los ingresos', 0, 45, 1, '%', 8, 'Se retiene sobre el sueldo del mes anterior.', 'hh'],
   ['soc', 'gob', 'Impuesto a las ganancias de empresas', 0, 60, 1, '%', 25, 'Sobre el resultado del mes anterior.', 'firm'],
@@ -1116,13 +1116,13 @@ const LEVERS = [
   sc: alcance
 }));
 // a quién se le puede aplicar una regla distinta
-const SCOPES = {
+const ALCANCES = {
   hh: HOGARES_INICIALES, // las casas del pueblo del comienzo; para saber si algo es una casa de este lugar, usar `esDe`
   bank: BANKS,
-  firm: FIRMS,
-  emp: [...FIRMS, 'gob', ...BANKS]
+  firm: EMPRESAS,
+  emp: [...EMPRESAS, 'gob', ...BANKS]
 };
-const GROUPS = {
+const GRUPOS = {
   inquilinos: ['Hogares que alquilan', (W, casa) => !!W.a[casa].alq],
   duenos: ['Hogares dueños de empresas', (W, casa) => [...firmas(W), ...BANKS].some(f => W.own[f][casa] > 0.2)],
   country: ['Hogares del country', (W, casa) => W.a[casa].niv === 'country'],
@@ -1139,10 +1139,10 @@ function reglaPara(W, id, agente) {
   if (!propias || !agente) return W.r[id];
   if (propias[agente] !== undefined) return propias[agente];
   if (W.a[agente].k === 'hogar')
-    for (const grupo in GROUPS) if (propias[grupo] !== undefined && GROUPS[grupo][1](W, agente)) return propias[grupo];
+    for (const grupo in GRUPOS) if (propias[grupo] !== undefined && GRUPOS[grupo][1](W, agente)) return propias[grupo];
   return W.r[id];
 }
-function setRule(W, id, valor, agente) {
+function ponRegla(W, id, valor, agente) {
   if (!agente) {
     W.r[id] = valor;
     return;
@@ -1158,7 +1158,7 @@ function setRule(W, id, valor, agente) {
 }
 // Qué gobierno manejás: define qué se decide y se cobra adentro del pueblo y qué viene de afuera.
 // [nombre, qué manejás, qué viene de afuera, reglas que se deciden afuera, cómo se llama el afuera]
-const BORDERS = {
+const FRONTERAS = {
   pais: [
     'Nacional',
     'Manejás todo: impuestos, jubilaciones, tasa, dólar y emisión. El pueblo es como un país chiquito.',
@@ -1231,8 +1231,8 @@ const BORDERS = {
 
 // ───────── números fijos ─────────
 // Los que no son una regla del pueblo pero igual deciden resultados. El motor los lee de acá y el juego los muestra en «Supuestos y fuentes». Todos son elegidos, no medidos, salvo donde se aclara.
-const esDe = (alcance, id) => (alcance === 'hh' ? /^h\d+$/.test(id) : !!SCOPES[alcance] && SCOPES[alcance].includes(id)),
-  deSc = (W, alcance) => (alcance === 'hh' ? hogares(W) : SCOPES[alcance]); // si algo es de ese grupo, y quiénes son en este pueblo
+const esDe = (alcance, id) => (alcance === 'hh' ? /^h\d+$/.test(id) : !!ALCANCES[alcance] && ALCANCES[alcance].includes(id)),
+  deSc = (W, alcance) => (alcance === 'hh' ? hogares(W) : ALCANCES[alcance]); // si algo es de ese grupo, y quiénes son en este pueblo
 const FIJOS = [
   // tema, [clave, valor, nombre, cómo se lee, por qué o qué hace]
   [

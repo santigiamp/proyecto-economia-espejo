@@ -43,7 +43,7 @@ if (!ARG.includes('--pantalla')) {
   };
   // lo que se mira cada día, con los pagos de ese día todavía a la vista
   const mira = (W, faltantes, cuaderno) => {
-    const desvio = Math.abs(Motor.audit(W)),
+    const desvio = Math.abs(Motor.revisaLasCuentas(W)),
       pon = falla => {
         cuaderno.v[falla] = cuaderno.v[falla] || W.day;
       };
@@ -77,7 +77,7 @@ if (!ARG.includes('--pantalla')) {
   };
   const vive = (W, dias, faltantes, cuaderno) => {
       for (let i = 0; i < dias; i++) {
-        Motor.step(W);
+        Motor.pasaUnDia(W);
         mira(W, faltantes, cuaderno);
         W.ev = [];
       }
@@ -140,15 +140,15 @@ if (!ARG.includes('--pantalla')) {
   const puebloBase = pueblo(Motor, semilla),
     casos = [
       ['sin súper ni taller', ['super', 'taller'], 0, 365, null],
-      ['sin súper ni taller, sin IVA', ['super', 'taller'], 0, 200, W => Motor.setRule(W, 'iva', 0)],
+      ['sin súper ni taller, sin IVA', ['super', 'taller'], 0, 200, W => Motor.ponRegla(W, 'iva', 0)],
       [
         'sin súper ni taller, IVA al máximo e importaciones prohibidas',
         ['super', 'taller'],
         0,
         200,
         W => {
-          Motor.setRule(W, 'iva', 100);
-          Motor.setRule(W, 'aut', 0);
+          Motor.ponRegla(W, 'iva', 100);
+          Motor.ponRegla(W, 'aut', 0);
         }
       ],
       ['sin escuela, salita, comisaría ni instituto', ['escuela', 'hospital', 'comisaria', 'instituto'], 0, 365, null],
@@ -187,10 +187,10 @@ if (!ARG.includes('--pantalla')) {
       faltantes = ids(sin),
       cuaderno = nuevo();
     Motor.ponFecha(fecha);
-    const W = Motor.create(semilla, true, 'pais', { sin });
+    const W = Motor.creaPueblo(semilla, true, 'pais', { sin });
     while (W.day < primerDia) {
       Motor.previa(W, problemas, primerDia);
-      Motor.step(W);
+      Motor.pasaUnDia(W);
       mira(W, faltantes, cuaderno);
       W.ev = [];
     }
@@ -209,7 +209,7 @@ if (!ARG.includes('--pantalla')) {
   {
     const W = porCaso['sin súper ni taller'],
       B = vive(structuredClone(puebloBase), 365, [], nuevo()),
-      quisoGastar = lugar => Motor.sum(Object.values((W.nohay || {})[lugar] || {})),
+      quisoGastar = lugar => Motor.sumaDe(Object.values((W.nohay || {})[lugar] || {})),
       imp = otroPueblo => otroPueblo.hist.slice(-12).reduce((t, h) => t + (h.imp || 0), 0);
     informe.ve(
       quisoGastar(PAPEL.super) > 0 && quisoGastar(PAPEL.taller) > 0,
@@ -295,7 +295,7 @@ if (!ARG.includes('--pantalla')) {
         .filter(f => datos.away(f))
         .join(', ')})`
     );
-    MotorDeCalle.step(W);
+    MotorDeCalle.pasaUnDia(W);
     const pagos = W.ev;
     W.ev = [];
     const cola = pagos
@@ -521,7 +521,7 @@ if (!ARG.includes('--pantalla')) {
         await evalua(`$('comenzar').click(); 1`);
         await espera(400);
         const partidaInicial = await evalua(`$('ficha').innerText.replace($('ialug').placeholder, '')`);
-        await evalua(`document.querySelector('[data-pgo]').click(); playing(false); 1`);
+        await evalua(`document.querySelector('[data-pgo]').click(); ponEnMarcha(false); 1`);
         await espera(2500);
         const vista = {
           partida: partidaInicial,
@@ -722,9 +722,12 @@ if (!ARG.includes('--pantalla')) {
         /No hay supermercado: [^\n]*se trae de afuera/.test(pan) && /No hay taller: [^\n]*no se consigue/.test(pan),
         'el panel lo dice con palabras'
       );
-      informe.ve(await evalua('Math.abs(Motor.audit(A)) < 1e-6'), `la plata cierra (${(await evalua('Motor.audit(A)')).toExponential(1)})`);
+      informe.ve(
+        await evalua('Math.abs(Motor.revisaLasCuentas(A)) < 1e-6'),
+        `la plata cierra (${(await evalua('Motor.revisaLasCuentas(A)')).toExponential(1)})`
+      );
       await evalua(`document.querySelector('[data-pgo]').click(); 1`);
-      await evalua('playing(true); 1');
+      await evalua('ponEnMarcha(true); 1');
       await espera(5000);
       {
         const dibujados = await evalua(`${dibujo}(${LOS_25})`),
@@ -778,7 +781,7 @@ if (!ARG.includes('--pantalla')) {
         await espera(2500);
         const hay = await evalua(`Interior.casa === 'super' ? [...Interior._g().keys()].length : -1`);
         if (FOTOS) await foto('adentro-del-super-que-no-hay');
-        await evalua(`Interior.salir(); playing(false); 1`);
+        await evalua(`Interior.salir(); ponEnMarcha(false); 1`);
         await espera(600);
         informe.ve(
           !boton && !entra,
@@ -787,7 +790,7 @@ if (!ARG.includes('--pantalla')) {
         await revisaErrores('entrar a un lugar que no hay');
       }
       {
-        await evalua(`for (let i = 0; i < 3; i++) { Motor.step(A); A.ev = []; } render(true); 1`);
+        await evalua(`for (let i = 0; i < 3; i++) { Motor.pasaUnDia(A); A.ev = []; } dibujaFicha(true); 1`);
         const fichaPlaza = await ficha('plaza');
         ver('todo el pueblo', fichaPlaza);
         const enSuper = (fichaPlaza.match(/Se quiso comprar en supermercado, desde que empezaste\n([^\n]+)/) || [])[1],
@@ -807,14 +810,14 @@ if (!ARG.includes('--pantalla')) {
           'esas cantidades son números que existen y no son negativos'
         );
       }
-      await evalua(`abrir(null); playing(true); 1`);
+      await evalua(`abrir(null); ponEnMarcha(true); 1`);
       await espera(4000);
       if (FOTOS) await foto('pueblo-sin-super-ni-taller');
       await revisaErrores('el pueblo sin súper ni taller, andando');
 
       // 5 · un lugar que cerró jugando sigue con su edificio
       {
-        await evalua(`playing(false); A.a.bar.shut = 1; render(true); 1`);
+        await evalua(`ponEnMarcha(false); A.a.bar.shut = 1; dibujaFicha(true); 1`);
         await espera(1500);
         const dibujados = await evalua(`${dibujo}(['bar'])`),
           fichaBar = await ficha('bar');
@@ -828,7 +831,7 @@ if (!ARG.includes('--pantalla')) {
       // 6 · un experimento en ese pueblo se repite igual, también desde el archivo
       {
         await evalua(
-          `playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 0, t: 60, paso: 'armar' }); empezar(); 1`
+          `ponEnMarcha(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 0, t: 60, paso: 'armar' }); empezar(); 1`
         );
         const corrio = await hasta(
           `interfaz.x.paso === 'ver' && !!experimentoAbierto && !!experimentoAbierto.corridas[0].fin && !!document.querySelector('[data-xrepe]')`,
@@ -837,7 +840,7 @@ if (!ARG.includes('--pantalla')) {
         informe.ve(
           corrio &&
             (await evalua(
-              `Math.abs(Motor.audit(A)) < 1e-6 && Math.abs(Motor.audit(paralelos.antes)) < 1e-6 && A.a.super.shut === 1 && experimentoAbierto.con.lug.sin.join() === 'super,taller'`
+              `Math.abs(Motor.revisaLasCuentas(A)) < 1e-6 && Math.abs(Motor.revisaLasCuentas(paralelos.antes)) < 1e-6 && A.a.super.shut === 1 && experimentoAbierto.con.lug.sin.join() === 'super,taller'`
             )),
           'un experimento de sesenta días corre en el pueblo sin súper ni taller, y la plata cierra en el pueblo y en su copia'
         );
@@ -873,7 +876,7 @@ if (!ARG.includes('--pantalla')) {
           await hasta(`interfaz.x.paso === 'repe' && !estadoIA.est && !!avisoDelExperimento`, 90);
           informe.ve(
             await evalua(
-              `/^Dio lo mismo/.test(avisoDelExperimento) && A.lug.sin.join() === 'super,taller' && Math.abs(Motor.audit(A)) < 1e-6`
+              `/^Dio lo mismo/.test(avisoDelExperimento) && A.lug.sin.join() === 'super,taller' && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6`
             ),
             `y ahí también da lo mismo («${await evalua('EXM')}»)`
           );
@@ -908,11 +911,11 @@ if (!ARG.includes('--pantalla')) {
         informe.ve(
           /No hay escuela, hospital, comisaría ni instituto de investigación: [^\n]*el Estado no toma a nadie/.test(panel) &&
             (await evalua(
-              `A.lug.sin.length === 4 && Math.abs(Motor.audit(A)) < 1e-6 && !A.p.some(p => p.job && ${JSON.stringify(DEL_ESTADO)}.includes(Motor.puesto(A, p)))`
+              `A.lug.sin.length === 4 && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6 && !A.p.some(p => p.job && ${JSON.stringify(DEL_ESTADO)}.includes(Motor.puesto(A, p)))`
             )),
           'el panel lo dice, nadie trabaja en ninguno de los cuatro y la plata cierra'
         );
-        await evalua(`document.querySelector('[data-pgo]').click(); playing(true); 1`);
+        await evalua(`document.querySelector('[data-pgo]').click(); ponEnMarcha(true); 1`);
         await espera(4000);
         const dibujados = await evalua(`${dibujo}(${JSON.stringify(DEL_ESTADO)})`);
         informe.ve(
@@ -948,7 +951,7 @@ if (!ARG.includes('--pantalla')) {
         await evalua(`reset(); $('comenzar').click(); 1`);
         await espera(500);
         const panelNuevo = await evalua(`$('ficha').innerText`);
-        await evalua(`document.querySelector('[data-pgo]').click(); playing(false); 1`);
+        await evalua(`document.querySelector('[data-pgo]').click(); ponEnMarcha(false); 1`);
         await espera(2500);
         const dibujados = await evalua(`${dibujo}(${LOS_25})`),
           fichaPlaza = await ficha('plaza'),

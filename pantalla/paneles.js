@@ -33,7 +33,7 @@ const PLA = [
   ['inmo', 'Inmobiliaria'],
   ['ext', 'Resto del mundo']
 ];
-const val = (regla, valor) =>
+const textoDelValor = (regla, valor) =>
   regla.u === 'cul'
     ? NIVEL[Math.round(valor / 25)]
     : regla.u === 'on'
@@ -45,46 +45,46 @@ const val = (regla, valor) =>
         : regla.u === 'US$'
           ? enDolares(valor)
           : cifra(valor, regla.st < 1 ? 1 : 0) + (regla.u[0] === '%' ? regla.u : regla.u ? ' ' + regla.u : '');
-const base = id => {
+const valorDePartida = id => {
   if (A.par && id in A.par.r) return A.par.r[id];
-  const porDefecto = Motor.defaults();
+  const porDefecto = Motor.reglasIniciales();
   if (A.border !== 'pais') {
     porDefecto.tas = 3;
     porDefecto.cop = A.border === 'provincia' ? 25 : 32;
   }
   return porDefecto[id];
 };
-const effective = (id, quien) =>
+const reglaVigente = (id, quien) =>
   quien ? (A.ov[id] && A.ov[id][quien] !== undefined ? A.ov[id][quien] : A.a[quien] ? Motor.reglaPara(A, id, quien) : A.r[id]) : A.r[id];
-const opts = lista => lista.map(x => `<option value="${x}">${NAME(x)}</option>`).join(''),
-  groups = () =>
-    Object.entries(Motor.GROUPS)
+const htmlDeOpciones = lista => lista.map(x => `<option value="${x}">${NAME(x)}</option>`).join(''),
+  htmlDeGrupos = () =>
+    Object.entries(Motor.GRUPOS)
       .map(([g, x]) => `<option value="${g}">${x[0]}</option>`)
       .join('');
-function lever(regla, quien) {
-  const valor = effective(regla.id, quien),
+function htmlDePalanca(regla, quien) {
+  const valor = reglaVigente(regla.id, quien),
     bloqueada = regla.id === 'emi' && A.border !== 'pais',
-    ajena = Motor.BORDERS[A.border][3].includes(regla.id),
+    ajena = Motor.FRONTERAS[A.border][3].includes(regla.id),
     clave = regla.id + '_' + (quien || 'x');
   const alcance =
     regla.sc && !quien
-      ? `<label class="mut" for="sc_${regla.id}">Se aplica a</label><select id="sc_${regla.id}" data-sc="${regla.id}"><option value="">Todos</option>${regla.sc === 'hh' ? groups() : ''}${opts(Motor.deSc(A, regla.sc).filter(alive))}</select><div class="chips" data-ov="${regla.id}"></div>`
+      ? `<label class="mut" for="sc_${regla.id}">Se aplica a</label><select id="sc_${regla.id}" data-sc="${regla.id}"><option value="">Todos</option>${regla.sc === 'hh' ? htmlDeGrupos() : ''}${htmlDeOpciones(Motor.deSc(A, regla.sc).filter(sigueActivo))}</select><div class="chips" data-ov="${regla.id}"></div>`
       : '';
   const control =
     regla.u === 'on'
       ? `<label><input type="checkbox" id="lv_${clave}" data-l="${regla.id}" data-w="${quien || ''}" ${valor ? 'checked' : ''} aria-label="${regla.l}"></label>`
-      : `<input type="range" id="lv_${clave}" data-l="${regla.id}" data-w="${quien || ''}" min="${regla.min}" max="${regla.max}" step="${regla.st}" value="${valor}" aria-label="${regla.l}" aria-valuetext="${val(regla, valor)}" ${bloqueada ? 'disabled' : ''}>`;
+      : `<input type="range" id="lv_${clave}" data-l="${regla.id}" data-w="${quien || ''}" min="${regla.min}" max="${regla.max}" step="${regla.st}" value="${valor}" aria-label="${regla.l}" aria-valuetext="${textoDelValor(regla, valor)}" ${bloqueada ? 'disabled' : ''}>`;
   return (
-    `<details class="lev ${valor !== base(regla.id) ? 'mod' : ''}" name="lev"><summary><span>${regla.l}</span>` +
-    `<output>${val(regla, valor)}</output></summary>${control}<p>` +
+    `<details class="lev ${valor !== valorDePartida(regla.id) ? 'mod' : ''}" name="lev"><summary><span>${regla.l}</span>` +
+    `<output>${textoDelValor(regla, valor)}</output></summary>${control}<p>` +
     `${bloqueada ? 'Solo el gobierno nacional puede emitir.' : regla.h}` +
     `${ajena ? ` Lo decide la ${regla.id === 'reg' ? 'provincia' : 'Nación'}: movelo para ver qué pasaría si lo cambia.` : ''}` +
     `</p>${alcance}</details>`
   );
 }
 const palancasHtml = (ids, quien) =>
-  Motor.LEVERS.filter(l => ids.includes(l.id))
-    .map(l => lever(l, quien))
+  Motor.LISTA_DE_PALANCAS.filter(l => ids.includes(l.id))
+    .map(l => htmlDePalanca(l, quien))
     .join('');
 // las reglas se agrupan por tema para no tener que recorrer una lista larga
 const TEMAS = [
@@ -104,7 +104,7 @@ const TEMAS = [
   ['Propiedad, Bolsa y ciencia', 'ren_e ren_t s_exp s_mom s_ava s_dif div dir']
 ].map(([n, x]) => [n, new Set(x.split(' '))]);
 const porTema = palancas => {
-  if (palancas.length <= 9) return palancas.map(x => lever(...x)).join('');
+  if (palancas.length <= 9) return palancas.map(x => htmlDePalanca(...x)).join('');
   const grupos = new Map();
   for (const x of palancas) {
     const tema = TEMAS.find(t => t[1].has(x[0].id)),
@@ -115,7 +115,7 @@ const porTema = palancas => {
   return [...grupos]
     .map(
       ([nombre, grupo], i) =>
-        `<details class="tema" data-o="t_${nombre}" name="tema"><summary>${nombre}<small class="mut">${grupo.length}</small></summary><div>${grupo.map(x => lever(...x)).join('')}</div></details>`
+        `<details class="tema" data-o="t_${nombre}" name="tema"><summary>${nombre}<small class="mut">${grupo.length}</small></summary><div>${grupo.map(x => htmlDePalanca(...x)).join('')}</div></details>`
     )
     .join('');
 };
@@ -133,9 +133,9 @@ const leToca = (id, regla) => {
   return !TOCA[regla.id] || A.p.some(p => p.h === id && TOCA[regla.id](p));
 };
 const suyas = id => [
-  ...Motor.LEVERS.filter(l => l.a === id && !l.sc).map(l => [l]),
-  ...Motor.LEVERS.filter(l => l.a === id && l.sc && !Motor.esDe(l.sc, id)).map(l => [l]),
-  ...Motor.LEVERS.filter(
+  ...Motor.LISTA_DE_PALANCAS.filter(l => l.a === id && !l.sc).map(l => [l]),
+  ...Motor.LISTA_DE_PALANCAS.filter(l => l.a === id && l.sc && !Motor.esDe(l.sc, id)).map(l => [l]),
+  ...Motor.LISTA_DE_PALANCAS.filter(
     regla => regla.sc && Motor.esDe(regla.sc, id) && !(id === 'h41' && ['vic', 'sol'].includes(regla.id)) && leToca(id, regla)
   ).map(l => [l, id])
 ];
@@ -146,14 +146,14 @@ function ponerReglas() {
     if (!i) return;
     const regla = REGLA_POR_ID[i.dataset.l],
       selector = caja.querySelector('[data-sc]'),
-      valor = effective(regla.id, i.dataset.w || (selector && selector.value));
+      valor = reglaVigente(regla.id, i.dataset.w || (selector && selector.value));
     if (document.activeElement !== i) {
       if (regla.u === 'on') i.checked = !!valor;
       else i.value = valor;
     }
-    caja.querySelector('output').textContent = val(regla, valor);
-    i.setAttribute('aria-valuetext', val(regla, valor));
-    caja.classList.toggle('mod', valor !== base(regla.id));
+    caja.querySelector('output').textContent = textoDelValor(regla, valor);
+    i.setAttribute('aria-valuetext', textoDelValor(regla, valor));
+    caja.classList.toggle('mod', valor !== valorDePartida(regla.id));
   });
   document.querySelectorAll('#ficha [data-ov]').forEach(caja => {
     const propias = A.ov[caja.dataset.ov] || {},
@@ -161,7 +161,7 @@ function ponerReglas() {
       fichas = Object.keys(propias)
         .map(
           quien =>
-            `<button data-del="${regla.id}" data-w="${quien}" aria-label="Quitar la regla de ${NAME(quien)}">${NAME(quien)}: ${val(regla, propias[quien])} ✕</button>`
+            `<button data-del="${regla.id}" data-w="${quien}" aria-label="Quitar la regla de ${NAME(quien)}">${NAME(quien)}: ${textoDelValor(regla, propias[quien])} ✕</button>`
         )
         .join('');
     if (caja.innerHTML !== fichas && !caja.contains(document.activeElement)) caja.innerHTML = fichas;
@@ -331,13 +331,13 @@ const mesFig = (clave, titulo, escribe, modo) => {
 };
 
 // ───── leyes: qué cambió en el producto que toca ─────
-function effect(ley) {
+function efectoDe(ley) {
   if (!B) return '';
   const mes = A.hist.at(-1),
     mesSinCambio = B.hist.at(-1),
     bien = ley.g;
   if (typeof bien === 'number') {
-    const x = Motor.GOODS[bien],
+    const x = Motor.PRODUCTOS_DEL_PUEBLO[bien],
       faltantes = (A.missP || [])[bien] || 0;
     return (
       `Cuesta ${montoEnPesos(A.ps[bien])}; sin el cambio, ${montoEnPesos(B.ps[bien])}. El mes pasado se vendieron ` +
@@ -423,7 +423,7 @@ const FUENTES = [
 const filaDeFecha = ([dia, nombre, detalle, esFeriado]) =>
   `<li><span style="flex:1;min-width:0"><b>${nombre}</b>${detalle ? `<br><small class="mut">${detalle}</small>` : ''}</span>` +
   `<span style="white-space:nowrap">${fechaConAno(dia)}<br>` +
-  `<small class="mut">${iniciaEnMinuscula(Motor.DIA[Motor.cal(dia).wd])}${esFeriado ? ', feriado' : ''}</small></span></li>`;
+  `<small class="mut">${iniciaEnMinuscula(Motor.DIA[Motor.fechaDelDia(dia).wd])}${esFeriado ? ', feriado' : ''}</small></span></li>`;
 const filaDeCambioQueQueda = ley =>
   `<li><span><b>${escapaHtml(ley.tit)}</b><br>${ley.reg.map(r => leeRegla(r)).join('<br>')}<br>` +
   `<small class="mut">${ley.id ? 'Desde el ' + fechaCorta(ley.d) : 'Desde el comienzo'}</small></span>` +
@@ -441,7 +441,11 @@ function filaDeLote(empresa, i) {
   const trabaja = faltaLugar(empresa) ? 'Nadie' : empresa === 'estan' ? 'Estancia' : 'Cooperativa';
   const boton = `<button class="lk" data-ir="lote${i}">Lote ${i + 1}</button>`;
   const duenoYUso = `<td>${nombreDelDueno(A.land.o[i])}</td><td>${trabaja}</td><td>${Pueblo.lotUse(i)}</td>`;
-  const arriendo = faltaLugar(empresa) ? 'nadie lo arrienda' : A.land.o[i] === empresa ? 'no paga' : montoEnPesos(Motor.plotRent(A, i));
+  const arriendo = faltaLugar(empresa)
+    ? 'nadie lo arrienda'
+    : A.land.o[i] === empresa
+      ? 'no paga'
+      : montoEnPesos(Motor.arriendoDelLote(A, i));
   return `<tr><td>${boton}</td>${duenoYUso}<td>${arriendo}</td></tr>`;
 }
 const filaDeNumeroFijo = ([, , rotulo, valor, porque]) =>
@@ -510,7 +514,7 @@ const PANEL = {
         return (
           `<div class="scroll"><table><thead><tr><th>Producto</th><th>Hecho acá</th><th>De afuera</th>` +
           `<th>Parte de afuera</th><th>Pagado afuera</th></tr></thead><tbody>` +
-          `${Motor.GOODS.map((producto, i) => {
+          `${Motor.PRODUCTOS_DEL_PUEBLO.map((producto, i) => {
             const deAca = balance.l[i],
               x = mes.gi[i],
               parte = deAca + x > 0.5 ? (x / (deAca + x)) * 100 : null;
@@ -624,11 +628,11 @@ const PANEL = {
       `<h3>Escribir una</h3>${htmlEscribe()}<h3>Vigentes</h3>${huecoVivo('vig')}${huecoVivo('queda')}` +
       `${huecoVivo('hist')}<h3>Decisiones</h3>${huecoVivo('decis')}<h3>Ya armadas</h3><div class="form">` +
       `<label for="lt">Qué dispone</label><select id="lt">` +
-      `${opcionesHtml(Object.entries(Motor.LAWP).map(([k, x]) => [k, x[0]]))}</select><p class="mut" id="lh"></p>` +
+      `${opcionesHtml(Object.entries(Motor.LEYES_DE_PRODUCTO).map(([k, x]) => [k, x[0]]))}</select><p class="mut" id="lh"></p>` +
       `<label for="lg">Producto</label><select id="lg"></select><label for="lv" id="ll"></label>` +
       `<input type="number" id="lv" min="1" step="1"><button class="pri" data-law="new">Sancionar</button></div>` +
       `${huecoVivo('otras')}`,
-    listo: () => bill(),
+    listo: () => armaFormularioDeLey(),
     din: {
       decis: () => htmlDecis(),
       queda: () =>
@@ -637,11 +641,11 @@ const PANEL = {
           : '',
       vig: () =>
         A.laws.length + Motor.leyesHoy(A).length
-          ? `<ul class="rows">${Motor.leyesHoy(A).map(htmlNor).join('')}${A.laws.map(ley => `<li><span><b>${Motor.lawName(ley)}</b><br><small class="mut">Desde el ${fechaCorta(ley.d)}. ${effect(ley)}</small></span><button data-rep="${ley.id}">Derogar</button></li>`).join('')}</ul>`
+          ? `<ul class="rows">${Motor.leyesHoy(A).map(htmlNor).join('')}${A.laws.map(ley => `<li><span><b>${Motor.nombreDeLey(ley)}</b><br><small class="mut">Desde el ${fechaCorta(ley.d)}. ${efectoDe(ley)}</small></span><button data-rep="${ley.id}">Derogar</button></li>`).join('')}</ul>`
           : '<p class="mut">Todavía no sancionaste ninguna.</p>',
       otras: () =>
-        `<div class="exp">${Object.entries(Motor.LAWR)
-          .filter(([k]) => !Motor.law(A, 'rule', k))
+        `<div class="exp">${Object.entries(Motor.LEYES_DE_REGLA)
+          .filter(([k]) => !Motor.hayLey(A, 'rule', k))
           .map(([k, x]) => `<button data-law="${k}">${x[0]}<span>${x[1]}</span></button>`)
           .join('')}</div>`,
       hist: () =>
@@ -659,10 +663,10 @@ const PANEL = {
   exps: null, // está en experimento.js
   reglas: {
     t: 'Todas las reglas',
-    html: () => `<p class="mut">Son las mismas que aparecen al tocar cada lugar. En color, lo que cambiaste.</p>${PLA.map(([clave, titulo]) => `<details data-o="rg_${clave}" name="rg"><summary>${titulo}</summary><div>${porTema(Motor.LEVERS.filter(l => l.a === clave).map(l => [l]))}</div></details>`).join('')}<div class="act"><button data-do="base">Volver a las reglas iniciales</button></div>
+    html: () => `<p class="mut">Son las mismas que aparecen al tocar cada lugar. En color, lo que cambiaste.</p>${PLA.map(([clave, titulo]) => `<details data-o="rg_${clave}" name="rg"><summary>${titulo}</summary><div>${porTema(Motor.LISTA_DE_PALANCAS.filter(l => l.a === clave).map(l => [l]))}</div></details>`).join('')}<div class="act"><button data-do="base">Volver a las reglas iniciales</button></div>
       <h3>Reglas automáticas</h3><p class="mut">Se revisan al cierre de cada mes.</p><div class="auto"><label class="w" for="ai">Si</label><select id="ai">${opcionesHtml(IND)}</select><select id="ac" aria-label="Comparación"><option value=">">&gt;</option><option value="<">&lt;</option></select><input id="av" type="number" value="3" aria-label="Valor del indicador"><label class="w" for="al">entonces</label><select id="al">${PLA.map(
         ([clave, titulo]) =>
-          `<optgroup label="${titulo}">${Motor.LEVERS.filter(l => l.a === clave)
+          `<optgroup label="${titulo}">${Motor.LISTA_DE_PALANCAS.filter(l => l.a === clave)
             .map(
               regla =>
                 `<option value="${regla.id}" ${regla.id === 'tasa' ? 'selected' : ''}>${regla.l}${regla.u === '$' ? ' (en pesos)' : ''}</option>`
@@ -671,7 +675,7 @@ const PANEL = {
       ).join(
         ''
       )}</select><select id="ao" aria-label="Acción"><option value="+">sube</option><option value="-">baja</option><option value="=">fija en</option></select><input id="ax" type="number" value="5" aria-label="Cantidad"><label class="w" for="aa">para</label><select id="aa" class="w"></select><button class="w pri" data-do="auto">Agregar regla automática</button></div>${huecoVivo('autos')}`,
-    listo: () => targets(),
+    listo: () => armaDestinatarios(),
     din: {
       autos: () =>
         `<ul class="rows">${A.auto
@@ -681,7 +685,7 @@ const PANEL = {
             return (
               `<li><span>Si ${indicador[1]} ${automatica.c === '>' ? 'supera' : 'baja de'} ` +
               `${cifra(automatica.v * (indicador[2] ? indicador[2]() : 1), 1)}, ${iniciaEnMinuscula(regla.l)} ` +
-              `${{ '+': 'sube', '-': 'baja', '=': 'pasa a' }[automatica.o]} ${val(regla, automatica.x)}` +
+              `${{ '+': 'sube', '-': 'baja', '=': 'pasa a' }[automatica.o]} ${textoDelValor(regla, automatica.x)}` +
               `${automatica.a ? ' para ' + NAME(automatica.a) : ''}.<br><small class="mut">Se activó ${automatica.n || 0} ` +
               `${automatica.n === 1 ? 'vez' : 'veces'}</small></span><button data-au="${i}` +
               `" aria-label="Quitar regla">✕</button></li>`
@@ -697,18 +701,18 @@ const PANEL = {
       `${huecoVivo('can')}${huecoVivo('tab')}<p class="mut">Cambio desde el comienzo. Con asterisco, lo que siempre viene de afuera.</p><h3>Cada hogar vive su propia inflación</h3><p class="mut">Cuánto se encareció la compra de cada uno desde el comienzo, según los precios que vio la última vez.</p>${huecoVivo('infl')}`,
     din: {
       can: () => {
-        const canasta = Motor.basic(A);
+        const canasta = Motor.canastaBasica(A);
         return (
-          `<p>Los ${Motor.GOODS.length} productos cuestan hoy <b>${montoEnPesos(canasta)}` +
+          `<p>Los ${Motor.PRODUCTOS_DEL_PUEBLO.length} productos cuestan hoy <b>${montoEnPesos(canasta)}` +
           `</b> por persona adulta y por mes. Al empezar costaban ` +
-          `${montoEnPesos(Motor.sum(Motor.GOODS.map(g => g.q * g.p)))}. Un sueldo promedio los paga ` +
+          `${montoEnPesos(Motor.sumaDe(Motor.PRODUCTOS_DEL_PUEBLO.map(g => g.q * g.p)))}. Un sueldo promedio los paga ` +
           `${cifra((A.hist.at(-1).wr * A.cpi) / 100 / canasta, 1)} veces.</p>`
         );
       },
       tab: () =>
         `<div class="scroll"><table><thead><tr><th>Producto</th><th>Precio</th><th>Cambio</th>` +
         `<th>Stock del súper</th></tr></thead><tbody>` +
-        `${Motor.GOODS.map((producto, i) => {
+        `${Motor.PRODUCTOS_DEL_PUEBLO.map((producto, i) => {
           const dias = A.a.super.st[i] / Math.max(0.01, A.dem[i]),
             conLey = A.laws.some(l => l.g === i);
           return (
@@ -848,10 +852,10 @@ const PANEL = {
             ['Resto del pueblo', ''],
             ['Villa', 'Villa']
           ].map(([n, k]) => [n, casas.filter(h => barrio(h) === k)]),
-          promedia = (lista, saca) => (lista.length ? Motor.sum(lista.map(h => saca(A.a[h]))) / lista.length : 0),
+          promedia = (lista, saca) => (lista.length ? Motor.sumaDe(lista.map(h => saca(A.a[h]))) / lista.length : 0),
           medidas = [
             ['Hogares', lista => cifra(lista.length)],
-            ['Personas', lista => cifra(Motor.sum(lista.map(h => A.a[h].np)))],
+            ['Personas', lista => cifra(Motor.sumaDe(lista.map(h => A.a[h].np)))],
             ['Ingreso medio de un hogar', lista => montoEnPesos(promedia(lista, COLS[0][2]))],
             ['Ahorro medio', lista => montoEnPesos(promedia(lista, COLS.find(c => c[0] === 'dep')[2]))],
             ['Con auto', lista => cifra(lista.filter(h => A.a[h].dur.auto).length)],
@@ -883,7 +887,7 @@ const PANEL = {
                 `<tr><td><button class="lk" data-ir="${x}">${cuenta.s}</button></td>` +
                 `${COLS.map(c => `<td>${c[3](c[2](cuenta))}</td>`).join('')}<td>${cifra(Math.min(1, cuenta.cov) * 100)}%</td>` +
                 `<td>${cuenta.sin ? 'Sin escritura' : cuenta.alq ? 'Alquila' : cuenta.hipo > 1 ? 'Hipoteca' : 'Propia'}</td>` +
-                `<td>${cuenta.dur.auto ? Motor.COVER[Motor.cover(A, cuenta)] : 'No tiene'}</td></tr>`
+                `<td>${cuenta.dur.auto ? Motor.COVER[Motor.seguroDelAuto(A, cuenta)] : 'No tiene'}</td></tr>`
               );
             })
             .join('')}` +
@@ -901,8 +905,8 @@ const PANEL = {
             .map(
               ([lugar, sueldos]) =>
                 `<tr><td><button class="lk" data-ir="${lugar}">${Pueblo.LABEL[lugar] || NAME(lugar)}</button></td><td>` +
-                `${sueldos.length}</td><td>${montoEnPesos(Motor.sum(sueldos) / sueldos.length)}</td><td>` +
-                `${A.a[lugar] && A.a[lugar].op ? `${A.a[lugar].op}, a ${montoEnPesos(Motor.HIRE[lugar][0] * A.a[lugar].of)}` : ''}` +
+                `${sueldos.length}</td><td>${montoEnPesos(Motor.sumaDe(sueldos) / sueldos.length)}</td><td>` +
+                `${A.a[lugar] && A.a[lugar].op ? `${A.a[lugar].op}, a ${montoEnPesos(Motor.PUESTO_POR_EMPRESA[lugar][0] * A.a[lugar].of)}` : ''}` +
                 `</td></tr>`
             )
             .join('')}` +
@@ -911,7 +915,7 @@ const PANEL = {
       },
       cm: () => {
         const sectores = Object.entries(A.hist.at(-1).va),
-          total = Motor.sum(sectores.map(x => x[1]));
+          total = Motor.sumaDe(sectores.map(x => x[1]));
         return barras(
           sectores.sort((a, b) => b[1] - a[1]).map(([k, x]) => [k, x, cifra((x / total) * 100) + '%']),
           'in'
@@ -943,7 +947,7 @@ const PANEL = {
     din: {
       rl: () => {
         const elegida = A.p.find(p => p.id === interfaz.per),
-          lazos = Motor.links(A),
+          lazos = Motor.todosLosVinculos(A),
           tipos = Vinculos.TYPES,
           vistos = new Set(interfaz.rel),
           cuantos = {},
@@ -1018,7 +1022,7 @@ const PANEL = {
         `<p class="mut">Un lote vale hoy ${montoEnPesos(A.land.p)}` +
         `. El precio sale de lo que rinde el arriendo comparado con dejar la plata en el banco.</p><div class="scroll">` +
         `<table><thead><tr><th>Lote</th><th>Dueño</th><th>Lo trabaja</th><th>Uso</th><th>Arriendo</th></tr></thead>` +
-        `<tbody>${Motor.PLOTS.map(filaDeLote).join('')}</tbody></table></div>`
+        `<tbody>${Motor.QUIEN_TRABAJA_EL_LOTE.map(filaDeLote).join('')}</tbody></table></div>`
     }
   },
   noti: {
@@ -1041,12 +1045,12 @@ const PANEL = {
       `${huecoVivo('aud')}<details data-o="fue"><summary>De dónde salen los precios</summary><div><ul class="rows">` +
       `${FUENTES.map(([rotulo, fuente, enlace]) => `<li><span>${rotulo}<br><a href="${enlace}" target="_blank" rel="noopener">${fuente}</a></span></li>`).join('')}` +
       `</ul><p class="mut">Estimados sin una fuente directa: tarifas de luz, agua y gas, papel higiénico, computadora, auto usado, valor de venta de una casa, pasajes, y los sueldos y servicios que no están en la lista. Cantidades, márgenes y productividad están ajustados para que el pueblo arranque estable.</p></div></details>` +
-      `<h3>Cómo reacciona cada uno</h3>${porTema(Motor.LEVERS.filter(l => l.a === 'sup').map(l => [l]))}` +
+      `<h3>Cómo reacciona cada uno</h3>${porTema(Motor.LISTA_DE_PALANCAS.filter(l => l.a === 'sup').map(l => [l]))}` +
       `<h3>Números fijos</h3><p class="mut">No se mueven desde acá, pero también deciden resultados. Son elegidos para que el pueblo funcione, no medidos.</p>` +
       `${Motor.FIJOS.map(detalleDeFijos).join('')}`,
     din: {
       aud: () => {
-        const descuadre = Motor.audit(A);
+        const descuadre = Motor.revisaLasCuentas(A);
         return `<p class="mut">${descuadre < 0.01 ? 'Las cuentas cierran: cada peso que sale de un lado entra en otro.' : 'Descuadre contable: ' + cifra(descuadre, 2)}</p>`;
       }
     }
@@ -1057,7 +1061,7 @@ const PANEL = {
     din: {
       cruce: () => {
         const cuentas = A.border === 'pais' ? ['ext'] : ['ext', 'bc'],
-          renglones = CROSS.map(([concepto, patron]) => {
+          renglones = PLATA_QUE_CRUZA_LA_FRONTERA.map(([concepto, patron]) => {
             let i = 0,
               sale = 0;
             for (const x of cuentas) {
@@ -1066,7 +1070,7 @@ const PANEL = {
             }
             return [concepto, i, sale];
           });
-        renglones.push(['<b>Total</b>', Motor.sum(renglones.map(x => x[1])), Motor.sum(renglones.map(x => x[2]))]);
+        renglones.push(['<b>Total</b>', Motor.sumaDe(renglones.map(x => x[1])), Motor.sumaDe(renglones.map(x => x[2]))]);
         return `<div class="scroll"><table><thead><tr><th>Concepto</th><th>Entra</th><th>Sale</th><th>Saldo</th></tr></thead><tbody>${renglones.map(([concepto, i, sale]) => `<tr><td>${concepto}</td><td>${montoEnPesos(i)}</td><td>${montoEnPesos(sale)}</td><td>${montoEnPesos(i - sale)}</td></tr>`).join('')}</tbody></table></div><p class="mut">No incluye préstamos nuevos ni auxilios financieros.</p>`;
       }
     }
@@ -1084,10 +1088,10 @@ const PANEL = {
         const elegida = persona(interfaz.sel);
         if (!elegida) return '';
         return (
-          `<p>En total, <b>${montoEnPesos(Motor.sum(Motor.GOODS.map((g, i) => g.q * Motor.wants(elegida, i) * A.ps[i])))}` +
+          `<p>En total, <b>${montoEnPesos(Motor.sumaDe(Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => g.q * Motor.consumoQueQuiere(elegida, i) * A.ps[i])))}` +
           `</b> por mes a los precios de hoy.</p><ul class="can">` +
-          `${Motor.GOODS.map((producto, i) => {
-            const consumo = producto.q * Motor.wants(elegida, i),
+          `${Motor.PRODUCTOS_DEL_PUEBLO.map((producto, i) => {
+            const consumo = producto.q * Motor.consumoQueQuiere(elegida, i),
               propia = elegida.can && elegida.can[i];
             return (
               `<li><span>${producto.n}<small class="mut">${cifra(consumo, consumo < 10 ? 1 : 0)} ${producto.u} · ` +
@@ -1103,29 +1107,30 @@ const PANEL = {
     }
   }
 };
-function bill(keep) {
+function armaFormularioDeLey(keep) {
   // formulario de ley: productos posibles y un valor de partida, en pesos
   const tipo = $('lt').value,
     selector = $('lg'),
     anterior = selector.value;
   if (!keep)
     selector.innerHTML =
-      Motor.GOODS.map((x, i) =>
+      Motor.PRODUCTOS_DEL_PUEBLO.map((x, i) =>
         tipo === 'sos' && x.o !== 'L' ? '' : `<option value="${i}" ${String(i) === (anterior || '12') ? 'selected' : ''}>${x.n}</option>`
       ).join('') +
       (tipo === 'open'
-        ? Object.entries(Motor.OPENX)
+        ? Object.entries(Motor.RUBROS_QUE_SE_ABREN)
             .map(([clave, x]) => `<option value="${clave}" ${clave === anterior ? 'selected' : ''}>${x[0]}</option>`)
             .join('')
         : '');
-  const x = Motor.GOODS[selector.value],
+  const x = Motor.PRODUCTOS_DEL_PUEBLO[selector.value],
     i = +selector.value;
   $('lh').textContent =
-    tipo === 'open' && Motor.OPENX[selector.value]
-      ? Motor.OPENX[selector.value][1]
+    tipo === 'open' && Motor.RUBROS_QUE_SE_ABREN[selector.value]
+      ? Motor.RUBROS_QUE_SE_ABREN[selector.value][1]
       : tipo === 'open' && x.o === 'X'
         ? 'Este producto ya viene de afuera: la ley cambia el precio al que entra.'
-        : Motor.LAWP[tipo][1] + (tipo === 'sos' || tipo === 'open' ? '' : ' Queda fijo en pesos aunque suban los demás precios.');
+        : Motor.LEYES_DE_PRODUCTO[tipo][1] +
+          (tipo === 'sos' || tipo === 'open' ? '' : ' Queda fijo en pesos aunque suban los demás precios.');
   $('ll').textContent =
     tipo === 'open'
       ? 'Precio de afuera, en % del precio local inicial'
@@ -1133,8 +1138,9 @@ function bill(keep) {
   $('lv').value =
     tipo === 'open' ? 70 : Math.round(((tipo === 'sos' ? A.pc[i] : A.ps[i]) * (tipo === 'max' ? 0.85 : 1.2) * Motor.PESO) / 10) * 10;
 }
-function targets() {
+function armaDestinatarios() {
   const regla = REGLA_POR_ID[$('al').value];
   $('aa').innerHTML =
-    '<option value="">Todos</option>' + (regla.sc ? (regla.sc === 'hh' ? groups() : '') + opts(Motor.deSc(A, regla.sc).filter(alive)) : '');
+    '<option value="">Todos</option>' +
+    (regla.sc ? (regla.sc === 'hh' ? htmlDeGrupos() : '') + htmlDeOpciones(Motor.deSc(A, regla.sc).filter(sigueActivo)) : '');
 }

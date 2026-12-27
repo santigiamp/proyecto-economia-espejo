@@ -81,7 +81,7 @@ const foto = W =>
     ]),
   corre = (W, dias) => {
     for (let i = 0; i < dias; i++) {
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
     }
     return W;
@@ -117,7 +117,7 @@ for (const [txt, quienes, dias, efectos, falta] of casos) {
   if (efectos.length && !sin[corridos]) sin[corridos] = foto(corre(structuredClone(puebloBase), corridos));
   const sabe = Object.keys(W.he ? W.he.v : {}).length,
     cambia = !efectos.length || foto(W) !== sin[corridos],
-    cierra = Math.abs(motor.audit(W)) < 1e-6;
+    cierra = Math.abs(motor.revisaLasCuentas(W)) < 1e-6;
   const comoSale = { entera: 'se arma  ', parte: 'en parte ', no: 'solo se cuenta' }[clase],
     loQueFalta = falta.length ? ` Falta: ${falta.join(', ')}.` : '',
     rechazos = mal.length ? ` (${mal.join('; ')})` : '',

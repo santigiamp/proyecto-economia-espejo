@@ -34,8 +34,9 @@ const { M: motor, c: contexto } = abre(semilla),
 motor.ponFecha(epoca);
 const COSAS = Object.keys(PAPEL).filter(k => TRAE.has(k)),
   SERV = Object.keys(PAPEL).filter(k => !TRAE.has(k)),
-  LECHE = motor.GOODS.findIndex(g => g.n === 'Leche' || g[0] === 'Leche');
-const nace = (sin, gente) => motor.create(semilla, true, 'pais', { ...(sin && sin.length ? { sin } : {}), ...(gente ? { gente } : {}) }),
+  LECHE = motor.PRODUCTOS_DEL_PUEBLO.findIndex(g => g.n === 'Leche' || g[0] === 'Leche');
+const nace = (sin, gente) =>
+    motor.creaPueblo(semilla, true, 'pais', { ...(sin && sin.length ? { sin } : {}), ...(gente ? { gente } : {}) }),
   ids = sin => (sin || []).map(k => PAPEL[k]);
 const raro = objeto => {
   const malos = [];
@@ -100,7 +101,7 @@ function miraBienes(W, lugar, anotados) {
     ['froz', 'plata congelada']
   ])
     if (Math.abs(A[clave] || 0) > 1e-6) tiene(`tiene ${nombre}: ${A[clave].toFixed(2)}`);
-  if (A.st && A.st.some(x => Math.abs(x) > 1e-6)) tiene(`tiene mercadería: ${motor.sum(A.st).toFixed(2)}`);
+  if (A.st && A.st.some(x => Math.abs(x) > 1e-6)) tiene(`tiene mercadería: ${motor.sumaDe(A.st).toFixed(2)}`);
   if (Object.keys(W.own[lugar] || {}).length) tiene('tiene dueños');
   for (const empresa in W.own) if (W.own[empresa] && W.own[empresa][lugar] > 1e-9) tiene(`es dueño de ${empresa}`);
   if (W.land.o.includes(lugar)) tiene('tiene tierra');
@@ -116,7 +117,7 @@ function miraBienes(W, lugar, anotados) {
 // Lo que se mira cada día. `faltantes`: los lugares que no hay; `pagos`: los de ese día. Devuelve { clase: [textos] }
 function mira(W, faltantes, pagos) {
   const fallas = { plata: [], numeros: [], reservas: [], gente: [], pagos: [], tiene: [] },
-    desvio = Math.abs(motor.audit(W));
+    desvio = Math.abs(motor.revisaLasCuentas(W));
   if (!(desvio < 1e-6)) fallas.plata.push(`desvío ${desvio.toExponential(1)}`);
   miraNumeros(W, fallas.numeros);
   if (W.a.bc.usd < -1e-6) fallas.reservas.push(`reservas de ${W.a.bc.usd.toFixed(1)} dólares`);
@@ -158,10 +159,10 @@ function vive(W, faltantes, dias, cada) {
   anota(registro, W, mira(W, faltantes, []));
   registro.peor = 0;
   for (let i = 0; i < dias; i++) {
-    motor.step(W);
+    motor.pasaUnDia(W);
     const pagos = W.ev;
     W.ev = [];
-    registro.peor = Math.max(registro.peor, Math.abs(motor.audit(W)));
+    registro.peor = Math.max(registro.peor, Math.abs(motor.revisaLasCuentas(W)));
     anota(registro, W, mira(W, faltantes, pagos));
     if (cada) cada(W, pagos);
   }
@@ -169,7 +170,7 @@ function vive(W, faltantes, dias, cada) {
 }
 const come = W => {
     const casas = motor.hogaresHabitados(W).filter(h => W.a[h].al);
-    return motor.sum(casas.map(h => W.a[h].cov)) / casas.length;
+    return motor.sumaDe(casas.map(h => W.a[h].cov)) / casas.length;
   },
   ocup = W => W.p.filter(p => p.job).length / Math.max(1, W.p.filter(p => p.t === 'activo' || p.job).length),
   porciento = x => (x * 100).toFixed(0) + '%';
@@ -262,8 +263,8 @@ if (toca('cada')) {
     }
     cinco(`sin ${papel}`, registro, [id]);
     const pedido = (W.nohay && W.nohay[id]) || {},
-      quiso = motor.sum(Object.values(pedido)),
-      vino = motor.sum(Object.keys(pedido).map(x => W.trajo[x] || 0));
+      quiso = motor.sumaDe(Object.values(pedido)),
+      vino = motor.sumaDe(Object.keys(pedido).map(x => W.trajo[x] || 0));
     if (TRAE.has(papel))
       prueba.ve(
         (!quiso || vino > quiso * 0.3) && vino <= quiso * 1.0001,
@@ -291,7 +292,7 @@ if (toca('cada')) {
     const dos = () => {
       const W = nace(['taller', 'super']);
       for (let i = 0; i < 90; i++) {
-        motor.step(W);
+        motor.pasaUnDia(W);
         W.ev = [];
       }
       return JSON.stringify([W.a, W.p.map(p => [p.id, p.job, p.w]), W.tc, W.cpi, W.nohay]);
@@ -331,7 +332,7 @@ if (toca('escasez')) {
   const hasta = (W, niveles) => {
     while (W.day < primerDia) {
       if (niveles) motor.previa(W, niveles, primerDia);
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
       if (W.day === primerDia && niveles) motor.previa(W, niveles, primerDia);
     }
@@ -359,7 +360,7 @@ if (toca('escasez')) {
       const ahora = foto();
       for (const hogar in previo) {
         if (!ahora[hogar]) continue;
-        const pagado = motor.sum(pagos.filter(e => e.f === hogar && e.t === 'ext' && e.k === compra).map(e => e.x));
+        const pagado = motor.sumaDe(pagos.filter(e => e.f === hogar && e.t === 'ext' && e.k === compra).map(e => e.x));
         let recibido = 0;
         previo[hogar].forEach((x, i) => {
           if (i !== LECHE && ahora[hogar][i] > x + 1e-9) recibido += (ahora[hogar][i] - x) * precios[i];
@@ -397,7 +398,7 @@ if (toca('escasez')) {
     `casi sin dólares se trae menos y se come menos: se pagó ${porciento(B.pag / B.quiso)} de lo que se quiso (con dólares, ${porciento(A.pag / A.quiso)}) y se come ${porciento(B.come)} (con dólares, ${porciento(A.come)})`
   );
   const mayorista = mide('mayorista'),
-    sinImportar = mide('mayorista', W => motor.setRule(W, 'aut', 0));
+    sinImportar = mide('mayorista', W => motor.ponRegla(W, 'aut', 0));
   entra('sin distribuidora', mayorista);
   entra('sin distribuidora y con las importaciones prohibidas', sinImportar);
   prueba.ve(
@@ -420,7 +421,7 @@ if (toca('cambios')) {
     faltantes = ids(SIN),
     puebloBase = nace(SIN);
   while (puebloBase.day < primerDia) {
-    motor.step(puebloBase);
+    motor.pasaUnDia(puebloBase);
     puebloBase.ev = [];
   }
   const TODA = [0, 1, 2, 3, 4, 5, 6],
@@ -439,27 +440,27 @@ if (toca('cambios')) {
     },
     debe = new Set(); // debe: los que tienen que haberse hecho, o la prueba no prueba nada
   for (const regimen of ['estado', 'trab', 'nada']) {
-    grupos['cambios de régimen'][regimen] = W => motor.regime(W, regimen, 0);
-    grupos['cambios de régimen'][regimen + ' y vuelta como antes'] = W => motor.regime(W, regimen, 50) && 'v';
-    grupos['cambios de régimen'][regimen + ' y vuelta repartido entre todos'] = W => motor.regime(W, regimen, 0) && 't';
+    grupos['cambios de régimen'][regimen] = W => motor.cambiaElRegimen(W, regimen, 0);
+    grupos['cambios de régimen'][regimen + ' y vuelta como antes'] = W => motor.cambiaElRegimen(W, regimen, 50) && 'v';
+    grupos['cambios de régimen'][regimen + ' y vuelta repartido entre todos'] = W => motor.cambiaElRegimen(W, regimen, 0) && 't';
   }
   for (const caso of Object.keys(grupos['cambios de régimen'])) debe.add(caso);
-  for (const golpe of Object.keys(motor.SHOCKS)) grupos.golpes[golpe] = W => motor.shock(W, golpe);
+  for (const golpe of Object.keys(motor.SACUDIDAS)) grupos.golpes[golpe] = W => motor.sacude(W, golpe);
   for (const golpe of ['sequia', 'deva', 'bono', 'exodo', 'cierran', 'petro']) debe.add(golpe);
   for (const lugar of faltantes)
     Object.assign(grupos['acciones sobre el lugar que no está'], {
-      ['expropiar ' + lugar]: W => motor.expropriate(W, lugar, 'gob', 0),
-      ['dárselo a quienes trabajan ' + lugar]: W => motor.expropriate(W, lugar, 'trab', 50),
-      ['privatizar ' + lugar]: W => motor.privatize(W, lugar),
-      ['bolsa ' + lugar]: W => motor.goPublic(W, lugar, 30),
-      ['acciones nuevas ' + lugar]: W => motor.issue(W, lugar, 30),
-      ['capital de afuera ' + lugar]: W => motor.invest(W, lugar, 'amplia', 100),
+      ['expropiar ' + lugar]: W => motor.expropiaEmpresa(W, lugar, 'gob', 0),
+      ['dárselo a quienes trabajan ' + lugar]: W => motor.expropiaEmpresa(W, lugar, 'trab', 50),
+      ['privatizar ' + lugar]: W => motor.privatizaEmpresa(W, lugar),
+      ['bolsa ' + lugar]: W => motor.empiezaACotizar(W, lugar, 30),
+      ['acciones nuevas ' + lugar]: W => motor.emiteAcciones(W, lugar, 30),
+      ['capital de afuera ' + lugar]: W => motor.invierteDesdeAfuera(W, lugar, 'amplia', 100),
       ['comprar acciones de ' + lugar]: W => motor.compraAcc(W, motor.hogaresHabitados(W)[0], lugar, 100),
-      ['mandar gente a ' + lugar]: W => motor.assign(W, alguien(W), lugar),
+      ['mandar gente a ' + lugar]: W => motor.pasaAOtroTrabajo(W, alguien(W), lugar),
       ['préstamo a ' + lugar]: W => motor.presta(W, lugar, 500),
       ['subsidio a ' + lugar]: W => motor.ayuda(W, 'gob', lugar, 500),
-      ['daño en ' + lugar]: W => motor.hurtFirm(W, lugar, 100),
-      ['aporte a la ciencia de ' + lugar]: W => motor.sponsor(W, lugar, 100)
+      ['daño en ' + lugar]: W => motor.danaEmpresa(W, lugar, 100),
+      ['aporte a la ciencia de ' + lugar]: W => motor.financiaCiencia(W, lugar, 100)
     });
   for (const lugar of faltantes)
     Object.assign(grupos.leyes, {
@@ -473,34 +474,34 @@ if (toca('cambios')) {
     'subsidio a todas las empresas': W => ley(W, { v: 'pago', de: ['gob'], a: ['empresas'], u: '$', x: 2e6, n: 'mes' }),
     'las empresas pagan 5% de lo que venden': W =>
       ley(W, { v: 'pago', de: ['empresas'], a: ['gob'], u: '%', x: 5, m: 'ventas', s: 'paga' }),
-    'todos arrancan igual': W => motor.level(W, true),
-    'la tierra, para quien la trabaja': W => W.land.o.map((x, k) => motor.expLand(W, k, 'trab', 0)).some(Boolean),
+    'todos arrancan igual': W => motor.reparteTodoIgual(W, true),
+    'la tierra, para quien la trabaja': W => W.land.o.map((x, k) => motor.expropiaLote(W, k, 'trab', 0)).some(Boolean),
     'las casas alquiladas, para el Estado': W =>
       motor
         .hogaresHabitados(W)
-        .map(h => motor.expHome(W, h, 'gob', 0))
+        .map(h => motor.expropiaCasa(W, h, 'gob', 0))
         .some(Boolean)
   });
   for (const caso of ['subsidio a todas las empresas', 'las empresas pagan 5% de lo que venden', 'todos arrancan igual']) debe.add(caso);
   Object.assign(grupos['reglas llevadas al extremo'], {
-    'IVA 0': W => motor.setRule(W, 'iva', 0),
-    'importaciones prohibidas': W => motor.setRule(W, 'aut', 0),
-    'arancel 100%': W => motor.setRule(W, 'ara', 100),
-    'sin cupo de dólares': W => motor.setRule(W, 'cup', 0),
+    'IVA 0': W => motor.ponRegla(W, 'iva', 0),
+    'importaciones prohibidas': W => motor.ponRegla(W, 'aut', 0),
+    'arancel 100%': W => motor.ponRegla(W, 'ara', 100),
+    'sin cupo de dólares': W => motor.ponRegla(W, 'cup', 0),
     'dólar fijo': W => motor.dolar(W, 'fijo')
   });
   Object.assign(grupos['dos cambios a la vez'], {
     'régimen de quienes trabajan y devaluación': W => {
-      motor.regime(W, 'trab', 0);
-      motor.shock(W, 'deva');
+      motor.cambiaElRegimen(W, 'trab', 0);
+      motor.sacude(W, 'deva');
     },
     'sequía e importaciones prohibidas': W => {
-      motor.shock(W, 'sequia');
-      motor.setRule(W, 'aut', 0);
+      motor.sacude(W, 'sequia');
+      motor.ponRegla(W, 'aut', 0);
     },
     'se cierra un banco y se va la mitad de los jóvenes': W => {
-      motor.shock(W, 'cierran');
-      motor.shock(W, 'exodo');
+      motor.sacude(W, 'cierran');
+      motor.sacude(W, 'exodo');
     }
   });
   const corre = cambio => {
@@ -512,12 +513,12 @@ if (toca('cambios')) {
     hecho = cambio(W);
     anota(registro, W, mira(W, faltantes, []));
     for (let dia = 0; dia < 40; dia++) {
-      if (dia === 15 && (hecho === 'v' || hecho === 't')) hecho = motor.regime(W, 'priv', 0, hecho === 't' ? 'todos' : undefined);
-      motor.step(W);
+      if (dia === 15 && (hecho === 'v' || hecho === 't')) hecho = motor.cambiaElRegimen(W, 'priv', 0, hecho === 't' ? 'todos' : undefined);
+      motor.pasaUnDia(W);
       const pagos = W.ev;
       W.ev = [];
       for (const pago of pagos) if (/^Ley/.test(pago.k)) porLey += pago.x;
-      registro.peor = Math.max(registro.peor, Math.abs(motor.audit(W)));
+      registro.peor = Math.max(registro.peor, Math.abs(motor.revisaLasCuentas(W)));
       anota(registro, W, mira(W, faltantes, pagos));
     }
     return [registro, hecho, porLey];

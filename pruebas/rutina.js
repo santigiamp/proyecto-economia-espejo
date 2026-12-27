@@ -21,7 +21,7 @@ const idasPorDia = Object.fromEntries(Object.keys(compras).map(k => [k, []])),
   hueco = [];
 let casas = 0;
 const paso = pueblo => {
-    motor.step(pueblo);
+    motor.pasaUnDia(pueblo);
     const pagos = pueblo.ev;
     pueblo.ev = [];
     return pagos;
@@ -58,7 +58,7 @@ prueba.ve(
     paso(A);
     paso(B);
   }
-  motor.weather(B, 'tormenta');
+  motor.cambiaElClima(B, 'tormenta');
   const sinTormenta = [],
     conTormenta = [];
   for (let i = 0; i < 9; i++) {
@@ -73,6 +73,6 @@ prueba.ve(
     Math.max(...conTormenta) < casas * 0.5,
     `semilla ${semilla}: después se reparten, no van todos juntos (${conTormenta.join(', ')}; sin tormenta, ${sinTormenta.join(', ')})`
   );
-  prueba.ve(Math.abs(motor.audit(B)) < 1e-6, `semilla ${semilla}: la plata cierra`);
+  prueba.ve(Math.abs(motor.revisaLasCuentas(B)) < 1e-6, `semilla ${semilla}: la plata cierra`);
 }
 prueba.fin();

@@ -22,11 +22,11 @@ const semilla = +(pos[0] || 7),
   { M: Motor, c: contexto } = abre(semilla),
   PAPEL = vm.runInContext('PAPEL', contexto),
   SIN = (opciones.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k)),
-  internas = vm.runInContext('({ pay, fund: reunePlata, stash })', contexto);
+  internas = vm.runInContext('({ pay: pagaA, fund: reunePlata, stash: guardaBilletesEnCasa })', contexto);
 const titulo = `semilla ${semilla}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, sin ${SIN.join(', ')}` : ''}`,
   [fecha, PRIMER_DIA] = Motor.arranque(new Date(2026, 11, 24, 12));
 Motor.ponFecha(fecha);
-const W = Motor.create(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) }),
+const W = Motor.creaPueblo(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) }),
   CRED = /^(Préstamo nuevo|Pago con tarjeta)$/,
   DE1 = pago => CRED.test(pago.k) && pago.x < 1 + 2e-6; // un crédito «de 1»: lo que salía cuando faltaba un redondeo
 // qué cambió en un ensayo en el que no tenía que moverse nada
@@ -44,7 +44,7 @@ const dia = copia => {
     copia.log = true;
     copia.ev = [];
     copia.tx = [];
-    Motor.step(copia);
+    Motor.pasaUnDia(copia);
     const pagos = copia.ev;
     copia.ev = [];
     copia.tx = [];
@@ -63,7 +63,7 @@ while (W.day < FIN) {
       if (DE1(pago))
         visto.de1.push(`${pago.t} el día ${W.day}${W.day < PRIMER_DIA ? ' (antes de empezar la partida)' : ''}: «${pago.k}» de ${pago.x}`);
     }
-  const desvio = Math.abs(Motor.audit(W));
+  const desvio = Math.abs(Motor.revisaLasCuentas(W));
   if (!(desvio <= visto.peor)) {
     visto.peor = desvio;
     visto.dpeor = W.day;
@@ -128,7 +128,7 @@ if (!visto.cred) {
         quieto,
         deu: cuenta.loan + (cuenta.card || 0) - antesDeJuntar.deu,
         cash: antesDeJuntar.cash - (cuenta.cash || 0),
-        aud: Math.abs(Motor.audit(copia))
+        aud: Math.abs(Motor.revisaLasCuentas(copia))
       };
     };
   // de redondeo: no cambia nada en el pueblo, y pagando lo que juntó queda en cero, no debajo
@@ -234,7 +234,7 @@ if (!visto.cred) {
     copia.a[copia.a[id].bank].loans += 1;
     copia.a[copia.a[id].bank].deps += 1;
     informe.ve(
-      pagos.filter(DE1).length === 2 && JSON.stringify(copia) !== antes && Math.abs(Motor.audit(copia)) < 1e-6,
+      pagos.filter(DE1).length === 2 && JSON.stringify(copia) !== antes && Math.abs(Motor.revisaLasCuentas(copia)) < 1e-6,
       '(control) si alguien pidiera un préstamo de 1 por un redondeo, la prueba lo vería, aunque la plata siga cerrando'
     );
   }

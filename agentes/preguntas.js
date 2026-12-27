@@ -5,17 +5,17 @@
 const pesosRedondos = x => Math.round((x * Motor.PESO) / 100) * 100; // en pesos, redondo
 // ───────── lo que la IA necesita saber del pueblo ─────────
 const AMBITO = () =>
-  `Sos parte de un juego que modela la economía de un pueblo hipotético de unas ${Math.round(A.p.length / 10) * 10} personas, hoy, en ${Motor.cal(A.day).y}, con la técnica y las costumbres de esta época. Los montos van en pesos: un sueldo común ronda $ 1,4 millones por mes. No nombres países ni ciudades reales. Escribí en español rioplatense.`;
+  `Sos parte de un juego que modela la economía de un pueblo hipotético de unas ${Math.round(A.p.length / 10) * 10} personas, hoy, en ${Motor.fechaDelDia(A.day).y}, con la técnica y las costumbres de esta época. Los montos van en pesos: un sueldo común ronda $ 1,4 millones por mes. No nombres países ni ciudades reales. Escribí en español rioplatense.`;
 const NEUTRO = () =>
   AMBITO() +
   ' El juego sirve para entender cómo se comporta el conjunto: no predice nada ni busca un resultado bueno o malo. No juzgues ni moralices. Escribí claro y corto.';
 const quienesTxt = () =>
   `Grupos: ${Object.entries(Motor.JUNTO)
     .map(([k, x]) => `${k} (${x[0]})`)
-    .join(', ')}, ${Object.entries(Motor.GROUPS)
+    .join(', ')}, ${Object.entries(Motor.GRUPOS)
     .map(([k, x]) => `${k} (${iniciaEnMinuscula(x[0])})`)
     .join(', ')}.\nLugares: ${[...Motor.firmas(A), ...Motor.BANKS, 'gob', 'bc', 'igl', 'ext']
-    .filter(alive)
+    .filter(sigueActivo)
     .map(f => `${f} (${A.a[f].n})`)
     .join(', ')}.\nHogares: ${Motor.hogaresHabitados(A)
     .map(h => `${h} (${A.a[h].n})`)
@@ -48,7 +48,7 @@ function palancaDicha(palanca) {
 }
 function piezasTxt(hecho) {
   // las piezas que hay en el catálogo del motor, para una ley o para un hecho cualquiera. Una pieza nueva aparece sola
-  const palancas = Motor.LEVERS.filter(l => !['sup', 'ext', 'hh', 'cul'].includes(l.a) || ['cup', 'par'].includes(l.id));
+  const palancas = Motor.LISTA_DE_PALANCAS.filter(l => !['sup', 'ext', 'hh', 'cul'].includes(l.a) || ['cup', 'par'].includes(l.id));
   return `${Motor.catalogo()
     .filter(p => hecho || !p.soloHecho)
     .map(p => '- ' + p.ia)
@@ -66,7 +66,7 @@ COSAS QUE TIENE HOY LA GENTE: ${cosasTxt()}.
 QUIÉNES:
 ${quienesTxt()}
 
-PRODUCTOS: ${Motor.GOODS.map((g, i) => `${i} ${g.n} (${g.u})`).join(', ')}.
+PRODUCTOS: ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} ${g.n} (${g.u})`).join(', ')}.
 
 PALANCAS (id: nombre, valor de hoy, rango, a quiénes se puede limitar):
 ${palancas.map(palancaDicha).join('\n')}`;
@@ -88,7 +88,7 @@ ${txt.replace(/<\/?ley>/g, '')}
 REGLAS DISPONIBLES (campo "v"):
 ${piezasTxt()}
 
-LEYES VIGENTES: ${[...Motor.leyesHoy(A).map(l => l.tit), ...A.laws.map(l => Motor.lawName(l))].join('; ') || 'ninguna'}.
+LEYES VIGENTES: ${[...Motor.leyesHoy(A).map(l => l.tit), ...A.laws.map(l => Motor.nombreDeLey(l))].join('; ') || 'ninguna'}.
 
 Respondé solo con un objeto JSON:
 {"tit":"título de hasta 8 palabras","modo":"incentiva"|"desalienta"|"obliga"|"prohibe"|"","reg":[reglas],"ctl":porcentaje de quienes no cumplen que descubren por mes (0 si la ley no prevé control),"mul":multa en pesos (0 si no prevé),"meses":cuánto dura (0 si no vence),"no":["partes que el motor no puede representar"],"supuse":["valores que elegiste vos"]}`;
@@ -141,7 +141,7 @@ function retratoDeEmpresa(id, cuenta, gente) {
 }
 function movimientoDelMes(id, cuenta) {
   if (id === 'bc') return `reservas ${enDolares(cuenta.usd)}, dólar a $${Math.round(dolarHoy())}`;
-  const flujo = A.prev[id] ? [Motor.sum(Object.values(A.prev[id].in)), Motor.sum(Object.values(A.prev[id].out))] : [0, 0];
+  const flujo = A.prev[id] ? [Motor.sumaDe(Object.values(A.prev[id].in)), Motor.sumaDe(Object.values(A.prev[id].out))] : [0, 0];
   return `entró ${pesosRedondos(flujo[0])}, salió ${pesosRedondos(flujo[1])} el mes pasado`;
 }
 function retrato(id, corto) {
@@ -233,7 +233,7 @@ let ECO = null; // lo que se dijo de boca en boca, por los vínculos que cada pe
 function ecos() {
   const porId = new Map(A.p.map(p => [p.id, p])),
     vecinos = {};
-  for (const [uno, otro, , lazo] of Motor.links(A))
+  for (const [uno, otro, , lazo] of Motor.todosLosVinculos(A))
     for (const [desde, hacia] of [
       [uno, otro],
       [otro, uno]
@@ -261,7 +261,10 @@ const vacante = quien => {
   );
   return [...lugares]
     .slice(0, 2)
-    .map(lugar => `en ${A.a[lugar].n} [${lugar}] buscan gente, pagan cerca de ${pesosRedondos(Motor.HIRE[lugar][0] * A.a[lugar].of)}`)
+    .map(
+      lugar =>
+        `en ${A.a[lugar].n} [${lugar}] buscan gente, pagan cerca de ${pesosRedondos(Motor.PUESTO_POR_EMPRESA[lugar][0] * A.a[lugar].of)}`
+    )
     .join('; ');
 };
 function hechoDicho(dicha) {
@@ -412,7 +415,7 @@ function gastaTxt(casa) {
   const cuenta = A.a[casa],
     gasto = Motor.gastoDe(A, cuenta),
     deCada100 = Math.round(gasto[0] * 100),
-    queda = Motor.budget(A, cuenta).queda,
+    queda = Motor.presupuestoDeCasa(A, cuenta).queda,
     porMes = pesosRedondos(cuenta.y * gasto[0]),
     guardado =
       gasto[1] > 0.001
@@ -438,7 +441,7 @@ const compraEn = casa => {
   const pagos = (A.prev[casa] || {}).out || {},
     compras = [['super', pagos['Compra en el súper'] || 0]];
   for (const [, conceptos, lugar] of Motor.LIVE)
-    if (Motor.ELIGE.includes(lugar)) compras.push([lugar, Motor.sum(conceptos.map(x => pagos[x] || 0))]);
+    if (Motor.ELIGE.includes(lugar)) compras.push([lugar, Motor.sumaDe(conceptos.map(x => pagos[x] || 0))]);
   return compras.filter(x => x[1] > 0.5 && A.a[x[0]] && !A.a[x[0]].shut).sort((a, b) => b[1] - a[1]);
 }; // en qué lugares del pueblo gastó el mes pasado, y cuánto
 function compraDicha(casa, [lugar, gastado]) {
@@ -535,8 +538,8 @@ function negocioTxt(id) {
   return `. ${frases.join('. ')}`;
 }
 const otrosTxt = id => {
-  const otros = [...Motor.PRICED.filter(f => Motor.ponePx(f)), 'super', 'hidro']
-    .filter(f => f !== id && alive(f))
+  const otros = [...Motor.AJUSTAN_PRECIO.filter(f => Motor.ponePx(f)), 'super', 'hidro']
+    .filter(f => f !== id && sigueActivo(f))
     .map(f => [f, Motor.comoEstan(A, paralelos.antes, f) * 100])
     .filter(x => Math.abs(x[1]) >= 1)
     .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
@@ -653,7 +656,7 @@ const nomQ = (quienes, vacio = 'todos') => {
   const nombres = []
     .concat(quienes || [])
     .map(x =>
-      Motor.JUNTO[x] ? Motor.JUNTO[x][0] : Motor.GROUPS[x] ? 'los ' + iniciaEnMinuscula(Motor.GROUPS[x][0]) : A.a[x] ? nom(x) : x
+      Motor.JUNTO[x] ? Motor.JUNTO[x][0] : Motor.GRUPOS[x] ? 'los ' + iniciaEnMinuscula(Motor.GRUPOS[x][0]) : A.a[x] ? nom(x) : x
     );
   return nombres.length ? enFila(nombres.length > 6 ? [...nombres.slice(0, 5), `${nombres.length - 5} más`] : nombres) : vacio;
 };
@@ -675,7 +678,9 @@ const conSi = condiciones =>
   siT = condiciones => (condiciones && condiciones.length ? `, solo si ${conSi(condiciones)}` : '');
 const cifraCorta = x => cifra(x, x % 1 ? 1 : 0);
 const prods = (productos, todos) =>
-  productos.length === Motor.GOODS.length ? todos : enFila(productos.map(i => iniciaEnMinuscula(Motor.GOODS[i].n)));
+  productos.length === Motor.PRODUCTOS_DEL_PUEBLO.length
+    ? todos
+    : enFila(productos.map(i => iniciaEnMinuscula(Motor.PRODUCTOS_DEL_PUEBLO[i].n)));
 const leeRegla = regla => {
   const pieza = Motor.PIEZAS[regla.v],
     quienes = nomQ(regla.a);
@@ -693,7 +698,7 @@ const leeRegla = regla => {
         enFila,
         mayus,
         prods,
-        val
+        val: textoDelValor
       })
     : '';
 }; // lo cuenta la pieza; acá van las ayudas para escribir

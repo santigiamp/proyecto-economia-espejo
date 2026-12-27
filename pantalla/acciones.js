@@ -50,8 +50,8 @@ const otrosHogares = (excluida, sirve = () => true) =>
       .filter(e => e !== excluida && !A.a[e].shut && !(e === 'bc' && A.border !== 'pais'))
       .map(e => [e, e === 'gob' ? 'Estado' : A.a[e].n])
       .sort((x, y) => x[1].localeCompare(y[1]));
-const oQuien = () => [['', 'Todo el pueblo'], ...Object.entries(Motor.GROUPS).map(([k, g]) => [k, g[0]])],
-  oDieta = () => Object.entries(Motor.DIETS).map(([k, x]) => [k, x[0]]),
+const oQuien = () => [['', 'Todo el pueblo'], ...Object.entries(Motor.GRUPOS).map(([k, g]) => [k, g[0]])],
+  oDieta = () => Object.entries(Motor.DIETAS).map(([k, x]) => [k, x[0]]),
   oOficio = () =>
     Object.keys(A.tra || {})
       .sort()
@@ -117,7 +117,7 @@ function duenio(agrega, id) {
         'Que las partes se puedan vender',
         'Quienes trabajan hoy se quedan con su parte aunque dejen el empleo.',
         0,
-        () => Motor.freeCrew(A, id)
+        () => Motor.liberaLasAcciones(A, id)
       );
   }
   if (A.a[id].k === 'empresa')
@@ -171,7 +171,7 @@ function agregaUsoDeGanancias(agrega, id) {
       'Construir una casa para alquilar',
       `Cuesta cerca de $ ${plataAbreviada(Motor.costoDeObra(A))}, en 14 cuotas.`,
       0,
-      () => Motor.startHome(A, terrenos[0], id),
+      () => Motor.empiezaUnaObra(A, terrenos[0], id),
       { no: 'No tiene para el terreno y las primeras cuotas.' }
     );
 }
@@ -239,7 +239,7 @@ function agregaFinanciacion(agrega, id) {
           .map(([k, x]) => [k, x[0]])
       ])
     ],
-    v => Motor.sponsor(A, id, enUnidades(v.x), v.k),
+    v => Motor.financiaCiencia(A, id, enUnidades(v.x), v.k),
     { no: 'No tiene plata para eso.' }
   );
 }
@@ -293,16 +293,16 @@ const ORDEN = [
   'Clima'
 ];
 const ordenDelGrupo = grupo => ORDEN.indexOf(grupo) + 1 || 99,
-  ACTS = id =>
+  actosPosibles = id =>
     actos(id)
       .map((a, i) => [a, i])
       .sort((x, y) => ordenDelGrupo(x[0].g) - ordenDelGrupo(y[0].g) || x[1] - y[1])
       .map(x => x[0]);
 
-const viveHecho = (hecho, quien, valor) => Motor.life(A, hecho, quien, valor);
+const viveHecho = (hecho, quien, valor) => Motor.pasaEnLaVida(A, hecho, quien, valor);
 
 function agregaClima(agrega, clave, nombre, ayuda, lote) {
-  agrega('Clima', clave, nombre, ayuda, 0, () => Motor.weather(A, clave, lote), { m: 1 });
+  agrega('Clima', clave, nombre, ayuda, 0, () => Motor.cambiaElClima(A, clave, lote), { m: 1 });
 }
 function agregaViaje(agrega, casa, ids) {
   agrega(
@@ -322,7 +322,7 @@ function agregaViaje(agrega, casa, ids) {
         'avion'
       )
     ],
-    v => Motor.plan(A, casa, ids, Motor.dayOf(v.i), Motor.dayOf(v.o), v.v),
+    v => Motor.plan(A, casa, ids, Motor.diaDeLaFecha(v.i), Motor.diaDeLaFecha(v.o), v.v),
     { no: 'Revisá las fechas: tiene que volver después de salir.' }
   );
 }
@@ -426,7 +426,7 @@ function agregaCambiosDeTrabajo(agrega, id, elegida, esCura) {
       elegida.job ? 'Pasar a otro trabajo' : 'Darle un trabajo',
       'Cobra lo que se paga en ese lugar.',
       [campoOpciones('e', 'Dónde', otrasEmpresas(elegida.job))],
-      v => Motor.assign(A, elegida, v.e),
+      v => Motor.pasaAOtroTrabajo(A, elegida, v.e),
       { m: 1, no: 'Ese lugar no lo puede tomar.' }
     );
   if (adulto && (elegida.t === 'activo' || elegida.t === 'inactivo') && !esCura)
@@ -566,10 +566,10 @@ function agregaSociosDeBarrio(agrega) {
     'Barrio',
     'socios',
     'Juntar socios y abrir un barrio',
-    `Entre los que tengan plata compran tierra sobre la ruta y abren cuatro terrenos para vender. Cada parte sale cerca de $ ${plataAbreviada(Motor.parteB(A))}.`,
+    `Entre los que tengan plata compran tierra sobre la ruta y abren cuatro terrenos para vender. Cada parte sale cerca de $ ${plataAbreviada(Motor.aporteDeCadaSocio(A))}.`,
     0,
     () => {
-      const socios = Motor.sociosB(A);
+      const socios = Motor.sociosDelBarrio(A);
       return !!socios && Motor.loteo(A, socios);
     },
     { no: 'Hoy no hay quién ponga la plata.' }
@@ -630,7 +630,7 @@ function agregaComunidad(agrega, id, cuenta) {
       cuenta.cat ? 'Deja de aportar y de recibir.' : 'Comparte y recibe según las reglas de la comunidad.',
       0,
       () => {
-        Motor.community(A, id);
+        Motor.cambiaLaComunidadDe(A, id);
         return true;
       },
       { m: 1 }
@@ -706,7 +706,7 @@ function agregaGastoDeCasa(agrega, id, cuenta) {
     agrega('Consumo', 'sincri', 'Volver a la forma de gastar de siempre', 'Olvidan el criterio que tenían.', 0, () => Motor.olvida(A, id));
 }
 function agregaInversionesDeCasa(agrega, id) {
-  const cotizan = Object.keys(A.bol.on).filter(f => Motor.listed(A, f)),
+  const cotizan = Object.keys(A.bol.on).filter(f => Motor.cotizaEnBolsa(A, f)),
     propias = cotizan.filter(f => A.own[f][id] > 0.0005),
     opcionesFirma = lista => lista.map(f => [f, A.a[f].n]).sort((x, y) => x[1].localeCompare(y[1])),
     lotesAjenos = A.land.o
@@ -740,7 +740,7 @@ function agregaInversionesDeCasa(agrega, id) {
       'Comprar un lote de campo',
       `Vale $ ${plataAbreviada(A.land.p)} y después cobra arriendo.`,
       [campoOpciones('k', 'Cuál', lotesAjenos)],
-      v => Motor.buyPlot(A, +v.k, id),
+      v => Motor.compraLote(A, +v.k, id),
       { no: 'No le alcanza la plata.' }
     );
   agrega(
@@ -767,7 +767,7 @@ function agregaRegaloYNegocio(agrega, id) {
         ['', 'Regalo']
       ])
     ],
-    v => Motor.give(A, id, v.t, enUnidades(v.x), !!v.p) > 0,
+    v => Motor.daPlataAOtraCasa(A, id, v.t, enUnidades(v.x), !!v.p) > 0,
     { no: 'No tiene esa plata en el banco.' }
   );
   if (Motor.lotesLibres(A).length)
@@ -796,9 +796,9 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       'Auto y seguros',
       'auto',
       'Comprar un auto usado',
-      `Cuesta cerca de $ ${plataAbreviada(Motor.durP(A, 'auto'))}. Si no le alcanza, en cuotas.`,
+      `Cuesta cerca de $ ${plataAbreviada(Motor.precioDelDurable(A, 'auto'))}. Si no le alcanza, en cuotas.`,
       0,
-      () => Motor.buyDur(A, id, 'auto'),
+      () => Motor.compraDurable(A, id, 'auto'),
       { m: 1, no: 'No le alcanza ni le prestan lo que falta.' }
     );
   else {
@@ -837,26 +837,26 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       'Auto y seguros',
       'vende',
       'Vender el auto',
-      `A otro vecino, por cerca de $ ${plataAbreviada(Motor.usedP(A, cuenta))}.`,
+      `A otro vecino, por cerca de $ ${plataAbreviada(Motor.precioDeUsado(A, cuenta))}.`,
       0,
-      () => Motor.sellCar(A, id),
+      () => Motor.vendeAuto(A, id),
       { no: 'Nadie en el pueblo puede pagarlo al contado.' }
     );
     agrega(
       'Auto y seguros',
       'cober',
       'Cambiar el seguro del auto',
-      `Ahora: ${iniciaEnMinuscula(Motor.COVER[Motor.cover(A, cuenta)])}.`,
+      `Ahora: ${iniciaEnMinuscula(Motor.COVER[Motor.seguroDelAuto(A, cuenta)])}.`,
       [
         campoOpciones(
           'c',
           'Cobertura',
           [...Motor.COVER.map((c, i) => [i, c]), ['', 'Que decida según su bolsillo']],
-          Motor.cover(A, cuenta)
+          Motor.seguroDelAuto(A, cuenta)
         )
       ],
       valores => {
-        Motor.setCover(A, id, valores.c === '' ? null : +valores.c);
+        Motor.cambiaCobertura(A, id, valores.c === '' ? null : +valores.c);
         return true;
       }
     );
@@ -869,7 +869,7 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       'Cubre incendio, techo volado e inundación.',
       0,
       () => {
-        Motor.setHomeCover(A, id, Motor.homeS(A, cuenta) ? 0 : 1);
+        Motor.cambiaSeguroDeCasa(A, id, Motor.homeS(A, cuenta) ? 0 : 1);
         return true;
       }
     );
@@ -924,7 +924,7 @@ function agregaViviendasDeCasa(agrega, id, cuenta) {
       'Comprar la casa que alquila',
       `Vale $ ${plataAbreviada(Motor.valorDeCasa(A, id))}.`,
       0,
-      () => Motor.buyHome(A, id, id),
+      () => Motor.compraUnaCasa(A, id, id),
       { no: 'No le alcanza y ningún banco le presta lo que falta.' }
     );
   const casasVacias = Motor.casasLibres(A).filter(h => A.a[h].prop !== id),
@@ -936,7 +936,7 @@ function agregaViviendasDeCasa(agrega, id, cuenta) {
       'Comprar una casa para alquilar',
       `Hay ${casasVacias.length} ${casasVacias.length > 1 ? 'vacías' : 'vacía'}.`,
       0,
-      () => casasVacias.some(h => Motor.buyHome(A, h, id)),
+      () => casasVacias.some(h => Motor.compraUnaCasa(A, h, id)),
       { no: 'No le alcanza la plata.' }
     );
   if (terrenos.length)
@@ -946,7 +946,7 @@ function agregaViviendasDeCasa(agrega, id, cuenta) {
       'Hacerse una casa de fin de semana',
       `Construir cuesta cerca de $ ${plataAbreviada(Motor.costoDeObra(A) * 0.6)}, en 14 cuotas.`,
       0,
-      () => Motor.startHome(A, terrenos[0], id, 1),
+      () => Motor.empiezaUnaObra(A, terrenos[0], id, 1),
       { no: 'No tiene para el terreno y las primeras cuotas.' }
     );
 }
@@ -962,9 +962,9 @@ function agregaVidaDeCasa(agrega, id, cuenta) {
       'Familia',
       'compu',
       'Comprar una computadora',
-      `Cuesta cerca de $ ${plataAbreviada(Motor.durP(A, 'compu'))}. Si no les alcanza, en cuotas.`,
+      `Cuesta cerca de $ ${plataAbreviada(Motor.precioDelDurable(A, 'compu'))}. Si no les alcanza, en cuotas.`,
       0,
-      () => Motor.buyDur(A, id, 'compu'),
+      () => Motor.compraDurable(A, id, 'compu'),
       { no: 'No les alcanza ni les prestan lo que falta.' }
     );
   if (id !== 'h41')
@@ -1013,7 +1013,7 @@ function actosDeTerreno(agrega, id) {
         ['1', 'De fin de semana']
       ])
     ],
-    v => Motor.startHome(A, id, v.w, v.f),
+    v => Motor.empiezaUnaObra(A, id, v.w, v.f),
     { m: 1, no: 'No tiene para el terreno y las primeras cuotas.' }
   );
 }
@@ -1031,10 +1031,10 @@ function actosDeCasaVacia(agrega, id) {
         otrosHogares(cuenta.prop, h => A.a[h].dep > Motor.valorDeCasa(A, id))
       )
     ],
-    v => Motor.buyHome(A, id, v.w),
+    v => Motor.compraUnaCasa(A, id, v.w),
     { m: 1, no: 'Nadie tiene esa plata al contado.' }
   );
-  agrega('Venta', 'llegan', 'Que lleguen familias de afuera', 'Una por cada casa vacía.', 0, () => Motor.shock(A, 'joven'), { m: 1 });
+  agrega('Venta', 'llegan', 'Que lleguen familias de afuera', 'Una por cada casa vacía.', 0, () => Motor.sacude(A, 'joven'), { m: 1 });
 }
 function actosDeEntidad(agrega, id, queEs) {
   const cuenta = A.a[id],
@@ -1070,7 +1070,7 @@ function agregaCorrida(agrega, id) {
       'Empezar una corrida',
       'Un rumor: algunos clientes van a sacar la plata. Si familiares, amigos y compañeros los ven, puede contagiarse.',
       [campoNumero('n', '% de sus clientes que empieza', 20, 5, 100, 5)],
-      v => Motor.stir(A, 'banco', id, v.n),
+      v => Motor.empiezaRumor(A, 'banco', id, v.n),
       { m: 1 }
     );
 }
@@ -1082,7 +1082,7 @@ function agregaContratacion(agrega, id) {
     'Pide gente y ofrece un sueldo. Si no aparece nadie, sube la oferta.',
     [campoNumero('n', 'Puestos', 1, 1, 8)],
     valores => {
-      Motor.setRule(A, 'pla', Math.min(8, Motor.reglaPara(A, 'pla', id) + valores.n), id);
+      Motor.ponRegla(A, 'pla', Math.min(8, Motor.reglaPara(A, 'pla', id) + valores.n), id);
       return true;
     },
     { m: 1 }
@@ -1156,7 +1156,7 @@ function actosDeEmpresa(agrega, id, cuenta, cuantos) {
       ]),
       campoNumero('x', 'Dólares', 20000, 1000, 1e8, 1000)
     ],
-    v => Motor.invest(A, id, v.k, v.x / Motor.USDK),
+    v => Motor.invierteDesdeAfuera(A, id, v.k, v.x / Motor.USDK),
     { no: 'El monto es muy chico o la empresa ya es toda de afuera.' }
   );
   agregaIncendioDeEmpresa(agrega, id, cuenta);
@@ -1184,7 +1184,7 @@ function agregaIncendioDeEmpresa(agrega, id, cuenta) {
       )
     ],
     valores => {
-      Motor.hurtFirm(A, id, cuenta.costM * valores.s, 'Incendio');
+      Motor.danaEmpresa(A, id, cuenta.costM * valores.s, 'Incendio');
       return true;
     },
     { m: 1 }
@@ -1197,14 +1197,14 @@ function agregaPanico(agrega) {
     'Compras de pánico',
     'Un rumor: salen a vaciar las góndolas.',
     [campoNumero('n', '% de hogares que empieza', 25, 5, 100, 5)],
-    v => Motor.stir(A, 'super', '', v.n),
+    v => Motor.empiezaRumor(A, 'super', '', v.n),
     { m: 1, no: 'Ya está pasando.' }
   );
 }
 function agregaCampoEntero(agrega, id) {
   hacienda(agrega, id);
   ['granizo', 'helada', 'sequia'].forEach(clave =>
-    agregaClima(agrega, clave, clave === 'sequia' ? 'Sequía' : Motor.SKY[clave][0] + ' en todo el campo', Motor.SKY[clave][1] + '.')
+    agregaClima(agrega, clave, clave === 'sequia' ? 'Sequía' : Motor.CLIMAS[clave][0] + ' en todo el campo', Motor.CLIMAS[clave][1] + '.')
   );
 }
 function agregaAlbaniles(agrega) {
@@ -1214,7 +1214,7 @@ function agregaAlbaniles(agrega) {
     'Que lleguen albañiles',
     'Buscan trabajo y paran en casas del pueblo. Si sobran, su sueldo afloja.',
     [campoNumero('n', 'Cuántos', 8, 1, 20)],
-    v => Motor.workers(A, 'Albañil', v.n),
+    v => Motor.traeGenteDeOficio(A, 'Albañil', v.n),
     { m: 1 }
   );
 }
@@ -1288,7 +1288,7 @@ function agregaSaltosDelDolar(agrega) {
     'Devaluar',
     'El dólar salta de un día para el otro, en todo el país.',
     [campoNumero('n', 'Cuánto sube el dólar, en %', 40, 1, 300)],
-    v => Motor.shock(A, 'deva', v.n),
+    v => Motor.sacude(A, 'deva', v.n),
     { m: 1 }
   );
   agrega(
@@ -1297,7 +1297,7 @@ function agregaSaltosDelDolar(agrega) {
     'Corrida al dólar',
     'Un rumor: algunos cambian sus ahorros por dólares.',
     [campoNumero('n', '% de hogares que empieza', 20, 5, 100, 5)],
-    v => Motor.stir(A, 'dolar', '', v.n),
+    v => Motor.empiezaRumor(A, 'dolar', '', v.n),
     { m: 1, no: 'Ya está pasando.' }
   );
 }
@@ -1324,7 +1324,7 @@ function agregaControlDeBancos(agrega, opcionesBanco, corrida) {
     'De cada depósito, qué parte no puede prestar. Con 100% presta solo plata propia: es la banca que proponía Henry Simons.',
     [campoOpciones('b', 'Banco', [['', 'Los dos'], ...opcionesBanco]), campoNumero('x', '% que guarda', 100, 0, 100, 5)],
     valores => {
-      Motor.setRule(A, 'enc', valores.x, valores.b || undefined);
+      Motor.ponRegla(A, 'enc', valores.x, valores.b || undefined);
       return true;
     },
     { m: 1 }
@@ -1337,7 +1337,7 @@ function agregaControlDeBancos(agrega, opcionesBanco, corrida) {
         'Prestarle billetes a un banco',
         'Nadie se queda sin su plata y el rumor pierde fuerza. El Central emite.',
         [campoOpciones('b', 'Banco', opcionesBanco)],
-        v => Motor.rescue(A, v.b, 'presta'),
+        v => Motor.rescataAlBanco(A, v.b, 'presta'),
         { m: 1 }
       );
     agrega(
@@ -1346,7 +1346,7 @@ function agregaControlDeBancos(agrega, opcionesBanco, corrida) {
       'Que los bancos retengan los depósitos',
       'Se corta la corrida, pero nadie puede usar el 70% de lo que tiene.',
       [campoOpciones('b', 'Banco', opcionesBanco)],
-      v => Motor.rescue(A, v.b, 'retiene'),
+      v => Motor.rescataAlBanco(A, v.b, 'retiene'),
       { m: 1 }
     );
   }
@@ -1357,7 +1357,7 @@ function agregaControlDeBancos(agrega, opcionesBanco, corrida) {
       'Cerrar un banco',
       'El otro se queda con los clientes. Lo que supera la garantía queda congelado un año.',
       [campoOpciones('b', 'Banco', opcionesBanco)],
-      v => (corrida ? Motor.rescue(A, v.b, 'cierra') : Motor.shut(A, v.b)),
+      v => (corrida ? Motor.rescataAlBanco(A, v.b, 'cierra') : Motor.shut(A, v.b)),
       { d: 1 }
     );
 }
@@ -1394,7 +1394,7 @@ function agregaPlataDelEstado(agrega) {
     'Pagar un bono a cada hogar',
     'Por única vez. Sale de la caja del Estado.',
     [campoPesos('x', 'Pesos por hogar', 1e6)],
-    v => Motor.shock(A, 'bono', enUnidades(v.x)),
+    v => Motor.sacude(A, 'bono', enUnidades(v.x)),
     { m: 1 }
   );
 }
@@ -1406,14 +1406,14 @@ function agregaObrasDelEstado(agrega, hayPais) {
     'Las dos constructoras pasan precio y gana la más barata.',
     [campoPesos('x', 'Pesos por mes', Math.round(((A.r.obp + 1000) * Motor.PESO) / 1e6) * 1e6, 1e6)],
     valores => {
-      Motor.setRule(A, 'obp', Math.min(6000, enUnidades(valores.x)));
+      Motor.ponRegla(A, 'obp', Math.min(6000, enUnidades(valores.x)));
       return true;
     },
     { m: 1 }
   );
   if (Motor.terrenosVacios(A).length)
     agrega('Obra', 'viv', 'Construir una vivienda pública', 'En un terreno libre.', 0, () =>
-      Motor.startHome(A, Motor.terrenosVacios(A)[0], 'gob')
+      Motor.empiezaUnaObra(A, Motor.terrenosVacios(A)[0], 'gob')
     );
   agrega(
     'Obra',
@@ -1431,7 +1431,7 @@ function agregaObrasDelEstado(agrega, hayPais) {
       'Pedir un crédito internacional',
       'Llega en cuatro cuotas, si se cumple la meta fiscal.',
       [campoNumero('x', 'Dólares', 60000, 1000, 1e7, 1000)],
-      v => Motor.credit(A, v.x / Motor.USDK),
+      v => Motor.pideAlFMI(A, v.x / Motor.USDK),
       { no: 'El organismo no presta mientras haya atrasos.' }
     );
 }
@@ -1453,7 +1453,7 @@ function actosDeIglesia(agrega) {
     'Todos aportan y reciben con las mismas reglas.',
     0,
     () => {
-      Motor.community(A, 'todos');
+      Motor.cambiaLaComunidadDe(A, 'todos');
       return true;
     },
     { m: 1 }
@@ -1465,7 +1465,7 @@ function actosDeIglesia(agrega) {
     'Los de siempre, y desde ahí se suma o se va gente con el tiempo.',
     0,
     () => {
-      Motor.community(A, 'algunos');
+      Motor.cambiaLaComunidadDe(A, 'algunos');
       return true;
     },
     { m: 1 }
@@ -1477,7 +1477,7 @@ function actosDeIglesia(agrega) {
     'Dejan de ir todos o casi todos. Queda el sacerdote.',
     0,
     () => {
-      Motor.community(A, 'nadie');
+      Motor.cambiaLaComunidadDe(A, 'nadie');
       return true;
     },
     { m: 1 }
@@ -1489,7 +1489,7 @@ function actosDeIglesia(agrega) {
     'Qué parte de la diferencia con el promedio se comparte cada mes.',
     [campoNumero('x', '% de la diferencia', 50, 0, 100, 5)],
     v => {
-      Motor.setRule(A, 'fon', v.x);
+      Motor.ponRegla(A, 'fon', v.x);
       return true;
     },
     { m: 1 }
@@ -1508,16 +1508,16 @@ function actosDeCampo(agrega, id, queEs) {
       0,
       () => {
         Pueblo.fall(id);
-        return Motor.cattle(A, rodeo, 'muere', CAB) > 0;
+        return Motor.mueveElRodeo(A, rodeo, 'muere', CAB) > 0;
       },
       { m: 1, d: 1 }
     );
   }
   if (queEs === 'vaca' || Pueblo.lotUse(lote) === 'vacas') hacienda(agrega, rodeo);
   ['granizo', 'helada'].forEach(fenomeno =>
-    agregaClima(agrega, fenomeno, Motor.SKY[fenomeno][0] + ' en este lote', Motor.SKY[fenomeno][1] + '.', lote)
+    agregaClima(agrega, fenomeno, Motor.CLIMAS[fenomeno][0] + ' en este lote', Motor.CLIMAS[fenomeno][1] + '.', lote)
   );
-  agregaClima(agrega, 'sequia', 'Sequía en todo el campo', Motor.SKY.sequia[1] + '.');
+  agregaClima(agrega, 'sequia', 'Sequía en todo el campo', Motor.CLIMAS.sequia[1] + '.');
   agrega(
     'Tierra',
     'vende',
@@ -1531,7 +1531,7 @@ function actosDeCampo(agrega, id, queEs) {
         ...otrosHogares(dueño)
       ])
     ],
-    v => Motor.buyPlot(A, lote, v.w),
+    v => Motor.compraLote(A, lote, v.w),
     { m: 1, no: 'No le alcanza la plata, o una ley prohíbe venderles a extranjeros.' }
   );
 }
@@ -1547,7 +1547,7 @@ function actosDeComercio(agrega, queEs) {
       'Se desploma el petróleo',
       'El precio internacional cae a la mitad.',
       0,
-      () => Motor.shock(A, 'petro'),
+      () => Motor.sacude(A, 'petro'),
       { m: 1 }
     );
     agrega(
@@ -1557,13 +1557,13 @@ function actosDeComercio(agrega, queEs) {
       'Todo el gas se paga en dólares.',
       [campoNumero('x', '% de lo normal', 200, 30, 400, 10)],
       v => {
-        Motor.setRule(A, 'wgn', v.x);
+        Motor.ponRegla(A, 'wgn', v.x);
         return true;
       },
       { m: 1 }
     );
   }
-  if (queEs === 'puerto') agregaClima(agrega, 'inundacion', 'Crecida del río', Motor.SKY.inundacion[1] + '.');
+  if (queEs === 'puerto') agregaClima(agrega, 'inundacion', 'Crecida del río', Motor.CLIMAS.inundacion[1] + '.');
   if (queEs === 'aero')
     agrega(
       'Viajes',
@@ -1572,13 +1572,13 @@ function actosDeComercio(agrega, queEs) {
       'Gastan acá y traen dólares.',
       [campoNumero('x', '% de lo normal', 200, 0, 500, 10)],
       v => {
-        Motor.setRule(A, 'tur', v.x);
+        Motor.ponRegla(A, 'tur', v.x);
         return true;
       }
     );
 }
 function actosDeBolsa(agrega) {
-  const cotizan = Object.keys(A.bol.on).filter(f => Motor.listed(A, f)),
+  const cotizan = Object.keys(A.bol.on).filter(f => Motor.cotizaEnBolsa(A, f)),
     sinCotizar = [...Motor.firmas(A), ...Motor.BANKS].filter(
       f => !A.a[f].shut && !A.bol.on[f] && !A.pro.wk[f] && (A.own[f].gob || 0) < 0.5
     ),
@@ -1591,7 +1591,7 @@ function actosDeBolsa(agrega) {
       'Vender la cosecha por adelantado',
       'La estancia y la aceitera fijan hoy el precio de los próximos meses. Si después cambia, una de las dos sale ganando.',
       [campoNumero('n', 'Meses', 6, 1, 12)],
-      v => Motor.forward(A, v.n),
+      v => Motor.vendeAFuturo(A, v.n),
       { m: 1 }
     );
 }
@@ -1621,7 +1621,7 @@ function agregaRumoresDeBolsa(agrega, cotizan, sinCotizar, opcionesFirma) {
       'Que una empresa empiece a cotizar',
       'Los dueños venden una parte y cobran ellos.',
       [campoOpciones('f', 'Empresa', opcionesFirma(sinCotizar)), campoNumero('x', '% que venden', 30, 5, 70, 5)],
-      v => Motor.goPublic(A, v.f, v.x),
+      v => Motor.empiezaACotizar(A, v.f, v.x),
       { m: 1, no: 'Nadie quiso comprar.' }
     );
   const emisoras = cotizan.filter(f => A.a[f].k === 'empresa');
@@ -1632,7 +1632,7 @@ function agregaRumoresDeBolsa(agrega, cotizan, sinCotizar, opcionesFirma) {
       'Que una empresa emita acciones',
       'La plata entra a la empresa, que la usa para crecer. Los dueños de antes quedan con una parte más chica.',
       [campoOpciones('f', 'Empresa', opcionesFirma(emisoras)), campoNumero('x', '% de acciones nuevas', 20, 5, 100, 5)],
-      v => Motor.issue(A, v.f, v.x),
+      v => Motor.emiteAcciones(A, v.f, v.x),
       { m: 1, no: 'Nadie quiso comprar.' }
     );
 }
@@ -1647,7 +1647,7 @@ function actosDeInstituto(agrega) {
       'Que descubra algo ahora',
       'Aparece hoy y de a poco lo usan todos.',
       [campoOpciones('k', 'Qué', temas)],
-      v => Motor.discover(A, v.k),
+      v => Motor.descubreAlgo(A, v.k),
       { m: 1 }
     );
     agrega(
@@ -1693,7 +1693,7 @@ function actosDeServicio(agrega, queEs) {
       'Cuatro veces más robos de autos, hasta que lo cambies en los supuestos.',
       0,
       () => {
-        Motor.setRule(A, 's_rob', 400);
+        Motor.ponRegla(A, 's_rob', 400);
         return true;
       },
       { m: 1 }
@@ -1712,12 +1712,12 @@ function actosDeCalle(agrega) {
     },
     { m: 1 }
   );
-  agregaClima(agrega, 'tormenta', 'Tormenta fuerte', Motor.SKY.tormenta[1] + '.');
-  agregaClima(agrega, 'inundacion', 'Inundación', Motor.SKY.inundacion[1] + '.');
+  agregaClima(agrega, 'tormenta', 'Tormenta fuerte', Motor.CLIMAS.tormenta[1] + '.');
+  agregaClima(agrega, 'inundacion', 'Inundación', Motor.CLIMAS.inundacion[1] + '.');
 }
 function actosDePlaza(agrega) {
   const aQuienes = () => campoOpciones('q', 'A quiénes', oQuien());
-  for (const [clave, multitud] of Object.entries(Motor.CROWD))
+  for (const [clave, multitud] of Object.entries(Motor.CORRIDAS))
     agrega(
       'Comportamientos masivos',
       'run_' + clave,
@@ -1735,10 +1735,10 @@ function actosDePlaza(agrega) {
             ]
           : [])
       ],
-      v => Motor.stir(A, clave, v.b || '', v.n),
+      v => Motor.empiezaRumor(A, clave, v.b || '', v.n),
       { m: 1, no: 'Ya está pasando.' }
     );
-  for (const clave of Object.keys(Motor.SKY)) agregaClima(agrega, clave, Motor.SKY[clave][0], Motor.SKY[clave][1] + '.');
+  for (const clave of Object.keys(Motor.CLIMAS)) agregaClima(agrega, clave, Motor.CLIMAS[clave][0], Motor.CLIMAS[clave][1] + '.');
   agregaPuntoDePartida(agrega);
   agregaHechosDeGrupo(agrega, aQuienes);
   agregaCambiosDePoblacion(agrega);
@@ -1750,7 +1750,7 @@ function agregaPuntoDePartida(agrega) {
     'Igualar ahorros y deudas',
     'Cada persona queda con lo mismo. No cambia quién es ni en qué trabaja.',
     0,
-    () => Motor.level(A, 0)
+    () => Motor.reparteTodoIgual(A, 0)
   );
   agrega(
     'Punto de partida',
@@ -1758,7 +1758,7 @@ function agregaPuntoDePartida(agrega) {
     'Igualar también casas y empresas',
     'Cada hogar pasa a ser dueño de su casa y de una parte igual de las empresas.',
     0,
-    () => Motor.level(A, 1)
+    () => Motor.reparteTodoIgual(A, 1)
   );
 }
 function agregaHechosDeGrupo(agrega, aQuienes) {
@@ -1791,21 +1791,21 @@ function agregaHechosDeGrupo(agrega, aQuienes) {
   );
 }
 function agregaCambiosDePoblacion(agrega) {
-  agrega('Población', 'bebes', 'Nacen ocho bebés', Motor.SHOCKS.bebes[1] + '.', 0, () => Motor.shock(A, 'bebes'), {
+  agrega('Población', 'bebes', 'Nacen ocho bebés', Motor.SACUDIDAS.bebes[1] + '.', 0, () => Motor.sacude(A, 'bebes'), {
     no: 'No hay parejas en edad de tener hijos.'
   });
-  agrega('Población', 'viejo', 'El pueblo envejece diez años', Motor.SHOCKS.viejo[1] + '.', 0, () => Motor.shock(A, 'viejo'));
-  agrega('Población', 'joven', 'Llegan familias jóvenes', Motor.SHOCKS.joven[1] + '.', 0, () => Motor.shock(A, 'joven'), {
+  agrega('Población', 'viejo', 'El pueblo envejece diez años', Motor.SACUDIDAS.viejo[1] + '.', 0, () => Motor.sacude(A, 'viejo'));
+  agrega('Población', 'joven', 'Llegan familias jóvenes', Motor.SACUDIDAS.joven[1] + '.', 0, () => Motor.sacude(A, 'joven'), {
     no: 'No quedan casas vacías.'
   });
-  agrega('Población', 'exodo', 'Se va la mitad de los jóvenes', Motor.SHOCKS.exodo[1] + '.', 0, () => Motor.shock(A, 'exodo'));
+  agrega('Población', 'exodo', 'Se va la mitad de los jóvenes', Motor.SACUDIDAS.exodo[1] + '.', 0, () => Motor.sacude(A, 'exodo'));
   agrega(
     'Población',
     'oficio',
     'Llega gente de un oficio',
     'Si sobra gente, ese sueldo afloja.',
     [campoOpciones('t', 'Oficio', oOficio(), 'Albañil'), campoNumero('n', 'Cuántos', 8, 1, 20)],
-    v => Motor.workers(A, v.t, v.n)
+    v => Motor.traeGenteDeOficio(A, v.t, v.n)
   );
   agrega(
     'Población',
@@ -1813,7 +1813,7 @@ function agregaCambiosDePoblacion(agrega) {
     'Falta gente de un oficio',
     'Los lugares que lo emplean salen a buscar a la vez.',
     [campoOpciones('t', 'Oficio', oOficio(), 'Albañil'), campoNumero('n', 'Puestos', 6, 1, 20)],
-    v => Motor.wanted(A, v.t, v.n),
+    v => Motor.buscanGenteDeOficio(A, v.t, v.n),
     { no: 'Ese oficio es solo del Estado.' }
   );
 }
@@ -1825,7 +1825,7 @@ function agregaRegla(agrega, grupo, clave, nombre, ayuda, campo, extra) {
     ayuda,
     [campo],
     v => {
-      Motor.setRule(A, clave, v.x);
+      Motor.ponRegla(A, clave, v.x);
       return true;
     },
     extra
@@ -1858,7 +1858,7 @@ function agregaExpropiaciones(agrega) {
       ]),
       campoReparto()
     ],
-    v => Motor.expropriate(A, v.f, v.to, +v.pc),
+    v => Motor.expropiaEmpresa(A, v.f, v.to, +v.pc),
     { m: 1, no: 'Ya es de quien elegiste.' }
   );
   agregaExpropiacionDeCasa(agrega);
@@ -1884,7 +1884,7 @@ function agregaExpropiacionDeCasa(agrega) {
         ]),
         campoReparto()
       ],
-      v => Motor.expHome(A, v.h, v.to, +v.pc),
+      v => Motor.expropiaCasa(A, v.h, v.to, +v.pc),
       { no: 'Ya es de quien elegiste.' }
     );
 }
@@ -1906,7 +1906,7 @@ function agregaExpropiacionDeLote(agrega) {
       ]),
       campoReparto()
     ],
-    v => Motor.expLand(A, +v.k, v.to, +v.pc),
+    v => Motor.expropiaLote(A, +v.k, v.to, +v.pc),
     { no: 'Ya es de quien elegiste.' }
   );
 }
@@ -1926,7 +1926,7 @@ function agregaPrivatizacion(agrega) {
           estatales.map(f => [f, `${A.a[f].n}, ${cifra(A.own[f].gob * 100)}%`])
         )
       ],
-      v => Motor.privatize(A, v.f),
+      v => Motor.privatizaEmpresa(A, v.f),
       { m: 1, no: 'Nadie puede o quiere comprarla.' }
     );
 }
@@ -1943,7 +1943,7 @@ function agregaTarifas(agrega) {
     'La paga cada casa y cada empresa según lo que usa.',
     [campoOpciones('s', 'Servicio', conTarifa), campoNumero('x', '% de la tarifa inicial', 150, 30, 250, 5)],
     v => {
-      Motor.setRule(A, 'tar_' + v.s, v.x);
+      Motor.ponRegla(A, 'tar_' + v.s, v.x);
       return true;
     },
     { m: 1 }
@@ -1955,14 +1955,14 @@ function agregaTarifas(agrega) {
     'Qué parte de la factura de las casas paga el Estado.',
     [campoOpciones('s', 'Servicio', conSubsidio), campoNumero('x', '% que paga el Estado', 0, 0, 100, 5)],
     v => {
-      Motor.setRule(A, 'sub_' + v.s, v.x);
+      Motor.ponRegla(A, 'sub_' + v.s, v.x);
       return true;
     }
   );
   agrega(
     'Tarifas y precios',
     'congela',
-    Motor.law(A, 'rule', 'cong') || A.r.tope ? 'Dejar libres los precios del súper' : 'Congelar los precios del súper',
+    Motor.hayLey(A, 'rule', 'cong') || A.r.tope ? 'Dejar libres los precios del súper' : 'Congelar los precios del súper',
     'Congelado, ningún precio de la góndola puede subir.',
     0,
     () => {
@@ -1981,7 +1981,7 @@ function agregaImportaciones(agrega) {
     campoNumero('x', '% autorizado', 30, 0, 100, 5)
   );
   agrega('Comercio exterior', 'abrir', 'Abrir todas las importaciones', 'Todo se puede traer 30% más barato que lo local.', 0, () => {
-    Motor.GOODS.forEach((g, i) => Motor.pass(A, 'open', i, 70));
+    Motor.PRODUCTOS_DEL_PUEBLO.forEach((g, i) => Motor.sancionaUnaLey(A, 'open', i, 70));
     return true;
   });
 }
@@ -2002,7 +2002,7 @@ function agregaFeriados(agrega) {
     ],
     valores => {
       if (valores.k !== 'otra') return Motor.feriado(A, valores.k, 1);
-      const fecha = Motor.cal(Motor.dayOf(valores.d));
+      const fecha = Motor.fechaDelDia(Motor.diaDeLaFecha(valores.d));
       return Motor.feriado(A, `${fecha.m + 1}-${fecha.d}`, 1, `Feriado del ${fecha.d} de ${Motor.MES[fecha.m]}`);
     },
     { m: 1, no: 'Ese día ya es feriado.' }
@@ -2040,7 +2040,7 @@ function agregaEmpleoPublico(agrega) {
     'Equipos y materiales, por mes.',
     [campoPesos('x', 'Pesos por mes', Math.round((A.r.cie * 2 * Motor.PESO) / 1e5) * 1e5)],
     valores => {
-      Motor.setRule(A, 'cie', Math.min(3000, enUnidades(valores.x)));
+      Motor.ponRegla(A, 'cie', Math.min(3000, enUnidades(valores.x)));
       return true;
     }
   );
@@ -2052,16 +2052,16 @@ function hacienda(agrega, rodeo) {
     'Enfermedad en el rodeo',
     'Con menos animales, la carne sube.',
     [campoNumero('n', '% que muere', 20, 1, 100)],
-    v => Motor.cattle(A, rodeo, 'peste', v.n) > 0,
+    v => Motor.mueveElRodeo(A, rodeo, 'peste', v.n) > 0,
     { m: 1 }
   );
   agrega(
     'Animales',
     'compra',
     'Comprar animales afuera',
-    `Cada uno sale cerca de $ ${plataAbreviada(Motor.headPrice(A) * 1.1)}, en dólares.`,
+    `Cada uno sale cerca de $ ${plataAbreviada(Motor.precioPorCabeza(A) * 1.1)}, en dólares.`,
     [campoNumero('n', 'Cabezas', 20, 1, 500)],
-    v => Motor.cattle(A, rodeo, 'compra', v.n) > 0,
+    v => Motor.mueveElRodeo(A, rodeo, 'compra', v.n) > 0,
     { no: 'No tiene la plata.' }
   );
   agrega(
@@ -2070,7 +2070,7 @@ function hacienda(agrega, rodeo) {
     'Vender animales afuera',
     'Entran dólares hoy y hay menos carne mañana.',
     [campoNumero('n', 'Cabezas', 20, 1, 500)],
-    v => Motor.cattle(A, rodeo, 'vende', v.n) > 0
+    v => Motor.mueveElRodeo(A, rodeo, 'vende', v.n) > 0
   );
 }
 const CAB = 8;

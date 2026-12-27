@@ -34,15 +34,15 @@ gasto: cuánto gasta su casa por mes en total, en pesos.
 guarda: cuántos pesos por mes dejan de gastar para guardarlos.
 paga: cuántos pesos de lo que deben cancelan hoy.
 pide: aumento que le pide a quien dirige su trabajo, en %.
-compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${conSuNombre(Motor.ELIGE.filter(alive))}.
-reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${conSuNombre(Motor.firmas(A).filter(f => alive(f) && !Motor.ELIGE.includes(f)))}.
+compra:LUGAR: de cada $ 100 que su casa gasta hoy ahí, cuántos gasta desde ahora (menos de 100 es comprar menos, 0 es dejar de ir). Lugares: ${conSuNombre(Motor.ELIGE.filter(sigueActivo))}.
+reclamo:LUGAR: le reclama algo ahora a quien dirige ese lugar. Sin número. Además de esos lugares: ${conSuNombre(Motor.firmas(A).filter(f => sigueActivo(f) && !Motor.ELIGE.includes(f)))}.
 rato:CUÁL: a qué le dedica el rato en su casa. Sin número. ${conSuTitulo(Motor.RATOS)}.
 plantas: cuántas plantas en maceta compra hoy, de 1 a 3.
 ${estadoIA.he ? sabeHecho() : ''}${sabePlan()}`;
 }
 function sabePlan() {
   const proyectos = conSuTitulo(Motor.PLANES),
-    empleos = conSuNombre([...Motor.firmas(A), ...Motor.BANKS, 'bc', 'gob'].filter(alive));
+    empleos = conSuNombre([...Motor.firmas(A), ...Motor.BANKS, 'bc', 'gob'].filter(sigueActivo));
   return `plan:CUÁL: un proyecto de vida que toma ahora. Sin número. ${proyectos}, nada (deja el que tenía). Con "trabajo" va también "e", el lugar: ${empleos}.`;
 }
 const sabeLugar = ids => {
@@ -225,7 +225,7 @@ const SABE = new Set([
 ]);
 const DONDE = {
   super: () => !!estadoIA.he,
-  lleva: destino => !!estadoIA.he && !!Motor.GOODS[+destino],
+  lleva: destino => !!estadoIA.he && !!Motor.PRODUCTOS_DEL_PUEBLO[+destino],
   cuenta: destino => !!estadoIA.he && destino in Motor.ACUENTA,
   compra: destino => Motor.ELIGE.includes(destino),
   reclamo: destino => Motor.firmas(A).includes(destino),
@@ -282,7 +282,7 @@ function preguntaDeLlevar({ casa, cuenta, renglon }) {
     quedan = cifra((cuenta.al || [])[producto] || 0, 1),
     gondola = Motor.gondola(A, casa),
     precio = gondola ? gondola.p[producto] : A.ps[producto];
-  return `cuánto de más, en ${Motor.GOODS[producto].u}. En tu casa quedan ${quedan}. En el súper está a ${pesosRedondos(precio)}`;
+  return `cuánto de más, en ${Motor.PRODUCTOS_DEL_PUEBLO[producto].u}. En tu casa quedan ${quedan}. En el súper está a ${pesosRedondos(precio)}`;
 }
 function preguntaDeIva({ casa }) {
   const paso = Motor.pasoIVA(A, casa),

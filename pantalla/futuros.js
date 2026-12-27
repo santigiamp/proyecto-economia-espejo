@@ -69,7 +69,7 @@ onmessage = evento => {
       const mundo = structuredClone(pedido.T[i]);
       if (suerte) mundo.az = suerte * 7919;
       while (mundo.day < pedido.hasta) {
-        Motor.step(mundo);
+        Motor.pasaUnDia(mundo);
         mundo.ev = [];
       }
       postMessage({ mu: { i, s: suerte, a: lee(mundo) } });
@@ -105,7 +105,7 @@ function sigue() {
   }
   for (let i = 0; i < 10 && z.a.day < fin; i++)
     for (const mundo of [z.a, z.b]) {
-      Motor.step(mundo);
+      Motor.pasaUnDia(mundo);
       mundo.ev = [];
     }
   if (z.a.day >= fin) postMessage({ az: z.az, dia: z.a.day, a: lee(z.a), b: lee(z.b), hu: rastro(z.a, z.b) });

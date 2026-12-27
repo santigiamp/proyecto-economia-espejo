@@ -6,7 +6,7 @@ const { abre, pueblo, juez } = require('./carga.js'),
   SEM = process.argv[2] ? [+process.argv[2]] : [7, 11];
 const corre = (motor, W, dias) => {
     for (let i = 0; i < dias; i++) {
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
     }
     return W;
@@ -25,7 +25,7 @@ const corre = (motor, W, dias) => {
 // lo que se mira cada día: el mayor desvío de la plata y su día, y la primera vez que un número no existe o queda bajo cero donde no puede
 const anual = () => ({ a: 0, d: 0, v: {} }),
   mira = (motor, W, diario) => {
-    const desvio = Math.abs(motor.audit(W));
+    const desvio = Math.abs(motor.revisaLasCuentas(W));
     if (!(desvio <= diario.a)) {
       diario.a = desvio;
       diario.d = W.day;
@@ -44,7 +44,7 @@ const anual = () => ({ a: 0, d: 0, v: {} }),
   },
   vive = (motor, W, dias, diario) => {
     for (let i = 0; i < dias; i++) {
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
       mira(motor, W, diario);
     }
@@ -60,17 +60,17 @@ for (const semilla of SEM) {
     puebloBase = pueblo(motor, semilla),
     casos = {
       'sin cambios': () => 0,
-      'sin IVA, con las reglas': W => motor.setRule(W, 'iva', 0),
+      'sin IVA, con las reglas': W => motor.ponRegla(W, 'iva', 0),
       'sin IVA, nadie toca sus precios': W => {
-        motor.setRule(W, 'iva', 0);
+        motor.ponRegla(W, 'iva', 0);
         motor.avisaIVA(W);
         motor.esperan(W);
       },
       'sin IVA, todos lo pasan entero': W => {
-        motor.setRule(W, 'iva', 0);
+        motor.ponRegla(W, 'iva', 0);
         motor.avisaIVA(W);
         motor.esperan(W);
-        for (const empresa of motor.FIRMS) if (motor.tocaIVA(W, empresa)) motor.decide(W, empresa, { iva: 100, dice: 'x' });
+        for (const empresa of motor.EMPRESAS) if (motor.tocaIVA(W, empresa)) motor.decide(W, empresa, { iva: 100, dice: 'x' });
       },
       'todos compran menos en el bar': W =>
         motor.decidenP(
@@ -87,18 +87,18 @@ for (const semilla of SEM) {
             }))
         ),
       'sin IVA, dólar fijo que nadie mueve': W => {
-        motor.setRule(W, 'iva', 0);
+        motor.ponRegla(W, 'iva', 0);
         motor.avisaIVA(W);
         motor.esperan(W);
         motor.dolar(W, 'fijo');
         W.a.bc.li = 1e9;
       },
       'el Central lo fija en 2.500': W => motor.decide(W, 'bc', { dolar: 2500, dice: 'x' }),
-      'IVA al máximo': W => motor.setRule(W, 'iva', 100),
-      'importaciones prohibidas': W => motor.setRule(W, 'aut', 0),
+      'IVA al máximo': W => motor.ponRegla(W, 'iva', 100),
+      'importaciones prohibidas': W => motor.ponRegla(W, 'aut', 0),
       'arancel 100% y sin cupo de dólares': W => {
-        motor.setRule(W, 'ara', 100);
-        motor.setRule(W, 'cup', 0);
+        motor.ponRegla(W, 'ara', 100);
+        motor.ponRegla(W, 'cup', 0);
       }
     },
     alAño = {},
@@ -180,7 +180,7 @@ for (const semilla of SEM) {
     const motorNuevo = abre(semilla).M,
       [epoca] = motorNuevo.arranque(new Date(2026, 11, 24, 12));
     motorNuevo.ponFecha(epoca);
-    const W = motorNuevo.create(semilla, true, 'pais'),
+    const W = motorNuevo.creaPueblo(semilla, true, 'pais'),
       diario = anual();
     mira(motorNuevo, W, diario);
     vive(motorNuevo, W, 60, diario);
@@ -193,15 +193,15 @@ for (const semilla of SEM) {
     const motorNuevo = abre(semilla).M,
       [epoca, primerDia] = motorNuevo.arranque(new Date(2026, 11, 24, 12));
     motorNuevo.ponFecha(epoca);
-    const W = motorNuevo.create(semilla, true, 'pais');
+    const W = motorNuevo.creaPueblo(semilla, true, 'pais');
     while (W.day < primerDia) {
       motorNuevo.previa(W, { dol: 2 }, primerDia);
-      motorNuevo.step(W);
+      motorNuevo.pasaUnDia(W);
       W.ev = [];
       if (W.day === primerDia) motorNuevo.previa(W, { dol: 2 }, primerDia);
     }
     const dolaresAntes = W.a.bc.usd;
-    motorNuevo.shock(W, 'exodo');
+    motorNuevo.sacude(W, 'exodo');
     const dolaresDespues = W.a.bc.usd,
       diario = anual();
     vive(motorNuevo, W, 60, diario);

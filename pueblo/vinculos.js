@@ -222,7 +222,7 @@
     if (!caja.width) return;
     ancho = caja.width;
     alto = caja.height;
-    const lazos = Motor.links(W);
+    const lazos = Motor.todosLosVinculos(W);
     settle(lazos);
     const enPantalla = screen(),
       mine = sel && lazos.filter(l => l[0] === sel || l[1] === sel),

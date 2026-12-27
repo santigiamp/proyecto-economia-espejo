@@ -17,9 +17,9 @@ const { M: motor, c: contexto } = abre(semilla),
   [epoca] = motor.arranque(new Date(2026, 11, 24, 12));
 motor.ponFecha(epoca);
 const nace = (sin, gente, dias = 0) => {
-    const W = motor.create(semilla, true, 'pais', { ...(sin && sin.length ? { sin } : {}), ...(gente ? { gente } : {}) });
+    const W = motor.creaPueblo(semilla, true, 'pais', { ...(sin && sin.length ? { sin } : {}), ...(gente ? { gente } : {}) });
     for (let i = 0; i < dias; i++) {
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
     }
     return W;

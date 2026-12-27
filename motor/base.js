@@ -27,7 +27,7 @@ function deCasa(W, casa) {
 const mudo = W => CASA.delete(W.p); // alguien cambió de casa
 const hogares = W => W.hh || HOGARES_INICIALES; // las casas que hay en este lugar
 const hogaresHabitados = W => hogares(W).filter(h => W.a[h].np > 0); // hogares habitados
-const dolaresGuardados = W => sum(hogares(W).map(h => W.a[h].usd || 0)); // dólares en manos de los hogares
+const dolaresGuardados = W => sumaDe(hogares(W).map(h => W.a[h].usd || 0)); // dólares en manos de los hogares
 const esNacional = W => W.border === 'pais';
 // ───────── calendario: el día 1 es siempre el primero de un mes. Se empieza a jugar en el día de hoy, con el año anterior ya vivido, y cada pueblo recuerda su fecha en W.ep ─────────
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
@@ -60,7 +60,7 @@ const mesDe = numero => {
   const corrido = MES0 + Math.floor(numero) - 1;
   return { y: ANO0 + Math.floor(corrido / 12), m: ((corrido % 12) + 12) % 12 };
 }; // de número de mes a mes y año
-function easter(y) {
+function domingoDePascua(y) {
   const cicloLunar = y % 19,
     siglo = Math.floor(y / 100),
     anoDelSiglo = y % 100,
@@ -75,7 +75,7 @@ function easter(y) {
     mesYDia = epacta + hastaDomingo - 7 * ajuste + 114;
   return Date.UTC(y, Math.floor(mesYDia / 31) - 1, (mesYDia % 31) + 1);
 }
-function cal(day) {
+function fechaDelDia(day) {
   let fecha = calMemo.get(day);
   if (fecha) return fecha;
   const instante = new Date(EPOCH + (day - 1) * DAY),
@@ -83,7 +83,7 @@ function cal(day) {
     mes = instante.getUTCMonth(),
     diaDelMes = instante.getUTCDate(),
     diaSemana = instante.getUTCDay(),
-    dePascua = Math.round((instante - easter(y)) / DAY);
+    dePascua = Math.round((instante - domingoDePascua(y)) / DAY);
   const receso =
     mes < 2 || (mes === 11 && diaDelMes >= 20)
       ? 'Vacaciones de verano'
@@ -107,17 +107,19 @@ function cal(day) {
   calMemo.set(day, fecha);
   return fecha;
 }
-const dayOf = iso => Math.round((Date.parse(iso + 'T00:00:00Z') - EPOCH) / DAY) + 1;
+const diaDeLaFecha = iso => Math.round((Date.parse(iso + 'T00:00:00Z') - EPOCH) / DAY) + 1;
 const ondaAnual = (mes, peak) => Math.cos(((mes - peak) / 6) * Math.PI); // 1 en el mes pico, -1 seis meses después
-const SEAS = { 4: [2, 0.15], 5: [11, 0.15], 6: [0, 0.35], 7: [9, 0.2], 8: [6, 0.35], 9: [9, 0.1] }; // productos con temporada: [mes pico, cuánto varía]
+const TEMPORADA_DE_PRODUCTO = { 4: [2, 0.15], 5: [11, 0.15], 6: [0, 0.35], 7: [9, 0.2], 8: [6, 0.35], 9: [9, 0.1] }; // productos con temporada: [mes pico, cuánto varía]
 const factorDeTemporada = (W, i, intensidad = 1) =>
-  SEAS[i] ? 1 + ((intensidad * SEAS[i][1] * W.r.s_est) / 100) * ondaAnual(cal(W.day).m, SEAS[i][0]) : 1;
-const GRAIN = [0.5, 0.5, 1.3, 2.4, 1.9, 0.7, 0.5, 0.4, 0.4, 0.5, 0.9, 2]; // cosecha gruesa en otoño, trigo en diciembre
-const defaults = () => Object.fromEntries(LEVERS.map(l => [l.id, l.def]));
+  TEMPORADA_DE_PRODUCTO[i]
+    ? 1 + ((intensidad * TEMPORADA_DE_PRODUCTO[i][1] * W.r.s_est) / 100) * ondaAnual(fechaDelDia(W.day).m, TEMPORADA_DE_PRODUCTO[i][0])
+    : 1;
+const PRECIO_DEL_GRANO_POR_MES = [0.5, 0.5, 1.3, 2.4, 1.9, 0.7, 0.5, 0.4, 0.4, 0.5, 0.9, 2]; // cosecha gruesa en otoño, trigo en diciembre
+const reglasIniciales = () => Object.fromEntries(LISTA_DE_PALANCAS.map(l => [l.id, l.def]));
 
-const clamp = (x, minimo, maximo) => Math.min(maximo, Math.max(minimo, x));
-const sum = lista => lista.reduce((s, x) => s + x, 0);
-function noise(W, clave) {
+const acotaEntre = (x, minimo, maximo) => Math.min(maximo, Math.max(minimo, x));
+const sumaDe = lista => lista.reduce((s, x) => s + x, 0);
+function azarFijo(W, clave) {
   // ruido determinista en [-1,1]
   let mezcla = W.seed ^ (W.az || 0) ^ Math.imul(W.day + 1, 2654435761); /* az: otra suerte para el mismo pueblo, con la misma gente */
   for (let i = 0; i < clave.length; i++) mezcla = Math.imul(mezcla ^ clave.charCodeAt(i), 16777619);
@@ -127,4 +129,4 @@ function noise(W, clave) {
   return ((mezcla >>> 0) / 4294967295) * 2 - 1;
 }
 
-const dice = (W, clave) => (noise(W, clave) + 1) / 2; // en [0,1]
+const tiraDado = (W, clave) => (azarFijo(W, clave) + 1) / 2; // en [0,1]

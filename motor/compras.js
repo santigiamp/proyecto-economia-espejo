@@ -1,31 +1,31 @@
 /* Economía Espejo · Cómo gasta un hogar: presupuesto, súper, compras grandes y trueque. */
 'use strict';
 
-const durP = (W, bien) => DUR[bien][1] * W.px[PAPEL.electro]; // precio de hoy en la vidriera
-function equip(W, x) {
-  const electricidad = elec(W),
+const precioDelDurable = (W, bien) => DURABLES[bien][1] * W.px[PAPEL.electro]; // precio de hoy en la vidriera
+function compraEquiposAfuera(W, x) {
+  const electricidad = precioDeLoElectronico(W),
     costo = ((x / (1 + W.r.iva / 100)) * 0.6 * electricidad) / (0.3 + 0.7 * electricidad),
-    y = pay(W, PAPEL.electro, 'ext', dolaresParaImportar(W, Math.min(costo, W.a[PAPEL.electro].dep)), 'Importación de equipos');
+    y = pagaA(W, PAPEL.electro, 'ext', dolaresParaImportar(W, Math.min(costo, W.a[PAPEL.electro].dep)), 'Importación de equipos');
   W.imp += y;
   cobraImpuesto(W, PAPEL.electro, Math.min((y * W.r.ara) / 100, W.a[PAPEL.electro].dep), 'Arancel');
 } // el local repone lo que vendió
-function buyDur(W, casa, bien) {
+function compraDurable(W, casa, bien) {
   // compra a mano: con lo que tiene y, si no le alcanza, en cuotas
   const cuenta = W.a[casa];
   if (!cuenta || !cuenta.np || cuenta.dur[bien]) return false;
-  const precio = durP(W, bien);
+  const precio = precioDelDurable(W, bien);
   if (!hay(W, PAPEL.electro) && dolaresDisponibles(W, precio) < precio * 0.95) return false;
   /* habría que traerlo de afuera y no hay dólares */ if (
     cuenta.dep - precio < cuenta.y * 0.4 &&
-    (cardMax(W, cuenta) >= precio ? charge(W, casa, precio) : borrow(W, casa, precio)) < precio * 0.95 &&
+    (cupoDeTarjeta(W, cuenta) >= precio ? pagaConTarjeta(W, casa, precio) : pideAlBanco(W, casa, precio)) < precio * 0.95 &&
     cuenta.dep < precio
   )
     return false;
-  const x = vendeAlHogar(W, casa, PAPEL.electro, Math.min(precio, cuenta.dep), 'Compra de ' + DUR[bien][0].toLowerCase());
-  equip(W, x);
-  cuenta.dur[bien] = DUR[bien][2];
+  const x = vendeAlHogar(W, casa, PAPEL.electro, Math.min(precio, cuenta.dep), 'Compra de ' + DURABLES[bien][0].toLowerCase());
+  compraEquiposAfuera(W, x);
+  cuenta.dur[bien] = DURABLES[bien][2];
   if (bien === 'auto') cuenta.da = 0;
-  news(
+  anotaNovedad(
     W,
     casa,
     `${cuenta.n} compró ${bien === 'auto' ? 'un auto' : bien === 'hela' ? 'una heladera nueva' : 'una computadora con internet'}.`,
@@ -34,9 +34,9 @@ function buyDur(W, casa, bien) {
   return true;
 }
 const quierePc = (W, casa) => casa === FIJA || !conectan(W, casa) || fija(W, 'pc' + casa) < FIJO.pcs;
-function durables(W, casa) {
+function compraGrandeDelMes(W, casa) {
   // una compra grande por mes, si la puede pagar
-  if (W.r.tru && dice(W, 'tru' + casa) > chanceDeTrueque(W, casa) * 0.5) return;
+  if (W.r.tru && tiraDado(W, 'tru' + casa) > chanceDeTrueque(W, casa) * 0.5) return;
   if (conMeta(W, W.a[casa]) && W.a[casa].dur.hela) return;
   const cuenta = W.a[casa],
     gastoFijo = cuenta.fijo || 1e9;
@@ -44,7 +44,7 @@ function durables(W, casa) {
   for (const bien of ['hela', 'compu', 'auto']) {
     if (cuenta.dur[bien]) continue;
     if (bien === 'compu' && (!quierePc(W, casa) || !deCasa(W, casa).some(p => p.t !== 'jubilado'))) continue;
-    const precio = durP(W, bien),
+    const precio = precioDelDurable(W, bien),
       holgada = cuenta.y > gastoFijo * (bien === 'auto' ? 3.2 : bien === 'compu' ? 1.8 : 1.5);
     if (!hay(W, PAPEL.electro) && dolaresDisponibles(W, precio) < precio * 0.95) continue;
     if (cuenta.dep - precio < cuenta.y * (bien === 'auto' ? 1.6 : 0.8)) {
@@ -53,14 +53,15 @@ function durables(W, casa) {
         reglaPara(W, 'expe', casa) < -40 ||
         cuenta.loan > cuenta.y * 0.5 ||
         precio > cuenta.y * 1.7 ||
-        (cardMax(W, cuenta) >= precio ? charge(W, casa, precio) : borrow(W, casa, precio)) < precio * 0.95
+        (cupoDeTarjeta(W, cuenta) >= precio ? pagaConTarjeta(W, casa, precio) : pideAlBanco(W, casa, precio)) < precio * 0.95
       )
         continue;
     } // si no le alcanza, en cuotas
-    const x = vendeAlHogar(W, casa, PAPEL.electro, Math.min(precio, cuenta.dep), 'Compra de ' + DUR[bien][0].toLowerCase());
-    equip(W, x);
-    cuenta.dur[bien] = DUR[bien][2];
-    if (bien !== 'hela') news(W, casa, `${cuenta.n} compró ${bien === 'auto' ? 'un auto' : 'una computadora con internet'}.`, 'bien');
+    const x = vendeAlHogar(W, casa, PAPEL.electro, Math.min(precio, cuenta.dep), 'Compra de ' + DURABLES[bien][0].toLowerCase());
+    compraEquiposAfuera(W, x);
+    cuenta.dur[bien] = DURABLES[bien][2];
+    if (bien !== 'hela')
+      anotaNovedad(W, casa, `${cuenta.n} compró ${bien === 'auto' ? 'un auto' : 'una computadora con internet'}.`, 'bien');
     return;
   }
 }
@@ -68,15 +69,16 @@ function durables(W, casa) {
 // oficial: los usan el Estado para actualizar montos y los contratos de alquiler, nadie más.
 function subaDeSueldos(W, id) {
   const empleados = empleadosDe(W, id);
-  if (empleados.length) W.a[id].oi = sum(empleados.map(p => p.w / p.b)) / empleados.length;
+  if (empleados.length) W.a[id].oi = sumaDe(empleados.map(p => p.w / p.b)) / empleados.length;
   return W.a[id].oi || 1;
 } // cuánto subieron MIS sueldos
-const canastaRecordada = cuenta => sum(GOODS.map((g, i) => consumoMensual(cuenta, i) * cuenta.mem[i])); // mi canasta, a los precios que recuerdo
-const encarecimiento = cuenta => canastaRecordada(cuenta) / Math.max(0.01, sum(GOODS.map((g, i) => consumoMensual(cuenta, i) * g.p))); // cuánto se encareció para mí
-const fridge = W => {
+const canastaRecordada = cuenta => sumaDe(PRODUCTOS_DEL_PUEBLO.map((g, i) => consumoMensual(cuenta, i) * cuenta.mem[i])); // mi canasta, a los precios que recuerdo
+const encarecimiento = cuenta =>
+  canastaRecordada(cuenta) / Math.max(0.01, sumaDe(PRODUCTOS_DEL_PUEBLO.map((g, i) => consumoMensual(cuenta, i) * g.p))); // cuánto se encareció para mí
+const seRompeLaHeladera = W => {
   for (const casa of hogares(W)) W.a[casa].ah = W.a[casa].dur.hela ? 1 - W.r.s_hel / 100 : 1;
 };
-function look(W, id) {
+function miraPrecios(W, id) {
   // en el súper: actualiza la memoria de precios y la inflación que percibe
   const cuenta = W.a[id],
     antes = canastaRecordada(cuenta);
@@ -86,22 +88,22 @@ function look(W, id) {
   cuenta.piW += ((suba * 30) / 7 - cuenta.piW) * 0.35;
   cuenta.piE += ((cuenta.piW - cuenta.piE) * W.r.s_mem) / 100;
   const casas = hogaresHabitados(W),
-    vecino = casas[Math.floor(dice(W, 'charla' + id) * (casas.length - 0.01))];
+    vecino = casas[Math.floor(tiraDado(W, 'charla' + id) * (casas.length - 0.01))];
   if (vecino !== id) cuenta.piE += ((W.a[vecino].piE - cuenta.piE) * W.r.s_cha) / 100; // charla con un vecino
 }
-const basic = W => sum(GOODS.map((g, i) => g.q * W.ps[i])); // canasta por adulto
-const rent = W => W.r.alq * W.alqIdx;
-const rentOf = (W, cuenta) => (cuenta.alq ? rent(W) * cuenta.am : 0);
-const cold = W => 1 + ((0.35 * W.r.s_est) / 100) * ondaAnual(cal(W.day).m, 6) + (W.shock.helada ? 0.2 : 0);
-const teleCost = (W, cuenta) =>
+const canastaBasica = W => sumaDe(PRODUCTOS_DEL_PUEBLO.map((g, i) => g.q * W.ps[i])); // canasta por adulto
+const alquilerComun = W => W.r.alq * W.alqIdx;
+const alquilerDe = (W, cuenta) => (cuenta.alq ? alquilerComun(W) * cuenta.am : 0);
+const gastoPorFrio = W => 1 + ((0.35 * W.r.s_est) / 100) * ondaAnual(fechaDelDia(W.day).m, 6) + (W.shock.helada ? 0.2 : 0);
+const costoDeTelefono = (W, cuenta) =>
     hay(W, PAPEL.telefonia) ? (4.5 * Math.min(4, conectan(W, cuenta.id)) + (cuenta.dur.compu ? 12 : 0)) * W.px[PAPEL.telefonia] : 0,
-  prepCost = (W, cuenta) => (hay(W, PAPEL.clinica) ? 48 * cuenta.np * W.px[PAPEL.clinica] : 0); // lo que nadie ofrece no entra en las cuentas de la casa
+  costoDePrepago = (W, cuenta) => (hay(W, PAPEL.clinica) ? 48 * cuenta.np * W.px[PAPEL.clinica] : 0); // lo que nadie ofrece no entra en las cuentas de la casa
 const digi = (W, cuenta) => (cuenta.net ? (11 * W.tc) / TC0 : 0),
   poliza = (W, cuenta) => carQ(W, cuenta) + homeQ(W, cuenta);
-const riders = (W, casa) =>
+const pasajerosDe = (W, casa) =>
   autoAnda(W.a[casa]) || !hay(W, PAPEL.colectivo) ? 0 : deCasa(W, casa).filter(p => p.job || (p.t === 'menor' && p.age >= 12)).length;
-const TASTE = ['rop', 'bar', 'tec', 'obr', 'via'],
-  like = (W, cuenta, gusto) => ((cuenta.gus ? cuenta.gus[gusto] : 1) * reglaPara(W, 'p_' + gusto, cuenta.id)) / 100; // el gusto propio de cada hogar por la regla que se haya tocado
+const GUSTOS_DE_LA_CASA = ['rop', 'bar', 'tec', 'obr', 'via'],
+  gustoDeLaCasa = (W, cuenta, gusto) => ((cuenta.gus ? cuenta.gus[gusto] : 1) * reglaPara(W, 'p_' + gusto, cuenta.id)) / 100; // el gusto propio de cada hogar por la regla que se haya tocado
 const lleno = (x, canasta) => {
   const corte = 1.3 * canasta,
     margen = (FIJO.mesa - 1.3) * canasta;
@@ -110,20 +112,20 @@ const lleno = (x, canasta) => {
 function gastosFijos(W, cuenta) {
   // lo que se le va a la casa antes de elegir en qué gastar
   return (
-    rentOf(W, cuenta) +
+    alquilerDe(W, cuenta) +
     facturas(W, cuenta) +
     (autoAnda(cuenta) ? 5 : 0) * W.pf +
-    teleCost(W, cuenta) +
-    (cuenta.prep ? prepCost(W, cuenta) : 0) +
+    costoDeTelefono(W, cuenta) +
+    (cuenta.prep ? costoDePrepago(W, cuenta) : 0) +
     digi(W, cuenta) +
     poliza(W, cuenta) +
-    riders(W, cuenta.id) * 26 * W.px[PAPEL.colectivo] * (1 - W.r.bol / 100) +
+    pasajerosDe(W, cuenta.id) * 26 * W.px[PAPEL.colectivo] * (1 - W.r.bol / 100) +
     (cuenta.y * reglaPara(W, 'vic', cuenta.id)) / 100 +
     Ficha.seLeVa(W, cuenta.id) +
     gastoEnCuidados(W, cuenta.id)
   );
 }
-function budget(W, cuenta) {
+function presupuestoDeCasa(W, cuenta) {
   // plan mensual de gasto del hogar
   const [delIngreso, delAhorro] = gastoDe(W, cuenta); // con el criterio de cada uno, o la regla de siempre
   const total = (delIngreso * cuenta.y + delAhorro * (cuenta.dep + (cuenta.cash || 0))) * (cuenta.fre ? 0.72 : 1);
@@ -133,18 +135,21 @@ function budget(W, cuenta) {
     extra = Math.max(0, libre - canasta);
   const cambioReal = ((W.tc / TC0) * (1 + W.r.ara / 100)) / 1.1 / encarecimiento(cuenta);
   const atraccion = Math.pow(cambioReal, -0.8),
-    importados = extra * clamp(0.03 * atraccion, 0.005, 0.2),
+    importados = extra * acotaEntre(0.03 * atraccion, 0.005, 0.2),
     ajuste =
       1 /
       Math.max(
         1,
-        (0.085 * like(W, cuenta, 'tec') + 0.12 * like(W, cuenta, 'rop') + 0.14 * like(W, cuenta, 'bar') + 0.09 * like(W, cuenta, 'obr')) /
+        (0.085 * gustoDeLaCasa(W, cuenta, 'tec') +
+          0.12 * gustoDeLaCasa(W, cuenta, 'rop') +
+          0.14 * gustoDeLaCasa(W, cuenta, 'bar') +
+          0.09 * gustoDeLaCasa(W, cuenta, 'obr')) /
           0.62
       ),
-    tec = extra * clamp(0.051 * atraccion, 0.01, 0.3) * like(W, cuenta, 'tec') * ajuste,
-    rop = (Math.min(24 * cuenta.ae * W.px[PAPEL.ropa], extra * 0.45) + extra * 0.05) * like(W, cuenta, 'rop') * ajuste,
-    bar = extra * 0.14 * like(W, cuenta, 'bar') * ajuste,
-    obr = extra * 0.09 * like(W, cuenta, 'obr') * ajuste,
+    tec = extra * acotaEntre(0.051 * atraccion, 0.01, 0.3) * gustoDeLaCasa(W, cuenta, 'tec') * ajuste,
+    rop = (Math.min(24 * cuenta.ae * W.px[PAPEL.ropa], extra * 0.45) + extra * 0.05) * gustoDeLaCasa(W, cuenta, 'rop') * ajuste,
+    bar = extra * 0.14 * gustoDeLaCasa(W, cuenta, 'bar') * ajuste,
+    obr = extra * 0.09 * gustoDeLaCasa(W, cuenta, 'obr') * ajuste,
     pel = Math.min(canasta * 0.12, extra * 0.1),
     lim = extra * (extra > canasta * 0.8 ? 0.09 : 0),
     tal = cuenta.dur.auto ? 10 * W.px[PAPEL.taller] : 0,
@@ -179,11 +184,11 @@ const falta = (W, id) => {
 }; // cuánto se come en la casa si parte de la familia está de viaje
 function despensa(W, id, dias = 7) {
   const cuenta = W.a[id];
-  cuenta.rit = GOODS.map((g, i) => consumoMensual(cuenta, i) / 30);
+  cuenta.rit = PRODUCTOS_DEL_PUEBLO.map((g, i) => consumoMensual(cuenta, i) / 30);
   cuenta.al = cuenta.rit.map(x => x * dias);
 } // d: días que faltan para la próxima compra
 // ───────── la vaca de la casa: la tienen algunas familias que trabajan en el campo. Da leche para la mesa y lo que sobra se vende ─────────
-const LECHE = GOODS.findIndex(g => g[0] === 'Leche' || g.n === 'Leche');
+const LECHE = PRODUCTOS_DEL_PUEBLO.findIndex(g => g[0] === 'Leche' || g.n === 'Leche');
 function vacas(W, casas, mes) {
   // la leche entra todos los días; una vez por semana se vende la que sobró y se paga el forraje
   for (const casa of casas) {
@@ -196,26 +201,26 @@ function vacas(W, casas, mes) {
     cuenta.lech -= x;
     if (W.day % 7 === 3 && cuenta.lech > 1) {
       const elSuper = W.a[PAPEL.super],
-        y = pay(W, PAPEL.super, casa, Math.min(cuenta.lech * W.ps[LECHE] * 0.55, elSuper.dep * 0.1), 'Leche de su vaca');
+        y = pagaA(W, PAPEL.super, casa, Math.min(cuenta.lech * W.ps[LECHE] * 0.55, elSuper.dep * 0.1), 'Leche de su vaca');
       if (y) elSuper.st[LECHE] += cuenta.lech * 0.9;
       cuenta.lech = 0;
-      pay(W, casa, PAPEL.cooperativa, Math.min(y * 0.25, cuenta.dep), 'Forraje');
+      pagaA(W, casa, PAPEL.cooperativa, Math.min(y * 0.25, cuenta.dep), 'Forraje');
     }
   }
   if (mes)
     for (const casa of casas) {
       const cuenta = W.a[casa],
-        precio = headPrice(W) * 1.3;
+        precio = precioPorCabeza(W) * 1.3;
       if (
         cuenta.tuvo &&
         !cuenta.vaca &&
         cuenta.dep > 1.5 * (cuenta.fijo || 400) + precio &&
         alcanzaA(W, casa, PAPEL.cooperativa, precio) >= precio * 0.95
       ) {
-        pay(W, casa, PAPEL.cooperativa, precio, 'Compra de una vaca');
+        pagaA(W, casa, PAPEL.cooperativa, precio, 'Compra de una vaca');
         W.herd[PAPEL.cooperativa] = Math.max(0, W.herd[PAPEL.cooperativa] - 1);
         cuenta.vaca = 1;
-        news(W, casa, `${cuenta.n} compró otra vaca.`, 'bien');
+        anotaNovedad(W, casa, `${cuenta.n} compró otra vaca.`, 'bien');
       }
     }
 }
@@ -224,7 +229,7 @@ function muereVaca(W, casa) {
   if (!cuenta.vaca) return false;
   cuenta.vaca = 0;
   cuenta.tuvo = 1;
-  news(W, casa, `Se murió la vaca de ${cuenta.n}.`, 'mal');
+  anotaNovedad(W, casa, `Se murió la vaca de ${cuenta.n}.`, 'mal');
   return true;
 }
 function comer(W) {
@@ -252,8 +257,8 @@ function montoParaElSuper(W, id, cuenta, plan, semana, ausentes) {
 }
 function listaDeCompras(W, cuenta, monto, semana, estante) {
   // cuánto querría llevar de cada producto, según los precios que encuentra
-  const ratio = clamp(monto / Math.max(0.01, canastaRecordada(cuenta) * semana), 0.2, 6),
-    pedidos = GOODS.map(
+  const ratio = acotaEntre(monto / Math.max(0.01, canastaRecordada(cuenta) * semana), 0.2, 6),
+    pedidos = PRODUCTOS_DEL_PUEBLO.map(
       (producto, i) =>
         consumoMensual(cuenta, i) *
         semana *
@@ -279,7 +284,7 @@ function llenaElChango(W, id, cuenta, pedidos, monto, estante, sobrante, ojo) {
     haySuper = hay(W, PAPEL.super),
     comen = falta(W, id),
     sirve = haySuper ? andaHoy(W, PAPEL.super) : 1,
-    escala = monto / Math.max(0.01, sum(pedidos.map((x, i) => x * (estante ? estante.p[i] : W.ps[i])))),
+    escala = monto / Math.max(0.01, sumaDe(pedidos.map((x, i) => x * (estante ? estante.p[i] : W.ps[i])))),
     compra = { total: 0, impuesto: 0, subsidio: 0, detalle: [], traidos: [] };
   pedidos.forEach((cantidad, i) => {
     cantidad *= escala;
@@ -314,7 +319,7 @@ function llenaElChango(W, id, cuenta, pedidos, monto, estante, sobrante, ojo) {
 }
 function compraAfuera(W, id, cuenta, compra) {
   // sin quien venda comida en el pueblo, se compra afuera: llega lo que se pudo pagar
-  const y = pay(W, id, PAPEL.super, compra.total, 'Comida comprada afuera', compra.detalle),
+  const y = pagaA(W, id, PAPEL.super, compra.total, 'Comida comprada afuera', compra.detalle),
     pagado = compra.total > 0 ? y / compra.total : 0;
   if (pagado < 0.999)
     for (const [i, llego] of compra.traidos) {
@@ -327,10 +332,10 @@ function parteCubierta(cuenta, semana) {
   // cuánto de lo que la casa come hasta la compra que viene quedó en la despensa, pesando cada producto por lo que vale
   let cubierto = 0,
     pesoTotal = 0;
-  GOODS.forEach((producto, i) => {
+  PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
     const necesita = consumoMensual(cuenta, i);
     if (necesita) {
-      const pesa = necesita * GOODS[i].p;
+      const pesa = necesita * PRODUCTOS_DEL_PUEBLO[i].p;
       pesoTotal += pesa;
       cubierto += pesa * Math.min(1, cuenta.al[i] / (necesita * semana * 0.85));
     }
@@ -340,28 +345,28 @@ function parteCubierta(cuenta, semana) {
 function pagaLaCompra(W, id, compra) {
   const haySuper = hay(W, PAPEL.super),
     { total, impuesto, subsidio, detalle } = compra;
-  if (haySuper) pay(W, id, PAPEL.super, total - subsidio, 'Compra en el súper', detalle);
+  if (haySuper) pagaA(W, id, PAPEL.super, total - subsidio, 'Compra en el súper', detalle);
   if (subsidio) pagaElEstado(W, PAPEL.super, subsidio, 'Subsidio a los productos');
-  if (impuesto) pay(W, id, 'gob', impuesto, 'Impuesto a los productos');
+  if (impuesto) pagaA(W, id, 'gob', impuesto, 'Impuesto a los productos');
   if (haySuper) W.a[PAPEL.super].iva += (total * W.r.iva) / (100 + W.r.iva);
   W.cons += total;
   W.conS = (W.conS || 0) + total;
-  W.volS += sum(detalle.map(d => d[1] * GOODS[d[0]].p));
+  W.volS += sumaDe(detalle.map(d => d[1] * PRODUCTOS_DEL_PUEBLO[d[0]].p));
 }
-function shop(W, id) {
+function compraEnElSuper(W, id) {
   const ausentes = deCasa(W, id).filter(p => p.away).length;
   if (ausentes && ausentes === W.a[id].np) return; // no hay nadie en casa
   const cuenta = W.a[id],
     haySuper = hay(W, PAPEL.super),
-    plan = budget(W, cuenta),
-    semana = (7 / 30) * (1 + 0.06 * noise(W, id));
-  if (cuenta.cash && cuenta.dep < plan.food * semana * 1.2) stash(W, id, cuenta.dep - plan.food * semana * 1.2);
+    plan = presupuestoDeCasa(W, cuenta),
+    semana = (7 / 30) * (1 + 0.06 * azarFijo(W, id));
+  if (cuenta.cash && cuenta.dep < plan.food * semana * 1.2) guardaBilletesEnCasa(W, id, cuenta.dep - plan.food * semana * 1.2);
   let monto = montoParaElSuper(W, id, cuenta, plan, semana, ausentes);
   if (!cuenta.al) despensa(W, id, 0);
   const minimo = plan.bas * semana;
   if (cuenta.dep < Math.min(monto, minimo)) {
     const faltaPlata = minimo - cuenta.dep;
-    if (charge(W, id, faltaPlata) < faltaPlata * 0.95) borrow(W, id, Math.max(0, minimo - cuenta.dep));
+    if (pagaConTarjeta(W, id, faltaPlata) < faltaPlata * 0.95) pideAlBanco(W, id, Math.max(0, minimo - cuenta.dep));
   }
   let delClub = 0;
   if (cuenta.club) {
@@ -374,7 +379,7 @@ function shop(W, id) {
     cuenta.cov = cuenta.cov * 0.7;
     return;
   }
-  look(W, id); // llega con un plan hecho a precios viejos y recién ahí ve los nuevos
+  miraPrecios(W, id); // llega con un plan hecho a precios viejos y recién ahí ve los nuevos
   const estante = haySuper ? gondola(W, id) : null,
     pedidos = listaDeCompras(W, cuenta, monto, semana, estante),
     hechoDeHoy = hechoHoy(W),
@@ -396,14 +401,14 @@ function shop(W, id) {
 }
 // Club de trueque: lo que sabe hacer cada uno
 const HAZ0 = ['ropa arreglada', 'pan casero', 'tejidos', 'dulces', 'tortas', 'juguetes'];
-const skill = (W, casa) => {
+const loQueSabeHacer = (W, casa) => {
   const persona = deCasa(W, casa)
     .filter(p => p.age >= 18)
     .sort((x, y) => (y.t === 'activo') - (x.t === 'activo'))[0];
   if (!persona) return HAZ0[0];
   const empleo = persona.job && place(persona),
     z = empleo && HAZ.find(z => z[0].test(empleo));
-  return z && noise(W, 'haz' + persona.id) > -0.5 ? z[1] : HAZ0[Math.floor(((noise(W, 'hz' + persona.id) + 1) / 2) * 5.99)];
+  return z && azarFijo(W, 'haz' + persona.id) > -0.5 ? z[1] : HAZ0[Math.floor(((azarFijo(W, 'hz' + persona.id) + 1) / 2) * 5.99)];
 };
 function club(W, casas) {
   const socios = [];
@@ -413,7 +418,14 @@ function club(W, casas) {
       parados = adultos.filter(p => !p.job && p.t !== 'jubilado').length;
     if (!adultos.length || !(W.r.tru || parados || cuenta.cov < 0.97 || cuenta.dep < 0.5 * (cuenta.fijo || 400) || cuenta.cr > 5)) continue;
     const necesita = (faltanteDeComida(W, casa) * 7) / 30 + (0.3 * (cuenta.fijo || 400) * 7) / 30;
-    socios.push({ h: casa, a: cuenta, o: (parados * 30 + (adultos.length - parados) * 9) * W.gIdx, n: necesita, g: 0, s: skill(W, casa) });
+    socios.push({
+      h: casa,
+      a: cuenta,
+      o: (parados * 30 + (adultos.length - parados) * 9) * W.gIdx,
+      n: necesita,
+      g: 0,
+      s: loQueSabeHacer(W, casa)
+    });
   }
   let volumen = 0;
   const cambios = [],
@@ -427,13 +439,13 @@ function club(W, casas) {
         y.a.cr = (y.a.cr || 0) - cantidad;
       }
     };
-  socios.sort((x, y) => dice(W, 'cl' + x.h) - dice(W, 'cl' + y.h));
+  socios.sort((x, y) => tiraDado(W, 'cl' + x.h) - tiraDado(W, 'cl' + y.h));
   for (let i = 0; i < socios.length; i++)
     for (let j = i + 1; j < socios.length; j++) {
       const x = socios[i],
         y = socios[j],
         cantidad = Math.min(x.o, y.o, x.n, y.n, 40 * W.gIdx);
-      if (x.s === y.s || cantidad < 3 || dice(W, 'cb' + x.h + y.h) > 0.5) continue;
+      if (x.s === y.s || cantidad < 3 || tiraDado(W, 'cb' + x.h + y.h) > 0.5) continue;
       trueca(x, y, cantidad);
       trueca(y, x, cantidad);
       cambios.push({ f: x.h, t: y.h, x: cantidad, n: `${x.s} por ${y.s}` });
@@ -441,7 +453,7 @@ function club(W, casas) {
   for (const y of socios)
     for (const x of socios) {
       const cantidad = Math.min(x.o, y.n, (y.a.cr || 0) + 60 * W.gIdx, 30 * W.gIdx);
-      if (x === y || x.s === y.s || cantidad < 3 || dice(W, 'cc' + x.h + y.h) > 0.4) continue;
+      if (x === y || x.s === y.s || cantidad < 3 || tiraDado(W, 'cc' + x.h + y.h) > 0.4) continue;
       trueca(x, y, cantidad, 1);
       cambios.push({ f: x.h, t: y.h, x: cantidad, n: `${x.s} a cambio de créditos` });
     }

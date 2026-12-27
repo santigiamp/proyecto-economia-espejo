@@ -2,15 +2,15 @@
 'use strict';
 
 // ───────── comportamientos masivos: cada hogar mira a los que conoce y decide ─────────
-const CROWD = {
+const CORRIDAS = {
   banco: ['Corrida bancaria', 'sacar la plata del banco'],
   dolar: ['Corrida al dólar', 'comprar dólares'],
   super: ['Compras de pánico', 'vaciar el súper'],
   gasto: ['Nadie gasta', 'guardar la plata y no comprar']
 };
-function stir(W, tipo, banco, porCiento = 10) {
+function empiezaRumor(W, tipo, banco, porCiento = 10) {
   // empieza un rumor: lo cree al principio porCiento% de los hogares
-  if (!CROWD[tipo] || W.runs[tipo]) return false;
+  if (!CORRIDAS[tipo] || W.runs[tipo]) return false;
   const candidatas = hogaresHabitados(W).filter(h => tipo !== 'banco' || (W.a[h].bank === banco && W.a[h].dep > 50));
   if (!candidatas.length || (tipo === 'banco' && W.a[banco].shut)) return false;
   const corrida = (W.runs[tipo] = {
@@ -28,38 +28,38 @@ function stir(W, tipo, banco, porCiento = 10) {
       BANKS.map(banco => [banco, Math.max(0, W.a[banco].deps * (W.r.s_caj / 100 + (1 - W.r.s_caj / 100) * parteInmovilizada(W, banco)))])
     )
   });
-  news(
+  anotaNovedad(
     W,
     banco || 'gob',
-    tipo === 'banco' ? `Corre un rumor: que el ${W.a[banco].n} no tiene plata.` : `Corre un rumor y algunos salen a ${CROWD[tipo][1]}.`,
+    tipo === 'banco' ? `Corre un rumor: que el ${W.a[banco].n} no tiene plata.` : `Corre un rumor y algunos salen a ${CORRIDAS[tipo][1]}.`,
     'mal'
   );
   candidatas
     .sort((x, y) => fija(W, tipo + x) - fija(W, tipo + y))
     .slice(0, Math.max(1, Math.round((candidatas.length * porCiento) / 100)))
-    .forEach(h => join(W, corrida, h));
+    .forEach(h => sumaALaCorrida(W, corrida, h));
   return true;
 }
-function join(W, corrida, casa) {
+function sumaALaCorrida(W, corrida, casa) {
   if (casa === FIJA) return; // se suma a la corrida
   const cuenta = W.a[casa];
   corrida.l[casa] = W.day;
   corrida.s = W.day;
   if (corrida.k === 'banco') {
     cuenta.ran = W.day;
-    draw(W, corrida, casa);
+    retiraDeposito(W, corrida, casa);
   } else if (corrida.k === 'super') cuenta.aco = Math.max(cuenta.aco || 0, 45);
   else if (corrida.k === 'gasto') cuenta.fre = 75;
   else {
-    const x = Math.min(quota(W, casa, cuenta.dep), Math.max(0, cuenta.dep - (cuenta.fijo || 0) * 0.3)) * 0.8;
+    const x = Math.min(cupoDeDolares(W, casa, cuenta.dep), Math.max(0, cuenta.dep - (cuenta.fijo || 0) * 0.3)) * 0.8;
     if (x > 5) {
-      trade(W, casa, x);
+      compraDolaresParaAhorrar(W, casa, x);
       if (cuenta.cq !== undefined) cuenta.cq = Math.max(0, cuenta.cq - x / W.tc);
       corrida.out += x;
     }
   }
 }
-function draw(W, corrida, casa) {
+function retiraDeposito(W, corrida, casa) {
   // en la ventanilla: el banco entrega hasta donde tiene
   const cuenta = W.a[casa],
     banco = cuenta.bank,
@@ -84,11 +84,11 @@ function draw(W, corrida, casa) {
     (corrida.wait = corrida.wait || {})[casa] = pide - x;
     if (!B.seco) {
       B.seco = W.day;
-      news(W, banco, `El ${B.n} se quedó sin billetes: hay gente que no puede sacar su plata.`, 'mal');
+      anotaNovedad(W, banco, `El ${B.n} se quedó sin billetes: hay gente que no puede sacar su plata.`, 'mal');
     }
   }
 }
-function crowds(W) {
+function muevenLasCorridas(W) {
   for (const firma in W.yl) W.yl[firma] += (1 - W.yl[firma]) * 0.012;
   for (const tipo in W.runs) {
     const corrida = W.runs[tipo],
@@ -130,15 +130,15 @@ function contagiaLaCorrida(W, corrida, tipo, casas, todos, puestos) {
         0.16 +
         0.78 * fija(W, 'umb' + casa) +
         (tipo === 'banco' ? (cuenta.dep <= W.r.gar * W.gIdx ? 0.14 : 0) + (cuenta.dep < 60 ? 2 : 0) : cuenta.dep < 60 ? 2 : 0);
-    if (presion > aguante && dice(W, 'corre' + tipo + casa) < 0.45) join(W, corrida, casa);
+    if (presion > aguante && tiraDado(W, 'corre' + tipo + casa) < 0.45) sumaALaCorrida(W, corrida, casa);
   }
 }
 function mideLoQueSeVe(W, corrida, tipo, cuenta, banco, todos) {
   // cuánto se nota en la calle lo que se rumorea
   if (tipo === 'banco')
-    return clamp(corrida.q / (0.25 * corrida.D0[cuenta.bank]), 0, 1) * (cuenta.bank === corrida.b ? 1 : 0.4) + (banco.seco ? 0.5 : 0);
-  if (tipo === 'dolar') return clamp((W.tc / W.tcM - 1) * 3, 0, 1);
-  if (tipo === 'super') return clamp(W.missP.filter((x, i) => W.miss[i] > x + 0.5).length / 10, 0, 1);
+    return acotaEntre(corrida.q / (0.25 * corrida.D0[cuenta.bank]), 0, 1) * (cuenta.bank === corrida.b ? 1 : 0.4) + (banco.seco ? 0.5 : 0);
+  if (tipo === 'dolar') return acotaEntre((W.tc / W.tcM - 1) * 3, 0, 1);
+  if (tipo === 'super') return acotaEntre(W.missP.filter((x, i) => W.miss[i] > x + 0.5).length / 10, 0, 1);
   return todos;
 }
 function atiendeLaCorridaBancaria(W, corrida, casas, todos) {
@@ -146,17 +146,17 @@ function atiendeLaCorridaBancaria(W, corrida, casas, todos) {
   for (const casa in corrida.wait || {})
     if (casas.includes(casa) && W.a[casa].dep > 1 && (corrida.help || corrida.caja[W.a[casa].bank] > 1)) {
       delete corrida.wait[casa];
-      draw(W, corrida, casa);
+      retiraDeposito(W, corrida, casa);
     }
   W.fear = Math.max(W.fear, 0.55 * todos);
 }
 function calmaLaCorrida(W, corrida, tipo) {
   const sinBilletes = BANKS.some(b => W.a[b].seco);
   if (W.day - corrida.s > 14 && !(tipo === 'banco' && sinBilletes && !corrida.help)) {
-    news(
+    anotaNovedad(
       W,
       corrida.b || 'gob',
-      `Se calmó: ${Object.keys(corrida.l).length} de ${corrida.tot} hogares salieron a ${CROWD[tipo][1]}.`,
+      `Se calmó: ${Object.keys(corrida.l).length} de ${corrida.tot} hogares salieron a ${CORRIDAS[tipo][1]}.`,
       'bien'
     );
     W.past.unshift({ k: tipo, b: corrida.b, d: corrida.d, e: W.day, n: Object.keys(corrida.l).length, tot: corrida.tot, out: corrida.out });
@@ -165,20 +165,25 @@ function calmaLaCorrida(W, corrida, tipo) {
     delete W.runs[tipo];
   }
 }
-function rescue(W, banco, como) {
+function rescataAlBanco(W, banco, como) {
   // qué hacer con un banco que se quedó sin billetes
   const corrida = W.runs.banco;
   if (como === 'presta') {
     if (!corrida) return false;
     corrida.help = 1;
     for (const x of BANKS) W.a[x].seco = 0;
-    news(W, 'bc', `El Banco Central le presta al ${W.a[banco].n} todo lo que haga falta para que nadie se quede sin su plata.`, 'bien');
+    anotaNovedad(
+      W,
+      'bc',
+      `El Banco Central le presta al ${W.a[banco].n} todo lo que haga falta para que nadie se quede sin su plata.`,
+      'bien'
+    );
   } else if (como === 'retiene') {
     W.r.cor = Math.max(W.r.cor, 70);
     for (const x of BANKS) W.a[x].seco = 0;
-    if (corrida) endRun(W, corrida);
+    if (corrida) terminaCorrida(W, corrida);
   } else if (como === 'cierra') {
-    if (!closeBank(W, banco)) return false;
+    if (!cierraBanco(W, banco)) return false;
     W.a[banco].seco = 0;
     if (corrida) {
       corrida.wait = {};
@@ -189,7 +194,7 @@ function rescue(W, banco, como) {
   } else return false;
   return true;
 }
-const endRun = (W, corrida) => {
+const terminaCorrida = (W, corrida) => {
   W.past.unshift({
     k: corrida.k,
     b: corrida.b,
@@ -201,13 +206,13 @@ const endRun = (W, corrida) => {
   });
   delete W.runs[corrida.k];
 };
-const setCover = (W, casa, clave) => {
+const cambiaCobertura = (W, casa, clave) => {
     W.a[casa].cb = clave;
   },
-  setHomeCover = (W, casa, clave) => {
+  cambiaSeguroDeCasa = (W, casa, clave) => {
     W.a[casa].ch = clave;
   };
-function corral(W) {
+function retieneDepositos(W) {
   // retención de depósitos
   const retenido = W.r.cor,
     antes = W.corP;
@@ -228,9 +233,9 @@ function corral(W) {
   }
   if (retenido > antes) {
     W.fear = Math.max(W.fear, retenido / 100);
-    news(W, 'bc', `Los bancos retienen el ${retenido}% de los ahorros. La gente empieza a desconfiar.`, 'mal');
+    anotaNovedad(W, 'bc', `Los bancos retienen el ${retenido}% de los ahorros. La gente empieza a desconfiar.`, 'mal');
   } else
-    news(
+    anotaNovedad(
       W,
       'bc',
       retenido

@@ -21,7 +21,7 @@ function apunta(como) {
     v: EXV,
     n: ramal.n,
     clave: claveR(ramal),
-    r: clone(resto),
+    r: copiaDe(resto),
     con: copia(A),
     sin: copia(paralelos.antes),
     base: null,
@@ -34,7 +34,7 @@ function apunta(como) {
 let LEX = []; // la lista de experimentos guardados en este navegador; cada uno está aparte, en 'x' + su número
 const fallaEX = () => aviso('El navegador no dejó guardar el experimento. Guardalo en un archivo.', 8),
   renEX = () => {
-    if (interfaz.panel === 'exps' || interfaz.panel === 'partida') render();
+    if (interfaz.panel === 'exps' || interfaz.panel === 'partida') dibujaFicha();
   };
 function guardaEX() {
   // se guarda solo, cada vez que termina una corrida
@@ -88,14 +88,14 @@ function muestraEX(experimento) {
   interfaz.sel = null;
   interfaz.panel = 'exps';
   interfaz.x.paso = 'repe';
-  playing(false);
-  render(true);
+  ponEnMarcha(false);
+  dibujaFicha(true);
 }
 function vuelveR() {
   // probar otra cosa empieza en el mismo día y con el mismo pueblo, sin el cambio anterior
   const ramal = separados.antes;
   if (!ramal || corridaEnCurso !== ramal || A.day <= ramal.d) return;
-  const W = clone(experimentoAbierto.sin),
+  const W = copiaDe(experimentoAbierto.sin),
     marcas = A.marks.filter(m => m.d < ramal.d);
   Motor.ponFecha(W.ep);
   Motor.completa(W, W);
@@ -103,7 +103,7 @@ function vuelveR() {
   A = W;
   A.log = true;
   A.marks = marcas;
-  W.a.ext.n = Motor.BORDERS[W.border][4];
+  W.a.ext.n = Motor.FRONTERAS[W.border][4];
   paralelos = { antes: null, nunca: null };
   separados = { antes: null, nunca: null };
   corridaEnCurso = null;
@@ -115,7 +115,7 @@ function vuelveR() {
 }
 const limpiaMapa = () => {
   Interior.salir();
-  clearQueue();
+  vaciaLosPagos();
   frena();
   Pueblo.sigue = null;
   Pueblo.sel = null;
@@ -133,14 +133,14 @@ async function responden(que, esquema) {
     const z = estadoIA.rep.shift();
     ecos();
     if (!z || z.d !== dia || !z.D) throw { code: z && z.d === dia ? 'nada' : 'sin_dicho' };
-    return clone(z.D);
+    return copiaDe(z.D);
   }
   let dicho = null;
   try {
     dicho = await piensan(null, que, esquema);
     return dicho;
   } finally {
-    if (corrida && corrida === corridaR()) corrida.dij.push({ d: dia, D: dicho && clone(dicho) });
+    if (corrida && corrida === corridaR()) corrida.dij.push({ d: dia, D: dicho && copiaDe(dicho) });
   }
 }
 
@@ -198,11 +198,11 @@ function reponeR(experimento) {
   // el juego vuelve al día del cambio, con los dos pueblos como estaban
   const epoca = A.ep;
   Motor.ponFecha(experimento.con.ep);
-  const W = clone(experimento.con),
-    sinCambio = clone(experimento.sin);
+  const W = copiaDe(experimento.con),
+    sinCambio = copiaDe(experimento.sin);
   try {
     for (const pueblo of [W, sinCambio]) Motor.completa(pueblo, W);
-    if (!(Math.abs(Motor.audit(W)) < 1)) throw 0;
+    if (!(Math.abs(Motor.revisaLasCuentas(W)) < 1)) throw 0;
   } catch (error) {
     Motor.ponFecha(epoca);
     return false;
@@ -210,8 +210,8 @@ function reponeR(experimento) {
   limpiaMapa();
   A = W;
   A.log = true;
-  for (const pueblo of [W, sinCambio]) pueblo.a.ext.n = Motor.BORDERS[pueblo.border][4];
-  const ramal = clone(experimento.r);
+  for (const pueblo of [W, sinCambio]) pueblo.a.ext.n = Motor.FRONTERAS[pueblo.border][4];
+  const ramal = copiaDe(experimento.r);
   A.marks = [{ m: mesConParte(A.day), d: A.day, key: ramal.key, t: ramal.n }];
   paralelos = { antes: sinCambio, nunca: sinCambio };
   separados = { antes: ramal, nunca: { d: ramal.d, z: ramal.z, lib: 0 } };
@@ -247,7 +247,7 @@ async function conectaParaRepetir() {
     return true;
   } catch (error) {
     estadoIA.err = FALLA[error.code] || 'No se pudo consultar a la IA.';
-    render();
+    dibujaFicha();
     return false;
   }
 }
@@ -256,7 +256,7 @@ async function repiteUnaVez(experimento, como, origen, primera, x) {
   if (!reponeR(experimento)) {
     avisoDelExperimento = 'Este juego no pudo abrir ese pueblo: se guardó con otra versión.';
     x.paso = 'repe';
-    render(true);
+    dibujaFicha(true);
     return false;
   }
   const ramal = separados.antes,
@@ -270,14 +270,14 @@ async function repiteUnaVez(experimento, como, origen, primera, x) {
   else comparaConLaAnterior(experimento, como, origen, corrida, corto);
   x.paso = 'repe';
   guardaEX();
-  render(true);
+  dibujaFicha(true);
   return !(corto || corrida.dij.some(z => !z.D));
 }
 function abreCorrida(experimento, como, origen, x) {
   const corrida = { como, dij: [], iaf: null, ...(como === 'dichas' ? { de: experimento.corridas.indexOf(origen) } : {}) };
   experimento.corridas.push(corrida);
   experimento.va = experimento.corridas.length - 1;
-  estadoIA.rep = como === 'dichas' ? clone(origen.dij) : null;
+  estadoIA.rep = como === 'dichas' ? copiaDe(origen.dij) : null;
   Object.assign(x, {
     k: experimento.r.hc ? 'he' : x.k === 'he' ? 'num' : x.k,
     ia: como === 'reglas' ? 0 : 1,
@@ -289,8 +289,8 @@ function abreCorrida(experimento, como, origen, x) {
     vi: 'este',
     paso: 'corre'
   });
-  playing(false);
-  render(true);
+  ponEnMarcha(false);
+  dibujaFicha(true);
   return corrida;
 }
 // corre hasta el día en que terminó la original; da false si mientras tanto se pasó a otra cosa
@@ -363,7 +363,7 @@ function tablaDelHecho(cab, hechas, base) {
     ['Se enteraron', '', ...hechas.map(([c]) => cifraEntera(c.sup || 0))],
     ['Casas que fueron al súper', ...todas().map(z => cifraEntera(z.o.casas))],
     ...productos.map((i, j) => [
-      `${Motor.GOODS[i].n}, en ${Motor.GOODS[i].u}`,
+      `${Motor.PRODUCTOS_DEL_PUEBLO[i].n}, en ${Motor.PRODUCTOS_DEL_PUEBLO[i].u}`,
       ...todas().map(z => cifra(z.o.q[j], z.o.q[j] < 100 ? 1 : 0))
     ]),
     ['Lo que vendió el súper', ...todas().map(z => montoEnPesos(z.o.x))]
@@ -372,7 +372,7 @@ function tablaDelHecho(cab, hechas, base) {
 function tablaDeNumeros(cab, hechas, base, meses) {
   const promedia = (z, medida) => {
       const cuantos = medida[5] ? Math.min(3, meses) : 1;
-      return Motor.sum(z.m.slice(meses - cuantos, meses).map(q => dato(q, medida[0]))) / cuantos;
+      return Motor.sumaDe(z.m.slice(meses - cuantos, meses).map(q => dato(q, medida[0]))) / cuantos;
     },
     separadas = COMPARA.map(medida => {
       const desvios = hechas.map(([z]) => separa({ a: z.m, b: base.m }, medida, meses - 1).u / medida[4]);
@@ -556,8 +556,8 @@ function tocaRepe(datos) {
     avisoDelExperimento = '';
     estadoIA.err = '';
     interfaz.x.paso = 'repe';
-    playing(false);
-    render(true);
+    ponEnMarcha(false);
+    dibujaFicha(true);
   } else if ('xabre' in datos) {
     const i = document.createElement('input');
     i.type = 'file';

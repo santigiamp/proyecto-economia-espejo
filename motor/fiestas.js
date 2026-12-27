@@ -36,7 +36,7 @@ function fiestaDe(day) {
   // qué fiestas caen ese día
   let cuales = fieMemo.get(day);
   if (cuales) return cuales;
-  const fecha = cal(day),
+  const fecha = fechaDelDia(day),
     mesDia = `${fecha.m + 1}-${fecha.d}`;
   cuales = Object.keys(FIESTAS).filter(x => (FIESTAS[x].f ? FIESTAS[x].f === mesDia : FIESTAS[x].p === fecha.ea));
   if (fieMemo.size > 4000) fieMemo.clear();
@@ -46,18 +46,18 @@ function fiestaDe(day) {
 const feriadoDe = (W, day) => {
   const feriados = W.fer || FERIA0,
     fiesta = fiestaDe(day).find(x => feriados[x]),
-    fecha = cal(day),
+    fecha = fechaDelDia(day),
     z = feriados[`${fecha.m + 1}-${fecha.d}`];
   return fiesta ? FIESTAS[fiesta].n : z || '';
 };
 const calW = (W, day) => {
-  const fecha = cal(day),
+  const fecha = fechaDelDia(day),
     fer = feriadoDe(W, day);
   return fer ? { ...fecha, fer, hab: false } : fecha;
 }; // el almanaque con los feriados que rigen en ese pueblo
 const cuandoEs = (day, clave) => {
   for (let dia = day; dia < day + 370; dia++)
-    if (FIESTAS[clave] ? fiestaDe(dia).includes(clave) : `${cal(dia).m + 1}-${cal(dia).d}` === clave) return dia;
+    if (FIESTAS[clave] ? fiestaDe(dia).includes(clave) : `${fechaDelDia(dia).m + 1}-${fechaDelDia(dia).d}` === clave) return dia;
   return 0;
 }; // la próxima vez que cae
 // ───────── lo que cierra un feriado ─────────
@@ -67,7 +67,7 @@ function perdidos(W) {
   // días de trabajo que se lleva el mes por feriados
   const feriados = W.fer || FERIA0,
     claveFeriados = Object.keys(feriados).join(),
-    fecha = cal(W.day);
+    fecha = fechaDelDia(W.day);
   if (claveFeriados !== ferK) {
     ferK = claveFeriados;
     ferM.clear();
@@ -76,7 +76,7 @@ function perdidos(W) {
   let cantidad = ferM.get(mesCorrido);
   if (cantidad !== undefined) return cantidad;
   cantidad = 0;
-  for (let dia = W.day - fecha.d + 1; cal(dia).m === fecha.m; dia++) if (cal(dia).hab && feriadoDe(W, dia)) cantidad++;
+  for (let dia = W.day - fecha.d + 1; fechaDelDia(dia).m === fecha.m; dia++) if (fechaDelDia(dia).hab && feriadoDe(W, dia)) cantidad++;
   if (ferM.size > 400) ferM.clear();
   ferM.set(mesCorrido, cantidad);
   return cantidad;
@@ -92,7 +92,7 @@ function feriado(W, clave, poner, nombre) {
   const x = poner ? `${titulo} pasa a ser feriado` : `${titulo} deja de ser feriado`;
   W.acts.unshift({ d: W.day, on: poner ? 1 : 0, x });
   W.acts.length = Math.min(W.acts.length, 60);
-  news(W, 'gob', `${x}.`, 'regla');
+  anotaNovedad(W, 'gob', `${x}.`, 'regla');
   return true;
 }
 // ───────── cuánto festeja cada casa ─────────
@@ -105,10 +105,10 @@ function gana(W, cuenta) {
   // la costumbre de la casa, o lo que quiere cada uno si ya lo dijo; por la regla que se haya tocado
   const deSiempre = suyo(cuenta.id),
     familia = W.cri ? deLaCasa(W, cuenta.id) : [],
-    total = sum(familia.map(peso));
+    total = sumaDe(familia.map(peso));
   return (
     ((total && familia.some(p => p.cri && p.cri.f !== undefined)
-      ? sum(familia.map(p => (p.cri && p.cri.f !== undefined ? p.cri.f / 100 : deSiempre) * peso(p))) / total
+      ? sumaDe(familia.map(p => (p.cri && p.cri.f !== undefined ? p.cri.f / 100 : deSiempre) * peso(p))) / total
       : deSiempre) *
       reglaPara(W, 'fie', cuenta.id)) /
     100
@@ -129,7 +129,7 @@ const CARNES = [12, 13, 25],
   PEZ = 20;
 function vigilia(W, cuenta) {
   // qué parte de la carne de la semana se cambia por otra cosa en Cuaresma
-  const desdePascua = cal(W.day).ea;
+  const desdePascua = fechaDelDia(W.day).ea;
   if (desdePascua < -46 || desdePascua > -1) return 0;
   const fiel = vaAMisa(W, cuenta.id) ? 1 : 0,
     semanaSanta = desdePascua >= -7;
@@ -145,11 +145,11 @@ function fiestasDia(W, casas) {
         // cada casa sale a comprar los regalos un día distinto, entre uno y cinco días antes
         const cuenta = W.a[casa];
         if ((Math.round(suyo(casa) * 1000) % 5) + 1 !== faltan || !festeja(W, casa, x) || !deCasa(W, casa).some(p => !p.away)) continue;
-        const B = budget(W, cuenta),
+        const B = presupuestoDeCasa(W, cuenta),
           entusiasmo = gana(W, cuenta),
           concepto = fiesta === 'nav' ? 'Regalos de Navidad' : 'Regalos de Reyes';
         vendeAlHogar(W, casa, PAPEL.ropa, Math.min(B.rop * x.reg * entusiasmo, cuenta.dep * 0.15), concepto);
-        equip(W, vendeAlHogar(W, casa, PAPEL.electro, Math.min(B.tec * x.reg * entusiasmo, cuenta.dep * 0.15), concepto));
+        compraEquiposAfuera(W, vendeAlHogar(W, casa, PAPEL.electro, Math.min(B.tec * x.reg * entusiasmo, cuenta.dep * 0.15), concepto));
       }
     }
   for (const fiesta of fiestaDe(W.day)) {
@@ -158,12 +158,18 @@ function fiestasDia(W, casas) {
       for (const casa of casas) {
         const cuenta = W.a[casa];
         if (deCasa(W, casa).some(p => !p.away))
-          vendeAlHogar(W, casa, PAPEL.bar, Math.min(budget(W, cuenta).bar * x.sal * gana(W, cuenta), cuenta.dep * 0.15), 'Bar y salidas');
+          vendeAlHogar(
+            W,
+            casa,
+            PAPEL.bar,
+            Math.min(presupuestoDeCasa(W, cuenta).bar * x.sal * gana(W, cuenta), cuenta.dep * 0.15),
+            'Bar y salidas'
+          );
       }
-    if (x.don && priest(W))
+    if (x.don && elSacerdote(W))
       for (const casa of casas) {
         const cuenta = W.a[casa],
-          y = pay(
+          y = pagaA(
             W,
             casa,
             'igl',
@@ -179,15 +185,15 @@ function fiestasDia(W, casas) {
   }
 }
 const visitas = W => {
-  const fecha = cal(W.day),
+  const fecha = fechaDelDia(W.day),
     base = 1;
   let extra = 0;
   for (let dia = 1; dia <= fecha.d + 5 && extra < 1; dia++)
     for (const fiesta of fiestaDe(W.day - fecha.d + dia))
-      if (cal(W.day - fecha.d + dia).m === fecha.m) extra += ((FIESTAS[fiesta].tur || 0) * W.r.fie) / 100;
+      if (fechaDelDia(W.day - fecha.d + dia).m === fecha.m) extra += ((FIESTAS[fiesta].tur || 0) * W.r.fie) / 100;
   return base + extra;
 }; // quienes vienen de afuera ese mes
-const deMisa = day => cal(day).wd === 0 || fiestaDe(day).some(f => FIESTAS[f].misa); // los domingos y las fiestas de guardar
+const deMisa = day => fechaDelDia(day).wd === 0 || fiestaDe(day).some(f => FIESTAS[f].misa); // los domingos y las fiestas de guardar
 const seVienen = (W, dias = 45) => {
   const lista = [];
   for (let dia = W.day; dia <= W.day + dias; dia++) for (const fiesta of fiestaDe(dia)) lista.push([fiesta, dia]);

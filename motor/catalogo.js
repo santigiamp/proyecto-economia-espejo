@@ -93,12 +93,12 @@ const deUna = regla => !!regla.queda || !!(suPieza(regla).deUna && suPieza(regla
   ];
 const productos = pedidos =>
   enLista(pedidos).includes('todos')
-    ? GOODS.map((_, i) => i)
+    ? PRODUCTOS_DEL_PUEBLO.map((_, i) => i)
     : [
         ...new Set(
           enLista(pedidos)
             .map(aNumero)
-            .filter(i => GOODS[i])
+            .filter(i => PRODUCTOS_DEL_PUEBLO[i])
         )
       ]; // los números de producto que existen
 
@@ -116,7 +116,8 @@ const corte = (W, red, mes) => {
   const estado = W[REDES[red]];
   return estado ? 1 - (1 - (estado.cut || 0)) * (mes ? 1 - paro(W, red) : andaHoy(W, red)) : 0;
 }; // qué parte de la luz, el agua o el gas no le llega hoy al pueblo (o no le llegó en el mes): lo que falta y lo que está parado
-const paro = (W, lugar) => (W.cer && W.cer[lugar] ? Math.min(1, sum(W.cer[lugar].filter(z => z[0] > W.day - 30).map(z => z[1])) / 30) : 0); // qué parte del último mes no anduvo
+const paro = (W, lugar) =>
+  W.cer && W.cer[lugar] ? Math.min(1, sumaDe(W.cer[lugar].filter(z => z[0] > W.day - 30).map(z => z[1])) / 30) : 0; // qué parte del último mes no anduvo
 function anotaParo(W) {
   if (!(W.nor || []).length && !W.cer) return;
   for (const empresa of firmas(W)) {

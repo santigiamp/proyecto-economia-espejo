@@ -65,9 +65,9 @@ function vaAlSuper(W, casa) {
     return true;
   } /* dijo que iba este día */
   const dias = cuenta.us === undefined ? 5 : W.day - cuenta.us;
-  if (dias < 4 || (cal(W.day).wd !== diaSuper(W, casa) && dias < 7)) return false;
+  if (dias < 4 || (fechaDelDia(W.day).wd !== diaSuper(W, casa) && dias < 7)) return false;
   if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) return false;
-  if (dias < 9 && dice(W, 'rsup' + casa) > (dias > 7 ? 0.55 : 0.92)) return false;
+  if (dias < 9 && tiraDado(W, 'rsup' + casa) > (dias > 7 ? 0.55 : 0.92)) return false;
   cuenta.us = W.day;
   return true;
 }
@@ -91,7 +91,7 @@ function saleA(W, casa, salida) {
       salida === 'don'
         ? fecha.wd !== 0
         : fecha.wd === 0 ||
-          dice(W, 'r' + salida + casa) >
+          tiraDado(W, 'r' + salida + casa) >
             (trabajanTodos(W, casa) ? (fecha.wd === 6 ? 0.75 : 0.3) : fecha.wd === 6 ? 0.3 : 0.6) *
               (cuenta.dep < (cuenta.fijo || 400) * 0.15 ? 0.3 : 1)
     )
@@ -103,7 +103,7 @@ function saleA(W, casa, salida) {
 function alBar(W, casa) {
   // su noche de la semana; si llueve fuerte, la que sigue
   const cuenta = W.a[casa];
-  if (cal(W.day).wd !== noche(W, casa) && !cuenta.bp) return false;
+  if (fechaDelDia(W.day).wd !== noche(W, casa) && !cuenta.bp) return false;
   if (malTiempo(W)) {
     cuenta.bp = 1;
     return false;
@@ -115,7 +115,7 @@ function conRutina(W) {
   // una partida que venía de antes, cuando salían todos el mismo día: lo de este mes que ya se hizo no se repite
   if (W.rut) return;
   W.rut = 1;
-  const fecha = cal(W.day),
+  const fecha = fechaDelDia(W.day),
     desde = { com: 22, ofi: 11, rem: 14, dur: 23, don: 5 };
   hogares(W).forEach((casa, i) => {
     const cuenta = W.a[casa];
@@ -129,10 +129,10 @@ function conRutina(W) {
 const horaSalida = (W, casa, salida) => {
   // a qué hora: quien trabaja, a la salida o el sábado; los demás, a la mañana o a la tarde
   const costumbre = fija(W, 'rh' + salida + casa),
-    ruido = dice(W, 'rh' + salida + casa) * 0.8;
+    ruido = tiraDado(W, 'rh' + salida + casa) * 0.8;
   if (salida === 'bar') return 20.4 + costumbre * 1.4 + ruido * 0.5;
   if (salida === 'don') return 11.6 + costumbre * 0.8;
-  const diaSemana = cal(W.day).wd;
+  const diaSemana = fechaDelDia(W.day).wd;
   return trabajanTodos(W, casa) && diaSemana > 0 && diaSemana < 6
     ? 16.4 + costumbre * 2 + ruido
     : costumbre < 0.6

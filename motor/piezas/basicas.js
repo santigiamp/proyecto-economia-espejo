@@ -23,7 +23,7 @@
         ? 0
         : pagador === 'gob'
           ? pagaElEstado(W, cobrador, x, concepto)
-          : pay(W, pagador, cobrador, puedeSacar(W, pagador, x), concepto),
+          : pagaA(W, pagador, cobrador, puedeSacar(W, pagador, x), concepto),
     parte = (W, regla, cobrador) =>
       regla.por ? Math.max(0, mide(W, cobrador, regla.por)) : W.a[cobrador].k === 'hogar' ? W.a[cobrador].np || 1 : 1; // se reparte por cabeza, o según la medida que diga la ley
   const paraP = ley => {
@@ -46,7 +46,7 @@
       }
     else {
       const porciones = cobradores.map(c => parte(W, regla, c)),
-        sumaPartes = sum(porciones);
+        sumaPartes = sumaDe(porciones);
       if (!sumaPartes) return;
       for (const pagador of pagadores) {
         const x = puedeSacar(W, pagador, monto(W, regla, pagador) * cumplimiento(ley, pagador));
@@ -92,7 +92,7 @@
         verbo =
           regla.s === 'cobra'
             ? `le paga${varios ? 'n' : ''} a ${textos.q}`
-            : `paga${varios || GROUPS[nombrados[0]] ? 'n' : ''} a ${textos.q}`,
+            : `paga${varios || GRUPOS[nombrados[0]] ? 'n' : ''} a ${textos.q}`,
         desde = regla.desde ? `, contando solo lo que pasa de ${escribe(regla.desde)}` : '',
         hasta = regla.hasta ? `, hasta ${escribe(regla.hasta)}` : '',
         reparto = regla.por ? `, repartido según ${textos.nomM(regla.por)}` : '',
@@ -111,12 +111,12 @@
         esCobrador = cobradores.includes(id);
       if (!pagadores.length || !cobradores.length || (!esPagador && !esCobrador)) return;
       if (regla.s === 'cobra') {
-        if (esCobrador) z.cobra[cadencia] += sum(pagadores.map(p => (p === id ? 0 : monto(W, regla, id) / pagadores.length)));
-        if (esPagador) z.paga[cadencia] += sum(cobradores.map(c => (c === id ? 0 : monto(W, regla, c) / pagadores.length)));
+        if (esCobrador) z.cobra[cadencia] += sumaDe(pagadores.map(p => (p === id ? 0 : monto(W, regla, id) / pagadores.length)));
+        if (esPagador) z.paga[cadencia] += sumaDe(cobradores.map(c => (c === id ? 0 : monto(W, regla, c) / pagadores.length)));
         if (esCobrador && regla.m) z.base[regla.m] = mide(W, id, regla.m);
         return;
       }
-      const sumaPartes = sum(cobradores.map(c => parte(W, regla, c)));
+      const sumaPartes = sumaDe(cobradores.map(c => parte(W, regla, c)));
       if (!sumaPartes) return;
       const x = monto(W, regla, id),
         miParte = esCobrador ? parte(W, regla, id) / sumaPartes : 0;
@@ -125,7 +125,7 @@
         if (regla.m) z.base[regla.m] = mide(W, id, regla.m);
       }
       if (esCobrador)
-        z.cobra[cadencia] += (sum(pagadores.map(p => (p === id ? 0 : monto(W, regla, p)))) * parte(W, regla, id)) / sumaPartes;
+        z.cobra[cadencia] += (sumaDe(pagadores.map(p => (p === id ? 0 : monto(W, regla, p)))) * parte(W, regla, id)) / sumaPartes;
     },
     unaVez: (W, regla, ley) => {
       if (regla.n === 'vez') cobra(W, regla, ley);
@@ -219,7 +219,7 @@
   pieza('jornada', {
     ia: '{"v":"jornada","a":[lugares],"x":porcentaje de las horas actuales (hoy 48 por semana = 100)}.',
     falta: 'cuántas horas',
-    limpia: (W, regla, armada, x) => (x > 0 ? { ...armada, x: clamp(x, 20, 130) } : 'no se sabe cuántas horas'),
+    limpia: (W, regla, armada, x) => (x > 0 ? { ...armada, x: acotaEntre(x, 20, 130) } : 'no se sabe cuántas horas'),
     dice: (regla, textos) => `${textos.Q}: se trabaja ${textos.nf(regla.x)}% de las horas de hoy${textos.s}.`,
     rinde: (W, regla, ley, lugar) => (toca(W, regla, lugar) ? 1 + (regla.x / 100 - 1) * cumplimiento(ley, lugar) : 1)
   });
@@ -239,7 +239,7 @@
       ['piso', 'techo'].includes(regla.c) && x > 0
         ? { ...armada, c: regla.c, x: x / PESO }
         : regla.c === 'sube' && Number.isFinite(x)
-          ? { ...armada, c: 'sube', x: clamp(x, -80, 300) }
+          ? { ...armada, c: 'sube', x: acotaEntre(x, -80, 300) }
           : 'no se sabe cuánto',
     dice(regla, textos) {
       const cambio =
@@ -265,7 +265,7 @@
       regla.c === 'nodespide'
         ? { ...armada, c: regla.c }
         : regla.c === 'suma' && x
-          ? { ...armada, c: 'suma', x: clamp(Math.round(x), -8, 8) }
+          ? { ...armada, c: 'suma', x: acotaEntre(Math.round(x), -8, 8) }
           : 'no se entiende',
     dice: (regla, textos) =>
       regla.c === 'nodespide'
@@ -276,11 +276,12 @@
       regla.p0 = {};
       for (const lugar of quien(W, regla.a, regla.si)) {
         regla.p0[lugar] = 1;
-        setRule(W, 'pla', clamp(reglaPara(W, 'pla', lugar) + regla.x, -8, 8), lugar);
+        ponRegla(W, 'pla', acotaEntre(reglaPara(W, 'pla', lugar) + regla.x, -8, 8), lugar);
       }
     },
     termina(W, regla) {
-      if (regla.c === 'suma') for (const lugar in regla.p0) setRule(W, 'pla', clamp(reglaPara(W, 'pla', lugar) - regla.x, -8, 8), lugar);
+      if (regla.c === 'suma')
+        for (const lugar in regla.p0) ponRegla(W, 'pla', acotaEntre(reglaPara(W, 'pla', lugar) - regla.x, -8, 8), lugar);
     },
     noDespide: (W, regla, ley, empresa) => regla.c === 'nodespide' && cumplimiento(ley, empresa) >= 0.5 && toca(W, regla, empresa)
   });
@@ -290,7 +291,7 @@
     sinCuanto: regla => regla.c === 'congela',
     limpia: (W, regla, armada, x) =>
       regla.c === 'congela' || (regla.c === 'cambia' && Number.isFinite(x))
-        ? { ...armada, c: regla.c, x: regla.c === 'cambia' ? clamp(x, -80, 200) : 0 }
+        ? { ...armada, c: regla.c, x: regla.c === 'cambia' ? acotaEntre(x, -80, 200) : 0 }
         : 'no se entiende',
     dice: (regla, textos) =>
       `${textos.Q}: ${regla.c === 'congela' ? 'no se pueden subir los precios' : `los precios ${regla.x < 0 ? 'bajan' : 'suben'} ${textos.nf(Math.abs(regla.x))}%`}${textos.s}.`,
@@ -299,7 +300,7 @@
       for (const lugar of quien(W, regla.a, regla.si)) {
         if (regla.c === 'cambia') {
           regla.p0[lugar] = marca(W, lugar);
-          W.a[lugar].mk = clamp(marca(W, lugar) * (1 + regla.x / 100), 0.2, 3);
+          W.a[lugar].mk = acotaEntre(marca(W, lugar) * (1 + regla.x / 100), 0.2, 3);
         } else regla.p0[lugar] = W.px[lugar];
       }
     },
@@ -344,8 +345,8 @@
           ? W.land.o.map((o, k) => (o === id ? k : -1)).filter(k => k >= 0)
           : hogares(W).filter(h => h !== id && W.a[h].prop === id && W.a[h].np);
       for (const bien of suyas.slice(regla.x))
-        if (regla.c === 'tierras') expLand(W, bien, regla.para, regla.pc);
-        else expHome(W, bien, regla.para, regla.pc);
+        if (regla.c === 'tierras') expropiaLote(W, bien, regla.para, regla.pc);
+        else expropiaCasa(W, bien, regla.para, regla.pc);
     }
   };
   pieza('tope', {
@@ -358,7 +359,7 @@
             ...armada,
             c: regla.c,
             x: Math.floor(x),
-            pc: clamp(aNumero(regla.pc) || 0, 0, 150),
+            pc: acotaEntre(aNumero(regla.pc) || 0, 0, 150),
             para: regla.para === 'trab' ? 'trab' : 'gob'
           }
         : 'no se sabe de qué ni cuánto',
@@ -372,28 +373,28 @@
     cadaMes: reparteT
   });
   const aQuien = regla => {
-    const palanca = LEVERS.find(l => l.id === regla.id);
+    const palanca = LISTA_DE_PALANCAS.find(l => l.id === regla.id);
     return regla.a.length && palanca.sc ? regla.a : [null];
   };
   pieza('palanca', {
     ia: '{"v":"palanca","id":palanca,"x":valor,"a":[a quiénes, solo si la palanca lo permite; vacío es para todos]}.',
     falta: regla => {
-      const palanca = LEVERS.find(l => l.id === regla.id);
+      const palanca = LISTA_DE_PALANCAS.find(l => l.id === regla.id);
       return palanca ? `a cuánto pasa: ${palanca.l[0].toLowerCase() + palanca.l.slice(1)}` : 'cuánto';
     },
     sinQuien: 1,
-    sinCuanto: regla => (LEVERS.find(l => l.id === regla.id) || {}).u === 'on',
+    sinCuanto: regla => (LISTA_DE_PALANCAS.find(l => l.id === regla.id) || {}).u === 'on',
     limpia(W, regla, armada, x) {
-      const palanca = LEVERS.find(l => l.id === regla.id),
+      const palanca = LISTA_DE_PALANCAS.find(l => l.id === regla.id),
         dirigida = armada.a;
       if (!palanca || palanca.a === 'sup' || palanca.a === 'cul' || !Number.isFinite(x)) return 'esa regla no existe';
-      const validos = palanca.sc ? dirigida.filter(s => GROUPS[s] || esDe(palanca.sc, s)) : [];
+      const validos = palanca.sc ? dirigida.filter(s => GRUPOS[s] || esDe(palanca.sc, s)) : [];
       if (dirigida.length && palanca.sc && !validos.length && !dirigida.some(s => JUNTO[s]))
         return 'esa regla no se puede aplicar a quien dice';
-      return { v: 'palanca', id: palanca.id, x: clamp(palanca.u === '$' ? x / PESO : x, palanca.min, palanca.max), a: validos };
+      return { v: 'palanca', id: palanca.id, x: acotaEntre(palanca.u === '$' ? x / PESO : x, palanca.min, palanca.max), a: validos };
     },
     dice(regla, textos) {
-      const palanca = LEVERS.find(l => l.id === regla.id);
+      const palanca = LISTA_DE_PALANCAS.find(l => l.id === regla.id);
       return `${palanca.l}: ${textos.val(palanca, regla.x)}${regla.a.length ? ', para ' + textos.q : ''}.`;
     },
     toca: (W, regla, id) => !regla.a.length || toca(W, regla, id),
@@ -402,11 +403,11 @@
         quien,
         quien ? (W.ov[regla.id] && W.ov[regla.id][quien] !== undefined ? W.ov[regla.id][quien] : null) : W.r[regla.id]
       ]);
-      for (const quien of aQuien(regla)) setRule(W, regla.id, regla.x, quien);
+      for (const quien of aQuien(regla)) ponRegla(W, regla.id, regla.x, quien);
     },
     termina(W, regla) {
       for (const [quien, antes] of regla.old || [])
-        if (quien ? W.ov[regla.id] && W.ov[regla.id][quien] === regla.x : W.r[regla.id] === regla.x) setRule(W, regla.id, antes, quien);
+        if (quien ? W.ov[regla.id] && W.ov[regla.id][quien] === regla.x : W.r[regla.id] === regla.x) ponRegla(W, regla.id, antes, quien);
     }
   });
 }

@@ -7,7 +7,7 @@ const { abre, pueblo, juez } = require('./carga.js'),
   inicial = pueblo(Motor, semilla),
   paso = (W, veces = 1) => {
     for (let i = 0; i < veces; i++) {
-      Motor.step(W);
+      Motor.pasaUnDia(W);
       W.ev = [];
     }
   },
@@ -42,7 +42,7 @@ paso(sin, 8);
     `lo ve solo quien pasa, compra o trabaja ahí (${vieron.length} de ${W.p.length})`
   );
   informe.ve(W.ojo.q[0] > sin.ojo.q[0], `quien va aprovecha (asado: ${W.ojo.q[0].toFixed(1)} contra ${sin.ojo.q[0].toFixed(1)})`);
-  informe.ve(Math.abs(Motor.audit(W)) < 1e-6, 'la plata cierra');
+  informe.ve(Math.abs(Motor.revisaLasCuentas(W)) < 1e-6, 'la plata cierra');
   informe.ve(!Motor.hechoHoy(W) && !W.nor.length, 'se termina, y el precio vuelve');
 }
 {
@@ -58,12 +58,12 @@ paso(sin, 8);
   informe.ve(W.a[quien.h].us === W.day && W.he.van.some(z => z[1] === quien.h && z[3]), 'quien dijo «voy hoy» va hoy');
   informe.ve(W.a[quien.h].al[12] > al0 + 1 && W.a[quien.h].dep < plataAntes, 'lleva de más y lo paga');
   informe.ve(Object.keys(W.he.v).length > sabianAntes, 'y en su casa se enteran');
-  informe.ve(Math.abs(Motor.audit(W)) < 1e-6, 'la plata cierra después de decidir');
+  informe.ve(Math.abs(Motor.revisaLasCuentas(W)) < 1e-6, 'la plata cierra después de decidir');
 }
 {
   const W = con();
   paso(W);
-  Motor.weather(W, 'tormenta');
+  Motor.cambiaElClima(W, 'tormenta');
   const sabian = Object.keys(W.he.v).length;
   paso(W);
   informe.ve(Object.keys(W.he.v).length === sabian, 'con tormenta no pasa nadie por la puerta');
@@ -89,7 +89,7 @@ paso(sin, 8);
     Object.keys(W.he.v).every(i => elegidas.includes(W.p.find(p => p.id === +i).h)) && Object.keys(W.he.v).length > 0,
     'y se enteran solo ellas'
   );
-  informe.ve(Math.abs(Motor.audit(W)) < 1e-6, 'la plata cierra con el pago');
+  informe.ve(Math.abs(Motor.revisaLasCuentas(W)) < 1e-6, 'la plata cierra con el pago');
 }
 {
   const W = structuredClone(inicial);
@@ -115,7 +115,7 @@ paso(sin, 8);
   paso(conRumor);
   const casa = lleva(conRumor, 7, 2);
   informe.ve(
-    fueAComprar(conRumor, casa) && Math.abs(Motor.audit(conRumor)) < 1e-6,
+    fueAComprar(conRumor, casa) && Math.abs(Motor.revisaLasCuentas(conRumor)) < 1e-6,
     'con un rumor, sin cartel ni ley, se puede llevar de más'
   );
   const conCartel = con();

@@ -84,12 +84,13 @@ const leeLey = (txt, modo) =>
         .slice(0, 8)
     };
   });
-const LUGARES = () => [...Motor.firmas(A), ...Motor.BANKS, 'gob', 'bc', 'igl'].filter(alive).filter(id => !estadoIA.exp || id !== 'gob'); // en un experimento, el Gobierno hace solo lo que le pone quien juega
+const LUGARES = () =>
+  [...Motor.firmas(A), ...Motor.BANKS, 'gob', 'bc', 'igl'].filter(sigueActivo).filter(id => !estadoIA.exp || id !== 'gob'); // en un experimento, el Gobierno hace solo lo que le pone quien juega
 function grupos30(solo, quienes) {
   // familias enteras juntas, en grupos parejos de unas treinta personas
   const opinan = casa => A.p.filter(p => p.h === casa && Motor.opina(p) && (!quienes || quienes.has(p.id))).length,
     casas = Motor.hogaresHabitados(A).filter(h => opinan(h) && (!solo || solo.has(h))),
-    total = Motor.sum(casas.map(opinan)),
+    total = Motor.sumaDe(casas.map(opinan)),
     cupo = total / Math.max(1, Math.ceil(total / 32));
   const grupos = [];
   let puestas = 0;
@@ -183,13 +184,13 @@ async function correTanda(ronda, consultas, rotulo, deAUna) {
   let hechas = 0,
     siguiente = 0;
   estadoIA.est = `${rotulo} (0 de ${consultas.length} ${cosa})`;
-  render();
+  dibujaFicha();
   const turno = async () => {
     while (siguiente < consultas.length && !ronda.basta) {
       await haceConsulta(ronda, consultas[siguiente++], deAUna);
       if (estadoIA.est) {
         estadoIA.est = `${rotulo} (${++hechas} de ${consultas.length} ${cosa})`;
-        if (!deAUna || hechas % 5 === 0 || hechas === consultas.length) render();
+        if (!deAUna || hechas % 5 === 0 || hechas === consultas.length) dibujaFicha();
       }
     }
   };
@@ -364,7 +365,7 @@ const sancionar = () => {
     estadoIA.ley = null;
     estadoIA.txt = '';
     interfaz.tb.leyes = 'Decisiones';
-    render();
+    dibujaFicha();
     const respuestas = await piensan(ley, 'Cada persona está decidiendo qué hacer con la ley');
     cambio('Ley: ' + ley.tit, 'cong', clave, () => {
       ley.res = aplica(respuestas, ley);
@@ -393,7 +394,7 @@ const revisen = () =>
   });
 // ───────── en un experimento, cada uno decide cuando le pasa algo ─────────
 // lo que se sigue de un experimento: la foto de cada uno la última vez que lo pensó y lo que le fue pasando desde entonces
-const lugaresSeguidos = () => [...Motor.firmas(A), ...Motor.BANKS, 'bc', 'igl'].filter(alive);
+const lugaresSeguidos = () => [...Motor.firmas(A), ...Motor.BANKS, 'bc', 'igl'].filter(sigueActivo);
 function sacaFoto(seguimiento, clave, quien) {
   seguimiento.fotos[clave] = Motor.vistazo(A, seguimiento.sinCambio, quien);
 }
@@ -498,7 +499,7 @@ async function decidenExp(quienes) {
   estadoIA.est = 'Lo piensan aquellos a quienes les pasó algo';
   estadoIA.err = '';
   estadoIA.ctl = new AbortController();
-  render();
+  dibujaFicha();
   try {
     respuestas = await responden('Lo piensan aquellos a quienes les pasó algo', quienes);
   } catch (error) {
@@ -534,7 +535,7 @@ const anular = id => {
   const norma = (A.nor || []).find(l => l.id === id);
   if (norma) {
     aviso(cambio('Derogada: ' + norma.tit, 'cong', 'dno' + id, () => Motor.deroga(A, id)));
-    render();
+    dibujaFicha();
   }
 };
 // ───────── una orden a uno solo ─────────
@@ -553,7 +554,7 @@ const duenoDe = id => {
   };
 const dirigeA = quien => (quien && quien.job && quien.job !== 'igl' && Motor.jefe(A, quien.job) === quien ? quien.job : '');
 const oyente = id => (puedeOir(id) ? id : MANDA[id] || (id === 'cong' ? 'gob' : '')); // a quién le llega lo que se dice en cada lugar
-const suyos = id => ACTS(id).filter(a => !a.ir && !NOVOL.test(a.id) && !NOGR.test(a.g));
+const suyos = id => actosPosibles(id).filter(a => !a.ir && !NOVOL.test(a.id) && !NOGR.test(a.g));
 const queSabe = id => {
   const casa = duenoDe(id),
     quien = tipo(id) === 'persona' && persona(id);
@@ -702,7 +703,7 @@ const cuentaH = movida => {
             ? cifra(valor)
             : movida[3] === 'cum'
               ? cifra(valor) + '%'
-              : val(regla, valor);
+              : textoDelValor(regla, valor);
   return movida[3] === 'mk'
     ? `Precios: ${conSigno((movida[2] / movida[1] - 1) * 100, 0)}%`
     : movida[3] === 'cum'

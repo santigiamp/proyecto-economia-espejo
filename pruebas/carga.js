@@ -39,9 +39,9 @@ exports.abre = (semilla = 7, ...mas) => {
 exports.pueblo = (Motor, semilla, opciones) => {
   const [fecha, primerDia] = Motor.arranque(new Date(2026, 11, 24, 12));
   Motor.ponFecha(fecha);
-  const W = Motor.create(semilla, true, 'pais', opciones);
+  const W = Motor.creaPueblo(semilla, true, 'pais', opciones);
   while (W.day < primerDia) {
-    Motor.step(W);
+    Motor.pasaUnDia(W);
     W.ev = [];
   }
   Motor.doceJustos(W);

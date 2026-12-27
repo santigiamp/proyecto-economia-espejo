@@ -333,7 +333,7 @@ const ANTES =
       await evalua(`!interfaz.ini && A.marks.length === 0 && !!document.querySelector('.reto')`),
       'se empieza con ese pueblo y el problema queda a la vista'
     );
-    await evalua('playing(true); 1');
+    await evalua('ponEnMarcha(true); 1');
     const horaAntes = await evalua('Pueblo.hora');
     await espera(3000);
     prueba.ve(
@@ -382,7 +382,7 @@ const ANTES =
       );
       await igual({ cita: 'gasto 65 de cada 100', va: 'gasto', x: 65, n: '65' }, 'Cuido cada peso.', '[[],1]', 'lo que no dijo no pasa');
       await evalua(
-        `playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: 0, ia: 1, t: 60, paso: 'armar' }); window.__p = A.ps.slice(); empezar(); 1`
+        `ponEnMarcha(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: 0, ia: 1, t: 60, paso: 'armar' }); window.__p = A.ps.slice(); empezar(); 1`
       );
       prueba.ve(
         await hasta(`interfaz.x.paso === 'corre' && document.getElementById('noche').classList.contains('si')`, 15),
@@ -397,7 +397,7 @@ const ANTES =
       );
       prueba.ve(
         (await hasta(`!!siNada()`, 60)) &&
-          (await evalua(`(W => W.day === A.day && W.r.iva === A.par.r.iva && Motor.audit(W) < 1)(siNada())`)),
+          (await evalua(`(W => W.day === A.day && W.r.iva === A.par.r.iva && Motor.revisaLasCuentas(W) < 1)(siNada())`)),
         'compara con el mismo pueblo sin tocar nada'
       );
       await espera(2500);
@@ -405,7 +405,7 @@ const ANTES =
       await foto('4-resultado');
       const visto = JSON.parse(
         await evalua(
-          `JSON.stringify({ n: __n, bajan: Math.round((A.a.super.mk || 1) * 1000) / 1000, toma: Motor.reglaPara(A, 'pla', 'super') - ((A.par.ov.pla || {}).super || 0), gasto: A.p.filter(p => p.cri).length, va: (A.dic.find(d => d.w !== undefined && d.h.some(h => h[3] === 'va:bar')) || { h: [[0, 0, 0]] }).h[0][2], flota: Motor.deFlota(A), bar: Object.values(A.a).filter(a => a.va && a.va['va:bar'] < 1 || a.va && a.va.bar < 1).length, veces: separados.antes.ia.length, cierra: Math.abs(Motor.audit(A)), err: estadoIA.err })`
+          `JSON.stringify({ n: __n, bajan: Math.round((A.a.super.mk || 1) * 1000) / 1000, toma: Motor.reglaPara(A, 'pla', 'super') - ((A.par.ov.pla || {}).super || 0), gasto: A.p.filter(p => p.cri).length, va: (A.dic.find(d => d.w !== undefined && d.h.some(h => h[3] === 'va:bar')) || { h: [[0, 0, 0]] }).h[0][2], flota: Motor.deFlota(A), bar: Object.values(A.a).filter(a => a.va && a.va['va:bar'] < 1 || a.va && a.va.bar < 1).length, veces: separados.antes.ia.length, cierra: Math.abs(Motor.revisaLasCuentas(A)), err: estadoIA.err })`
         )
       );
       prueba.ve(
@@ -433,7 +433,7 @@ const ANTES =
       // un hecho escrito con palabras
       const escribe = async texto => {
         await evalua(
-          `Object.assign(interfaz.x, { ia: 1, paso: 'armar', lee: null, txt: '' }); playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; interfaz.panel = 'exps'; render(true); $('iapro').value = ${JSON.stringify(texto)}; document.querySelector('[data-ia=probar] button').click(); 1`
+          `Object.assign(interfaz.x, { ia: 1, paso: 'armar', lee: null, txt: '' }); ponEnMarcha(false); interfaz.modo = 'exp'; interfaz.cada = 0; interfaz.panel = 'exps'; dibujaFicha(true); $('iapro').value = ${JSON.stringify(texto)}; document.querySelector('[data-ia=probar] button').click(); 1`
         );
         return hasta('!estadoIA.est && !!interfaz.x.lee', 10);
       };
@@ -454,7 +454,7 @@ const ANTES =
       await foto('5-cartel');
       const cartel = JSON.parse(
         await evalua(
-          `JSON.stringify({ sabe: Object.keys(A.he.v).length, voz: Object.values(A.he.v).filter(z => typeof z.de === 'number').length, fuera: A.he.van.filter(z => z[3]).length, asado: [A.ojo.q[0], paralelos.antes.ojo.q[0]], pares: (A.dic || []).filter(d => d.d >= separados.antes.d && d.w !== undefined && d.w % 2 === 0 && /al súper/.test((d.z || []).join())).length, audit: Math.abs(Motor.audit(A)), txt: $('ficha').innerText.includes('Se lo contaron') })`
+          `JSON.stringify({ sabe: Object.keys(A.he.v).length, voz: Object.values(A.he.v).filter(z => typeof z.de === 'number').length, fuera: A.he.van.filter(z => z[3]).length, asado: [A.ojo.q[0], paralelos.antes.ojo.q[0]], pares: (A.dic || []).filter(d => d.d >= separados.antes.d && d.w !== undefined && d.w % 2 === 0 && /al súper/.test((d.z || []).join())).length, audit: Math.abs(Motor.revisaLasCuentas(A)), txt: $('ficha').innerText.includes('Se lo contaron') })`
         )
       );
       prueba.ve(cartel.voz > 0 && cartel.sabe > cartel.voz, `lo vieron ${cartel.sabe - cartel.voz} y a ${cartel.voz} se lo contaron`);
@@ -476,7 +476,7 @@ const ANTES =
     }
     if (!PARTE || PARTE === 'hacer') {
       // «Qué hacer» es siempre una caja para escribir
-      await evalua(`interfaz.modo = 'libre'; interfaz.panel = null; playing(false); 1`);
+      await evalua(`interfaz.modo = 'libre'; interfaz.panel = null; ponEnMarcha(false); 1`);
       const sin = JSON.parse(
         await evalua(
           `JSON.stringify([Motor.hogaresHabitados(A)[0], 'p' + A.p.find(p => p.age > 25 && !p.fijo).id, 'super', Motor.BANKS[0], 'gob', 'bc', 'igl', 'plaza', 'calle', 'lote3', 'puerto', 'aero', 'bolsa', 'inst', 'cong', 'censo', 'hosp', 'esc', 'comi'].filter(id => { abrir(id, true); const f = $('ficha'); return !$('iahaz') || f.querySelector('[data-act], [data-manda]') || !PIDE[tipo(id)]; }))`
@@ -503,7 +503,7 @@ const ANTES =
       prueba.ve(
         anunciado &&
           (await evalua(
-            `pedidosEscritos.gob.hizo.length === 1 && !pedidosEscritos.gob.mal.length && Math.abs((A.a[Motor.hogaresHabitados(A)[0]].dep - __d) * Motor.PESO - 1e5) < 1 && Math.abs(Motor.audit(A)) < 1e-6`
+            `pedidosEscritos.gob.hizo.length === 1 && !pedidosEscritos.gob.mal.length && Math.abs((A.a[Motor.hogaresHabitados(A)[0]].dep - __d) * Motor.PESO - 1e5) < 1 && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6`
           )),
         'con la cantidad dicha se hace, por ese monto, y la plata cierra'
       );
@@ -530,7 +530,7 @@ const ANTES =
     if (!PARTE || PARTE === 'repite') {
       // un experimento se repite igual, sin decisiones o con otras, y viaja en un archivo
       await evalua(
-        `playing(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 1, t: 60, paso: 'armar' }); empezar(); 1`
+        `ponEnMarcha(false); interfaz.modo = 'exp'; interfaz.cada = 0; Object.assign(interfaz.x, { k: 'num', id: 'iva', v: A.r.iva === 5 ? 9 : 5, ia: 1, t: 60, paso: 'armar' }); empezar(); 1`
       );
       await hasta(
         `interfaz.x.paso === 'ver' && !!experimentoAbierto && !!experimentoAbierto.corridas[0].fin && !!document.querySelector('[data-xrepe]')`,
@@ -579,7 +579,7 @@ const ANTES =
         `se abre desde un archivo de ${kilobytes} KB, y lo que trae no puede ser código`
       );
       prueba.ve(
-        (await otra('dichas')) && (await evalua(`/^Dio lo mismo/.test(avisoDelExperimento) && Math.abs(Motor.audit(A)) < 1e-6`)),
+        (await otra('dichas')) && (await evalua(`/^Dio lo mismo/.test(avisoDelExperimento) && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6`)),
         'y en otra partida da lo mismo'
       );
       {
@@ -658,7 +658,9 @@ const ANTES =
       await evalua(`document.querySelector('[data-xotro]').click(); 1`);
       prueba.ve(
         (await evalua('fechaCompleta(A.day)')) === diaEmpieza &&
-          (await evalua(`A.r.iva === 21 && !B && !A.marks.length && Math.abs(Motor.audit(A)) < 1e-6 && $('iapro').value === ''`)),
+          (await evalua(
+            `A.r.iva === 21 && !B && !A.marks.length && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6 && $('iapro').value === ''`
+          )),
         'probar otra cosa vuelve al mismo día, sin el cambio anterior'
       );
       await manda('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/?otra` });
@@ -725,7 +727,7 @@ const ANTES =
       prueba.ve(await hasta(`interfaz.x.paso === 'ver'`, 60), 'corre como cualquier cambio');
       prueba.ve(
         await evalua(
-          `Motor.fondos(A).length === 1 && !Motor.fondos(paralelos.antes).length && !esHecho() && separados.antes.ia[0].d === separados.antes.d && separados.antes.ia[0].q.length > 15 && Math.abs(Motor.audit(A)) < 1e-6`
+          `Motor.fondos(A).length === 1 && !Motor.fondos(paralelos.antes).length && !esHecho() && separados.antes.ia[0].d === separados.antes.d && separados.antes.ia[0].q.length > 15 && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6`
         ),
         'el primer día deciden quienes dirigen los lugares, y la plata cierra'
       );

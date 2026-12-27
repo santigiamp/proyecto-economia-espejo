@@ -55,7 +55,7 @@ const corridas = pos.map(carpeta => {
     Motor = abreEn(raiz),
     [fecha, primerDia] = Motor.arranque(new Date(2026, 11, 24, 12));
   Motor.ponFecha(fecha);
-  const W = Motor.create(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) });
+  const W = Motor.creaPueblo(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) });
   return { d: carpeta, M: Motor, W, d1: primerDia, ev: [], sep: null, peor: {}, aud: 0, daud: 0 };
 });
 const foto = corrida => JSON.stringify([corrida.W.a, corrida.W.tc, corrida.W.cpi, corrida.W.p.length, corrida.W.aus || 0, corrida.W.px]),
@@ -63,7 +63,7 @@ const foto = corrida => JSON.stringify([corrida.W.a, corrida.W.tc, corrida.W.cpi
     const W = corrida.W,
       Motor = corrida.M,
       adultos = W.p.filter(p => p.age >= 18 && p.age < 65),
-      firmas = (Motor.firmas ? Motor.firmas(W) : Motor.FIRMS).filter(f => W.a[f] && !W.a[f].shut);
+      firmas = (Motor.firmas ? Motor.firmas(W) : Motor.EMPRESAS).filter(f => W.a[f] && !W.a[f].shut);
     return {
       precios: W.cpi,
       dolar: W.tc,
@@ -71,10 +71,10 @@ const foto = corrida => JSON.stringify([corrida.W.a, corrida.W.tc, corrida.W.cpi
       'gente con trabajo': W.p.filter(p => p.job).length,
       'de 18 a 64 sin trabajo': adultos.filter(p => !p.job).length,
       personas: W.p.length,
-      'plata de las casas': Motor.sum(Motor.hogares(W).map(h => W.a[h].dep)),
-      'plata de las empresas': Motor.sum(firmas.map(f => W.a[f].dep)),
-      'préstamos de los bancos': Motor.sum(Motor.BANKS.map(b => W.a[b].loans)),
-      'lo que dejó quien se fue': Motor.sum(Motor.BANKS.map(b => (W.aus && W.aus[b]) || 0))
+      'plata de las casas': Motor.sumaDe(Motor.hogares(W).map(h => W.a[h].dep)),
+      'plata de las empresas': Motor.sumaDe(firmas.map(f => W.a[f].dep)),
+      'préstamos de los bancos': Motor.sumaDe(Motor.BANKS.map(b => W.a[b].loans)),
+      'lo que dejó quien se fue': Motor.sumaDe(Motor.BANKS.map(b => (W.aus && W.aus[b]) || 0))
     };
   };
 const paso = corrida => {
@@ -82,12 +82,12 @@ const paso = corrida => {
   W.log = true;
   W.ev = [];
   W.tx = [];
-  corrida.M.step(W);
+  corrida.M.pasaUnDia(W);
   corrida.ev = W.ev;
   W.ev = [];
   W.tx = [];
   if (W.day === corrida.d1) corrida.M.doceJustos(W);
-  const desvio = Math.abs(corrida.M.audit(W));
+  const desvio = Math.abs(corrida.M.revisaLasCuentas(W));
   if (!(desvio <= corrida.aud)) {
     corrida.aud = desvio;
     corrida.daud = W.day;

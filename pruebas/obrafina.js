@@ -3,7 +3,7 @@
    Ninguna cuenta queda bajo cero, la plata cierra todos los días, y mientras la casa siga en obra su ficha («Cuotas que faltan», en `pantalla/tableros.js`) no dice «0 de 14».
    Cómo se prueba: se elige una obra que paga una sola familia y se la sigue hasta el final, primero con plata de sobra (de ahí salen los días de pago y cuánto vale la cuota entera).
    Después, en cada caso, un solo día de pago (el primero, uno del medio o el último) la familia llega al momento de pagar con la cuota menos una falta, de 1e-9 a la cuota entera, con crédito y sin él;
-   los demás días le alcanza. La plata se le saca o se le da con un pago (`pay`) contra el Estado justo antes de que se paguen las obras, así la falta es exacta.
+   los demás días le alcanza. La plata se le saca o se le da con un pago (`pagaA`) contra el Estado justo antes de que se paguen las obras, así la falta es exacta.
    Lo pagado se mide en cuotas (cada pago sobre lo que valía la cuota entera ese día, que cambia con el precio de la constructora): lo que quedó sin pagar es lo que falta de esas cuotas, al precio del último pago.
    La ficha se lee con la misma cuenta que usa la pantalla: se saca del texto de `tableros.js`, sin abrir el navegador.
    Uso: node pruebas/obrafina.js [semilla] [--gente 400] [--sin taller,super] [--todo, cada caso] [--corto: menos tamaños de falta] [--obra 1: la segunda obra que sirve, y así] */
@@ -25,7 +25,7 @@ const semilla = +(pos[0] || 7),
   { M: motor, c: contexto } = abre(semilla),
   PAPEL = vm.runInContext('PAPEL', contexto),
   SIN = (opciones.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k)),
-  pay = vm.runInContext('pay', contexto),
+  pay = vm.runInContext('pagaA', contexto),
   concepto = 'Construcción de viviendas',
   MIN = 0.005,
   lleva = (W, quien) => (W.flu[quien] && W.flu[quien].out[concepto]) || 0; // lleva: lo que la casa lleva pagado de obras en el mes, según el motor. Un pago muy chico no queda en la lista de pagos del día, pero acá sí
@@ -39,16 +39,16 @@ const FICHA = (() => {
   if (!cuenta || !formato) return null;
   return new Function('cuenta', `const cifra = ${formato[1].replace(/;\s*$/, '')}; return ${cuenta[1]};`);
 })();
-// el gancho: justo antes de que el motor pague las obras del día, la prueba acomoda la plata de la familia. No cambia el motor: envuelve `works` solo dentro de esta prueba
+// el gancho: justo antes de que el motor pague las obras del día, la prueba acomoda la plata de la familia. No cambia el motor: envuelve `avanzanLasObras` solo dentro de esta prueba
 let gancho = null;
 contexto.__antes = (W, original) => (gancho ? gancho(W, original) : original(W));
-vm.runInContext('{ const w0 = works; works = function (W) { return globalThis.__antes(W, w0); }; }', contexto);
+vm.runInContext('{ const w0 = avanzanLasObras; avanzanLasObras = function (W) { return globalThis.__antes(W, w0); }; }', contexto);
 const puebloBase = pueblo(motor, semilla, { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) }),
   dia = W => {
     W.log = true;
     W.ev = [];
     W.tx = [];
-    motor.step(W);
+    motor.pasaUnDia(W);
     const eventos = W.ev;
     W.ev = [];
     W.tx = [];
@@ -142,7 +142,7 @@ function pagaConGancho(seguida, caso, original) {
     eventosAntes = W.ev.length,
     llevabaAntes = lleva(W, familia);
   original(W);
-  if (cre !== null) motor.setRule(W, 'cre', cre);
+  if (cre !== null) motor.ponRegla(W, 'cre', cre);
   if (loQueFalta !== undefined && W.a[familia].loan + (W.a[familia].card || 0) > deudaAntes + 1e-9) corrida.cubrio = 1;
   const eventos = W.ev.slice(eventosAntes).filter(e => e.f === familia && e.k === concepto),
     pago = lleva(W, familia) - llevabaAntes;
@@ -163,7 +163,7 @@ function preparaLaPlata(familia, caso, x, loQueFalta) {
   corrida.dg = W.day;
   if (caso.cred) return null;
   const cre = W.r.cre;
-  motor.setRule(W, 'cre', 0);
+  motor.ponRegla(W, 'cre', 0);
   return cre;
 }
 function anotaElPago(seguida, caso, { obra, eventos, pago, x }) {
@@ -188,7 +188,7 @@ function viveElDia(familia, caso) {
   const llevabaHoy = lleva(W, familia),
     cuantosPagos = corrida.P.length;
   dia(W);
-  const desvio = Math.abs(motor.audit(W)),
+  const desvio = Math.abs(motor.revisaLasCuentas(W)),
     pagadoHoy = lleva(W, familia) - llevabaHoy;
   if (!(desvio <= corrida.peor)) {
     corrida.peor = desvio;
@@ -276,7 +276,7 @@ function sigueObra(seguida, ini, falta, cred, fotos) {
   return corrida;
 }
 function precioDeCuota(W, constructora) {
-  return (motor.HOUSE / 14) * W.px[constructora];
+  return (motor.COSTO_DE_CASA / 14) * W.px[constructora];
 }
 function mideParteDeCasa(seguida) {
   const { familia } = seguida,

@@ -36,7 +36,7 @@ function pagosConHora(pagos) {
 }
 
 function pasaUnDiaDeCalle(mapa, Motor, W, mira) {
-  Motor.step(W);
+  Motor.pasaUnDia(W);
   const cola = pagosConHora(W.ev);
   W.ev = [];
   for (let hora = 0; hora < 24; ) {
@@ -281,7 +281,7 @@ async function armaElPuebloSin(juego, papeles, gente) {
   const texto = `${gente ? `Viven ${gente} personas. ` : ''}Un pueblo sin ${nombres.join(', sin ')}.`;
   const armado = await escribeElLugar(juego, texto, { ...deGente, falta });
   const panel = await juego.evalua(`$('ficha').innerText`);
-  await juego.evalua(`document.querySelector('[data-pgo]').click(); playing(false); 1`);
+  await juego.evalua(`document.querySelector('[data-pgo]').click(); ponEnMarcha(false); 1`);
   await juego.espera(2500);
   return { armado, panel };
 }
@@ -340,7 +340,7 @@ const DIA_DE_CALLE_EN_PANTALLA = `(() => {
   const mapa = Pueblo, malos = new Set();
   let caminando = 0, cuadro = 0;
   mapa.speed = 1; mapa.still = false;
-  Motor.step(A);
+  Motor.pasaUnDia(A);
   const pagos = A.ev; A.ev = [];
   const cola = pagos.map((pago, i) => ({ pago, hora: 7 + 12 * (i * 37 % pagos.length) / Math.max(1, pagos.length) }));
   cola.sort((uno, otro) => uno.hora - otro.hora);
@@ -359,8 +359,8 @@ const DIA_DE_CALLE_EN_PANTALLA = `(() => {
 })()`;
 const PASAN_CUARENTA_DIAS = `(() => {
   let peor = 0;
-  for (let dia = 0; dia < 40; dia++) { Motor.step(A); A.ev = []; peor = Math.max(peor, Math.abs(Motor.audit(A))); }
-  render(true);
+  for (let dia = 0; dia < 40; dia++) { Motor.pasaUnDia(A); A.ev = []; peor = Math.max(peor, Math.abs(Motor.revisaLasCuentas(A))); }
+  dibujaFicha(true);
   return peor;
 })()`;
 const FICHA_A_LA_VISTA = `(id => {
@@ -456,11 +456,11 @@ async function pruebaTodoElPueblo(juego, anota) {
   );
 
   const noSonCompras = `{ 'Sueldos': 9e5, 'Alquiler': 9e5, 'Dividendos': 9e5, 'Arriendo de tierras': 9e5 }`;
-  await juego.evalua(`window.__antes = A.nohay.super; A.nohay.super = { ...__antes, ...${noSonCompras} }; render(true); 1`);
+  await juego.evalua(`window.__antes = A.nohay.super; A.nohay.super = { ...__antes, ...${noSonCompras} }; dibujaFicha(true); 1`);
   const conSueldos = await fichaDe(juego, 'plaza');
-  await juego.evalua(`A.nohay.super = { ...__antes, 'Honorarios contables': 9e5 }; render(true); 1`);
+  await juego.evalua(`A.nohay.super = { ...__antes, 'Honorarios contables': 9e5 }; dibujaFicha(true); 1`);
   const conHonorarios = await fichaDe(juego, 'plaza');
-  await juego.evalua(`A.nohay.super = __antes; render(true); 1`);
+  await juego.evalua(`A.nohay.super = __antes; dibujaFicha(true); 1`);
   anota(
     renglonDe(conSueldos, 'supermercado') === renglonDe(antes, 'supermercado'),
     `sueldos, alquileres, dividendos y arriendos no cuentan como compras (${renglonDe(conSueldos, 'supermercado')})`
@@ -472,7 +472,7 @@ async function pruebaTodoElPueblo(juego, anota) {
 }
 
 async function pruebaLosLotes(juego, anota) {
-  const lotes = await juego.evalua(`Motor.PLOTS.map((quien, i) => 'lote' + i)`);
+  const lotes = await juego.evalua(`Motor.QUIEN_TRABAJA_EL_LOTE.map((quien, i) => 'lote' + i)`);
   const malos = [];
   for (const lote of [lotes[0], lotes.at(-1)]) {
     const ficha = await fichaDe(juego, lote);
@@ -504,7 +504,7 @@ async function pruebaLosLotes(juego, anota) {
 const ABRE_UN_BAR_DE_BARRIO = `(() => {
   const casas = Object.keys(A.a).filter(id => A.a[id].k === 'hogar' && A.a[id].np).sort((una, otra) => A.a[otra].dep - A.a[una].dep);
   const negocio = Motor.abreNegocio(A, casas[0], 'bar', Motor.lotesLibres(A)[0]);
-  render(true);
+  dibujaFicha(true);
   return negocio;
 })()`;
 
@@ -527,19 +527,19 @@ async function pruebaLosBarrios(juego, anota) {
     /Bar y hotel \(hay en los barrios\)/.test(plaza) && !/Farmacia \(hay/.test(plaza) && /En este pueblo no hay\./.test(farmacia),
     'y «Todo el pueblo» también; de la farmacia, que no tiene ninguna en los barrios, no lo dice'
   );
-  anota(await juego.evalua('Math.abs(Motor.audit(A)) < 1e-6'), 'la plata cierra');
+  anota(await juego.evalua('Math.abs(Motor.revisaLasCuentas(A)) < 1e-6'), 'la plata cierra');
 }
 
 async function pruebaElPuebloDeSiempre(juego, anota) {
   await juego.evalua(`reset(); $('comenzar').click(); 1`);
   await juego.espera(500);
-  await juego.evalua(`document.querySelector('[data-pgo]').click(); playing(false); 1`);
+  await juego.evalua(`document.querySelector('[data-pgo]').click(); ponEnMarcha(false); 1`);
   await juego.espera(2500);
-  await juego.evalua(`A.a.bar.shut = 1; render(true); 1`);
+  await juego.evalua(`A.a.bar.shut = 1; dibujaFicha(true); 1`);
   await juego.espera(800);
   const cerrado = await miraLaFicha(juego, 'bar'),
     adentro = cerrado.adentro;
-  await juego.evalua(`delete A.a.bar.shut; render(true); 1`);
+  await juego.evalua(`delete A.a.bar.shut; dibujaFicha(true); 1`);
   anota(
     cerrado.solapas >= 5 &&
       cerrado.ofreceEntrar &&

@@ -27,7 +27,7 @@ function pasanPor(id) {
 function porHecho(vecino) {
   const hecho = A.he,
     noticia = hecho.v[vecino.id],
-    relato = `«${hecho.txt}»${hecho.dura ? ` Va hasta el ${DIASE[Motor.cal(hecho.d1).wd]} ${fechaCorta(hecho.d1)}` : ''}`,
+    relato = `«${hecho.txt}»${hecho.dura ? ` Va hasta el ${DIASE[Motor.fechaDelDia(hecho.d1).wd]} ${fechaCorta(hecho.d1)}` : ''}`,
     quienConto = noticia && typeof noticia.de === 'number' && persona('p' + noticia.de),
     lugar = hecho.lu ? NAME(hecho.lu) : '';
   if (!noticia) return '';
@@ -43,7 +43,7 @@ function porHecho(vecino) {
   return ` LO QUE PASÓ HOY: ${comoSupo}${relato}.`;
 }
 const quedaTxt = (casa, i) => {
-  const producto = Motor.GOODS[i],
+  const producto = Motor.PRODUCTOS_DEL_PUEBLO[i],
     x = (A.a[casa].al || [])[i] || 0;
   return `${iniciaEnMinuscula(producto.n)}, ${cifra(x, 1)} ${producto.u}`;
 };
@@ -56,8 +56,8 @@ function superTxt(casa) {
   return ` AL SÚPER suelen ir los ${dia}${dia.endsWith('s') ? '' : 's'}${ultimaCompra}. LES QUEDA: ${A.he.g.map(i => quedaTxt(casa, i)).join('; ')}.`;
 }
 const sabeHecho =
-  () => `super: va al súper un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.cal(A.day).wd]}.
-lleva:NÚMERO: cuánto compra de más de un producto del súper. ${Motor.GOODS.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
+  () => `super: va al súper un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.fechaDelDia(A.day).wd]}.
+lleva:NÚMERO: cuánto compra de más de un producto del súper. ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
 cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries(Motor.ACUENTA)
     .map(([k, x]) => `${k} (${x})`)
     .join(', ')}.
@@ -72,8 +72,8 @@ async function correrHecho() {
   apunta(x.ia ? 'ia' : 'reglas');
   frena();
   interfaz.panel = 'exps';
-  playing(false);
-  render(true);
+  ponEnMarcha(false);
+  dibujaFicha(true);
   if (await pasaHecho(ensayo, x.d1)) {
     finX();
   }
@@ -90,7 +90,7 @@ async function pasaHecho(ensayo, hasta) {
       if (!quienes.length) break;
       fallos = (await decidenHecho(quienes)) ? 0 : fallos + 1;
       if (separados.antes !== ensayo) return false;
-      render();
+      dibujaFicha();
     }
   }
   const corrida = corridaR();
@@ -106,7 +106,7 @@ async function decidenHecho(quienes) {
   estadoIA.est = mensaje;
   estadoIA.err = '';
   estadoIA.ctl = new AbortController();
-  render();
+  dibujaFicha();
   try {
     respuestas = await responden(mensaje, new Set(quienes.map(p => 'p' + p.id)));
   } catch (error) {
@@ -145,7 +145,11 @@ function tablaDeCompras(hecho, conEsto, sinEsto) {
     armaFila = (titulo, x, y, formatea = cifraEntera) => `<tr><td>${titulo}</td><td><b>${formatea(x)}</b></td><td>${formatea(y)}</td></tr>`;
   const casas = armaFila('Casas que fueron al súper', cuentaCasas(conEsto), cuentaCasas(sinEsto));
   const productos = hecho.g
-    .map((i, j) => armaFila(`${Motor.GOODS[i].n}, en ${Motor.GOODS[i].u}`, conEsto.q[j], sinEsto.q[j], x => cifra(x, x < 100 ? 1 : 0)))
+    .map((i, j) =>
+      armaFila(`${Motor.PRODUCTOS_DEL_PUEBLO[i].n}, en ${Motor.PRODUCTOS_DEL_PUEBLO[i].u}`, conEsto.q[j], sinEsto.q[j], x =>
+        cifra(x, x < 100 ? 1 : 0)
+      )
+    )
     .join('');
   const ventas = armaFila('Lo que vendió el súper', conEsto.x, sinEsto.x, montoEnPesos);
   return `<table class="xt"><thead><tr><th>Mientras duró</th><th>Con esto</th><th>Sin esto</th></tr></thead><tbody>${casas}${productos}${ventas}</tbody></table>`;

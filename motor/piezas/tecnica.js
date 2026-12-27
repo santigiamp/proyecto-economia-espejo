@@ -26,7 +26,7 @@ pieza('tecnica', {
     return {
       ...armada,
       c: regla.c,
-      x: clamp(x, -90, regla.c === 'genera' ? 100 : 400),
+      x: acotaEntre(x, -90, regla.c === 'genera' ? 100 : 400),
       ...(aNumero(regla.tarda) > 0 ? { tarda: Math.min(120, Math.round(aNumero(regla.tarda))) } : {})
     };
   },
@@ -41,6 +41,6 @@ pieza('tecnica', {
   },
   tecnica: (W, regla, ley, id, clase) =>
     regla.c === clase && tocaHoy(W, regla, id)
-      ? 1 + (regla.x / 100) * (regla.tarda ? clamp((W.day - ley.d) / (regla.tarda * 30.4), 0, 1) : 1)
+      ? 1 + (regla.x / 100) * (regla.tarda ? acotaEntre((W.day - ley.d) / (regla.tarda * 30.4), 0, 1) : 1)
       : 1
 });

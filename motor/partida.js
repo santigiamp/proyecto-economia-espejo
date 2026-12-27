@@ -12,8 +12,8 @@ const CONDS = {
           180,
           'El Estado frenó la mitad de sus obras y dejó cargos sin cubrir.',
           W => {
-            setRule(W, 'obp', 1300);
-            setRule(W, 'car', 14);
+            ponRegla(W, 'obp', 1300);
+            ponRegla(W, 'car', 14);
           }
         ],
         [150, 'La fábrica, la aceitera, el campo y la distribuidora achicaron su planta.', W => recorta(W, RECORTE[0])]
@@ -23,13 +23,13 @@ const CONDS = {
           210,
           'El Estado frenó casi todas sus obras y dejó cargos sin cubrir.',
           W => {
-            setRule(W, 'obp', 300);
-            setRule(W, 'car', 10);
+            ponRegla(W, 'obp', 300);
+            ponRegla(W, 'car', 10);
           }
         ],
         [180, 'La fábrica, la aceitera, el campo, la distribuidora y el súper achicaron su planta.', W => recorta(W, RECORTE[1])],
-        [150, 'Muchas casas empezaron a gastar menos, por las dudas.', W => stir(W, 'gasto', '', 30)],
-        [60, 'Llegaron seis personas a buscar trabajo.', W => workers(W, 'Albañil', 6)]
+        [150, 'Muchas casas empezaron a gastar menos, por las dudas.', W => empiezaRumor(W, 'gasto', '', 30)],
+        [60, 'Llegaron seis personas a buscar trabajo.', W => traeGenteDeOficio(W, 'Albañil', 6)]
       ]
     ]
   ],
@@ -42,23 +42,23 @@ const CONDS = {
           210,
           'El Estado subió las jubilaciones y las pagó en parte con plata nueva.',
           W => {
-            setRule(W, 'jub', 240);
-            setRule(W, 'emi', 80);
+            ponRegla(W, 'jub', 240);
+            ponRegla(W, 'emi', 80);
           }
         ],
-        [150, 'El Banco Central hizo subir el dólar 3% por mes.', W => setRule(W, 'cra', 3)]
+        [150, 'El Banco Central hizo subir el dólar 3% por mes.', W => ponRegla(W, 'cra', 3)]
       ],
       [
         [
           210,
           'El Estado duplicó las jubilaciones y las pagó con plata nueva.',
           W => {
-            setRule(W, 'jub', 300);
-            setRule(W, 'emi', 100);
-            setRule(W, 'tasa', 5);
+            ponRegla(W, 'jub', 300);
+            ponRegla(W, 'emi', 100);
+            ponRegla(W, 'tasa', 5);
           }
         ],
-        [180, 'El Banco Central hizo subir el dólar 6% por mes.', W => setRule(W, 'cra', 6)]
+        [180, 'El Banco Central hizo subir el dólar 6% por mes.', W => ponRegla(W, 'cra', 6)]
       ]
     ]
   ],
@@ -67,13 +67,13 @@ const CONDS = {
     ['Alcanzan', 'Quedan pocos', 'Casi no quedan'],
     [
       [
-        [180, 'El petróleo que se vende afuera bajó un tercio.', W => setRule(W, 'wex', Math.round(reglaPara(W, 'wex') * 0.67))],
-        [120, 'Parte de la gente empezó a guardar sus ahorros en dólares.', W => setRule(W, 'dol', 20)]
+        [180, 'El petróleo que se vende afuera bajó un tercio.', W => ponRegla(W, 'wex', Math.round(reglaPara(W, 'wex') * 0.67))],
+        [120, 'Parte de la gente empezó a guardar sus ahorros en dólares.', W => ponRegla(W, 'dol', 20)]
       ],
       [
-        [210, 'El petróleo que se vende afuera bajó a la mitad.', W => shock(W, 'petro')],
-        [150, 'Una sequía de tres meses arruinó la cosecha.', W => shock(W, 'sequia')],
-        [120, 'Mucha gente empezó a guardar sus ahorros en dólares.', W => setRule(W, 'dol', 45)]
+        [210, 'El petróleo que se vende afuera bajó a la mitad.', W => sacude(W, 'petro')],
+        [150, 'Una sequía de tres meses arruinó la cosecha.', W => sacude(W, 'sequia')],
+        [120, 'Mucha gente empezó a guardar sus ahorros en dólares.', W => ponRegla(W, 'dol', 45)]
       ]
     ]
   ],
@@ -86,9 +86,9 @@ const CONDS = {
           300,
           'El Estado bajó los impuestos sin gastar menos y pidió prestado lo que faltaba.',
           W => {
-            setRule(W, 'iva', 11);
-            setRule(W, 'soc', 12);
-            setRule(W, 'emi', 0);
+            ponRegla(W, 'iva', 11);
+            ponRegla(W, 'soc', 12);
+            ponRegla(W, 'emi', 0);
           }
         ]
       ],
@@ -97,10 +97,10 @@ const CONDS = {
           330,
           'El Estado bajó mucho los impuestos, gastó más en obras y pidió prestado lo que faltaba.',
           W => {
-            setRule(W, 'iva', 10);
-            setRule(W, 'soc', 8);
-            setRule(W, 'obp', 4500);
-            setRule(W, 'emi', 0);
+            ponRegla(W, 'iva', 10);
+            ponRegla(W, 'soc', 8);
+            ponRegla(W, 'obp', 4500);
+            ponRegla(W, 'emi', 0);
           }
         ]
       ]
@@ -111,26 +111,26 @@ const CONDS = {
     ['Tienen', 'Tienen pocos', 'Casi no tienen'],
     [
       [
-        [300, 'Durante meses las casas gastaron casi todo lo que les entraba.', W => setRule(W, 'mpc', 97)],
-        [1, '', W => setRule(W, 'mpc', 80)]
+        [300, 'Durante meses las casas gastaron casi todo lo que les entraba.', W => ponRegla(W, 'mpc', 97)],
+        [1, '', W => ponRegla(W, 'mpc', 80)]
       ],
       [
         [
           330,
           'Durante un año las casas gastaron más de lo que les entraba y compraron en cuotas.',
           W => {
-            setRule(W, 'mpc', 110);
-            setRule(W, 'cre', 200);
-            setRule(W, 'tli', 3);
+            ponRegla(W, 'mpc', 110);
+            ponRegla(W, 'cre', 200);
+            ponRegla(W, 'tli', 3);
           }
         ],
         [
           1,
           '',
           W => {
-            setRule(W, 'mpc', 80);
-            setRule(W, 'cre', 100);
-            setRule(W, 'tli', 1.5);
+            ponRegla(W, 'mpc', 80);
+            ponRegla(W, 'cre', 100);
+            ponRegla(W, 'tli', 1.5);
           }
         ]
       ]
@@ -159,7 +159,7 @@ function temporal(W, parte) {
     W
   )) {
     const cuenta = W.a[casa];
-    for (const cosa in DUR) {
+    for (const cosa in DURABLES) {
       if (!cuenta.dur[cosa] || fija(W, 'mat' + cosa + casa) > parte || (casa === FIJA && cosa === 'compu')) continue;
       delete cuenta.dur[cosa];
       if (cosa === 'compu') cuenta.net = false;
@@ -168,7 +168,7 @@ function temporal(W, parte) {
   }
 }
 function recorta(W, bajas) {
-  for (const firma in bajas) setRule(W, 'pla', clamp(reglaPara(W, 'pla', firma) - bajas[firma], -8, 8), firma);
+  for (const firma in bajas) ponRegla(W, 'pla', acotaEntre(reglaPara(W, 'pla', firma) - bajas[firma], -8, 8), firma);
 }
 const PARTIDAS = [
   // [clave, nombre, de qué se trata, condiciones]

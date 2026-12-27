@@ -2,19 +2,21 @@
 'use strict';
 
 // ───────── cierre de mes ─────────
-const wealth = (W, casa) =>
+const patrimonioTotal = (W, casa) =>
   patrimonioFinanciero(W, casa) +
-  sum(
+  sumaDe(
     Object.keys(W.own).map(firma =>
-      W.pro.wk[firma] ? 0 : (W.own[firma][casa] || 0) * (listed(W, firma) ? W.bol.p[firma] : Math.max(0, patrimonioFinanciero(W, firma)))
+      W.pro.wk[firma]
+        ? 0
+        : (W.own[firma][casa] || 0) * (cotizaEnBolsa(W, firma) ? W.bol.p[firma] : Math.max(0, patrimonioFinanciero(W, firma)))
     )
   ) +
   W.land.o.filter(o => o === casa).length * W.land.p +
-  sum(hogares(W).map(otra => (W.a[otra].prop === casa && W.a[otra].lot !== 1 && W.a[otra].lot !== 3 ? valorDeCasa(W, otra) : 0))); // plata menos deudas, más su parte de las empresas, la tierra y las casas
-function rich(W, grupo) {
-  const bienes = grupo.map(h => Math.max(0, wealth(W, h))).sort((a, b) => b - a),
-    total = sum(bienes);
-  return total ? (sum(bienes.slice(0, Math.max(1, Math.round(grupo.length / 5)))) / total) * 100 : 0;
+  sumaDe(hogares(W).map(otra => (W.a[otra].prop === casa && W.a[otra].lot !== 1 && W.a[otra].lot !== 3 ? valorDeCasa(W, otra) : 0))); // plata menos deudas, más su parte de las empresas, la tierra y las casas
+function parteDeLosMasRicos(W, grupo) {
+  const bienes = grupo.map(h => Math.max(0, patrimonioTotal(W, h))).sort((a, b) => b - a),
+    total = sumaDe(bienes);
+  return total ? (sumaDe(bienes.slice(0, Math.max(1, Math.round(grupo.length / 5)))) / total) * 100 : 0;
 }
 // Comercio con el exterior. Bienes y servicios que se venden y se compran afuera; el tercer dato dice si es un servicio
 const EXPORTACIONES = [
@@ -49,7 +51,7 @@ const IMPORTACIONES = [
   ['Software y fletes', 'Software y fletes de las empresas', 1],
   ['Apuestas y vicios', 'Apuestas y vicios', 1]
 ];
-function balance(W) {
+function balanzaComercial(W) {
   const afuera = W.flu.ext,
     redondea = x => +x.toFixed(1),
     gastos = {};
@@ -79,22 +81,22 @@ function balance(W) {
     a: W.matl.map(redondea),
     b: W.matx.map(redondea),
     s: LIVE.map(([nombre, claves, deQuien]) => {
-      const total = sum(claves.map(k => gastos[k] || 0));
-      return [redondea(total), redondea(deQuien === 'ext' ? sum(claves.map(k => afuera.in[k] || 0)) : total * imp(deQuien))];
+      const total = sumaDe(claves.map(k => gastos[k] || 0));
+      return [redondea(total), redondea(deQuien === 'ext' ? sumaDe(claves.map(k => afuera.in[k] || 0)) : total * imp(deQuien))];
     })
   };
 }
-function circle(W, grupo) {
+function resumenDeGrupo(W, grupo) {
   // un grupo de hogares: cuántos son, ingreso por adulto, diferencia entre el quinto que más gana y el que menos gana, ahorro y compra completada
   if (!grupo.length) return [0, 0, 0, 0, 0];
   const ingresos = grupo.map(h => W.a[h].y / Math.max(0.3, W.a[h].ae)).sort((a, b) => a - b),
     quinto = Math.max(1, Math.round(grupo.length / 5));
   return [
     grupo.length,
-    Math.round(sum(ingresos) / grupo.length),
-    +(sum(ingresos.slice(-quinto)) / Math.max(1, sum(ingresos.slice(0, quinto)))).toFixed(2),
-    Math.round(sum(grupo.map(h => W.a[h].dep)) / grupo.length),
-    +((sum(grupo.map(h => W.a[h].cov)) / grupo.length) * 100).toFixed(1)
+    Math.round(sumaDe(ingresos) / grupo.length),
+    +(sumaDe(ingresos.slice(-quinto)) / Math.max(1, sumaDe(ingresos.slice(0, quinto)))).toFixed(2),
+    Math.round(sumaDe(grupo.map(h => W.a[h].dep)) / grupo.length),
+    +((sumaDe(grupo.map(h => W.a[h].cov)) / grupo.length) * 100).toFixed(1)
   ];
 }
 // lo que un sector les paga a otros: se le resta a lo que vende
@@ -120,7 +122,7 @@ const COMPRAS_QUE_RESTAN_VALOR = new RegExp(
     'redesc'
   ].join('|')
 );
-function matrix(W) {
+function valorPorSector(W) {
   // valor agregado: lo que cada sector vende menos lo que les compra a otros; en el Estado, los sueldos
   const porSector = {};
   for (const sector in SECT) {
@@ -138,15 +140,15 @@ function matrix(W) {
   }
   return porSector;
 }
-const pull = (W, empresa, persona) => {
-  const z = W.tra && persona && persona.job !== 'igl' && W.tra[craftOf(persona.job, persona)],
+const tironDeSueldos = (W, empresa, persona) => {
+  const z = W.tra && persona && persona.job !== 'igl' && W.tra[oficioDelPuesto(persona.job, persona)],
     porOficio = z ? ((z.p * W.r.s_sal) / 100) * (z.p < 0 ? 1 : 0.3) : 0;
   const fuerza = W.r.s_sal / 100,
-    porVacantes = clamp(0.22 - (empresa.cv === undefined ? 0.22 : empresa.cv), -0.15, 0.22) * fuerza * 0.6;
+    porVacantes = acotaEntre(0.22 - (empresa.cv === undefined ? 0.22 : empresa.cv), -0.15, 0.22) * fuerza * 0.6;
   return (
     porOficio +
     porVacantes +
-    (empresa.op && empresa.of ? clamp(empresa.of / subaDeSueldos(W, empresa.id) - 1, 0, 0.3) * 0.15 * Math.min(1, fuerza * 25) : 0)
+    (empresa.op && empresa.of ? acotaEntre(empresa.of / subaDeSueldos(W, empresa.id) - 1, 0, 0.3) * 0.15 * Math.min(1, fuerza * 25) : 0)
   );
 }; // un sueldo casi nunca baja en pesos, pero sube si falta gente
 // la libreta de cada uno: un renglón por mes, con lo que importa según qué es
@@ -161,7 +163,7 @@ const BOOK = {
 };
 const redondeaCentavos = x => Math.round(x * 100) / 100,
   totF = flujos =>
-    sum(
+    sumaDe(
       Object.entries(flujos)
         .filter(x => !EXO.has(x[0]) && !/Préstamo|Devolución entre|Dólares|dólares|FMI/.test(x[0]))
         .map(x => x[1])
@@ -181,7 +183,7 @@ function libreta(W, id) {
         salidas,
         cuenta.cov * 100,
         cuenta.loan + cuenta.hipo + cuenta.card,
-        wealth(W, id)
+        patrimonioTotal(W, id)
       ]
     : cuenta.k === 'empresa'
       ? [cuenta.dep, i, salidas, cuantos, Math.min(3, cuenta.util || 0) * 100, i - salidas]
@@ -195,7 +197,7 @@ function libreta(W, id) {
               ? [W.exp, W.imp, W.exp - W.imp]
               : [cuenta.dep, i, salidas, cuenta.fam || 0, W.fon ? W.fon.x : 0];
 }
-function diary(W) {
+function anotaLibretas(W) {
   for (const id in W.a) {
     const cuenta = W.a[id],
       renglon = libreta(W, id);
@@ -227,16 +229,16 @@ function cierraMes(W) {
   cierraCuentasDeLasFirmas(W);
   mideUsoDeCapacidad(W);
   racionaLoQueNoAlcanza(W);
-  W.infra = clamp(W.infra + (W.r.obp / 3300 - 1) * FIJO.inf, 0.8, 1.2);
+  W.infra = acotaEntre(W.infra + (W.r.obp / 3300 - 1) * FIJO.inf, 0.8, 1.2);
   revisaDirectoriosDeLasFirmas(W);
   ajustaPlantaDeLosBancos(W, indice);
   ajustaPlantaDelEstado(W);
   ajustaPlantaDeLosServicios(W);
   ajustaPlantaDeLasFirmas(W);
-  market(W);
-  landMarket(W);
-  if (esNacional(W)) serve(W);
-  tenure(W);
+  mercadoLaboral(W);
+  mercadoDeTierras(W);
+  if (esNacional(W)) pagaAlFMI(W);
+  revisaLaPropiedad(W);
   if (W.hist.length === 11) for (const firma in W.bol.on) W.bol.p0[firma] = W.bol.p[firma];
   traeInversionDeAfuera(W);
   nombraIntendenteSiFalta(W);
@@ -248,20 +250,20 @@ function cierraMes(W) {
   aplicaReglasAutomaticas(W, ficha);
 }
 function pasaElMesDeLaGente(W) {
-  tenure(W);
+  revisaLaPropiedad(W);
   mesLocales(W);
   W.pro.exr *= 0.985;
-  breed(W);
-  birthdays(W);
-  health(W);
-  mishaps(W);
-  learn(W);
-  moves(W);
+  nacenTerneros(W);
+  cumplenAños(W);
+  saludDelMes(W);
+  percancesDelMes(W);
+  estudian(W);
+  mudanzasDelMes(W);
   Ficha.animos(W);
 }
 function actualizaPreciosDelMes(W) {
   const reglas = W.r;
-  const comida = basic(W) / sum(GOODS.map(g => g.q * g.p)),
+  const comida = canastaBasica(W) / sumaDe(PRODUCTOS_DEL_PUEBLO.map(g => g.q * g.p)),
     indice = 100 * (FIJO.cAli * comida + (FIJO.cNaf * W.pf) / PF0 + FIJO.cSer * servU(W) + (FIJO.cAlq * W.alqIdx * reglas.alq) / 140),
     inflacion = indice / W.cpi - 1;
   W.cpiP = W.cpi;
@@ -277,31 +279,33 @@ function negociaSueldosDelMes(W, activos, casas) {
   const reglas = W.r;
   const antes = W.wi || 1,
     empleados = activos.filter(p => p.job && p.w),
-    pagaban = sum(empleados.map(p => p.w));
+    pagaban = sumaDe(empleados.map(p => p.w));
   for (const persona of empleados) {
     // cada uno negocia con la inflación que ve en su casa; el empleador cede más si no consigue gente
     const cuenta = W.a[persona.h],
       empresa = W.a[persona.job],
       hayParado = deCasa(W, persona.h).some(q => q.t === 'activo' && !q.job),
-      suya = cuenta.mem1 ? canastaRecordada(cuenta) / sum(GOODS.map((g, i) => consumoMensual(cuenta, i) * cuenta.mem1[i])) - 1 : 0; // misma canasta, precios de hoy contra los del mes pasado
+      suya = cuenta.mem1
+        ? canastaRecordada(cuenta) / sumaDe(PRODUCTOS_DEL_PUEBLO.map((g, i) => consumoMensual(cuenta, i) * cuenta.mem1[i])) - 1
+        : 0; // misma canasta, precios de hoy contra los del mes pasado
     persona.w = Math.max(
       persona.w *
         (1 +
           ((suya * Math.max(0, reglaPara(W, 'par', persona.job) + trato(W, persona))) / 100) * (suya > 0 ? 1 : 0.2) +
-          pull(W, empresa, persona) -
+          tironDeSueldos(W, empresa, persona) -
           (hayParado ? 0.002 : 0)),
       reglas.min * W.gIdx
     );
   }
   for (const casa of casas) W.a[casa].mem1 = W.a[casa].mem.slice();
-  W.wi = antes * (pagaban ? sum(empleados.map(p => p.w)) / pagaban : 1);
+  W.wi = antes * (pagaban ? sumaDe(empleados.map(p => p.w)) / pagaban : 1);
 }
 function cierraCuentasDeLasCasas(W, casas) {
   const ingresos = [];
   for (const casa of casas) {
     const cuenta = W.a[casa],
       x =
-        sum(Object.values(W.flu[casa].in)) -
+        sumaDe(Object.values(W.flu[casa].in)) -
         (W.flu[casa].out['Impuesto a los ingresos'] || 0) -
         (W.flu[casa].in.Herencia || 0) -
         (W.flu[casa].in['Premio del loto'] || 0) -
@@ -320,7 +324,7 @@ function cierraCuentasDeLasCasas(W, casas) {
     cuenta.ing = propio;
     cuenta.wPrev = W.flu[casa].in.Sueldo || 0;
     cuenta.y12 = (cuenta.y12 || cuenta.y) * 0.92 + cuenta.y * 0.08;
-    cuenta.fijo = canastaRecordada(cuenta) + gastoEnCuidados(W, casa) + facturas(W, cuenta) + rentOf(W, cuenta); // lo que le sale su compra de siempre y sus gastos fijos
+    cuenta.fijo = canastaRecordada(cuenta) + gastoEnCuidados(W, casa) + facturas(W, cuenta) + alquilerDe(W, cuenta); // lo que le sale su compra de siempre y sus gastos fijos
     for (const cosa in cuenta.dur)
       if (--cuenta.dur[cosa] <= 0) {
         delete cuenta.dur[cosa];
@@ -356,7 +360,7 @@ function mideUsoDeCapacidad(W) {
   campo.util = campo.useA / Math.max(1, campo.capA);
   tienda.util = W.volS / (Math.max(0.6, trabajoEfectivo(W, PAPEL.super)) * FIJO.capSup);
   reparto.util = W.volD / (Math.max(0.6, trabajoEfectivo(W, PAPEL.mayorista)) * FIJO.capDis);
-  reparto.volR = clamp(W.volD / (13000 * talla(W)), 0.3, 2);
+  reparto.volR = acotaEntre(W.volD / (13000 * talla(W)), 0.3, 2);
   W.a[PAPEL.combustible].util = (reglas.ext / 100) * 0.85;
   W.a[PAPEL.inmobiliaria].util = 0.8;
   for (const firma of deT(W, DATOS_DE_EMPRESA))
@@ -364,7 +368,7 @@ function mideUsoDeCapacidad(W) {
       W.a[firma].util = W.a[firma].rev / (Math.max(0.6, trabajoEfectivo(W, firma)) * DATOS_DE_EMPRESA[firma].prod * W.px[firma]);
     else if (firma === PAPEL.telefonia || firma === PAPEL.colectivo) W.a[firma].util = 0.85;
   W.a.luz.util = W.luz.gen ? W.luz.gen / (2500 * talla(W)) : 0.8;
-  W.a.agua.util = clamp(0.8 / Math.max(0.3, 1 - corte(W, 'agua')), 0, 1.5);
+  W.a.agua.util = acotaEntre(0.8 / Math.max(0.3, 1 - corte(W, 'agua')), 0, 1.5);
   W.a.gas.util = 0.8;
 }
 function racionaLoQueNoAlcanza(W) {
@@ -376,7 +380,7 @@ function racionaLoQueNoAlcanza(W) {
       cuenta.ud = (cuenta.rev + demanda[0] - demanda[1]) / capacidad;
       W.falS[firma] = demanda[0] > 1 ? 1 - demanda[1] / demanda[0] : 0;
       const alcanza = Math.min(1, 1.1 / Math.max(0.01, cuenta.ud)),
-        parte = adj(W, rubro(firma)) / 100;
+        parte = ajusteDe(W, rubro(firma)) / 100;
       W.rat[firma] = parte >= 1 ? 1 : parte <= 0 ? alcanza : 1 - (1 - alcanza) * (1 - parte);
     }
   W.dmd = {};
@@ -384,8 +388,8 @@ function racionaLoQueNoAlcanza(W) {
 function revisaDirectoriosDeLasFirmas(W) {
   for (const firma of [...firmas(W), ...BANKS]) {
     if (W.a[firma].shut) continue;
-    board(W, firma);
-    if (W.a[firma].k === 'empresa') meet(W, firma);
+    armaElDirectorio(W, firma);
+    if (W.a[firma].k === 'empresa') reuneAlDirectorio(W, firma);
   }
   if (!empleadosDe(W, 'igl').length) contrata(W, 'igl');
 }
@@ -475,13 +479,18 @@ function ajustaPlantaDeLasFirmas(W) {
 }
 function traeInversionDeAfuera(W) {
   const reglas = W.r;
-  if (dice(W, 'ied') < ((FIJO.ied * (1 - risk(W)) * reglas.ied) / 100) * (0.25 + (0.75 * reglas.cue) / 100)) {
-    const elegidas = FIRMS.filter(f => (W.a[f].avp || 0) > 60 && (W.own[f].ext || 0) < 0.9)
-      .sort((a, b) => W.a[b].avp / firmVal(W, b) - W.a[a].avp / firmVal(W, a))
+  if (tiraDado(W, 'ied') < ((FIJO.ied * (1 - miedoAExpropiacion(W)) * reglas.ied) / 100) * (0.25 + (0.75 * reglas.cue) / 100)) {
+    const elegidas = EMPRESAS.filter(f => (W.a[f].avp || 0) > 60 && (W.own[f].ext || 0) < 0.9)
+      .sort((a, b) => W.a[b].avp / valorDeEmpresa(W, b) - W.a[a].avp / valorDeEmpresa(W, a))
       .slice(0, 4);
     if (elegidas.length) {
-      const firma = elegidas[Math.floor(dice(W, 'cual') * elegidas.length * 0.999)];
-      invest(W, firma, dice(W, 'modo') < 0.5 ? 'compra' : 'amplia', (firmVal(W, firma) / W.tc) * (0.15 + 0.35 * dice(W, 'monto')));
+      const firma = elegidas[Math.floor(tiraDado(W, 'cual') * elegidas.length * 0.999)];
+      invierteDesdeAfuera(
+        W,
+        firma,
+        tiraDado(W, 'modo') < 0.5 ? 'compra' : 'amplia',
+        (valorDeEmpresa(W, firma) / W.tc) * (0.15 + 0.35 * tiraDado(W, 'monto'))
+      );
     }
   }
 }
@@ -490,18 +499,18 @@ function nombraIntendenteSiFalta(W) {
     const persona = empleadosDe(W, 'gob').sort((a, b) => (place(b) === 'gob') - (place(a) === 'gob') || b.edu - a.edu)[0];
     if (persona) {
       persona.pos = 'Intendente';
-      news(W, 'gob', `${persona.n} ${persona.ap} asume la intendencia.`, 'regla');
+      anotaNovedad(W, 'gob', `${persona.n} ${persona.ap} asume la intendencia.`, 'regla');
     }
   }
 }
 function cierraCajaDelEstado(W) {
   const flujoEstado = W.flu.gob,
     entro =
-      sum(Object.values(flujoEstado.in)) -
+      sumaDe(Object.values(flujoEstado.in)) -
       (flujoEstado.in[FMI] || 0) -
       (flujoEstado.in['Venta de tierra fiscal'] || 0) -
       (flujoEstado.in['Venta de empresas del Estado'] || 0),
-    salio = sum(Object.values(flujoEstado.out)) - (flujoEstado.out[FMIC] || 0),
+    salio = sumaDe(Object.values(flujoEstado.out)) - (flujoEstado.out[FMIC] || 0),
     saldo = entro - salio,
     A = W.a.gob;
   let sobra = A.cta - salio * 0.5;
@@ -521,14 +530,14 @@ function cierraCajaDelEstado(W) {
   return { entro, salio, saldo };
 }
 function mideInversionDelMes(W) {
-  const sumaSalidas = (firma, claves) => sum(claves.map(k => W.flu[firma].out[k] || 0)),
+  const sumaSalidas = (firma, claves) => sumaDe(claves.map(k => W.flu[firma].out[k] || 0)),
     inversion =
-      sum(
+      sumaDe(
         firmas(W).map(empresa =>
           sumaSalidas(empresa, ['Compra de máquinas', 'Obras en la empresa', 'Importación de máquinas', 'Mantenimiento de máquinas'])
         )
       ) +
-      sum(hogares(W).map(h => sumaSalidas(h, ['Construcción de viviendas', 'Asfalto de la calle']))) +
+      sumaDe(hogares(W).map(h => sumaSalidas(h, ['Construcción de viviendas', 'Asfalto de la calle']))) +
       sumaSalidas('gob', [
         'Obra pública',
         'Construcción de viviendas',
@@ -548,10 +557,10 @@ function mideInversionDelMes(W) {
 function armaFichaDelMes(W, delMes) {
   const { casas, activos, comida, indice, ingresos } = delMes;
   const ordenados = ingresos.slice().sort((a, b) => a - b),
-    desigualdad = sum(ordenados.map((x, i) => (2 * (i + 1) - ordenados.length - 1) * x)) / (ordenados.length * sum(ordenados));
+    desigualdad = sumaDe(ordenados.map((x, i) => (2 * (i + 1) - ordenados.length - 1) * x)) / (ordenados.length * sumaDe(ordenados));
   const inversion = mideInversionDelMes(W);
   const producto = W.cons + W.gw + inversion + W.exp - W.imp,
-    sueldoMedio = sum(activos.map(p => p.w)) / Math.max(1, activos.filter(p => p.job && p.w).length);
+    sueldoMedio = sumaDe(activos.map(p => p.w)) / Math.max(1, activos.filter(p => p.job && p.w).length);
   const ficha = {
     ...anotaLaEconomia(W, { ...delMes, inversion, producto, sueldoMedio, desigualdad }),
     ...anotaLaGente(W, casas, activos),
@@ -561,12 +570,12 @@ function armaFichaDelMes(W, delMes) {
   W.bol.v = W.bol.vm;
   W.bol.vm = 0;
   ficha.aho =
-    (sum(casas.map(casa => W.a[casa].dep + (W.a[casa].cash || 0) + (W.a[casa].froz || 0) + (W.a[casa].usd || 0) * W.tc)) /
+    (sumaDe(casas.map(casa => W.a[casa].dep + (W.a[casa].cash || 0) + (W.a[casa].froz || 0) + (W.a[casa].usd || 0) * W.tc)) /
       casas.length /
       indice) *
     100;
   ficha.com = (W.conS || 0) / comida;
-  ficha.gan = (sum(firmas(W).map(f => W.a[f].prof || 0)) / indice) * 100; // sin inflación: ahorro medio, compras en el súper y ganancias
+  ficha.gan = (sumaDe(firmas(W).map(f => W.a[f].prof || 0)) / indice) * 100; // sin inflación: ahorro medio, compras en el súper y ganancias
   return ficha;
 }
 function anotaLaEconomia(W, datos) {
@@ -574,14 +583,14 @@ function anotaLaEconomia(W, datos) {
   const reglas = W.r,
     A = W.a.gob;
   return {
-    m: cal(W.day).n,
+    m: fechaDelDia(W.day).n,
     neto: W.exp - W.imp,
     cpi: indice,
     pi: inflacion * 100,
     gdp: producto,
     gdpR:
       (W.conS || 0) / comida +
-      (W.cons - (W.conS || 0) + inversion) / (sum(Object.values(W.px)) / Object.keys(W.px).length) +
+      (W.cons - (W.conS || 0) + inversion) / (sumaDe(Object.values(W.px)) / Object.keys(W.px).length) +
       W.gw / W.wi +
       ((W.exp - W.imp) * TC0) / W.tc, // cada componente con su propio precio
     un: parados * 100,
@@ -590,13 +599,13 @@ function anotaLaEconomia(W, datos) {
     resP: (saldo / producto) * 100,
     gin: entro,
     gout: salio,
-    base: W.a[BANKS[0]].res + W.a[BANKS[1]].res + cashed(W),
+    base: W.a[BANKS[0]].res + W.a[BANKS[1]].res + billetesEnCasas(W),
     m2: W.a[BANKS[0]].deps + W.a[BANKS[1]].deps,
     cred: W.a[BANKS[0]].loans + W.a[BANKS[1]].loans,
     fx: A.fx || 0,
     lp: W.land.p,
     le: W.land.o.filter(o => o === 'ext').length,
-    own: (sum(firmas(W).map(f => W.own[f].ext || 0)) / firmas(W).length) * 100,
+    own: (sumaDe(firmas(W).map(f => W.own[f].ext || 0)) / firmas(W).length) * 100,
     deuda: W.a[BANKS[0]].bonos + W.a[BANKS[1]].bonos + A.adel,
     usd: W.a.bc.usd,
     tc: W.tc,
@@ -611,19 +620,19 @@ function anotaLaGente(W, casas, activos) {
   return {
     pers: W.p.length,
     falt: W.miss.filter(x => x > 10).length,
-    edu: sum(activos.map(p => p.edu)) / Math.max(1, activos.length),
+    edu: sumaDe(activos.map(p => p.edu)) / Math.max(1, activos.length),
     compu: (casas.filter(h => W.a[h].dur.compu && W.a[h].net).length / casas.length) * 100,
-    top: rich(W, casas),
+    top: parteDeLosMasRicos(W, casas),
     mu: W.dead.length,
-    vac: sum([...firmas(W), ...BANKS, 'bc', 'gob'].map(e => W.a[e].op || 0)),
+    vac: sumaDe([...firmas(W), ...BANKS, 'bc', 'gob'].map(e => W.a[e].op || 0)),
     ed: [
-      sum(W.p.map(p => p.t === 'menor')),
-      sum(W.p.map(p => p.t === 'activo' || p.t === 'inactivo')),
-      sum(W.p.map(p => p.t === 'jubilado'))
+      sumaDe(W.p.map(p => p.t === 'menor')),
+      sumaDe(W.p.map(p => p.t === 'activo' || p.t === 'inactivo')),
+      sumaDe(W.p.map(p => p.t === 'jubilado'))
     ],
     sick: W.p.filter(p => p.sick).length,
     trt: W.p.filter(p => p.tx && p.tx.at).length,
-    inv: sum(
+    inv: sumaDe(
       firmas(W).map(
         firma =>
           (W.flu[firma].out['Compra de máquinas'] || 0) +
@@ -632,7 +641,7 @@ function anotaLaGente(W, casas, activos) {
       )
     ),
     nc: W.newCred,
-    efe: cashed(W),
+    efe: billetesEnCasas(W),
     qb: W.qb,
     qv: W.qv * 100,
     club: W.club.vol
@@ -640,16 +649,16 @@ function anotaLaGente(W, casas, activos) {
 }
 function anotaBienes(W, casas) {
   return {
-    froz: sum([...HOGARES_INICIALES, ...firmas(W)].map(h => W.a[h].froz || 0)),
+    froz: sumaDe([...HOGARES_INICIALES, ...firmas(W)].map(h => W.a[h].froz || 0)),
     esp: W.p.filter(p => p.tx && !p.tx.at && p.tx.w).length,
-    lent: sum(W.lent.map(l => l.x)),
+    lent: sumaDe(W.lent.map(l => l.x)),
     gp: W.ps.map(x => +x.toFixed(2)),
     gq: W.sale.map(x => +x.toFixed(1)),
     gi: W.brt.map(x => +x.toFixed(1)),
-    tb: balance(W),
+    tb: balanzaComercial(W),
     tra: Object.fromEntries(Object.entries(W.tra || {}).map(([k, z]) => [k, [z.n, z.u, z.v, Math.round(z.w)]])),
     co: [true, false].map(clave =>
-      circle(
+      resumenDeGrupo(
         W,
         casas.filter(h => vaAMisa(W, h) === clave)
       )
@@ -660,8 +669,8 @@ function anotaBienes(W, casas) {
     own1: (hogaresHabitados(W).filter(h => !W.a[h].alq).length / hogaresHabitados(W).length) * 100,
     hs: W.hs,
     herd: W.herd[PAPEL.estancia] + W.herd[PAPEL.cooperativa],
-    va: matrix(W),
-    card: sum(casas.map(h => W.a[h].card)),
+    va: valorPorSector(W),
+    card: sumaDe(casas.map(h => W.a[h].card)),
     usdh: dolaresGuardados(W),
     giro:
       Object.entries(W.flu.ext.in).reduce(
@@ -674,19 +683,19 @@ function anotaBienes(W, casas) {
 function anotaSeguros(W, casas) {
   return {
     aut: casas.filter(h => W.a[h].dur.auto).length,
-    sin: sum([...casas, ...firmas(W), ...BANKS].map(f => (W.flu[f] ? W.flu[f].in['Siniestro pagado'] || 0 : 0))),
-    pri: sum(
+    sin: sumaDe([...casas, ...firmas(W), ...BANKS].map(f => (W.flu[f] ? W.flu[f].in['Siniestro pagado'] || 0 : 0))),
+    pri: sumaDe(
       Object.entries(W.flu[PAPEL.seguros].in)
         .filter(x => /^Seguros/.test(x[0]))
         .map(x => x[1])
     ),
-    dan: sum(casas.map(h => (W.a[h].da || 0) + (W.a[h].dc || 0))),
+    dan: sumaDe(casas.map(h => (W.a[h].da || 0) + (W.a[h].dc || 0))),
     miedo: W.fear * 100
   };
 }
 function anotaServiciosDelMes(W) {
   return {
-    ix: ixB(W),
+    ix: indiceDeLaBolsa(W),
     gra: W.bol.gr.p,
     vb: W.bol.vm,
     ava: Object.keys(W.sci.av).length,
@@ -697,7 +706,7 @@ function anotaServiciosDelMes(W) {
     gcut: corte(W, 'gas') * 100,
     gst: W.gnl.st / Math.max(1, W.gnl.d),
     sv: Object.fromEntries(
-      PRICED.map(firma => [
+      AJUSTAN_PRECIO.map(firma => [
         firma,
         [
           +(UTIL.includes(firma) ? tarU(W, firma) : W.px[firma]).toFixed(3),
@@ -716,13 +725,13 @@ function anotaServiciosDelMes(W) {
 function publicaElMes(W, ficha, inflacion) {
   W.hist.push(ficha);
   if (W.hist.length > 360) W.hist.shift();
-  diary(W);
+  anotaLibretas(W);
   if (W.log) {
     const anterior = W.hist[W.hist.length - 2];
     if (inflacion > 0.1 && (!anterior || anterior.pi <= 10))
-      news(W, PAPEL.super, `Los precios subieron ${(inflacion * 100).toFixed(0)}% en un mes.`, 'mal');
+      anotaNovedad(W, PAPEL.super, `Los precios subieron ${(inflacion * 100).toFixed(0)}% en un mes.`, 'mal');
     if (ficha.falt >= 4 && (!anterior || anterior.falt < 4))
-      news(W, PAPEL.super, `Góndolas vacías: faltan ${ficha.falt} productos.`, 'mal');
+      anotaNovedad(W, PAPEL.super, `Góndolas vacías: faltan ${ficha.falt} productos.`, 'mal');
   }
   cierraLibros(W);
 }
@@ -743,7 +752,7 @@ function vaciaContadoresDelMes(W, casas) {
   W.flu = {};
   for (const id in W.a) W.flu[id] = { in: {}, out: {} };
   for (const casa of casas)
-    W.a[casa].cons = sum(
+    W.a[casa].cons = sumaDe(
       Object.entries(W.prev[casa].out)
         .filter(x => !/Impuesto|Interes|Herencia|Ayuda|ahorrar|Aporte|tierra|acciones|empresas del/.test(x[0]))
         .map(x => x[1])
@@ -755,14 +764,19 @@ function aplicaReglasAutomaticas(W, ficha) {
   // reglas automáticas: si [indicador] [>|<] [valor] → [palanca] [sube|baja|fija] [monto]
   for (const regla of W.auto) {
     const medido = ficha[regla.i],
-      palanca = LEVERS.find(l => l.id === regla.l);
+      palanca = LISTA_DE_PALANCAS.find(l => l.id === regla.l);
     if (!palanca || !(regla.c === '>' ? medido > regla.v : medido < regla.v)) continue;
     const actual = regla.a && W.ov[regla.l] && W.ov[regla.l][regla.a] !== undefined ? W.ov[regla.l][regla.a] : reglas[regla.l],
-      nuevo = clamp(regla.o === '=' ? regla.x : actual + (regla.o === '+' ? regla.x : -regla.x), palanca.min, palanca.max);
+      nuevo = acotaEntre(regla.o === '=' ? regla.x : actual + (regla.o === '+' ? regla.x : -regla.x), palanca.min, palanca.max);
     if (nuevo !== actual) {
-      setRule(W, regla.l, nuevo, regla.a);
+      ponRegla(W, regla.l, nuevo, regla.a);
       regla.n = (regla.n || 0) + 1;
-      news(W, W.a[palanca.a] ? palanca.a : 'gob', `Regla automática: ${palanca.l} pasa a ${+nuevo.toFixed(1)} ${palanca.u}.`, 'regla');
+      anotaNovedad(
+        W,
+        W.a[palanca.a] ? palanca.a : 'gob',
+        `Regla automática: ${palanca.l} pasa a ${+nuevo.toFixed(1)} ${palanca.u}.`,
+        'regla'
+      );
     }
   }
 }

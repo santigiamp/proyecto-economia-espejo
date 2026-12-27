@@ -2,8 +2,8 @@
 'use strict';
 
 // ───────── lo que se puede hacer tocando el mapa ─────────
-const headPrice = W => HEAD * W.pc[12] * 0.62;
-function cattle(W, empresa, modo, cantidad) {
+const precioPorCabeza = W => HEAD * W.pc[12] * 0.62;
+function mueveElRodeo(W, empresa, modo, cantidad) {
   // el rodeo de la estancia o de la cooperativa: 'muere' (cantidad en cabezas), 'peste' (cantidad en %), 'compra' afuera, 'vende' afuera
   const cuenta = W.a[empresa],
     rodeo = W.herd[empresa];
@@ -12,7 +12,7 @@ function cattle(W, empresa, modo, cantidad) {
   if (modo === 'muere' || modo === 'peste') {
     cabezas = Math.min(rodeo, modo === 'peste' ? (rodeo * cantidad) / 100 : cantidad);
     W.herd[empresa] -= cabezas;
-    news(
+    anotaNovedad(
       W,
       empresa,
       modo === 'peste'
@@ -21,23 +21,23 @@ function cattle(W, empresa, modo, cantidad) {
       'mal'
     );
   } else if (modo === 'compra') {
-    const precio = headPrice(W) * 1.1,
+    const precio = precioPorCabeza(W) * 1.1,
       x = dolaresParaImportar(W, Math.min(cantidad * precio, cuenta.dep * 0.9));
     cabezas = x / precio;
     if (cabezas < 0.5) return 0;
-    W.imp += pay(W, empresa, 'ext', x, 'Compra de hacienda afuera');
+    W.imp += pagaA(W, empresa, 'ext', x, 'Compra de hacienda afuera');
     W.herd[empresa] += cabezas;
-    news(W, empresa, `${cuenta.n} trajo ${Math.round(cabezas)} animales de afuera.`, '');
+    anotaNovedad(W, empresa, `${cuenta.n} trajo ${Math.round(cabezas)} animales de afuera.`, '');
   } else {
     cabezas = Math.min(rodeo, cantidad);
     if (cabezas < 0.5) return 0;
-    W.exp += pay(W, 'ext', empresa, cabezas * headPrice(W) * 0.9, 'Venta de hacienda afuera');
+    W.exp += pagaA(W, 'ext', empresa, cabezas * precioPorCabeza(W) * 0.9, 'Venta de hacienda afuera');
     W.herd[empresa] -= cabezas;
-    news(W, empresa, `${cuenta.n} vendió ${Math.round(cabezas)} animales afuera.`, '');
+    anotaNovedad(W, empresa, `${cuenta.n} vendió ${Math.round(cabezas)} animales afuera.`, '');
   }
   return cabezas;
 }
-function assign(W, persona, empresa) {
+function pasaAOtroTrabajo(W, persona, empresa) {
   // una persona pasa a trabajar en otro lugar, con lo que ahí se paga
   if (
     !persona ||
@@ -58,18 +58,18 @@ function assign(W, persona, empresa) {
     W,
     empresa,
     persona,
-    Math.max(HIRE[empresa][0] * (0.78 + (0.5 * persona.edu) / 100) * subaDeSueldos(W, empresa), W.r.min * W.gIdx)
+    Math.max(PUESTO_POR_EMPRESA[empresa][0] * (0.78 + (0.5 * persona.edu) / 100) * subaDeSueldos(W, empresa), W.r.min * W.gIdx)
   );
   if (cuenta.op) cuenta.op--;
   else if (STEADY.includes(empresa)) cuenta.n0++;
-  crafts(W);
+  fotoDeOficios(W);
   return true;
 }
 // las empresas se reparten según cuánta gente vive en cada casa, y cada hogar queda dueño de la casa donde vive
 function repartePropiedades(W, casas, personas) {
   for (const empresa in W.own) {
     const dueños = W.own[empresa],
-      total = sum(hogares(W).map(h => dueños[h] || 0));
+      total = sumaDe(hogares(W).map(h => dueños[h] || 0));
     if (!total) continue;
     for (const casa of hogares(W)) delete dueños[casa];
     for (const casa of casas) dueños[casa] = (total * W.a[casa].np) / personas;
@@ -88,10 +88,10 @@ function repartePropiedades(W, casas, personas) {
   });
 }
 // Todos arrancan igual: se reparte lo acumulado y cada persona queda con el mismo patrimonio. No cambia quién es cada una: edad, familia, casa donde vive, oficio, estudios, empleo y gustos.
-function level(W, todo) {
+function reparteTodoIgual(W, todo) {
   // todo: además de la plata y las deudas, se reparten las empresas y cada hogar pasa a ser dueño de la casa donde vive
   const casas = hogaresHabitados(W),
-    personas = sum(casas.map(h => W.a[h].np));
+    personas = sumaDe(casas.map(h => W.a[h].np));
   if (!personas) return false;
   if (todo) repartePropiedades(W, casas, personas);
   const patrimonioDe = casa => {
@@ -104,13 +104,13 @@ function level(W, todo) {
       cuenta.loan -
       cuenta.hipo -
       (cuenta.card || 0) +
-      sum(W.lent.map(z => (z.f === casa ? z.x : z.t === casa ? -z.x : 0))) +
+      sumaDe(W.lent.map(z => (z.f === casa ? z.x : z.t === casa ? -z.x : 0))) +
       (todo && casa !== 'h19' ? valorDeCasa(W, casa) : 0)
     );
   };
   const patrimonios = Object.fromEntries(casas.map(h => [h, patrimonioDe(h)])),
-    pozo = sum(casas.map(h => W.a[h].dep)),
-    faltaPara = nivel => sum(casas.map(h => Math.max(0, nivel * W.a[h].np - patrimonios[h])));
+    pozo = sumaDe(casas.map(h => W.a[h].dep)),
+    faltaPara = nivel => sumaDe(casas.map(h => Math.max(0, nivel * W.a[h].np - patrimonios[h])));
   let minimo = -1e6,
     maximo = 1e7;
   for (let i = 0; i < 80; i++) {
@@ -130,9 +130,9 @@ function level(W, todo) {
         j++;
         continue;
       }
-      if (!pay(W, casa, receptora, Math.min(falta, W.a[casa].dep - meta[casa]), 'Reparto del punto de partida')) j++;
+      if (!pagaA(W, casa, receptora, Math.min(falta, W.a[casa].dep - meta[casa]), 'Reparto del punto de partida')) j++;
     }
-  news(
+  anotaNovedad(
     W,
     'gob',
     todo
@@ -143,26 +143,26 @@ function level(W, todo) {
   return true;
 }
 // ───────── golpes ─────────
-const SHOCKS = {
+const SACUDIDAS = {
   sequia: [
     'Sequía',
     'El campo rinde 60% menos durante 3 meses',
     W => {
       W.shock.sequia = 90;
-      news(W, PAPEL.cooperativa, 'Sequía: el campo rinde 60% menos por tres meses.', 'mal');
+      anotaNovedad(W, PAPEL.cooperativa, 'Sequía: el campo rinde 60% menos por tres meses.', 'mal');
     }
   ],
-  granizo: ['Granizo', SKY.granizo[1], W => weather(W, 'granizo')],
-  helada: ['Helada', SKY.helada[1], W => weather(W, 'helada')],
-  inundacion: ['Inundación', SKY.inundacion[1], W => weather(W, 'inundacion')],
-  tormenta: ['Tormenta fuerte', SKY.tormenta[1], W => weather(W, 'tormenta')],
+  granizo: ['Granizo', CLIMAS.granizo[1], W => cambiaElClima(W, 'granizo')],
+  helada: ['Helada', CLIMAS.helada[1], W => cambiaElClima(W, 'helada')],
+  inundacion: ['Inundación', CLIMAS.inundacion[1], W => cambiaElClima(W, 'inundacion')],
+  tormenta: ['Tormenta fuerte', CLIMAS.tormenta[1], W => cambiaElClima(W, 'tormenta')],
   deva: [
     'Devaluar 40%',
     'El dólar salta de un día para el otro',
     (W, x = 40) => {
-      setTC(W, W.tc * (1 + x / 100));
+      ponPrecioDelDolar(W, W.tc * (1 + x / 100));
       delete W.fl;
-      news(W, 'bc', `El Central devaluó ${String(x).replace('.', ',')}%.`, 'mal');
+      anotaNovedad(W, 'bc', `El Central devaluó ${String(x).replace('.', ',')}%.`, 'mal');
     }
   ],
   bono: [
@@ -170,7 +170,7 @@ const SHOCKS = {
     'El Estado deposita $500 a cada hogar',
     (W, x = 500 * W.gIdx) => {
       for (const casa of hogaresHabitados(W)) pagaElEstado(W, casa, x, 'Bono extraordinario');
-      news(W, 'gob', `El Gobierno repartió un bono de ${enPesosEnteros(x)} a cada hogar.`, 'bien');
+      anotaNovedad(W, 'gob', `El Gobierno repartió un bono de ${enPesosEnteros(x)} a cada hogar.`, 'bien');
     }
   ],
   bebes: [
@@ -179,8 +179,8 @@ const SHOCKS = {
     W => {
       const parejas = W.p.filter(p => p.par !== undefined && p.age >= 20 && p.age < 46 && p.id < p.par).slice(0, 8);
       if (!parejas.length) return false;
-      parejas.forEach(p => birth(W, p.h, p));
-      news(W, 'gob', `Nacieron ${parejas.length} bebés.`, 'bien');
+      parejas.forEach(p => nacimiento(W, p.h, p));
+      anotaNovedad(W, 'gob', `Nacieron ${parejas.length} bebés.`, 'bien');
     }
   ],
   viejo: [
@@ -188,7 +188,7 @@ const SHOCKS = {
     'Todos cumplen diez años de golpe',
     W => {
       for (const persona of W.p) persona.mm += 120;
-      news(W, 'gob', 'Pasaron diez años en un día: todos envejecieron.', 'regla');
+      anotaNovedad(W, 'gob', 'Pasaron diez años en un día: todos envejecieron.', 'regla');
     }
   ],
   joven: [
@@ -201,7 +201,7 @@ const SHOCKS = {
       listos.force = 1;
       vacias.forEach((casa, i) => {
         W.seed += 17;
-        arrive(W, casa, listos);
+        ocupanCasaNueva(W, casa, listos);
         W.seed -= 17;
       });
     }
@@ -213,24 +213,24 @@ const SHOCKS = {
       const jovenes = W.p.filter(p => p.age >= 18 && p.age <= 35 && p.job !== 'igl' && !p.fijo).filter((p, i) => i % 2 === 0);
       let idos = 0;
       jovenes.forEach(p => {
-        if (W.p.includes(p) && leave(W, p)) idos++;
+        if (W.p.includes(p) && seVaDelPueblo(W, p)) idos++;
       });
       return idos > 0;
     }
   ],
-  cierran: ['Cierra el Banco Norte', 'Lo que supera la garantía queda congelado un año', W => closeBank(W, BANKS[0])],
-  cierras: ['Cierra el Banco Sur', 'Lo que supera la garantía queda congelado un año', W => closeBank(W, BANKS[1])],
+  cierran: ['Cierra el Banco Norte', 'Lo que supera la garantía queda congelado un año', W => cierraBanco(W, BANKS[0])],
+  cierras: ['Cierra el Banco Sur', 'Lo que supera la garantía queda congelado un año', W => cierraBanco(W, BANKS[1])],
   petro: [
     'Se desploma el petróleo',
     'El precio internacional cae a la mitad',
     W => {
       W.r.wex = Math.max(20, W.r.wex * 0.5);
-      news(W, PAPEL.combustible, 'El precio internacional del petróleo cayó a la mitad.', 'mal');
+      anotaNovedad(W, PAPEL.combustible, 'El precio internacional del petróleo cayó a la mitad.', 'mal');
     }
   ]
 };
-function shock(W, clave, x) {
-  return SHOCKS[clave][2](W, x) !== false;
+function sacude(W, clave, x) {
+  return SACUDIDAS[clave][2](W, x) !== false;
 } // x: cuánto, en los que lo llevan
 
 // ───────── un guion: medidas que llegan en orden ─────────
@@ -240,32 +240,32 @@ const GUION = {
     [
       0,
       W => {
-        setRule(W, 'flo', 0);
-        stir(W, 'banco', BANKS[0], 30);
-        stir(W, 'dolar', '', 30);
+        ponRegla(W, 'flo', 0);
+        empiezaRumor(W, 'banco', BANKS[0], 30);
+        empiezaRumor(W, 'dolar', '', 30);
       }
     ], // la gente saca pesos y compra dólares
     [
       10,
       W => {
-        setRule(W, 'cor', 70);
-        setRule(W, 'cup', 250);
+        ponRegla(W, 'cor', 70);
+        ponRegla(W, 'cup', 250);
       }
     ], // depósitos retenidos y tope al dólar
     [
       20,
       W => {
-        setRule(W, 'bon', 40);
-        setRule(W, 'clu', 1);
+        ponRegla(W, 'bon', 40);
+        ponRegla(W, 'clu', 1);
       }
     ], // bonos y clubes de trueque, que ya venían de antes
     [
       37,
       W => {
-        shock(W, 'deva');
-        setRule(W, 'flo', 1);
-        setRule(W, 'par', 20);
-        setRule(W, 'mov', 0);
+        sacude(W, 'deva');
+        ponRegla(W, 'flo', 1);
+        ponRegla(W, 'par', 20);
+        ponRegla(W, 'mov', 0);
       }
     ] // devaluación de 40%, dólar libre, y sueldos y jubilaciones que casi no se actualizan
   ]
@@ -288,10 +288,10 @@ function rompeHeladera(W, casa) {
   if (!cuenta.dur.hela) return false;
   delete cuenta.dur.hela;
   if (cuenta.al)
-    GOODS.forEach((producto, i) => {
+    PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
       if (/Carne|Pollo|Leche|Queso|Yogur|Asado|Manteca/.test(producto.n)) cuenta.al[i] *= 0.3;
     });
-  news(W, casa, `Se rompió la heladera de ${cuenta.n} y se echó a perder parte de la comida.`, 'mal');
+  anotaNovedad(W, casa, `Se rompió la heladera de ${cuenta.n} y se echó a perder parte de la comida.`, 'mal');
   return true;
 }
 const Motor = {
@@ -334,13 +334,13 @@ const Motor = {
   sinCasa,
   enBarrio,
   vecinos,
-  sociosB,
-  parteB,
+  sociosDelBarrio,
+  aporteDeCadaSocio,
   rindeLoteo,
   valeLoteo,
   valeAsfalto,
   casaHijo,
-  plote,
+  precioDelLote,
   terrenosVacios,
   completa,
   ponFecha,
@@ -472,11 +472,11 @@ const Motor = {
   usa,
   facturas,
   falla,
-  adj,
-  setAdj,
+  ajusteDe,
+  ponAjuste,
   AJUSTES_POSIBLES,
   movio,
-  PRICED,
+  AJUSTAN_PRECIO,
   LLENO,
   CTA,
   ctn,
@@ -485,27 +485,27 @@ const Motor = {
   AVA,
   avanceTecnico,
   rendimientoTecnico,
-  discover,
-  sponsor,
+  descubreAlgo,
+  financiaCiencia,
   REG,
-  regime,
-  expropriate,
-  expLand,
-  expHome,
-  privatize,
-  freeCrew,
-  goPublic,
-  issue,
-  forward,
-  session,
-  listed,
-  fundV,
-  worth,
-  parity,
-  risk,
+  cambiaElRegimen,
+  expropiaEmpresa,
+  expropiaLote,
+  expropiaCasa,
+  privatizaEmpresa,
+  liberaLasAcciones,
+  empiezaACotizar,
+  emiteAcciones,
+  vendeAFuturo,
+  ruedaDeBolsa,
+  cotizaEnBolsa,
+  valorDelFondo,
+  valorParaElHogar,
+  paridadDeExportacion,
+  miedoAExpropiacion,
   euforia: (W, x) => {
     W.bol.mood = x / 100;
-    news(
+    anotaNovedad(
       W,
       BANKS[1],
       x > 0 ? 'Corre la voz de que las acciones van a subir.' : 'Corre la voz de que las acciones van a caer.',
@@ -514,159 +514,159 @@ const Motor = {
     return true;
   },
   cupoDeCredito,
-  buyDur,
-  shut: closeBank,
-  balance,
-  wealthOf: wealth,
+  compraDurable,
+  shut: cierraBanco,
+  balanzaComercial,
+  wealthOf: patrimonioTotal,
   tarifa,
   PESO,
   DOLAR,
   USDK,
   plataAbreviada,
   BOOK,
-  weather,
-  SKY,
-  stir,
-  rescue,
-  CROWD,
-  crash,
-  stolen,
-  sellCar,
-  usedP,
-  cover,
-  setCover,
-  setHomeCover,
+  cambiaElClima,
+  CLIMAS,
+  empiezaRumor,
+  rescataAlBanco,
+  CORRIDAS,
+  chocaElAuto,
+  leRobanElAuto,
+  vendeAuto,
+  precioDeUsado,
+  seguroDelAuto,
+  cambiaCobertura,
+  cambiaSeguroDeCasa,
   homeS,
   carQ,
   homeQ,
   COVER,
   autoAnda,
-  hurtHome,
-  hurtFirm,
-  durP,
-  level,
-  headPrice,
-  cattle,
-  assign,
+  danaCasa,
+  danaEmpresa,
+  precioDelDurable,
+  reparteTodoIgual,
+  precioPorCabeza,
+  mueveElRodeo,
+  pasaAOtroTrabajo,
   despide,
-  usual,
-  wants,
-  setBasket,
-  setDiet,
+  consumoDeSiempre,
+  consumoQueQuiere,
+  cambiaConsumoDe,
+  cambiaLaDieta,
   consumoMensual,
-  community,
-  commonFund,
-  workers,
-  wanted,
-  crafts,
-  craftOf,
-  TASTE,
-  like,
-  circle,
+  cambiaLaComunidadDe,
+  fondoComun,
+  traeGenteDeOficio,
+  buscanGenteDeOficio,
+  fotoDeOficios,
+  oficioDelPuesto,
+  GUSTOS_DE_LA_CASA,
+  gustoDeLaCasa,
+  resumenDeGrupo,
   terrenosVacios,
   yieldH,
-  back,
-  brick,
+  gananciaEsperadaPorMaquinas,
+  gananciaEsperadaPorLadrillos,
   INS,
   MATS,
   KAS,
-  HOUSE,
+  COSTO_DE_CASA,
   valorDeCasa,
   costoDeObra,
   casasLibres,
-  buyHome,
-  startHome,
+  compraUnaCasa,
+  empiezaUnaObra,
   ofertasDeObra,
   trabajoEfectivo,
-  inputs,
+  rindePorInsumos,
   EXPORTACIONES,
   IMPORTACIONES,
   LIVE,
   digi,
   poliza,
-  skill,
-  stash,
-  cashed,
+  loQueSabeHacer,
+  guardaBilletesEnCasa,
+  billetesEnCasas,
   known,
   vaAMisa,
-  links,
-  give,
+  todosLosVinculos,
+  daPlataAOtraCasa,
   quienesAyudan,
-  contact,
-  peer,
-  ILL,
-  PLOTS,
-  plotRent,
-  plotPrice,
-  buyPlot,
-  credit,
-  invest,
-  firmVal,
-  market,
+  conocidoEnLaEmpresa,
+  saldoEntreCasas,
+  ENFERMEDADES,
+  QUIEN_TRABAJA_EL_LOTE,
+  arriendoDelLote,
+  precioDelCampo,
+  compraLote,
+  pideAlFMI,
+  invierteDesdeAfuera,
+  valorDeEmpresa,
+  mercadoLaboral,
   abreBusqueda,
-  HIRE,
-  LAWP,
-  LAWR,
-  OPENX,
-  law,
-  lawName,
-  pass,
-  repeal,
+  PUESTO_POR_EMPRESA,
+  LEYES_DE_PRODUCTO,
+  LEYES_DE_REGLA,
+  RUBROS_QUE_SE_ABREN,
+  hayLey,
+  nombreDeLey,
+  sancionaUnaLey,
+  derogaUnaLey,
   SECT,
-  cal,
-  dayOf,
+  fechaDelDia,
+  diaDeLaFecha,
   MES,
   DIA,
   VIA,
   plan,
-  tripCost,
-  cardMax,
+  costoDelViaje,
+  cupoDeTarjeta,
   dolaresGuardados,
-  DUR,
+  DURABLES,
   hogaresHabitados,
   place,
-  chair,
-  wealth,
-  rentOf,
-  durP,
-  teleCost,
-  prepCost,
-  GOODS,
-  FAMILIES,
+  quienPresideLaEmpresa,
+  patrimonioTotal,
+  alquilerDe,
+  precioDelDurable,
+  costoDeTelefono,
+  costoDePrepago,
+  PRODUCTOS_DEL_PUEBLO,
+  FAMILIAS,
   NODES,
-  FIRMS,
+  EMPRESAS,
   BANKS,
   HOGARES_INICIALES,
   hogares,
-  OWN,
-  LEVERS,
-  SHOCKS,
-  SCOPES,
-  GROUPS,
-  BORDERS,
-  DIETS,
-  life,
-  basket,
+  DUEÑOS_INICIALES,
+  LISTA_DE_PALANCAS,
+  SACUDIDAS,
+  ALCANCES,
+  GRUPOS,
+  FRONTERAS,
+  DIETAS,
+  pasaEnLaVida,
+  costoDeLaCanasta,
   canastaRecordada,
   encarecimiento,
   subaDeSueldos,
   reglaPara,
-  setRule,
+  ponRegla,
   PRECIO_DE_PRODUCTOR,
   TC0,
-  create,
-  step,
-  audit,
+  creaPueblo,
+  pasaUnDia,
+  revisaLasCuentas,
   patrimonioFinanciero,
-  shock,
-  defaults,
-  basic,
-  rent,
+  sacude,
+  reglasIniciales,
+  canastaBasica,
+  alquilerComun,
   tasaPrestamo,
   tasaDeposito,
   empleadosDe,
-  clamp,
-  sum,
-  budget
+  acotaEntre,
+  sumaDe,
+  presupuestoDeCasa
 };
 globalThis.Motor = Motor;

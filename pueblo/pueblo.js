@@ -3914,7 +3914,7 @@
   }
   const ARBOL = [8.95, 5.95],
     hayArbol = () => {
-      const fecha = Motor.cal(Math.max(1, W.day));
+      const fecha = Motor.fechaDelDia(Math.max(1, W.day));
       return W.r.fie > 0 && ((fecha.m === 11 && fecha.d >= 8) || (fecha.m === 0 && fecha.d <= 6));
     }; // del 8 de diciembre al 6 de enero
   function tratos(W, id) {

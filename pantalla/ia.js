@@ -5,11 +5,11 @@ async function conCalma(mensaje, consulta) {
   // una consulta por vez, con el pueblo quieto mientras se piensa
   if (estadoIA.est) return;
   const andaba = interfaz.play;
-  if (andaba) playing(false);
+  if (andaba) ponEnMarcha(false);
   estadoIA.ctl = new AbortController();
   estadoIA.est = mensaje;
   estadoIA.err = '';
-  render();
+  dibujaFicha();
   try {
     await consulta();
   } catch (error) {
@@ -18,8 +18,8 @@ async function conCalma(mensaje, consulta) {
   }
   estadoIA.est = '';
   estadoIA.ctl = null;
-  if (andaba) playing(true);
-  render();
+  if (andaba) ponEnMarcha(true);
+  dibujaFicha();
 }
 const pensando = () =>
   estadoIA.est
@@ -104,7 +104,7 @@ const htmlNor = ley => {
     movido = ley.mov > 0.5 ? `Ya movió ${montoEnPesos(ley.mov)}. ` : '',
     cumplen = cuantos(ley),
     multas = ley.mu ? `Multas: ${montoEnPesos(ley.mu)}. ` : '';
-  const resumen = `<small class="mut">Desde el ${fechaCorta(ley.d)}${vence}. ${movido}${cumplen}${multas}${effect({})}</small>`;
+  const resumen = `<small class="mut">Desde el ${fechaCorta(ley.d)}${vence}. ${movido}${cumplen}${multas}${efectoDe({})}</small>`;
   const reglas = ley.reg.map(r => `<li>${leeRegla(r)}</li>`).join('');
   return `<li><span><b>${escapaHtml(ley.tit)}</b><br>${resumen}<details data-o="nor${ley.id}"><summary>Qué dispone</summary><ul class="puntos">${reglas}</ul></details></span><button data-iax="anula" data-n="${ley.id}">Derogar</button></li>`;
 };
@@ -223,7 +223,7 @@ function tocaIA(datos) {
   else if (accion === 'edita') {
     estadoIA.txt = estadoIA.ley ? estadoIA.ley.txt : estadoIA.txt;
     estadoIA.ley = null;
-    render();
+    dibujaFicha();
     const caja = $('ialey');
     if (caja) caja.focus();
   } else if (accion === 'modo') leeLey(estadoIA.ley.txt, datos.n);
@@ -232,7 +232,7 @@ function tocaIA(datos) {
   else if (accion === 'saca') {
     const ley = (A.queda || []).find(l => l.id === +datos.n);
     if (ley) aviso(cambio('Vuelve a como era: ' + ley.tit, 'plaza', 'dsa' + ley.id, () => Motor.deroga(A, ley.id)));
-    render();
+    dibujaFicha();
   }
 }
 function mandaIA(formulario) {
@@ -327,9 +327,9 @@ const cambiaX = () => {
   const regla = REGLA_POR_ID[interfaz.x.id],
     hoy = A.r[regla.id];
   return interfaz.x.lee.sin
-    ? `<p><b>${regla.l}</b>: hoy, ${iniciaEnMinuscula(val(regla, hoy))}. Falta decir cuánto.</p>`
+    ? `<p><b>${regla.l}</b>: hoy, ${iniciaEnMinuscula(textoDelValor(regla, hoy))}. Falta decir cuánto.</p>`
     : interfaz.x.v === hoy
-      ? `<p><b>${regla.l}</b>: hoy ya es así (${iniciaEnMinuscula(val(regla, hoy))}).</p>`
+      ? `<p><b>${regla.l}</b>: hoy ya es así (${iniciaEnMinuscula(textoDelValor(regla, hoy))}).</p>`
       : `<p><b>Esto va a cambiar:</b> ${nomC(actual())}</p><p class="mut">${regla.h}</p>`;
 };
 const situaX = () => {
@@ -580,5 +580,5 @@ async function tocaCX(accion) {
     conexionIA.e = await pideCX('ia/ajustes', { tope: tope });
     aviso('Tope guardado.');
   }
-  render(true);
+  dibujaFicha(true);
 }

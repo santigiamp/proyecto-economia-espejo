@@ -17,7 +17,7 @@ const pasado = (W, id, lado, concepto) => {
     const flujo = W.prev[id],
       buscado = enMinusculas(concepto);
     return flujo
-      ? sum(
+      ? sumaDe(
           Object.entries(flujo[lado])
             .filter(([k]) => enMinusculas(k).includes(buscado))
             .map(x => x[1])
@@ -29,7 +29,7 @@ const pasado = (W, id, lado, concepto) => {
 const MIDE = {
   ingreso: ['lo que ingresó en el mes', (W, id) => (W.a[id].k === 'hogar' ? W.a[id].y : W.a[id].rev || 0), 1],
   ahorro: ['la plata que tiene guardada', saldo, 1],
-  patrimonio: ['todo lo que tiene', (W, id) => (W.a[id].k === 'hogar' ? wealth(W, id) : saldo(W, id)), 1],
+  patrimonio: ['todo lo que tiene', (W, id) => (W.a[id].k === 'hogar' ? patrimonioTotal(W, id) : saldo(W, id)), 1],
   ventas: ['lo que vendió en el mes', (W, id) => W.a[id].rev || 0, 1],
   ganancia: ['lo que ganó en el mes', (W, id) => Math.max(0, W.a[id].k === 'hogar' ? 0 : W.a[id].prof || 0), 1],
   deuda: ['lo que debe', (W, id) => (W.a[id].loan || 0) + (W.a[id].hipo || 0) + (W.a[id].card || 0), 1],
@@ -49,7 +49,7 @@ const mide = (W, id, dato) => {
 };
 const valeM = dato => !!MIDE[dato] || /^(paga|cobra):.{3,}$/.test(dato || ''),
   plataM = dato => !MIDE[dato] || !!MIDE[dato][2];
-const valeQ = (W, aQuien) => typeof aQuien === 'string' && !!(JUNTO[aQuien] || GROUPS[aQuien] || W.a[aQuien]);
+const valeQ = (W, aQuien) => typeof aQuien === 'string' && !!(JUNTO[aQuien] || GRUPOS[aQuien] || W.a[aQuien]);
 function quien(W, aQuienes, condiciones) {
   // a quiénes les toca hoy
   const todos = [
@@ -59,8 +59,8 @@ function quien(W, aQuienes, condiciones) {
         .flatMap(x =>
           JUNTO[x]
             ? JUNTO[x][1](W)
-            : GROUPS[x]
-              ? hogaresHabitados(W).filter(h => GROUPS[x][1](W, h))
+            : GRUPOS[x]
+              ? hogaresHabitados(W).filter(h => GRUPOS[x][1](W, h))
               : W.a[x] && !W.a[x].shut && (W.a[x].k !== 'hogar' || W.a[x].np)
                 ? [x]
                 : []
@@ -95,7 +95,7 @@ function cerrado(W, firma, dia) {
     calW(W, W.day).fer
   )
     return true;
-  return !!(W.nor || []).length && alguna(W, 'cierra', firma, dia === undefined ? cal(W.day).wd : dia);
+  return !!(W.nor || []).length && alguna(W, 'cierra', firma, dia === undefined ? fechaDelDia(W.day).wd : dia);
 }
 const diasCierra = (W, firma) => ((W.nor || []).length ? [0, 1, 2, 3, 4, 5, 6].filter(d => cerrado(W, firma, d)).length : 0);
 function jornada(W, firma) {
@@ -211,7 +211,7 @@ function sanciona(W, pedido) {
     txt: String(pedido.txt || '').slice(0, 1200),
     reg: JSON.parse(JSON.stringify(reg)),
     cum: {},
-    ctl: clamp(aNumero(pedido.ctl) || 0, 0, 100),
+    ctl: acotaEntre(aNumero(pedido.ctl) || 0, 0, 100),
     mul: Math.max(0, aNumero(pedido.mul) || 0),
     mov: 0,
     modo: pedido.modo || ''
@@ -234,7 +234,7 @@ function sanciona(W, pedido) {
   if (ley.he) return ley;
   W.acts.unshift({ d: W.day, on: 1, x: ley.tit });
   W.acts.length = Math.min(W.acts.length, 60);
-  news(W, 'gob', `El Congreso sancionó: ${ley.tit}.`, 'regla');
+  anotaNovedad(W, 'gob', `El Congreso sancionó: ${ley.tit}.`, 'regla');
   return ley;
 }
 function unaVez(W, ley) {
@@ -254,7 +254,7 @@ function deroga(W, id) {
   if (ley.he) return true;
   W.acts.unshift({ d: W.day, on: 0, x: ley.tit });
   W.acts.length = Math.min(W.acts.length, 60);
-  news(W, 'gob', `El Congreso derogó: ${ley.tit}.`, 'regla');
+  anotaNovedad(W, 'gob', `El Congreso derogó: ${ley.tit}.`, 'regla');
   return true;
 }
 const nombra = (W, dato) => {
@@ -285,11 +285,11 @@ function normasDia(W, due) {
           W.a[id] &&
           tieneCuentaPropia(W.a[id]) &&
           alcanza(W, ley, id) &&
-          dice(W, 'ctl' + ley.id + id) < (ley.ctl / 100) * (1 - ley.cum[id] / 100)
+          tiraDado(W, 'ctl' + ley.id + id) < (ley.ctl / 100) * (1 - ley.cum[id] / 100)
         ) {
-          const x = pay(W, id, 'gob', Math.min(ley.mul, W.a[id].dep * 0.5), 'Multa');
+          const x = pagaA(W, id, 'gob', Math.min(ley.mul, W.a[id].dep * 0.5), 'Multa');
           ley.mu = (ley.mu || 0) + x;
-          news(W, id, `${W.a[id].n} pagó una multa por no cumplir: ${ley.tit}.`, 'mal');
+          anotaNovedad(W, id, `${W.a[id].n} pagó una multa por no cumplir: ${ley.tit}.`, 'mal');
         }
   }
 }
@@ -297,7 +297,7 @@ const topePx = (W, firma) => Math.min(1e12, ...enchufes(W, 'topePx').map(([t, r,
 // ───────── lo que decide cada uno ─────────
 const propias = (W, id) => {
   const clase = W.a[id] && W.a[id].k;
-  return LEVERS.filter(
+  return LISTA_DE_PALANCAS.filter(
     palanca =>
       palanca.id !== 'clu' &&
       palanca.id !== 'lle' &&
@@ -313,7 +313,7 @@ const propias = (W, id) => {
   );
 };
 const ponePx = firma =>
-  (PRICED.includes(rubro(firma)) && !UTIL.includes(firma)) ||
+  (AJUSTAN_PRECIO.includes(rubro(firma)) && !UTIL.includes(firma)) ||
   [PAPEL.super, PAPEL.mayorista, PAPEL.cooperativa, PAPEL.combustible].includes(firma);
 const suyaDe = (palanca, id) => (palanca.sc && esDe(palanca.sc, id) ? id : null);
 function decide(W, id, pedido, mudo) {
@@ -343,14 +343,14 @@ function mueveSusPalancas(W, id, pedido, cambios, fallos) {
     if (!palanca || !Number.isFinite(x)) continue;
     const paraQuien = suyaDe(palanca, id),
       antes = reglaPara(W, palanca.id, paraQuien),
-      nuevo = clamp(palanca.u === '$' ? x / PESO : x, palanca.min, palanca.max);
+      nuevo = acotaEntre(palanca.u === '$' ? x / PESO : x, palanca.min, palanca.max);
     tope(fallos, palanca, x, nuevo);
     if (Math.abs(nuevo - antes) < 1e-6) continue;
     if (palanca.id === 'flo' && nuevo) {
-      setRule(W, 'cra', 0);
+      ponRegla(W, 'cra', 0);
       delete W.fl;
     }
-    setRule(W, palanca.id, nuevo, paraQuien);
+    ponRegla(W, palanca.id, nuevo, paraQuien);
     const quedo = reglaPara(W, palanca.id, paraQuien);
     if (quedo !== antes) cambios.push([palanca.l, antes, quedo, palanca.id]);
   }
@@ -361,7 +361,7 @@ function mueveSusPrecios(W, id, pedido, cambios, fallos) {
   if (ponePx(id) && aNumero(pedido.precio)) {
     const marcaAntes = marca(W, id),
       marcaPedida = marcaAntes * (1 + aNumero(pedido.precio) / 100);
-    cuenta.mk = clamp(marcaPedida, 0.5, 2);
+    cuenta.mk = acotaEntre(marcaPedida, 0.5, 2);
     if (Math.abs(cuenta.mk - marcaPedida) > 0.005)
       fallos.push(`mover sus precios ${Math.round(aNumero(pedido.precio))}%: se pudo ${Math.round((cuenta.mk / marcaAntes - 1) * 100)}%`);
     if (cuenta.mk !== marcaAntes) cambios.push(['Precios', marcaAntes * 100, cuenta.mk * 100, 'mk']);
@@ -370,10 +370,12 @@ function mueveSusPrecios(W, id, pedido, cambios, fallos) {
 function pasaElIvaASusPrecios(W, id, pedido, cambios) {
   const cuenta = W.a[id];
   if (pedido.iva !== undefined && pedido.iva !== null && Number.isFinite(aNumero(pedido.iva)) && tocaIVA(W, id)) {
-    const x = clamp(aNumero(pedido.iva), 0, 100),
+    const x = acotaEntre(aNumero(pedido.iva), 0, 100),
       z = pasoIVA(W, id),
       antes =
-        cuenta.tx === undefined || Math.abs(marca(W, id) / cuenta.tm - 1) > 0.001 ? clamp((z.movio / z.todo) * 100, -100, 200) : cuenta.tx;
+        cuenta.tx === undefined || Math.abs(marca(W, id) / cuenta.tm - 1) > 0.001
+          ? acotaEntre((z.movio / z.todo) * 100, -100, 200)
+          : cuenta.tx;
     cuenta.mk = cuenta.tm;
     /* la parte se cuenta desde antes del cambio, así que incluye lo que ya había movido */ cuenta.tx = x;
     cuenta.tk = cuenta.t0 + ((cuenta.tv - cuenta.t0) * x) / 100;
@@ -381,12 +383,12 @@ function pasaElIvaASusPrecios(W, id, pedido, cambios) {
   }
 }
 function cambiaSusPuestos(W, id, pedido, cambios) {
-  if (SCOPES.emp.includes(id) && aNumero(pedido.empleo)) {
-    const suma = clamp(Math.round(aNumero(pedido.empleo)), -5, 5),
+  if (ALCANCES.emp.includes(id) && aNumero(pedido.empleo)) {
+    const suma = acotaEntre(Math.round(aNumero(pedido.empleo)), -5, 5),
       antes = reglaPara(W, 'pla', id),
-      despues = clamp(antes + suma, -8, 8);
+      despues = acotaEntre(antes + suma, -8, 8);
     if (despues !== antes) {
-      setRule(W, 'pla', despues, id);
+      ponRegla(W, 'pla', despues, id);
       cambios.push(['Puestos', empleadosDe(W, id).length, empleadosDe(W, id).length + despues - antes, 'pla']);
     }
   }
@@ -441,7 +443,7 @@ function decideSiCumpleLaLey(W, id, pedido, cambios) {
   if (pedido.cumple !== undefined && Number.isFinite(aNumero(pedido.cumple))) {
     const ley = (W.nor || []).find(l => l.id === pedido.ley);
     if (ley && id !== 'gob') {
-      const cumple = clamp(aNumero(pedido.cumple), 0, 100);
+      const cumple = acotaEntre(aNumero(pedido.cumple), 0, 100);
       ley.cum[id] = cumple;
       if (cumple < 100) cambios.push(['Cumple la ley', 100, cumple, 'cum']);
     }
@@ -451,7 +453,7 @@ const cita = (W, x, vuelve) => {
   delete x.vol;
   const dias = vuelve && aNumero(vuelve.dias);
   if (Number.isFinite(dias) && vuelve.x)
-    x.vol = { d: W.day + Math.round(clamp(dias, 7, 365)), x: String(vuelve.x).slice(0, 140), ...(vuelve.si ? { si: 1 } : {}) };
+    x.vol = { d: W.day + Math.round(acotaEntre(dias, 7, 365)), x: String(vuelve.x).slice(0, 140), ...(vuelve.si ? { si: 1 } : {}) };
 }; // dijo que lo decide más adelante: ese día se le vuelve a preguntar
 const tope = (fallos, palanca, x, quedo) => {
   const y = palanca.u === '$' ? quedo * PESO : quedo;
@@ -512,7 +514,7 @@ function planea(W, persona, pedido) {
         persona.job !== 'igl' &&
         persona.pos !== 'Intendente' &&
         W.a[pedido.e] &&
-        SCOPES.emp.includes(pedido.e) &&
+        ALCANCES.emp.includes(pedido.e) &&
         pedido.e !== 'igl' &&
         pedido.e !== persona.job &&
         !W.a[pedido.e].shut,
@@ -562,7 +564,7 @@ function proyectos(W) {
       if (pasaron > 730) hecho = 'Terminó de estudiar';
     } else if (proyecto.k === 'auto') {
       if (cuenta.dur.auto) hecho = 'Ya tiene auto en su casa';
-      else if (cuenta.dep > durP(W, 'auto') + gastoFijo && buyDur(W, persona.h, 'auto')) hecho = 'Se compró el auto';
+      else if (cuenta.dep > precioDelDurable(W, 'auto') + gastoFijo && compraDurable(W, persona.h, 'auto')) hecho = 'Se compró el auto';
     } else if (proyecto.k === 'viaje') {
       if (
         pasaron > 20 &&
@@ -572,11 +574,11 @@ function proyectos(W) {
       )
         hecho = 'Se fue de vacaciones';
     } else if (proyecto.k === 'hijo') {
-      if (pasaron >= 260 && life(W, 'hijo', persona.h)) hecho = 'Tuvo un hijo';
+      if (pasaron >= 260 && pasaEnLaVida(W, 'hijo', persona.h)) hecho = 'Tuvo un hijo';
     } else if (proyecto.k === 'jubila') {
-      if (pasaron >= 50 && life(W, 'jubila', 'p' + persona.id)) hecho = 'Se jubiló';
+      if (pasaron >= 50 && pasaEnLaVida(W, 'jubila', 'p' + persona.id)) hecho = 'Se jubiló';
     } else if (proyecto.k === 'irse') {
-      if (pasaron >= 55 && !life(W, 'seva', 'p' + persona.id)) delete persona.pl;
+      if (pasaron >= 55 && !pasaEnLaVida(W, 'seva', 'p' + persona.id)) delete persona.pl;
     }
     if (hecho) {
       persona.dj = [{ d: W.day, x: hecho, l: '', f: 1 }, ...(persona.dj || [])].slice(0, 5);
@@ -626,7 +628,7 @@ function decideLaPersona(W, persona, dicho, laLey, gastoAntes) {
     leToca && persona.age >= 13 && Number.isFinite(aNumero(dicho.cumple))
       ? persona.fijo
         ? 100
-        : clamp(aNumero(dicho.cumple), 0, 100)
+        : acotaEntre(aNumero(dicho.cumple), 0, 100)
       : undefined;
   if (cumple !== undefined) (laLey.cp = laLey.cp || {})[persona.id] = cumple;
   const x = String(dicho.dice || '').slice(0, 400);
@@ -655,7 +657,7 @@ function pideMoverPalancas(W, persona, dicho, cambios, fallos) {
       x = pide && aNumero(pide.x);
     if (!palanca || !Number.isFinite(x) || cambios.some(z => z[3] === palanca.id)) continue;
     const antes = reglaPara(W, palanca.id, persona.h),
-      quedo = clamp(palanca.u === '$' ? x / PESO : x, palanca.min, palanca.max);
+      quedo = acotaEntre(palanca.u === '$' ? x / PESO : x, palanca.min, palanca.max);
     tope(fallos, palanca, x, quedo);
     if (Math.abs(quedo - antes) > 1e-6) cambios.push([palanca.l, antes, quedo, palanca.id]);
   }
@@ -683,7 +685,7 @@ function eligeSusCompras(W, persona, dicho, cambios, fallos) {
     if (!ELIGE.includes(rubro) || !W.a[rubro] || !Number.isFinite(x) || persona.age < 13 || cambios.some(z => z[3] === 'va:' + rubro))
       continue;
     const antes = consumoElegido(W, persona.h, rubro) * 100,
-      quedo = clamp(x, rubro === PAPEL.super ? 60 : 0, 200);
+      quedo = acotaEntre(x, rubro === PAPEL.super ? 60 : 0, 200);
     if (Math.abs(quedo - x) > 1)
       fallos.push(
         rubro === PAPEL.super && quedo > x
@@ -706,7 +708,7 @@ function anotaSusReclamos(W, persona, dicho) {
   return reclamos;
 }
 function quierePagarDeuda(W, persona, dicho, cambios) {
-  const paga = clamp(aNumero(dicho.paga) || 0, 0, 100),
+  const paga = acotaEntre(aNumero(dicho.paga) || 0, 0, 100),
     deudaAntes = mide(W, persona.h, 'deuda');
   if (persona.age >= 18 && paga && deudaAntes > 0.5) cambios.push(['Deuda con el banco', deudaAntes, deudaAntes * (1 - paga / 100), 'deu']);
 }
@@ -714,7 +716,7 @@ function decideLaCasa(W, casa, integrantes, leyes) {
   // lo que hace la casa: el promedio de lo que quiere cada uno, según cuánto pesa
   const { ley, laLey } = leyes;
   const miembros = deCasa(W, casa).filter(p => opina(p)),
-    pesoTotal = sum(miembros.map(peso)),
+    pesoTotal = sumaDe(miembros.map(peso)),
     movidas = {},
     reglas = [];
   for (const [persona, cambios] of integrantes)
@@ -738,10 +740,10 @@ function decideLaCasa(W, casa, integrantes, leyes) {
     const quedo = Math.round((movidas[id][0] + movidas[id][1]) * 10) / 10;
     if (quedo !== movidas[id][0]) reglas.push([id, quedo]);
   }
-  const pedido = { reg: reglas.map(([id, v]) => ({ id, x: LEVERS.find(l => l.id === id).u === '$' ? v * PESO : v })), ley };
+  const pedido = { reg: reglas.map(([id, v]) => ({ id, x: LISTA_DE_PALANCAS.find(l => l.id === id).u === '$' ? v * PESO : v })), ley };
   if (laLey && laLey.cp && alcanza(W, laLey, casa)) {
     const votaron = miembros.filter(p => laLey.cp[p.id] !== undefined);
-    if (votaron.length) pedido.cumple = Math.round(sum(votaron.map(p => peso(p) * laLey.cp[p.id])) / sum(votaron.map(peso)));
+    if (votaron.length) pedido.cumple = Math.round(sumaDe(votaron.map(p => peso(p) * laLey.cp[p.id])) / sumaDe(votaron.map(peso)));
   }
   const cambios = decide(W, casa, pedido, true);
   cambios.push(...compras);
@@ -751,7 +753,7 @@ function pagaLaDeudaDeLaCasa(W, casa, deuda, cambios, decididos) {
   const cuenta = W.a[casa],
     deudaAntes = mide(W, casa, 'deuda');
   let x = Math.min(-deuda[1], cuenta.dep - (cuenta.fijo || 0));
-  for (const clase of ['card', 'loan', 'hipo']) if (x > 0) x -= repay(W, casa, x, clase);
+  for (const clase of ['card', 'loan', 'hipo']) if (x > 0) x -= devuelveCredito(W, casa, x, clase);
   const deudaAhora = mide(W, casa, 'deuda');
   if (deudaAntes - deudaAhora > 0.5) cambios.push(['Deuda con el banco', deudaAntes, deudaAhora, 'deu']);
   if (deudaAntes - deudaAhora < -deuda[1] - 1)

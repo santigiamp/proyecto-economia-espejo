@@ -4,29 +4,29 @@
 // ───────── crédito internacional, inversión extranjera y tierras ─────────
 const FMI = 'Préstamo del organismo internacional',
   FMIC = 'Devolución del préstamo internacional';
-function credit(W, usd) {
+function pideAlFMI(W, usd) {
   // pide dólares para el Estado: llegan en cuatro cuotas trimestrales, si se cumple la meta fiscal
   if (!esNacional(W) || !(usd > 0) || W.fmi.bad) return false;
   W.fmi.left += usd;
   W.fmi.step = W.fmi.left / 4;
   W.fmi.wait = 0;
-  news(
+  anotaNovedad(
     W,
     'gob',
     `Acuerdo por US$ ${Math.round(usd * USDK).toLocaleString('es-AR')} con el organismo de crédito internacional, en cuatro desembolsos.`,
     'regla'
   );
-  tranche(W, true);
+  cobraTramoDelFMI(W, true);
   return true;
 }
-function tranche(W, first) {
+function cobraTramoDelFMI(W, first) {
   const prestamo = W.fmi,
     estado = W.a.gob,
     meses = W.hist.slice(-3),
-    res = meses.length ? sum(meses.map(h => h.resP)) / meses.length : 0;
+    res = meses.length ? sumaDe(meses.map(h => h.resP)) / meses.length : 0;
   prestamo.wait = 3;
   if (!first && res < W.r.f_met) {
-    news(
+    anotaNovedad(
       W,
       'gob',
       `El organismo no desembolsó: el resultado fiscal fue ${res.toFixed(1)}% del producto y la meta es ${W.r.f_met}%.`,
@@ -35,20 +35,20 @@ function tranche(W, first) {
     return;
   }
   const tramo = Math.min(prestamo.step, prestamo.left),
-    x = pay(W, 'ext', 'gob', tramo * W.tc, FMI);
+    x = pagaA(W, 'ext', 'gob', tramo * W.tc, FMI);
   prestamo.left -= tramo;
   estado.fx = (estado.fx || 0) + tramo;
   estado.cum -= x;
   W.a.ext.cum += x;
   prestamo.quota = estado.fx / Math.max(1, W.r.f_pla - 12);
   prestamo.grace = Math.max(prestamo.grace, first ? 12 : 0);
-  news(W, 'gob', `Entraron US$ ${Math.round(tramo * USDK).toLocaleString('es-AR')} del organismo internacional.`, 'bien');
+  anotaNovedad(W, 'gob', `Entraron US$ ${Math.round(tramo * USDK).toLocaleString('es-AR')} del organismo internacional.`, 'bien');
 }
-function serve(W) {
+function pagaAlFMI(W) {
   // cada mes: intereses y, pasado el año de gracia, capital
   const prestamo = W.fmi,
     estado = W.a.gob;
-  if (prestamo.left > 0.5 && --prestamo.wait <= 0) tranche(W);
+  if (prestamo.left > 0.5 && --prestamo.wait <= 0) cobraTramoDelFMI(W);
   if (!(estado.fx > 0.01)) {
     prestamo.quota = 0;
     return;
@@ -60,12 +60,17 @@ function serve(W) {
   if (disponible < i + capital) {
     prestamo.bad = (prestamo.bad || 0) + 1;
     if (prestamo.bad === 1)
-      news(W, 'gob', 'El Estado no consiguió dólares para pagarle al organismo internacional: entró en atraso y no le prestan más.', 'mal');
+      anotaNovedad(
+        W,
+        'gob',
+        'El Estado no consiguió dólares para pagarle al organismo internacional: entró en atraso y no le prestan más.',
+        'mal'
+      );
     return;
   }
   if (prestamo.bad) {
     prestamo.bad = 0;
-    news(W, 'gob', 'El Estado se puso al día con el organismo internacional.', 'bien');
+    anotaNovedad(W, 'gob', 'El Estado se puso al día con el organismo internacional.', 'bien');
   }
   pagaElEstado(W, 'ext', i * W.tc, 'Intereses de la deuda externa');
   const x = pagaElEstado(W, 'ext', capital * W.tc, FMIC);
@@ -73,12 +78,12 @@ function serve(W) {
   estado.cum += x;
   W.a.ext.cum -= x;
 }
-function invest(W, empresa, kind, usd) {
+function invierteDesdeAfuera(W, empresa, kind, usd) {
   // capital de afuera: 'compra' les paga a los dueños de hoy; 'amplia' pone plata nueva en la empresa
   const dueños = W.own[empresa],
     cuenta = W.a[empresa];
   if (!dueños || cuenta.shut || !(usd > 0) || W.pro.reg !== 'priv' || W.pro.wk[empresa]) return false;
-  const valor = firmVal(W, empresa),
+  const valor = valorDeEmpresa(W, empresa),
     x = usd * W.tc;
   if (kind === 'compra') {
     const parteLocal = 1 - (dueños.ext || 0),
@@ -87,7 +92,7 @@ function invest(W, empresa, kind, usd) {
     for (const dueño of Object.keys(dueños))
       if (dueño !== 'ext') {
         const y = (dueños[dueño] / parteLocal) * parte;
-        pay(W, 'ext', dueño, y * valor, 'Inversión extranjera directa', 'compra de acciones de ' + cuenta.n);
+        pagaA(W, 'ext', dueño, y * valor, 'Inversión extranjera directa', 'compra de acciones de ' + cuenta.n);
         dueños[dueño] -= y;
         if (dueños[dueño] < 0.001) {
           dueños.ext = (dueños.ext || 0) + dueños[dueño];
@@ -95,21 +100,26 @@ function invest(W, empresa, kind, usd) {
         }
       }
     dueños.ext = (dueños.ext || 0) + parte;
-    news(W, empresa, `Capitales de afuera compraron ${Math.round(parte * 100)}% de ${cuenta.n}. La plata fue a sus dueños.`, 'regla');
+    anotaNovedad(
+      W,
+      empresa,
+      `Capitales de afuera compraron ${Math.round(parte * 100)}% de ${cuenta.n}. La plata fue a sus dueños.`,
+      'regla'
+    );
   } else {
-    pay(W, 'ext', empresa, x, 'Inversión extranjera directa', 'ampliación de ' + cuenta.n);
+    pagaA(W, 'ext', empresa, x, 'Inversión extranjera directa', 'ampliación de ' + cuenta.n);
     const parteNueva = x / (valor + x);
     for (const dueño in dueños) dueños[dueño] *= 1 - parteNueva;
     dueños.ext = (dueños.ext || 0) + parteNueva;
-    grow(W, empresa, x);
-    if (listed(W, empresa)) W.bol.p[empresa] += x;
-    news(
+    inviertePlataNueva(W, empresa, x);
+    if (cotizaEnBolsa(W, empresa)) W.bol.p[empresa] += x;
+    anotaNovedad(
       W,
       empresa,
       `Capitales de afuera pusieron US$ ${Math.round(usd * USDK).toLocaleString('es-AR')} para ampliar ${cuenta.n} y se quedaron con ${Math.round(parteNueva * 100)}%.`,
       'bien'
     );
   }
-  board(W, empresa);
+  armaElDirectorio(W, empresa);
   return true;
 }

@@ -54,9 +54,14 @@ const EXPS = [
         'igual',
         'Todos arrancan con los mismos ahorros y deudas',
         '¿Cuánto tarda en volver la diferencia, si cada uno conserva su oficio, su familia y sus gustos?',
-        W => Motor.level(W, 0)
+        W => Motor.reparteTodoIgual(W, 0)
       ],
-      ['igual2', 'Todos arrancan igual, también en casas y empresas', '¿Cambia más que repartir solo la plata?', W => Motor.level(W, 1)]
+      [
+        'igual2',
+        'Todos arrancan igual, también en casas y empresas',
+        '¿Cambia más que repartir solo la plata?',
+        W => Motor.reparteTodoIgual(W, 1)
+      ]
     ]
   ],
   [
@@ -67,7 +72,7 @@ const EXPS = [
         'Todos entran a la comunidad, con fondo común',
         'La mitad de la diferencia con el promedio se comparte cada mes.',
         W => {
-          Motor.community(W, 'todos');
+          Motor.cambiaLaComunidadDe(W, 'todos');
           W.r.fon = 50;
         }
       ],
@@ -76,7 +81,7 @@ const EXPS = [
         'Nadie es solidario',
         'Sin comunidad, donaciones, regalos ni préstamos entre familiares y amigos.',
         W => {
-          Motor.community(W, 'nadie');
+          Motor.cambiaLaComunidadDe(W, 'nadie');
           Object.assign(W.r, { fon: 0, sol: 0, mano: 0 });
         }
       ]
@@ -89,11 +94,16 @@ const EXPS = [
         'corrida',
         'Corrida bancaria',
         'Uno de cada cinco clientes del Banco Norte va a sacar su plata. ¿Se contagia?',
-        W => Motor.stir(W, 'banco', 'bn', 20)
+        W => Motor.empiezaRumor(W, 'banco', 'bn', 20)
       ],
-      ['cordol', 'Corrida al dólar', '¿Cuánto aguantan las reservas?', W => Motor.stir(W, 'dolar', '', 20)],
-      ['panico', 'Compras de pánico', '¿Alcanza el stock del súper?', W => Motor.stir(W, 'super', '', 25)],
-      ['freno', 'Todos dejan de gastar a la vez', 'Lo que conviene a cada uno, ¿conviene al conjunto?', W => Motor.stir(W, 'gasto', '', 30)]
+      ['cordol', 'Corrida al dólar', '¿Cuánto aguantan las reservas?', W => Motor.empiezaRumor(W, 'dolar', '', 20)],
+      ['panico', 'Compras de pánico', '¿Alcanza el stock del súper?', W => Motor.empiezaRumor(W, 'super', '', 25)],
+      [
+        'freno',
+        'Todos dejan de gastar a la vez',
+        'Lo que conviene a cada uno, ¿conviene al conjunto?',
+        W => Motor.empiezaRumor(W, 'gasto', '', 30)
+      ]
     ]
   ],
   [
@@ -179,8 +189,8 @@ const EXPS = [
             segu: 0,
             sob: 0
           });
-          Motor.privatize(W, 'luz');
-          Motor.privatize(W, 'agua');
+          Motor.privatizaEmpresa(W, 'luz');
+          Motor.privatizaEmpresa(W, 'agua');
         }
       ],
       [
@@ -218,8 +228,8 @@ const EXPS = [
             gar: 0,
             flo: 1
           });
-          Motor.privatize(W, 'luz');
-          Motor.privatize(W, 'agua');
+          Motor.privatizaEmpresa(W, 'luz');
+          Motor.privatizaEmpresa(W, 'agua');
         }
       ]
     ]
@@ -252,7 +262,7 @@ const EXPS = [
         'helic',
         'Repartir $ 5 millones a cada hogar con dinero nuevo',
         '¿Se va a precios, a deudas, a ahorro o a dólares?',
-        W => Motor.life(W, 'plata', '', 5e6 / Motor.PESO)
+        W => Motor.pasaEnLaVida(W, 'plata', '', 5e6 / Motor.PESO)
       ],
       ['tope', 'Congelar precios mientras sube el dólar', '¿Cuánto aguantan las góndolas?', W => Object.assign(W.r, { tope: 1, cra: 8 })],
       [
@@ -271,7 +281,7 @@ const EXPS = [
         'Banca Simons: encaje del 100%',
         'Los bancos guardan todos los depósitos y prestan solo plata propia. ¿Qué pasa con el crédito, la inversión y los precios?',
         W => {
-          Motor.setRule(W, 'enc', 100);
+          Motor.ponRegla(W, 'enc', 100);
         },
         1
       ],
@@ -280,8 +290,8 @@ const EXPS = [
         'Banca Simons con corrida',
         'La misma corrida, pero con todos los depósitos guardados. ¿Alcanza la plata para todos?',
         W => {
-          Motor.setRule(W, 'enc', 100);
-          return Motor.stir(W, 'banco', 'bn', 20);
+          Motor.ponRegla(W, 'enc', 100);
+          return Motor.empiezaRumor(W, 'banco', 'bn', 20);
         },
         1
       ],
@@ -323,7 +333,7 @@ const EXPS = [
           W.r.col = 70;
         }
       ],
-      ['cierre', 'Cierra el Banco Sur', '¿Hasta dónde llega el golpe?', W => Motor.shock(W, W.a.bs.shut ? 'cierran' : 'cierras')]
+      ['cierre', 'Cierra el Banco Sur', '¿Hasta dónde llega el golpe?', W => Motor.sacude(W, W.a.bs.shut ? 'cierran' : 'cierras')]
     ]
   ],
   [
@@ -333,9 +343,9 @@ const EXPS = [
         'albanil',
         'Llegan ocho albañiles',
         '¿Cuánto baja lo que cobra un albañil en las constructoras?',
-        W => Motor.workers(W, 'Albañil', 8)
+        W => Motor.traeGenteDeOficio(W, 'Albañil', 8)
       ],
-      ['faltan', 'Faltan albañiles', 'Las dos constructoras buscan seis a la vez.', W => Motor.wanted(W, 'Albañil', 6)]
+      ['faltan', 'Faltan albañiles', 'Las dos constructoras buscan seis a la vez.', W => Motor.buscanGenteDeOficio(W, 'Albañil', 6)]
     ]
   ],
   [
@@ -345,7 +355,7 @@ const EXPS = [
         'abrir',
         'Importar todo un 30% más barato',
         '¿Qué ganan los hogares y qué pierde el campo?',
-        W => Motor.GOODS.forEach((g, i) => Motor.pass(W, 'open', i, 70))
+        W => Motor.PRODUCTOS_DEL_PUEBLO.forEach((g, i) => Motor.sancionaUnaLey(W, 'open', i, 70))
       ],
       [
         'cerrar',
@@ -365,9 +375,9 @@ const EXPS = [
         'Más plata en la calle, y ajustan los precios',
         'Cada hogar recibe $ 5 millones. Si nadie puede vender más rápido, ¿a quién le alcanza?',
         W => {
-          for (const [clave] of Motor.AJUSTES_POSIBLES.goods()) Motor.setAdj(W, clave, 100);
-          for (const servicio of Motor.AJUSTES_POSIBLES.serv()) Motor.setAdj(W, servicio, 100);
-          return Motor.life(W, 'plata', '', 5e6 / Motor.PESO);
+          for (const [clave] of Motor.AJUSTES_POSIBLES.goods()) Motor.ponAjuste(W, clave, 100);
+          for (const servicio of Motor.AJUSTES_POSIBLES.serv()) Motor.ponAjuste(W, servicio, 100);
+          return Motor.pasaEnLaVida(W, 'plata', '', 5e6 / Motor.PESO);
         }
       ],
       [
@@ -375,9 +385,9 @@ const EXPS = [
         'Más plata en la calle, y ajustan las cantidades',
         'La misma plata con precios quietos. ¿Dónde aparece lo que falta?',
         W => {
-          for (const [clave] of Motor.AJUSTES_POSIBLES.goods()) Motor.setAdj(W, clave, 0);
-          for (const servicio of Motor.AJUSTES_POSIBLES.serv()) Motor.setAdj(W, servicio, 0);
-          return Motor.life(W, 'plata', '', 5e6 / Motor.PESO);
+          for (const [clave] of Motor.AJUSTES_POSIBLES.goods()) Motor.ponAjuste(W, clave, 0);
+          for (const servicio of Motor.AJUSTES_POSIBLES.serv()) Motor.ponAjuste(W, servicio, 0);
+          return Motor.pasaEnLaVida(W, 'plata', '', 5e6 / Motor.PESO);
         }
       ]
     ]
@@ -401,14 +411,14 @@ const EXPS = [
         'enf1',
         'Raúl Benítez se enferma',
         'Un mes sin ir a trabajar y gastos de farmacia. ¿Cuánto tarda la casa en acomodarse?',
-        W => Motor.life(W, 'enfermo', 'p' + W.p.find(p => p.h === 'h2' && p.n === 'Raúl').id, 1)
+        W => Motor.pasaEnLaVida(W, 'enfermo', 'p' + W.p.find(p => p.h === 'h2' && p.n === 'Raúl').id, 1)
       ],
       [
         'iglvac',
         'La iglesia se queda sin gente',
         'Sin gente no hay donaciones, y sin donaciones no hay ayuda. ¿Quién lo siente primero?',
         W => {
-          Motor.community(W, 'nadie');
+          Motor.cambiaLaComunidadDe(W, 'nadie');
         }
       ]
     ]
@@ -434,7 +444,7 @@ const EXPS = [
         W => {
           W.luz.emb = 0.25;
           W.r.s_llu = 40;
-          return Motor.weather(W, 'sequia');
+          return Motor.cambiaElClima(W, 'sequia');
         }
       ],
       [
@@ -450,8 +460,8 @@ const EXPS = [
         'Vender la represa y la potabilizadora',
         '¿Quién pone la plata cuando la tarifa no alcanza?',
         W => {
-          const sinRepresa = Motor.privatize(W, 'luz'),
-            sinPlanta = Motor.privatize(W, 'agua');
+          const sinRepresa = Motor.privatizaEmpresa(W, 'luz'),
+            sinPlanta = Motor.privatizaEmpresa(W, 'agua');
           return sinRepresa || sinPlanta;
         }
       ],
@@ -472,7 +482,7 @@ const EXPS = [
         'estatal',
         'Los medios de producción pasan al Estado',
         'Empresas, bancos, tierra y casas en alquiler. La casa propia, el auto y los ahorros siguen siendo privados. ¿Quién invierte ahora?',
-        W => Motor.regime(W, 'estado', 0)
+        W => Motor.cambiaElRegimen(W, 'estado', 0)
       ],
       [
         'estatal2',
@@ -480,28 +490,28 @@ const EXPS = [
         '¿Cuánto del resultado depende de este supuesto?',
         W => {
           W.r.ren_e = 85;
-          return Motor.regime(W, 'estado', 0);
+          return Motor.cambiaElRegimen(W, 'estado', 0);
         }
       ],
       [
         'obrera',
         'Cada empresa pasa a quienes trabajan ahí',
         'La tierra, a quien la trabaja, y la casa, a quien la habita. ¿Qué pasa con los sueldos y los despidos?',
-        W => Motor.regime(W, 'trab', 0)
+        W => Motor.cambiaElRegimen(W, 'trab', 0)
       ],
       [
         'sinprop',
         'Nadie es dueño de nada',
         'Sin alquiler, sin compra y venta de casas ni tierras, y sin herencia.',
-        W => Motor.regime(W, 'nada', 0)
+        W => Motor.cambiaElRegimen(W, 'nada', 0)
       ],
       [
         'exhid',
         'Expropiar Hidrocarburos sin pagar',
         '¿Cuánto tardan en volver las inversiones de las demás?',
-        W => Motor.expropriate(W, 'hidro', 'gob', 0)
+        W => Motor.expropiaEmpresa(W, 'hidro', 'gob', 0)
       ],
-      ['exhid2', 'Expropiar Hidrocarburos pagando todo', '¿De dónde sale la plata?', W => Motor.expropriate(W, 'hidro', 'gob', 100)]
+      ['exhid2', 'Expropiar Hidrocarburos pagando todo', '¿De dónde sale la plata?', W => Motor.expropiaEmpresa(W, 'hidro', 'gob', 100)]
     ]
   ],
   [
@@ -517,14 +527,14 @@ const EXPS = [
         'avance',
         'Máquinas que hacen más con el mismo trabajo',
         '¿Baja el precio, sube el sueldo o sobra gente?',
-        W => Motor.discover(W, 'maquina')
+        W => Motor.descubreAlgo(W, 'maquina')
       ]
     ]
   ],
   [
     'Clima e inversión',
     [
-      ['granizo', 'Granizo en todo el pueblo', '¿Quién estaba asegurado?', W => Motor.weather(W, 'granizo')],
+      ['granizo', 'Granizo en todo el pueblo', '¿Quién estaba asegurado?', W => Motor.cambiaElClima(W, 'granizo')],
       [
         'ladrillo',
         'Los dueños prefieren casas antes que ampliar la empresa',
@@ -537,7 +547,7 @@ const EXPS = [
     ]
   ]
 ];
-const WHY = {
+const PORQUES = {
   Sueldo: 'Es costo para quien lo paga e ingreso para el hogar, que después lo gasta.',
   'Compra en el súper': 'El hogar elige con lo que tiene en el banco y los precios que ve hoy en la góndola.',
   'Compra mayorista': 'El súper repone según lo que vendió. Lo que paga hoy define su próximo precio.',
@@ -671,8 +681,8 @@ const WHY = {
   'Intereses de la deuda externa': 'El costo en dólares de haber pedido prestado.'
 };
 for (const cosa of ['heladera nueva', 'computadora con internet', 'auto'])
-  WHY['Compra de ' + cosa] = 'Compra grande: se paga con ahorros, tarjeta o préstamo.';
-Object.assign(WHY, {
+  PORQUES['Compra de ' + cosa] = 'Compra grande: se paga con ahorros, tarjeta o préstamo.';
+Object.assign(PORQUES, {
   'Regalos de Navidad': 'Es costumbre: cada casa gasta según lo que le gusta festejar y lo que tiene.',
   'Regalos de Reyes': 'Los compran las casas con chicos.',
   'Aporte al fondo común': 'Quien gana más que el promedio de la comunidad pone una parte de esa diferencia.',
@@ -707,7 +717,7 @@ Object.assign(WHY, {
   'Venta de hacienda afuera': 'Entran dólares hoy y hay menos animales para mañana.',
   'Reparto del punto de partida': 'Pasa una sola vez, para que todas las personas arranquen con lo mismo.'
 });
-const CROSS = [
+const PLATA_QUE_CRUZA_LA_FRONTERA = [
   ['Bienes, energía y servicios', /^Import|Export|Insumos|Compras fuera|Elementos|vicios|Turistas|digitales|Software|hacienda|easeguro/],
   ['Viajes', /Pasajes|viaje/],
   ['Sueldos', /Sueldo|Aguinaldo/],

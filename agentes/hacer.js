@@ -1,4 +1,4 @@
-/* Economía Espejo · «Qué hacer»: una caja para escribir con palabras qué pasa con lo que está elegido. La IA lo arma con las acciones que el motor conoce (`ACTS`) y con las reglas; el juego lo comprueba, muestra qué entendió y recién entonces se hace. Acá lo decide quien juega; para que lo decida la persona está «Hablarle». */
+/* Economía Espejo · «Qué hacer»: una caja para escribir con palabras qué pasa con lo que está elegido. La IA lo arma con las acciones que el motor conoce (`actosPosibles`) y con las reglas; el juego lo comprueba, muestra qué entendió y recién entonces se hace. Acá lo decide quien juega; para que lo decida la persona está «Hablarle». */
 'use strict';
 
 const PIDE = {
@@ -33,7 +33,7 @@ const pedidosEscritos = {}; // por cada uno: lo que se escribió, lo que se ente
 const seHace = id => {
   const quienManda = MANDA[id],
     accionesDe = (prefijo, quien) =>
-      ACTS(quien)
+      actosPosibles(quien)
         .filter(a => !a.ir)
         .map(a => [prefijo, quien, a]);
   return [...accionesDe('', id), ...(quienManda ? accionesDe('m:', quienManda) : [])];
@@ -41,7 +41,7 @@ const seHace = id => {
 const susReglas = id => {
   const clase = tipo(id),
     quien = MANDA[id] || id;
-  return Motor.LEVERS.filter(regla =>
+  return Motor.LISTA_DE_PALANCAS.filter(regla =>
     clase === 'plaza' ? !['sup', 'ext', 'hh', 'cul'].includes(regla.a) : ['gob', 'bc'].includes(quien) && regla.a === quien
   );
 };
@@ -97,7 +97,7 @@ function entiendeCambioDeRegla(entendido, regla, pedido) {
   }
   const revisada = Motor.revisa(A, { v: 'palanca', id: regla.id, x: +pedido.datos.x });
   if (typeof revisada === 'string') entendido.no.push(mayus(revisada));
-  else entendido.hace.push({ r: regla.id, x: revisada.x, que: `${regla.l}: ${val(regla, revisada.x)}` });
+  else entendido.hace.push({ r: regla.id, x: revisada.x, que: `${regla.l}: ${textoDelValor(regla, revisada.x)}` });
 }
 function entiendeCampo(entendido, accion, campo, pedido) {
   // devuelve el valor del dato y cómo se cuenta; si no se dijo, anota qué falta y no devuelve nada
@@ -188,7 +188,7 @@ function hazlo(id) {
     fallidas = [];
   if (!entendido || !entendido.hace.length || entendido.falta.length) return;
   for (const paso of entendido.hace) {
-    const accion = paso.r ? null : tipo(paso.de) && ACTS(paso.de).find(a => a.id === paso.a),
+    const accion = paso.r ? null : tipo(paso.de) && actosPosibles(paso.de).find(a => a.id === paso.a),
       hecho =
         !paso.r && !accion
           ? false
@@ -196,7 +196,7 @@ function hazlo(id) {
               paso.r || paso.de === 'plaza' || paso.de === 'calle' ? paso.que : `${accion.l}: ${NAME(paso.de)}`,
               tipo(paso.de || id) ? paso.de || id : 'plaza',
               'h' + id + (paso.r || paso.a),
-              () => (paso.r ? (Motor.setRule(A, paso.r, paso.x), true) : accion.go(paso.v))
+              () => (paso.r ? (Motor.ponRegla(A, paso.r, paso.x), true) : accion.go(paso.v))
             );
     if (hecho === false) fallidas.push(`${paso.que}: ${(accion && accion.no) || 'ahora no se puede.'}`);
     else hechas.push(hecho);
@@ -208,5 +208,5 @@ function hazlo(id) {
     if (hechas.length) aviso(hechas[0]);
   }
   if (!interfaz.sel && hechas.length) aviso(hechas[0]);
-  render();
+  dibujaFicha();
 }

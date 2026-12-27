@@ -7,9 +7,9 @@ const UTIL = ['luz', 'agua', 'gas'],
   SUBSIDIO_DEL_SERVICIO = { luz: 'Subsidio a la luz', agua: 'Subsidio al agua', gas: 'Subsidio al gas' };
 const usa0 = empresa => USA[empresa] || [18, 9, 2],
   usa = (W, empresa, i) => usa0(empresa)[i] * cambiaTec(W, empresa, UTIL[i]),
-  invierno = W => Math.max(0, cold(W) - 0.8);
+  invierno = W => Math.max(0, gastoPorFrio(W) - 0.8);
 const consumoDeServicio = (W, cuenta, i) =>
-  [8 + 6.5 * cuenta.ae, 4 + 4 * cuenta.ae, (4 + 5 * cuenta.ae) * cold(W)][i] *
+  [8 + 6.5 * cuenta.ae, 4 + 4 * cuenta.ae, (4 + 5 * cuenta.ae) * gastoPorFrio(W)][i] *
   (cuenta.sin ? [1, FIJO.vAgu, FIJO.vGas][i] : 1) *
   cambiaTec(W, cuenta.id, UTIL[i]); // un hogar por mes
 const tarU = (W, servicio) => W.px[servicio] * (servicio === 'gas' ? 1 : W.r['tar_' + servicio] / 100),
@@ -21,7 +21,7 @@ const facturas = (W, cuenta) =>
       consumoDeServicio(W, cuenta, i) * (cuenta.sin ? (servicio === 'gas' ? tarU(W, servicio) * FIJO.vGar : 0) : casaU(W, servicio)),
     0
   ); // sin conexión propia: cuelgan la luz, el agua sale de una canilla que paga el Gobierno y el gas se compra en garrafa
-const grid = (W, empresa, mensual = PORMES.has(empresa)) =>
+const parteQueNoSeCorta = (W, empresa, mensual = PORMES.has(empresa)) =>
   empresa === 'luz' || !W.luz
     ? 1
     : Math.max(
@@ -37,19 +37,19 @@ const pedido = W => {
   let total = usa(W, 'gob', 0) + usa(W, 'igl', 0);
   for (const casa of hogaresHabitados(W)) total += consumoDeServicio(W, W.a[casa], 0);
   for (const empresa of [...firmas(W), ...BANKS]) if (!W.a[empresa].shut) total += usa(W, empresa, 0);
-  return total * (1 + ((0.12 * W.r.s_est) / 100) * Math.abs(ondaAnual(cal(W.day).m, 0)));
+  return total * (1 + ((0.12 * W.r.s_est) / 100) * Math.abs(ondaAnual(fechaDelDia(W.day).m, 0)));
 };
 const LLENO = FIJO.emb; // lo que entra en el embalse, en la misma medida que el consumo de un mes (cerca de 1.900)
 const servU = W => (0.45 * casaU(W, 'luz')) / 0.85 + (0.22 * casaU(W, 'agua')) / 0.85 + 0.33 * casaU(W, 'gas');
 function llueveEnElEmbalse(W, semana, tamaño) {
   const luz = W.luz,
-    esteMes = cal(W.day).m;
+    esteMes = fechaDelDia(W.day).m;
   luz.emb = Math.min(
     1,
     luz.emb +
       (((FIJO.llu * semana * W.r.s_llu) / 100) *
         (1 + ((0.3 * W.r.s_est) / 100) * ondaAnual(esteMes, 1)) *
-        (0.75 + 0.5 * dice(W, 'llu')) *
+        (0.75 + 0.5 * tiraDado(W, 'llu')) *
         (W.shock.sequia ? 0.25 : 1)) /
         (LLENO * tamaño)
   );
@@ -78,7 +78,7 @@ function compraEnergiaQueFalta(W, falta) {
   if (!(falta > 0 && !luz.lin)) return 0;
   const costo = (falta * 0.9 * W.tc) / TC0;
   if (W.own.luz.gob > 0.5 && cuenta.dep < costo) pagaElEstado(W, 'luz', costo - cuenta.dep, 'Aporte a empresas públicas');
-  const x = pay(W, 'luz', 'ext', reunePlata(W, 'luz', dolaresParaImportar(W, costo)), 'Energía comprada afuera');
+  const x = pagaA(W, 'luz', 'ext', reunePlata(W, 'luz', dolaresParaImportar(W, costo)), 'Energía comprada afuera');
   W.imp += x;
   return costo ? (falta * x) / costo : 0;
 }
@@ -95,10 +95,10 @@ function anotaLaLuz(W, falta, demanda, comprado, producido, semana) {
   luz.dem = demanda / semana;
   luz.e0 = luz.emb;
   if (luz.cut > 0.05 && corteAntes <= 0.05)
-    news(W, 'luz', `Cortes de luz: falta el ${Math.round(luz.cut * 100)}% de la electricidad.`, 'mal');
-  if (corteAntes > 0.05 && luz.cut <= 0.05) news(W, 'luz', 'Volvió la luz en todo el pueblo.', 'bien');
+    anotaNovedad(W, 'luz', `Cortes de luz: falta el ${Math.round(luz.cut * 100)}% de la electricidad.`, 'mal');
+  if (corteAntes > 0.05 && luz.cut <= 0.05) anotaNovedad(W, 'luz', 'Volvió la luz en todo el pueblo.', 'bien');
   if (luz.emb < 0.25 && embalseAntes >= 0.25)
-    news(W, 'luz', 'El embalse bajó a un cuarto de su capacidad: hay que comprar energía afuera.', 'mal');
+    anotaNovedad(W, 'luz', 'El embalse bajó a un cuarto de su capacidad: hay que comprar energía afuera.', 'mal');
 }
 function cuidaPlantaDeAgua(W, tamaño) {
   // el agua sale del río: hace falta gente, luz, químicos y bombas que anden
@@ -110,8 +110,8 @@ function cuidaPlantaDeAgua(W, tamaño) {
   if (planta.rot) planta.rot = Math.max(0, planta.rot - 7);
   if (planta.suc) planta.suc = Math.max(0, planta.suc - 7);
   const personal = empleadosDe(W, 'agua').length ? 0.4 + (0.6 * trabajoEfectivo(W, 'agua')) / (1.7 * tamaño) : 0.3;
-  planta.cut = clamp(1 - 1.55 * Math.min(1, personal) * (1 - 0.8 * luz.cut) * (planta.rot ? 0.5 : 1), 0, 1);
-  planta.q = clamp(
+  planta.cut = acotaEntre(1 - 1.55 * Math.min(1, personal) * (1 - 0.8 * luz.cut) * (planta.rot ? 0.5 : 1), 0, 1);
+  planta.q = acotaEntre(
     1 -
       0.5 * (1 - Math.min(1, W.ins)) -
       (cuentaAgua.dep < 60 * tamaño ? 0.15 : 0) -
@@ -123,10 +123,10 @@ function cuidaPlantaDeAgua(W, tamaño) {
   planta.mc += planta.cut;
   planta.mq += planta.q;
   planta.n++;
-  if (planta.q < 0.8 && calidadAntes >= 0.8) news(W, 'agua', 'El agua sale mal: se enferma más gente.', 'mal');
-  if (planta.q >= 0.9 && calidadAntes < 0.9) news(W, 'agua', 'El agua volvió a salir bien.', 'bien');
+  if (planta.q < 0.8 && calidadAntes >= 0.8) anotaNovedad(W, 'agua', 'El agua sale mal: se enferma más gente.', 'mal');
+  if (planta.q >= 0.9 && calidadAntes < 0.9) anotaNovedad(W, 'agua', 'El agua volvió a salir bien.', 'bien');
   if (planta.cut > 0.1 && faltaAntes <= 0.1)
-    news(W, 'agua', `Falta agua: llega el ${Math.round((1 - planta.cut) * 100)}% de lo que se usa.`, 'mal');
+    anotaNovedad(W, 'agua', `Falta agua: llega el ${Math.round((1 - planta.cut) * 100)}% de lo que se usa.`, 'mal');
 }
 function represa(W) {
   // una vez por semana: llueve, se genera, y lo que falta se compra afuera o se corta
@@ -142,7 +142,7 @@ function represa(W) {
   const comprado = compraEnergiaQueFalta(W, falta);
   falta -= comprado;
   if (generado + otra > demanda + 1e-9) {
-    const y = pay(W, 'ext', 'luz', ((generado + otra - demanda) * 0.35 * W.tc) / TC0, 'Venta de energía afuera');
+    const y = pagaA(W, 'ext', 'luz', ((generado + otra - demanda) * 0.35 * W.tc) / TC0, 'Venta de energía afuera');
     W.exp += y;
   }
   anotaLaLuz(W, falta, demanda, comprado, generado + otra, semana);
@@ -153,22 +153,22 @@ function barco(W) {
   const gnl = W.gnl;
   if (gnl.nave > 0) {
     gnl.nave -= 30;
-    news(W, 'gas', 'El barco con el gas no llegó este mes.', 'mal');
+    anotaNovedad(W, 'gas', 'El barco con el gas no llegó este mes.', 'mal');
     return;
   }
   const precio = (((0.26 * W.tc) / TC0) * W.r.wgn) / 100,
-    cantidad = Math.max(0, 1.7 * gnl.d * cold(W) - gnl.st),
+    cantidad = Math.max(0, 1.7 * gnl.d * gastoPorFrio(W) - gnl.st),
     costo = cantidad * precio;
   if (costo < 1) {
     gnl.tra = 0;
     return;
   }
-  const y = pay(W, 'gas', 'ext', reunePlata(W, 'gas', dolaresParaImportar(W, costo)), 'Importación de gas licuado');
+  const y = pagaA(W, 'gas', 'ext', reunePlata(W, 'gas', dolaresParaImportar(W, costo)), 'Importación de gas licuado');
   W.imp += y;
   gnl.tra = y / precio;
   gnl.st += gnl.tra;
   if (y < costo * 0.6)
-    news(
+    anotaNovedad(
       W,
       'gas',
       W.a.gas.dep < 5 ? 'La empresa de gas no tuvo plata para llenar los tanques.' : 'No hubo dólares para traer todo el gas.',
@@ -184,10 +184,10 @@ function reparteElGas(W, casas, reaccion) {
   const sinParo = 1 - paro(W, 'gas'),
     parte = Math.min(1, W.gnl.st / Math.max(0.001, demanda * sinParo)),
     corteAntes = W.gnl.cut;
-  W.gnl.d = demanda / cold(W);
+  W.gnl.d = demanda / gastoPorFrio(W);
   W.gnl.cut = parte > 0.98 ? 0 : 1 - parte;
   W.gnl.st = Math.max(0, W.gnl.st - demanda * sinParo * parte);
-  if (W.gnl.cut > 0.05 && corteAntes <= 0.05) news(W, 'gas', `No alcanza el gas: falta el ${Math.round(W.gnl.cut * 100)}%.`, 'mal');
+  if (W.gnl.cut > 0.05 && corteAntes <= 0.05) anotaNovedad(W, 'gas', `No alcanza el gas: falta el ${Math.round(W.gnl.cut * 100)}%.`, 'mal');
   return parte * sinParo;
 }
 function cobraServicioALasCasas(W, i, casas, reaccion, llega) {
@@ -229,7 +229,7 @@ function cobraServicioAlResto(W, i, llega) {
     const x = usa(W, empresa, i) * tarifa * llega[servicio],
       cobro = tieneCuentaPropia(z) ? Math.min(x, z.dep * 0.3) : x;
     if (cobro < 0.01) continue;
-    const y = pay(W, empresa, servicio, cobro, NOMBRE_DEL_SERVICIO[servicio]);
+    const y = pagaA(W, empresa, servicio, cobro, NOMBRE_DEL_SERVICIO[servicio]);
     W.a[servicio].iva += (y * reglas.iva) / (100 + reglas.iva);
   }
   const y = pagaElEstado(W, servicio, usa(W, 'gob', i) * tarifa * llega[servicio], NOMBRE_DEL_SERVICIO[servicio]);
@@ -257,7 +257,7 @@ function cuentasU(W, casas) {
   luz.mc = luz.n = agua.mc = agua.mq = agua.n = 0;
 }
 const AJUSTES_POSIBLES = {
-  goods: () => GOODS.map((g, i) => ['g' + i, g.n]),
+  goods: () => PRODUCTOS_DEL_PUEBLO.map((g, i) => ['g' + i, g.n]),
   serv: () => Object.keys(DATOS_DE_EMPRESA).filter(f => DATOS_DE_EMPRESA[f].prod || f === 'gas' || f === 'luz')
 }; // en qué se puede elegir
 function movio(W, clave, otroMundo) {
@@ -284,29 +284,29 @@ function falla(W, cual) {
   // accidentes que se pueden provocar
   if (cual === 'turbina') {
     W.luz.rot = 45;
-    hurtFirm(W, 'luz', W.a.luz.costM * 0.4, 'Rotura de una turbina');
-    news(W, 'luz', 'Se rompió una turbina: la represa genera menos de la mitad.', 'mal');
+    danaEmpresa(W, 'luz', W.a.luz.costM * 0.4, 'Rotura de una turbina');
+    anotaNovedad(W, 'luz', 'Se rompió una turbina: la represa genera menos de la mitad.', 'mal');
   } else if (cual === 'linea') {
     W.luz.lin = 35;
-    news(W, 'luz', 'Se cayó la línea que trae energía de afuera.', 'mal');
+    anotaNovedad(W, 'luz', 'Se cayó la línea que trae energía de afuera.', 'mal');
   } else if (cual === 'bomba') {
     W.agua.rot = 35;
-    hurtFirm(W, 'agua', W.a.agua.costM * 0.4, 'Rotura de una bomba');
-    news(W, 'agua', 'Se rompió una bomba: llega la mitad del agua.', 'mal');
+    danaEmpresa(W, 'agua', W.a.agua.costM * 0.4, 'Rotura de una bomba');
+    anotaNovedad(W, 'agua', 'Se rompió una bomba: llega la mitad del agua.', 'mal');
   } else if (cual === 'rio') {
     W.agua.suc = 45;
-    news(W, 'agua', 'El río viene contaminado y la planta no alcanza a limpiarlo.', 'mal');
+    anotaNovedad(W, 'agua', 'El río viene contaminado y la planta no alcanza a limpiarlo.', 'mal');
   } else if (cual === 'barco') {
     W.gnl.nave = 60;
-    news(W, 'gas', 'El barco con el gas se demora dos meses.', 'mal');
+    anotaNovedad(W, 'gas', 'El barco con el gas se demora dos meses.', 'mal');
   } else return false;
   return true;
 }
 // ───────── por precio o por cantidad ─────────
 // 0: el precio no reacciona y lo que falta no se vende. 100: el precio se mueve hasta que alcanza. 50: un poco de cada cosa
-const adj = (W, clave) => (W.aj[clave] === undefined ? 50 : W.aj[clave]);
-function setAdj(W, clave, nivel) {
+const ajusteDe = (W, clave) => (W.aj[clave] === undefined ? 50 : W.aj[clave]);
+function ponAjuste(W, clave, nivel) {
   if (nivel === 50) delete W.aj[clave];
-  else W.aj[clave] = clamp(nivel, 0, 100);
+  else W.aj[clave] = acotaEntre(nivel, 0, 100);
   return true;
 }

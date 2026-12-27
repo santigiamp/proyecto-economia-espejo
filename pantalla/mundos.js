@@ -7,10 +7,10 @@ const mundos = () => interfaz.x.ms || [],
   nomC = ajuste => {
     if (ajuste.k === 'num') {
       const regla = REGLA_POR_ID[ajuste.id],
-        antes = interfaz.x.mb ? base(ajuste.id) : A.r[ajuste.id];
+        antes = interfaz.x.mb ? valorDePartida(ajuste.id) : A.r[ajuste.id];
       return regla.u === 'on'
-        ? `${regla.l}: ${iniciaEnMinuscula(val(regla, ajuste.v))}`
-        : `${regla.l}: de ${val(regla, antes)} a ${val(regla, ajuste.v)}`;
+        ? `${regla.l}: ${iniciaEnMinuscula(textoDelValor(regla, ajuste.v))}`
+        : `${regla.l}: de ${textoDelValor(regla, antes)} a ${textoDelValor(regla, ajuste.v)}`;
     }
     return EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[1];
   };
@@ -60,7 +60,7 @@ function tocaMundo(datos) {
     armados = (x.ms = mundos());
   if (datos.mmas) {
     const nuevo = actual();
-    if (nuevo.k === 'num' && nuevo.v === (x.mb ? base(nuevo.id) : A.r[nuevo.id])) {
+    if (nuevo.k === 'num' && nuevo.v === (x.mb ? valorDePartida(nuevo.id) : A.r[nuevo.id])) {
       aviso('Ya es así: ese mundo sería igual al que no se toca.');
       return true;
     }
@@ -74,15 +74,15 @@ function tocaMundo(datos) {
     }
     x.lee = null;
     x.txt = '';
-    render();
+    dibujaFicha();
   } else if (datos.mq) {
     const [i, j] = datos.mq.split('.').map(Number);
     armados[i].splice(j, 1);
     if (!armados[i].length) armados.splice(i, 1);
-    render();
+    dibujaFicha();
   } else if (datos.mb) {
     x.mb = +datos.mb;
-    render();
+    dibujaFicha();
   } else if (datos.mgo) correMundos(+datos.mgo);
   else if (datos.mver) {
     x.q = datos.mver;
@@ -91,7 +91,7 @@ function tocaMundo(datos) {
     frenaM();
     mundosEnCurso = null;
     x.paso = 'armar';
-    render(true);
+    dibujaFicha(true);
   } else if (datos.mmasT) {
     sigueM(+datos.mmasT);
   } else return false;
@@ -105,7 +105,7 @@ function correMundos(dias) {
   if (!armados.length) return;
   frenaM();
   frena();
-  playing(false);
+  ponEnMarcha(false);
   const salida = copia(A);
   if (interfaz.x.mb) reglas0(salida);
   const pueblos = [salida];
@@ -113,7 +113,7 @@ function correMundos(dias) {
     const copiado = copia(salida);
     let posible = true;
     for (const ajuste of ajustes) {
-      if (ajuste.k === 'num') Motor.setRule(copiado, ajuste.id, ajuste.v);
+      if (ajuste.k === 'num') Motor.ponRegla(copiado, ajuste.id, ajuste.v);
       else if (EXPS.flatMap(g => g[1]).find(q => q[0] === ajuste.e)[3](copiado) === false) posible = false;
     }
     if (!posible) {
@@ -138,7 +138,7 @@ function correMundos(dias) {
   interfaz.x.q = '';
   interfaz.panel = 'exps';
   lanza();
-  render(true);
+  dibujaFicha(true);
 }
 function lanza() {
   // reparte las copias entre los núcleos que haya; si no se puede correr aparte, corre acá una sola suerte
@@ -170,7 +170,7 @@ function lanza() {
           pendientes.shift();
           continue;
         }
-        Motor.step(z.w);
+        Motor.pasaUnDia(z.w);
         z.w.ev = [];
       }
       if (pendientes.length) setTimeout(avanza);
@@ -205,7 +205,7 @@ function sigueM(dias) {
   mundosEnCurso.W = [];
   mundosEnCurso.sola = 0;
   lanza();
-  render(true);
+  dibujaFicha(true);
 } // desde el mismo día y con la misma suerte da lo mismo, más largo
 function midoM(indicador, i, suerte) {
   // cuánto se separa el mundo i del que no se tocó, con la suerte s, al final
@@ -216,7 +216,7 @@ function midoM(indicador, i, suerte) {
 const valM = (indicador, i) => {
   const meses = mundosEnCurso.R[i][0],
     cuantos = indicador[5] ? Math.min(3, meses.length) : 1;
-  return Motor.sum(meses.slice(-cuantos).map(h => dato(h, indicador[0]))) / cuantos;
+  return Motor.sumaDe(meses.slice(-cuantos).map(h => dato(h, indicador[0]))) / cuantos;
 };
 function htmlMundosCorriendo(tanda, total) {
   const hecho = 1 - tanda.falta / total,

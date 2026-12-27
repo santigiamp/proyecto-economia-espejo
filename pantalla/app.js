@@ -35,7 +35,7 @@ const RITMO = 0.4,
 
 // ───── cambios y trayectorias ─────
 const copia = W => {
-  const copiaSinHistoria = clone({ ...W, ev: [], tx: [], news: [], marks: [] });
+  const copiaSinHistoria = copiaDe({ ...W, ev: [], tx: [], news: [], marks: [] });
   copiaSinHistoria.log = false;
   return copiaSinHistoria;
 };
@@ -70,7 +70,7 @@ function cambio(texto, id, clave, hace, antes) {
   if (foto) {
     frena();
     if (!foto.sem || !foto.sem.length || foto.sem.at(-1).d !== A.day) muestra(foto);
-    A.sem = clone(foto.sem);
+    A.sem = copiaDe(foto.sem);
     paralelos.antes = foto;
     separados.antes = { d: A.day, z: ahora(), t: [], ids: [], key: clave, lib: enLibre };
     graba(foto);
@@ -105,7 +105,7 @@ function ponerse(W, fin) {
   const avanza = () => {
     const inicioTanda = performance.now();
     while (W.day < A.day && performance.now() - inicioTanda < 30) {
-      Motor.step(W);
+      Motor.pasaUnDia(W);
       W.ev = [];
       W.evh = null;
       if (toca(W.day)) muestra(W);
@@ -128,10 +128,10 @@ function contra(cual) {
     ponerse(W, () => {
       B = W;
       muestra(W);
-      refresh();
+      refrescaPantalla();
     });
   } else B = W;
-  refresh();
+  refrescaPantalla();
 }
 const leyenda = () =>
   !B
@@ -158,11 +158,11 @@ function bandeja() {
 }
 
 // ───── ritmo ─────
-let queue = [],
+let pagosPorMostrar = [],
   reloj = 99,
   faltan = 0; // reloj en 99: el día siguiente todavía no empezó
-const clearQueue = () => {
-  queue = [];
+const vaciaLosPagos = () => {
+  pagosPorMostrar = [];
   reloj = 99;
   Pueblo.hora = 12;
 };
@@ -186,13 +186,13 @@ const horas = (W, quiet) => {
 }; // a qué hora se ve cada pago del día: los mandados, a la hora de cada casa
 function agenda(pagos) {
   // reparte lo que pasa en el día entre las 8 y las 19
-  return digest(pagos);
+  return muestraPagosDelDia(pagos);
 }
-function show(pago, segundos) {
+function muestraUnPago(pago, segundos) {
   // una sola transacción, con su explicación
   Pueblo.feed([pago], false, segundos);
 }
-function digest(pagos) {
+function muestraPagosDelDia(pagos) {
   // si un día hay muchas del mismo tipo, muestra ocho; los mandados, todos
   pagos.forEach((e, i) => {
     e.i = i + 1;
@@ -220,13 +220,13 @@ function dia(quiet) {
     if (B && B.day === A.day) graba(B);
     reloj = relojAntes;
   }
-  Motor.step(A);
+  Motor.pasaUnDia(A);
   horas(A, quiet);
   if (toca(A.day)) muestra(A);
   if (B && B.day < A.day) {
     B.log = !quiet;
     B.ev = [];
-    Motor.step(B);
+    Motor.pasaUnDia(B);
     horas(B, quiet);
     B.log = false;
     B.ev = [];
@@ -238,8 +238,8 @@ function dia(quiet) {
     if (B && B.day === A.day) graba(B);
   }
   if (!quiet) {
-    for (const pago of queue) show(pago, 2.6);
-    queue = agenda(A.ev);
+    for (const pago of pagosPorMostrar) muestraUnPago(pago, 2.6);
+    pagosPorMostrar = agenda(A.ev);
   } else Pueblo.feed(A.ev, quiet);
   A.ev = [];
   const bancoSeco = Motor.BANKS.find(b => A.a[b].seco && !secos.includes(b));
@@ -247,7 +247,7 @@ function dia(quiet) {
     if (!interfaz.x.seco) interfaz.x.seco = `El ${A.a[bancoSeco].n} se quedó sin billetes el ${fechaCompleta(A.day)} y nadie intervino.`;
   } else if (bancoSeco) {
     faltan = 0;
-    playing(false);
+    ponEnMarcha(false);
     interfaz.tb[tipo('bc')] = 'Qué hacer';
     abrir('bc');
     aviso(
@@ -267,11 +267,11 @@ const cortar = () => {
 const enDias = dias => {
   const meses = { 30: 1, 90: 3, 365: 12, 730: 24 }[dias];
   if (!meses) return dias;
-  const hoy = Motor.cal(A.day + faltan),
+  const hoy = Motor.fechaDelDia(A.day + faltan),
     mesFinal = hoy.n + meses;
   let diaFinal = A.day + faltan + Math.max(1, meses * 30 - 5);
   for (; ; diaFinal++) {
-    const fecha = Motor.cal(diaFinal);
+    const fecha = Motor.fechaDelDia(diaFinal);
     if (fecha.n > mesFinal || (fecha.n === mesFinal && (hoy.last ? fecha.last : fecha.d >= hoy.d || fecha.last)))
       return diaFinal - A.day - faltan;
   }
@@ -305,7 +305,7 @@ function adelantar(dias, fin) {
     return;
   }
   faltan = dias;
-  clearQueue();
+  vaciaLosPagos();
   const total = () => faltan;
   const avanza = () => {
     const inicioTanda = performance.now();
@@ -319,13 +319,13 @@ function adelantar(dias, fin) {
     else {
       const avisaFin = alFin;
       alFin = null;
-      refresh();
+      refrescaPantalla();
       if (avisaFin) avisaFin();
     }
   };
   avanza();
 }
-function playing(andando) {
+function ponEnMarcha(andando) {
   interfaz.play = andando;
   $('play').textContent = andando ? 'Pausar' : 'Play';
   document.body.classList.toggle('libre', interfaz.modo === 'libre');
@@ -345,25 +345,25 @@ function modo(nuevoModo) {
       interfaz.sel = null;
       Pueblo.sel = null;
       interfaz.panel = 'exps';
-      render(true);
+      dibujaFicha(true);
       return;
     }
     interfaz.modo = nuevoModo;
     interfaz.panel = 'exps';
-    playing(false);
+    ponEnMarcha(false);
   } else {
     if (igual) {
-      playing(!interfaz.play);
+      ponEnMarcha(!interfaz.play);
       return;
     }
     interfaz.modo = nuevoModo;
     if (x.paso === 'vivo') x.paso = 'ver';
     if (interfaz.panel === 'exps' || interfaz.panel === 'dos') interfaz.panel = null;
-    playing(true);
+    ponEnMarcha(true);
   }
   B = elOtro();
-  if (B && B.day < A.day) ponerse(B, refresh);
-  render(true);
+  if (B && B.day < A.day) ponerse(B, refrescaPantalla);
+  dibujaFicha(true);
 }
 
 // ───── guardar: solo los experimentos (repetir.js). El pueblo empieza siempre de nuevo, en el día de hoy ─────
@@ -385,7 +385,7 @@ const grande = (valor, clave) =>
   }); // el guardado del navegador: con un valor lo guarda, con null lo borra y sin nada lo lee
 function reset() {
   Interior.salir();
-  clearQueue();
+  vaciaLosPagos();
   frena();
   Pueblo.sigue = null;
   NACE = null;
@@ -396,7 +396,7 @@ function reset() {
   separados = { antes: null, nunca: null };
   B = null;
   Object.assign(interfaz, { sel: null, panel: null, act: null, vs: 'antes', modo: 'exp', x: experimentoNuevo() });
-  playing(false);
+  ponEnMarcha(false);
   Pueblo.world = A;
   Interior.world = A;
   Pueblo.sel = null;
@@ -425,19 +425,19 @@ function comienza() {
   Pueblo.hora = reloj === 99 ? 12 : reloj;
   alInicio();
   Pueblo.whole();
-  render(true);
+  dibujaFicha(true);
 }
 function reglas0(W) {
-  for (const ley of W.laws.slice()) Motor.repeal(W, ley.id);
-  W.r = W.par ? { ...Motor.defaults(), ...W.par.r } : Motor.defaults();
+  for (const ley of W.laws.slice()) Motor.derogaUnaLey(W, ley.id);
+  W.r = W.par ? { ...Motor.reglasIniciales(), ...W.par.r } : Motor.reglasIniciales();
   W.fer = { ...Motor.FERIA0 };
-  for (const clave of ['tas', 'cop']) W.r[clave] = base(clave);
-  W.ov = W.par ? clone(W.par.ov) : {};
+  for (const clave of ['tas', 'cop']) W.r[clave] = valorDePartida(clave);
+  W.ov = W.par ? copiaDe(W.par.ov) : {};
   W.aj = {};
   W.auto = [];
-  if (W.pro.reg !== 'priv') Motor.regime(W, 'priv', 0, 'antes');
+  if (W.pro.reg !== 'priv') Motor.cambiaElRegimen(W, 'priv', 0, 'antes');
 }
-const baseRules = () => reglas0(A);
+const reglasDelPunto = () => reglas0(A);
 
 // ───── ficha: el tablero de lo que tocaste ─────
 const escribeSiCambia = (elemento, texto) => {
@@ -543,7 +543,7 @@ const FICHA = {
             detalle = Array.isArray(transaccion.det)
               ? transaccion.det
                   .slice(0, 40)
-                  .map(d => `${Motor.GOODS[d[0]].n} ${cifra(d[1], 1)}`)
+                  .map(d => `${Motor.PRODUCTOS_DEL_PUEBLO[d[0]].n} ${cifra(d[1], 1)}`)
                   .join(', ')
               : transaccion.det || '';
           return (
@@ -598,7 +598,7 @@ function saber(id) {
     renglones = [],
     enPorciento = parte => conSigno(parte * 100, 1) + '%';
   if (cuenta.k === 'hogar') {
-    const mayorSuba = Motor.GOODS.map((x, i) => [x.n, cuenta.mem[i] / x.p - 1]).sort((x, y) => y[1] - x[1])[0];
+    const mayorSuba = Motor.PRODUCTOS_DEL_PUEBLO.map((x, i) => [x.n, cuenta.mem[i] / x.p - 1]).sort((x, y) => y[1] - x[1])[0];
     renglones.push(
       ['Inflación mensual que siente', enPorciento(cuenta.piE)],
       ['La que mide el índice oficial', enPorciento(A.hist.at(-1).pi / 100)],
@@ -612,7 +612,7 @@ function saber(id) {
     if (cuenta.cost)
       renglones.push([
         'Cuánto subieron sus facturas',
-        enPorciento(Motor.sum(cuenta.cost) / Motor.sum(Motor.PRECIO_DE_PRODUCTOR.map(q => q * (id === 'super' ? 1.35 : 1))) - 1)
+        enPorciento(Motor.sumaDe(cuenta.cost) / Motor.sumaDe(Motor.PRECIO_DE_PRODUCTOR.map(q => q * (id === 'super' ? 1.35 : 1))) - 1)
       ]);
     renglones.push(['Cuánto subieron los sueldos que paga', enPorciento(Motor.subaDeSueldos(A, id) - 1)]);
     if (cuenta.util) renglones.push(['Uso de su capacidad', cifra(cuenta.util * 100) + '%']);
@@ -620,7 +620,7 @@ function saber(id) {
     if (cuenta.op)
       renglones.push([
         `Busca ${cuenta.op === 1 ? 'una persona' : cuenta.op + ' personas'}`,
-        'ofrece ' + montoEnPesos(Motor.HIRE[id][0] * cuenta.of)
+        'ofrece ' + montoEnPesos(Motor.PUESTO_POR_EMPRESA[id][0] * cuenta.of)
       ]);
   }
   return listaDeDatos(renglones);
@@ -766,7 +766,7 @@ function htmlDelActa(cuenta) {
 function relaciones(id) {
   // qué vínculo tiene cada uno con los demás; sale de Motor.links, igual que el grafo
   const tipos = Vinculos.TYPES,
-    lazos = Motor.links(A),
+    lazos = Motor.todosLosVinculos(A),
     porId = new Map(A.p.map(q => [q.id, q]));
   return tipo(id) === 'persona' ? relacionesDePersona(id, tipos, lazos, porId) : relacionesDeCasa(id, tipos, lazos, porId);
 }
@@ -859,7 +859,7 @@ function htmlDeLoQuePoneElEstado(esEstado, quien, ley) {
   return desplegable(
     'leyes_' + (esEstado ? '' : 'q'),
     'Lo que le pone el Estado',
-    `<p class="mut">${mayus(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => lever(...x)).join('')}`
+    `<p class="mut">${mayus(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => htmlDePalanca(...x)).join('')}`
   );
 }
 function fichaHtml(id) {
@@ -944,7 +944,7 @@ function reglasDeFicha(id, queEs, conCuentas) {
 }
 function botonesDeFicha(id, queEs) {
   return [
-    ...ACTS(id)
+    ...actosPosibles(id)
       .filter(a => a.ir)
       .map(a => ['p', a.ir, a.l]),
     queEs === 'empresa' && id === 'super' && ['p', 'gond', 'Ver la góndola'],
@@ -997,7 +997,7 @@ function htmlDeCuentas(queEs, viva) {
   );
 }
 let dibujado = '';
-function render(arriba) {
+function dibujaFicha(arriba) {
   // dibuja la ficha entera: un lugar del mapa o un panel
   const ficha = $('ficha'),
     abierto = interfaz.panel && PANEL[interfaz.panel],
@@ -1015,7 +1015,7 @@ function render(arriba) {
   document.documentElement.style.setProperty('--fw', (chico ? 0 : ancho) + 'px');
   if (!visible) {
     escribeSiCambia(ficha, '');
-    refresh();
+    refrescaPantalla();
     return;
   }
   dibujado = (interfaz.panel || '') + '|' + interfaz.sel;
@@ -1028,7 +1028,7 @@ function render(arriba) {
   ficha.querySelectorAll('details[data-o]').forEach(d => {
     if (interfaz.open.includes(d.dataset.o)) d.open = true;
   });
-  refresh();
+  refrescaPantalla();
   if (abierto && abierto.listo) abierto.listo();
   ficha.scrollTop = y;
 }
@@ -1048,7 +1048,7 @@ function partes() {
   ponerReglas();
   llenaIA();
 }
-function refresh() {
+function refrescaPantalla() {
   if (interfaz.sel && !interfaz.panel && !tipo(interfaz.sel)) {
     interfaz.sel = null;
   }
@@ -1056,7 +1056,7 @@ function refresh() {
     interfaz.sel = null;
     if (!interfaz.panel) {
       aviso('Esa persona ya no está en el pueblo.');
-      render();
+      dibujaFicha();
       return;
     }
   }
@@ -1082,7 +1082,7 @@ function textoDeFecha(hoy, fiestas) {
 function botonDeCorrida(corrida) {
   const destino = corrida.k === 'banco' ? corrida.b : corrida.k === 'dolar' ? 'bc' : corrida.k === 'super' ? 'super' : 'plaza';
   return (
-    `<button data-ir="${destino}"><b>${Motor.CROWD[corrida.k][0]}</b> ${Object.keys(corrida.l).length} de ${corrida.tot} hogares` +
+    `<button data-ir="${destino}"><b>${Motor.CORRIDAS[corrida.k][0]}</b> ${Object.keys(corrida.l).length} de ${corrida.tot} hogares` +
     `${Motor.BANKS.some(b => A.a[b].seco) && corrida.k === 'banco' ? '. No quedan billetes' : ''}</button>`
   );
 }
@@ -1101,7 +1101,7 @@ function aviso(texto, segundos = 5) {
 function sigueA(numero) {
   Pueblo.sigue = numero;
   acompana.v = 'afuera';
-  if (interfaz.modo === 'libre' && !interfaz.play) playing(true);
+  if (interfaz.modo === 'libre' && !interfaz.play) ponEnMarcha(true);
 } // la cámara se pone detrás de esa persona y va con ella, también adentro
 function abrir(id, act) {
   // un lugar, una persona, un lote, una vaca
@@ -1109,7 +1109,7 @@ function abrir(id, act) {
     interfaz.sel = null;
     interfaz.panel = null;
     Pueblo.sel = null;
-    render();
+    dibujaFicha();
     return;
   }
   if (id === 'ext') id = 'puerto';
@@ -1124,12 +1124,12 @@ function abrir(id, act) {
     interfaz.per = +id.slice(1);
     if (!interfaz.ini) sigueA(interfaz.per);
   }
-  render(true);
+  dibujaFicha(true);
   Pueblo.look(id);
 }
 function entrar(id) {
   if (!Interior.entrar(id)) return false;
-  if (interfaz.modo === 'libre' && !interfaz.play) playing(true);
+  if (interfaz.modo === 'libre' && !interfaz.play) ponEnMarcha(true);
   return true;
 }
 function enCasa(id) {
@@ -1189,11 +1189,11 @@ function acompana() {
     acompana.s = seguida;
     Interior.entrar(adentroDe);
     Pueblo.sigue = seguida;
-    render();
+    dibujaFicha();
   } else if (!adentroDe && casaAbierta && acompana.s === seguida) {
     Interior.salir();
     Pueblo.sigue = seguida;
-    render();
+    dibujaFicha();
   }
   acompana.v = adentroDe || 'afuera';
 }
@@ -1206,7 +1206,7 @@ function panel(cual) {
   interfaz.panel = interfaz.panel === cual ? null : cual;
   if (cual === 'red') interfaz.gt = 'g';
   else if (cual === 'gente' && interfaz.gt === 'g') interfaz.gt = 'p';
-  render(true);
+  dibujaFicha(true);
   if (interfaz.panel) $('ficha').focus({ preventScroll: true });
 }
 
@@ -1269,7 +1269,7 @@ function tip(id, x, y, ancho) {
   } else if (queEs === 'lote') texto = textoDeLote(id);
   else if (queEs === 'hogar') texto = `${cuenta.np} ${cuenta.np > 1 ? 'personas' : 'persona'}. Ingreso: ${montoEnPesos(cuenta.y)} por mes`;
   else if (queEs === 'empresa') texto = `Trabajan ${Motor.empleadosDe(A, id).length}. Resultado del mes: ${montoEnPesos(cuenta.prof)}`;
-  else if (queEs === 'vaca') texto = `Vale ${montoEnPesos(Motor.headPrice(A))}`;
+  else if (queEs === 'vaca') texto = `Vale ${montoEnPesos(Motor.precioPorCabeza(A))}`;
   else {
     const cuantos = A.p.filter(p => p.job && Motor.place(p) === id).length;
     texto = cuantos ? `Trabajan ${cuantos}` : QUE[queEs] || '';
@@ -1342,7 +1342,7 @@ const nombres = () => {
       .map(k => [k, Pueblo.LABEL[k]]),
     ...Motor.hogaresHabitados(A).map(h => [h, A.a[h].n]),
     ...A.p.map(p => ['p' + p.id, p.fijo ? nombreCompleto(p) : `${nombreCompleto(p)}, ${p.age}`]),
-    ...Motor.PLOTS.map((e, i) => ['lote' + i, `Lote ${i + 1}, ${Pueblo.lotUse(i)}`])
+    ...Motor.QUIEN_TRABAJA_EL_LOTE.map((e, i) => ['lote' + i, `Lote ${i + 1}, ${Pueblo.lotUse(i)}`])
   ];
   return todos;
 };
@@ -1395,37 +1395,37 @@ $('ficha').addEventListener('input', evento => {
     donde = campo.dataset.w || (selector && selector.value) || '',
     valor = regla.u === 'on' ? +campo.checked : +campo.value;
   cambio(
-    `${regla.l}: ${val(regla, valor)}${donde ? ', ' + NAME(donde) : ''}`,
+    `${regla.l}: ${textoDelValor(regla, valor)}${donde ? ', ' + NAME(donde) : ''}`,
     donde && A.a[donde] ? donde : A.a[regla.a] ? regla.a : interfaz.sel || 'plaza',
     regla.id + donde,
     () => {
-      Motor.setRule(A, regla.id, valor, donde);
+      Motor.ponRegla(A, regla.id, valor, donde);
     }
   );
-  caja.querySelector('output').textContent = val(regla, valor);
-  caja.classList.toggle('mod', valor !== base(regla.id));
+  caja.querySelector('output').textContent = textoDelValor(regla, valor);
+  caja.classList.toggle('mod', valor !== valorDePartida(regla.id));
   ponerReglas();
 });
 $('ficha').addEventListener('change', evento => {
   const campo = evento.target;
   if (campo.dataset.aj) {
     const clave = campo.dataset.aj,
-      nombre = clave[0] === 'g' && !isNaN(clave.slice(1)) ? Motor.GOODS[+clave.slice(1)].n : NAME(clave),
+      nombre = clave[0] === 'g' && !isNaN(clave.slice(1)) ? Motor.PRODUCTOS_DEL_PUEBLO[+clave.slice(1)].n : NAME(clave),
       valor = +campo.value;
     cambio(
       `${nombre} ajusta por ${valor ? (valor === 50 ? 'precio y cantidad' : 'precio') : 'cantidad'}`,
       A.a[clave] ? clave : 'super',
       'aj' + clave,
       () => {
-        Motor.setAdj(A, clave, valor);
+        Motor.ponAjuste(A, clave, valor);
       }
     );
     campo.blur();
     partes();
   } else if (campo.dataset.sc) ponerReglas();
-  else if (campo.id === 'al') targets();
-  else if (campo.id === 'lt') bill();
-  else if (campo.id === 'lg') bill(1);
+  else if (campo.id === 'al') armaDestinatarios();
+  else if (campo.id === 'lt') armaFormularioDeLey();
+  else if (campo.id === 'lg') armaFormularioDeLey(1);
   else if (campo.id === 'rq') {
     interfaz.per = +campo.value || null;
     partes();
@@ -1435,7 +1435,7 @@ $('ficha').addEventListener('change', evento => {
     if (clave === 'dq') interfaz.dm = '';
     if (clave === 'dt') interfaz.dv = '';
     campo.blur();
-    if (clave === 'emp') render(true);
+    if (clave === 'emp') dibujaFicha(true);
     else partes();
   } else if (campo.id === 'cs') {
     interfaz.sort = campo.value;
@@ -1495,15 +1495,15 @@ function atiendeBoton(boton, datos) {
   else if ('nodo' in datos) {
     interfaz.per = +datos.nodo || null;
     interfaz.panel = 'red';
-    render(true);
+    dibujaFicha(true);
   } else if (datos.entra) {
     cierra();
     if (Interior.casa === datos.entra) Interior.salir();
     else entrar(datos.entra);
-    render();
+    dibujaFicha();
   } else if ('sale' in datos) {
     Interior.salir();
-    render();
+    dibujaFicha();
   } else if (datos.sigue) alternaSeguimiento(boton, datos.sigue);
   else if (datos.tb) eligeSolapa(datos.tb);
   else if (datos.set) eligeOpcion(boton, datos.set);
@@ -1513,7 +1513,7 @@ function atiendeBoton(boton, datos) {
     interfaz.dq = datos.dq;
     interfaz.dm = interfaz.dv;
     interfaz.panel = 'dos';
-    render(true);
+    dibujaFicha(true);
   } else if (datos.conta) {
     interfaz.emp = datos.conta;
     interfaz.panel = null;
@@ -1525,7 +1525,7 @@ function atiendeBoton(boton, datos) {
     tocaCX(datos.cx).catch(() => aviso('El servidor del juego no contestó.'));
   } else if (datos.cada) {
     interfaz.cada = +datos.cada;
-    render();
+    dibujaFicha();
   } else if (datos.iax) tocaIA(datos);
   else if (datos.rep) derogaLey(boton, datos.rep);
   else if (datos.com) cambiaLaComunidad(datos.com);
@@ -1542,9 +1542,9 @@ function atiendeBoton(boton, datos) {
   else if (datos.mas) adelantar(+datos.mas);
 }
 function vuelveALasReglasIniciales() {
-  cambio('Vuelta a las reglas iniciales', 'plaza', 'base', baseRules);
+  cambio('Vuelta a las reglas iniciales', 'plaza', 'base', reglasDelPunto);
   aviso('Volvieron las reglas iniciales.');
-  render();
+  dibujaFicha();
 }
 function preguntaSiEmpiezaDeNuevo(boton) {
   ask(boton, 'Empieza otro pueblo, en el día de hoy. Los experimentos quedan guardados.', 'Empezar de nuevo', () => reset());
@@ -1559,12 +1559,12 @@ function confirmaLaPregunta() {
   const aceptado = onYes;
   noAsk();
   aceptado();
-  render(true);
+  dibujaFicha(true);
 }
 function cierraLaFicha() {
   if (interfaz.panel && interfaz.sel && interfaz.panel !== 'canasta') {
     interfaz.panel = null;
-    render(true);
+    dibujaFicha(true);
   } else abrir(null);
   $('c3').focus({ preventScroll: true });
 }
@@ -1587,7 +1587,7 @@ function alternaSeguimiento(boton, seguida) {
 function eligeSolapa(solapa) {
   const i = solapa.indexOf(':');
   interfaz.tb[solapa.slice(0, i)] = solapa.slice(i + 1);
-  render(true);
+  dibujaFicha(true);
   const elegido = $('ficha').querySelector('.tabs [aria-pressed=true]');
   if (elegido) elegido.focus({ preventScroll: true });
 }
@@ -1601,7 +1601,7 @@ function eligeOpcion(boton, opcion) {
   if (clave === 'cu') {
     boton.blur();
     partes();
-  } else render(clave !== 'ct');
+  } else dibujaFicha(clave !== 'ct');
   const mismoBoton = $('ficha').querySelector(`[data-set="${opcion}"]`);
   if (mismoBoton) mismoBoton.focus({ preventScroll: true });
 }
@@ -1613,7 +1613,7 @@ function ajustaTodos(boton, ajuste) {
     'ajt' + clave,
     () => {
       for (const x of clave === 'g' ? Motor.AJUSTES_POSIBLES.goods().map(g => g[0]) : Motor.AJUSTES_POSIBLES.serv())
-        Motor.setAdj(A, x, +valor);
+        Motor.ponAjuste(A, x, +valor);
     }
   );
   aviso('Listo.');
@@ -1635,10 +1635,10 @@ function cambiaPropiedad(regimen) {
   const indemniza = +$('ppc').value,
     formaPago = $('pho').value,
     resultado = cambio('Propiedad: ' + iniciaEnMinuscula(Motor.REG[regimen][0]), 'plaza', 'reg', () =>
-      Motor.regime(A, regimen, indemniza, formaPago)
+      Motor.cambiaElRegimen(A, regimen, indemniza, formaPago)
     );
   aviso(resultado === false ? 'Ahora no se puede.' : resultado);
-  render();
+  dibujaFicha();
 }
 function vuelveALaReglaGeneral(boton, datos) {
   cambio(
@@ -1646,7 +1646,7 @@ function vuelveALaReglaGeneral(boton, datos) {
     A.a[datos.w] ? datos.w : 'plaza',
     datos.del + datos.w,
     () => {
-      Motor.setRule(A, datos.del, null, datos.w);
+      Motor.ponRegla(A, datos.del, null, datos.w);
     }
   );
   boton.blur();
@@ -1657,12 +1657,12 @@ function sancionaLey(boton, pedida) {
     tipoLey = esNueva ? $('lt').value : 'rule',
     blanco = esNueva ? (isNaN(+$('lg').value) ? $('lg').value : +$('lg').value) : pedida,
     resultado = cambio('Ley nueva', typeof blanco === 'number' ? 'super' : 'gob', 'ley' + tipoLey + blanco, () => {
-      const ley = Motor.pass(A, tipoLey, blanco, esNueva ? +$('lv').value / (tipoLey === 'open' ? 1 : Motor.PESO) : 1);
+      const ley = Motor.sancionaUnaLey(A, tipoLey, blanco, esNueva ? +$('lv').value / (tipoLey === 'open' ? 1 : Motor.PESO) : 1);
       if (!ley) return false;
     });
   if (resultado === false) aviso('No se puede: revisá el valor. El máximo no puede quedar por debajo del mínimo.');
   else {
-    const titulo = 'Ley: ' + Motor.lawName(A.laws.at(-1));
+    const titulo = 'Ley: ' + Motor.nombreDeLey(A.laws.at(-1));
     separados.antes.n = A.marks.at(-1).t = titulo;
     aviso(resultado);
   }
@@ -1672,7 +1672,7 @@ function sancionaLey(boton, pedida) {
 }
 function derogaLey(boton, pedida) {
   const ley = A.laws.find(l => l.id === +pedida);
-  if (ley) aviso(cambio('Derogada: ' + Motor.lawName(ley), 'gob', 'der' + ley.id, () => Motor.repeal(A, ley.id)));
+  if (ley) aviso(cambio('Derogada: ' + Motor.nombreDeLey(ley), 'gob', 'der' + ley.id, () => Motor.derogaUnaLey(A, ley.id)));
   boton.blur();
   partes();
 }
@@ -1683,7 +1683,7 @@ function cambiaLaComunidad(comunidad) {
       'igl',
       'com',
       () => {
-        Motor.community(A, comunidad);
+        Motor.cambiaLaComunidadDe(A, comunidad);
       }
     )
   );
@@ -1696,7 +1696,7 @@ function mueveGenteDeOficio(sentido) {
       sentido === 'llega' ? `Llegan ${cantidad}: ${iniciaEnMinuscula(oficio)}` : `Faltan ${cantidad}: ${iniciaEnMinuscula(oficio)}`,
       'plaza',
       'of' + oficio,
-      () => (sentido === 'llega' ? Motor.workers(A, oficio, cantidad) : Motor.wanted(A, oficio, cantidad))
+      () => (sentido === 'llega' ? Motor.traeGenteDeOficio(A, oficio, cantidad) : Motor.buscanGenteDeOficio(A, oficio, cantidad))
     );
   aviso(resultado === false ? 'Ese oficio es solo del Estado.' : resultado);
   partes();
@@ -1708,9 +1708,9 @@ function cambiaCanastaDelVecino(datos) {
   cambio(`Canasta de ${nombreCompleto(vecino)}`, interfaz.sel, 'can' + interfaz.sel, () => {
     if (datos.can === 'todo') {
       delete vecino.can;
-      Motor.setBasket(A, vecino, 0, null);
+      Motor.cambiaConsumoDe(A, vecino, 0, null);
     } else
-      Motor.setBasket(
+      Motor.cambiaConsumoDe(
         A,
         vecino,
         i,
@@ -1787,7 +1787,7 @@ if (document.fullscreenEnabled) {
     $('full').textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
   });
 }
-$('play').onclick = () => playing(!interfaz.play);
+$('play').onclick = () => ponEnMarcha(!interfaz.play);
 $('entraigl').onclick = () => entrar('igl');
 $('comenzar').onclick = () => eligeP();
 $('trx').onclick = () => {
@@ -1798,45 +1798,45 @@ $('zi').onclick = () => Pueblo.setZoom(1.4);
 $('zo').onclick = () => Pueblo.setZoom(1 / 1.4);
 $('zt').onclick = Pueblo.whole;
 
-const dark = matchMedia('(prefers-color-scheme: dark)'),
+const esOscuro = matchMedia('(prefers-color-scheme: dark)'),
   calm = matchMedia('(prefers-reduced-motion: reduce)');
-const theme = () => {} /* en el mapa manda el reloj del pueblo, no el modo oscuro del navegador */,
-  motion = () => {
+const cambiaElTema = () => {} /* en el mapa manda el reloj del pueblo, no el modo oscuro del navegador */,
+  conMovimiento = () => {
     Pueblo.still = calm.matches;
   };
-new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-dark.addEventListener('change', theme);
-calm.addEventListener('change', motion);
+new MutationObserver(cambiaElTema).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+esOscuro.addEventListener('change', cambiaElTema);
+calm.addEventListener('change', conMovimiento);
 let ajusta = 0;
 addEventListener('resize', () => {
   clearTimeout(ajusta);
-  ajusta = setTimeout(render, 150);
+  ajusta = setTimeout(dibujaFicha, 150);
 });
 
-function start() {
+function arrancaElJuego() {
   const hay3D = puede3();
   if (hay3D) telar();
   reset();
   traeEX();
   alInicio();
-  theme();
-  motion();
+  cambiaElTema();
+  conMovimiento();
   Pueblo.world = A;
   Interior.world = A;
   conectaElMapa();
   Vinculos.init($('grafo'), id => {
     interfaz.per = id;
-    render(true);
+    dibujaFicha(true);
   });
   Pueblo.dice = vecino => [nombreCompleto(vecino), haciendo(vecino)];
   Pueblo.sel = interfaz.sel;
-  playing(false);
-  render();
+  ponEnMarcha(false);
+  dibujaFicha();
   arrancaElReloj();
   tresD(hay3D);
   $('cxb').hidden = !enLocal();
   miraCX().then(e => {
-    if (e && interfaz.panel) render();
+    if (e && interfaz.panel) dibujaFicha();
   });
 }
 function conectaElMapa() {
@@ -1898,7 +1898,7 @@ function arrancaElReloj() {
         reloj = 6.4;
       }
       reloj += segundos / HORA();
-      while (queue.length && queue[0].h <= reloj) show(queue.shift(), 2.6);
+      while (pagosPorMostrar.length && pagosPorMostrar[0].h <= reloj) muestraUnPago(pagosPorMostrar.shift(), 2.6);
       if (reloj >= 24) {
         dia();
         reloj -= 24;
@@ -1923,7 +1923,7 @@ function arrancaElReloj() {
     sinRefrescar += segundos;
     if (sinRefrescar > 0.8 && (interfaz.play || faltan)) {
       sinRefrescar = 0;
-      refresh();
+      refrescaPantalla();
     }
     requestAnimationFrame(loop);
   };
@@ -2016,5 +2016,5 @@ async function tresD(hay3D) {
   }
 }
 const hot = window.claude && window.claude.hot;
-if (hot && hot.ready) hot.ready(() => start());
-else start();
+if (hot && hot.ready) hot.ready(() => arrancaElJuego());
+else arrancaElJuego();

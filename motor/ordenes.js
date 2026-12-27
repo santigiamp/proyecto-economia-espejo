@@ -9,10 +9,10 @@ function consigue(W, id, x, como) {
   const cuenta = W.a[id];
   if (!(x > 0) || cuenta.shut) return 0;
   if (como === 'cred') {
-    const y = borrow(W, id, x);
+    const y = pideAlBanco(W, id, x);
     return y < 20 ? 0 : y;
   }
-  if (cuenta.k === 'hogar' && cuenta.dep < x && cuenta.cash) stash(W, id, cuenta.dep - x);
+  if (cuenta.k === 'hogar' && cuenta.dep < x && cuenta.cash) guardaBilletesEnCasa(W, id, cuenta.dep - x);
   return Math.min(x, cuenta.dep) < 20 ? 0 : Math.min(x, cuenta.dep);
 }
 const deDonde = (W, id, como) => (como === 'cred' ? `con un crédito del ${W.a[W.a[id].bank].n}` : 'con plata propia');
@@ -25,9 +25,9 @@ function amplia(W, firma, x, como) {
   if (!y) return 0;
   const cajaAntes = cuenta.dep,
     maqAntes = cuenta.maq;
-  grow(W, firma, y / rinde(firma));
+  inviertePlataNueva(W, firma, y / rinde(firma));
   const z = cajaAntes - cuenta.dep;
-  news(
+  anotaNovedad(
     W,
     firma,
     `${cuenta.n} puso ${enPesosEnteros(z)} para ampliarse, ${deDonde(W, firma, como)}. Con sus máquinas ahora puede hacer ${Math.round((cuenta.maq / maqAntes - 1) * 100)}% más, y busca a una persona.${corto(x, z)}`,
@@ -40,17 +40,17 @@ function socio(W, casa, firma, x, como) {
   const dueños = W.own[firma],
     cuenta = W.a[firma];
   if (!dueños || cuenta.shut || cuenta.k !== 'empresa' || W.pro.reg !== 'priv' || W.pro.wk[firma]) return 0;
-  const valorFirma = firmVal(W, firma),
+  const valorFirma = valorDeEmpresa(W, firma),
     z = consigue(W, casa, x, como);
   if (!z) return 0;
-  const y = pay(W, casa, firma, z, 'Compra de acciones', 'ampliación de ' + cuenta.n),
+  const y = pagaA(W, casa, firma, z, 'Compra de acciones', 'ampliación de ' + cuenta.n),
     parte = y / (valorFirma + y);
   for (const dueño in dueños) dueños[dueño] *= 1 - parte;
   dueños[casa] = (dueños[casa] || 0) + parte;
-  grow(W, firma, Math.min(y, cuenta.dep) / rinde(firma));
-  if (listed(W, firma)) W.bol.p[firma] += y;
-  board(W, firma);
-  news(
+  inviertePlataNueva(W, firma, Math.min(y, cuenta.dep) / rinde(firma));
+  if (cotizaEnBolsa(W, firma)) W.bol.p[firma] += y;
+  armaElDirectorio(W, firma);
+  anotaNovedad(
     W,
     casa,
     `${W.a[casa].n} puso ${enPesosEnteros(y)} en ${cuenta.n}, ${deDonde(W, casa, como)}, y se quedó con ${(parte * 100).toFixed(1).replace('.', ',')}%. La empresa usa esa plata para ampliarse.${corto(x, y)}`,
@@ -61,7 +61,7 @@ function socio(W, casa, firma, x, como) {
 function presta(W, id, x) {
   const y = consigue(W, id, x, 'cred');
   if (y)
-    news(
+    anotaNovedad(
       W,
       id,
       `El ${W.a[W.a[id].bank].n} le prestó ${enPesosEnteros(y)} a ${W.a[id].n}. Lo devuelve de a poco, con intereses.${corto(x, y)}`,
@@ -73,9 +73,9 @@ const debe = cuenta => (cuenta.card || 0) + (cuenta.loan || 0) + (cuenta.hipo ||
 function cancela(W, id, x) {
   const cuenta = W.a[id];
   let y = 0;
-  for (const clase of ['card', 'loan', 'hipo']) if (cuenta[clase] > 0) y += repay(W, id, x - y, clase);
+  for (const clase of ['card', 'loan', 'hipo']) if (cuenta[clase] > 0) y += devuelveCredito(W, id, x - y, clase);
   if (y < 1) return 0;
-  news(
+  anotaNovedad(
     W,
     id,
     `${cuenta.n} pagó ${enPesosEnteros(y)} de lo que debía. ${debe(cuenta) > 1 ? `Le queda una deuda de ${enPesosEnteros(debe(cuenta))}` : 'Ya no debe nada'}.`,
@@ -89,11 +89,11 @@ function ahorra(W, casa, x, meses) {
   if (!(x > 0)) {
     const tenia = !!cuenta.meta;
     delete cuenta.meta;
-    if (tenia) news(W, casa, `${cuenta.n} vuelve a gastar según su criterio.`, 'regla');
+    if (tenia) anotaNovedad(W, casa, `${cuenta.n} vuelve a gastar según su criterio.`, 'regla');
     return tenia;
   }
   cuenta.meta = { x, d: W.day, h: W.day + Math.round(meses * 30.4) };
-  news(
+  anotaNovedad(
     W,
     casa,
     `${cuenta.n} va a apartar ${enPesosEnteros(x)} por mes durante ${meses} ${meses > 1 ? 'meses' : 'mes'}. Primero come y paga las cuentas.`,
@@ -110,10 +110,10 @@ function mudaPlata(W, casa, x, destino) {
     hizo = '';
   if (destino === 'usd') {
     if (W.r.tru) return 0;
-    if (cuenta.dep < x && cuenta.cash) stash(W, casa, cuenta.dep - x);
-    y = Math.min(x, quota(W, casa, x), cuenta.dep / (1 + W.r.rec / 100));
+    if (cuenta.dep < x && cuenta.cash) guardaBilletesEnCasa(W, casa, cuenta.dep - x);
+    y = Math.min(x, cupoDeDolares(W, casa, x), cuenta.dep / (1 + W.r.rec / 100));
     if (y < 1) return 0;
-    trade(W, casa, y);
+    compraDolaresParaAhorrar(W, casa, y);
     if (cuenta.cq !== undefined) cuenta.cq = Math.max(0, cuenta.cq - y / W.tc);
     if (W.r.rec) cobraImpuesto(W, casa, Math.min((y * W.r.rec) / 100, cuenta.dep), 'Recargo al dólar');
     hizo = 'pasó a dólares';
@@ -121,18 +121,18 @@ function mudaPlata(W, casa, x, destino) {
   else if (destino === 'cash') {
     if (W.r.tru || W.r.cor || W.a[cuenta.bank].seco) return 0;
     const antes = cuenta.cash || 0;
-    stash(W, casa, x);
+    guardaBilletesEnCasa(W, casa, x);
     y = (cuenta.cash || 0) - antes;
     hizo = 'sacó del banco y guardó en la casa';
   } else {
     y = Math.min(x, (cuenta.cash || 0) + cuenta.usd * W.tc);
     const billetes = Math.min(y, cuenta.cash || 0);
-    if (billetes > 0) stash(W, casa, -billetes);
-    if (y - billetes > 1) trade(W, casa, -(y - billetes));
+    if (billetes > 0) guardaBilletesEnCasa(W, casa, -billetes);
+    if (y - billetes > 1) compraDolaresParaAhorrar(W, casa, -(y - billetes));
     hizo = 'pasó al banco';
   }
   if (y < 1) return 0;
-  news(W, casa, `${cuenta.n} ${hizo} ${enPesosEnteros(y)}.${corto(x, y)}`, 'regla');
+  anotaNovedad(W, casa, `${cuenta.n} ${hizo} ${enPesosEnteros(y)}.${corto(x, y)}`, 'regla');
   return y;
 }
 // ───────── trabajo ─────────
@@ -142,7 +142,7 @@ function renuncia(W, persona) {
   const empresa = persona.job;
   dejaElPuesto(W, persona, 'Busca trabajo');
   recuerda(W, persona, `Renunció a su trabajo en ${W.a[empresa].n}`);
-  news(W, persona.h, `${persona.n} ${persona.ap} renunció a su trabajo en ${W.a[empresa].n} y busca otro.`, 'regla');
+  anotaNovedad(W, persona.h, `${persona.n} ${persona.ap} renunció a su trabajo en ${W.a[empresa].n} y busca otro.`, 'regla');
   return true;
 }
 function buscar(W, persona, sale) {
@@ -151,7 +151,7 @@ function buscar(W, persona, sale) {
   persona.t = sale ? 'activo' : 'inactivo';
   persona.pos = sale ? 'Busca trabajo' : 'En casa';
   persona.un = 0;
-  news(W, persona.h, `${persona.n} ${persona.ap} ${sale ? 'sale a buscar trabajo' : 'dejó de buscar trabajo'}.`, 'regla');
+  anotaNovedad(W, persona.h, `${persona.n} ${persona.ap} ${sale ? 'sale a buscar trabajo' : 'dejó de buscar trabajo'}.`, 'regla');
   return true;
 }
 // ───────── empresas ─────────
@@ -165,7 +165,7 @@ function encamina(W, firma, plan, meses) {
   if (cuenta.k !== 'empresa' || cuenta.shut || !POLIT[plan]) return false;
   cuenta.enca = { p: plan, h: W.day + Math.round(meses * 30.4) };
   cuenta.pol = plan;
-  news(W, firma, `${cuenta.n} va a ${POLIT[plan]} durante ${meses} ${meses > 1 ? 'meses' : 'mes'}.`, 'regla');
+  anotaNovedad(W, firma, `${cuenta.n} va a ${POLIT[plan]} durante ${meses} ${meses > 1 ? 'meses' : 'mes'}.`, 'regla');
   return true;
 }
 function daGanancia(W, firma, x) {
@@ -179,16 +179,16 @@ function daGanancia(W, firma, x) {
   for (const dueño in dueños) {
     let z = reparte * dueños[dueño];
     if (dueño === 'ext') z = (dolaresDisponibles(W, z) * reglaPara(W, 'cue', firma)) / 100;
-    y += pay(W, firma, dueño, z, 'Dividendos');
+    y += pagaA(W, firma, dueño, z, 'Dividendos');
   }
   if (y < 1) return 0;
-  news(W, firma, `${cuenta.n} repartió ${enPesosEnteros(y)} entre sus dueños.${corto(x, y)}`, 'regla');
+  anotaNovedad(W, firma, `${cuenta.n} repartió ${enPesosEnteros(y)} entre sus dueños.${corto(x, y)}`, 'regla');
   return y;
 }
 // ───────── acciones de empresas que cotizan ─────────
 function compraAcc(W, casa, firma, x) {
   // les compra a quienes no esperan mucho más que el precio de hoy; pedir de golpe lo hace subir
-  if (!listed(W, firma) || W.pro.reg !== 'priv') return 0;
+  if (!cotizaEnBolsa(W, firma) || W.pro.reg !== 'priv') return 0;
   const B = W.bol,
     dueños = W.own[firma],
     precio = B.p[firma] * 1.03;
@@ -197,10 +197,10 @@ function compraAcc(W, casa, firma, x) {
   for (const [dueño, parte] of Object.entries(dueños).sort((a, b) => b[1] - a[1])) {
     if (resto < 1) break;
     if (dueño === casa || dueño === 'h19') continue;
-    const gana = W.a[dueño].k === 'hogar' ? (worth(W, dueño, firma) <= precio ? 0.3 : 0) : 0.1,
+    const gana = W.a[dueño].k === 'hogar' ? (valorParaElHogar(W, dueño, firma) <= precio ? 0.3 : 0) : 0.1,
       z = Math.min(resto, parte * gana * precio);
     if (z < 1) continue;
-    const pago = pay(W, casa, dueño, z, 'Compra de acciones', W.a[firma].n);
+    const pago = pagaA(W, casa, dueño, z, 'Compra de acciones', W.a[firma].n);
     dueños[dueño] -= pago / precio;
     if (dueños[dueño] < 1e-6) delete dueños[dueño];
     dueños[casa] = (dueños[casa] || 0) + pago / precio;
@@ -208,33 +208,33 @@ function compraAcc(W, casa, firma, x) {
     y += pago;
   }
   if (y < 1) return 0;
-  fixOwn(W, firma);
+  emparejaPartes(W, firma);
   B.p[firma] = precio;
-  board(W, firma);
-  news(W, casa, `${W.a[casa].n} compró ${enPesosEnteros(y)} en acciones de ${W.a[firma].n}.${corto(x, y)}`, 'regla');
+  armaElDirectorio(W, firma);
+  anotaNovedad(W, casa, `${W.a[casa].n} compró ${enPesosEnteros(y)} en acciones de ${W.a[firma].n}.${corto(x, y)}`, 'regla');
   return y;
 }
 function vendeAcc(W, casa, firma, x) {
   // se las ofrece a quien las vea baratas; vender de golpe hace bajar el precio
   const B = W.bol,
     dueños = W.own[firma];
-  if (!listed(W, firma) || W.pro.reg !== 'priv' || !(dueños[casa] > 0)) return 0;
+  if (!cotizaEnBolsa(W, firma) || W.pro.reg !== 'priv' || !(dueños[casa] > 0)) return 0;
   const precio = B.p[firma] * 0.97,
     parte = Math.min(dueños[casa], x / precio);
   let y = 0;
-  const vendida = place1(W, firma, parte, precio, (comprador, z) => {
+  const vendida = colocaAcciones(W, firma, parte, precio, (comprador, z) => {
     if (comprador === casa) return 0;
-    const pago = pay(W, comprador, casa, z, 'Compra de acciones', W.a[firma].n);
+    const pago = pagaA(W, comprador, casa, z, 'Compra de acciones', W.a[firma].n);
     y += pago;
     return pago;
   });
   if (y < 1) return 0;
   dueños[casa] -= vendida;
   if (dueños[casa] < 1e-6) delete dueños[casa];
-  fixOwn(W, firma);
+  emparejaPartes(W, firma);
   B.p[firma] = precio;
-  board(W, firma);
-  news(
+  armaElDirectorio(W, firma);
+  anotaNovedad(
     W,
     casa,
     `${W.a[casa].n} vendió ${enPesosEnteros(y)} en acciones de ${W.a[firma].n}.${corto(Math.min(x, parte * precio), y)}`,
@@ -259,7 +259,7 @@ function perdona(W, id, x) {
     }
   }
   if (y < 1) return 0;
-  news(W, cuenta.bank, `El ${banco.n} le perdonó ${enPesosEnteros(y)} de deuda a ${cuenta.n}. La pérdida es del banco.`, 'regla');
+  anotaNovedad(W, cuenta.bank, `El ${banco.n} le perdonó ${enPesosEnteros(y)} de deuda a ${cuenta.n}. La pérdida es del banco.`, 'regla');
   return y;
 }
 function ayuda(W, quien, paraQuien, x) {
@@ -269,16 +269,21 @@ function ayuda(W, quien, paraQuien, x) {
   const y =
     quien === 'gob'
       ? pagaElEstado(W, paraQuien, x, recibe.k === 'hogar' ? 'Ayuda del Estado' : 'Subsidio del Estado')
-      : pay(W, quien, paraQuien, Math.min(x, W.a[quien].dep), 'Ayuda de la parroquia');
+      : pagaA(W, quien, paraQuien, Math.min(x, W.a[quien].dep), 'Ayuda de la parroquia');
   if (y < 1) return 0;
-  news(W, quien, `${quien === 'gob' ? 'El Estado' : 'La parroquia'} le dio ${enPesosEnteros(y)} a ${recibe.n}.${corto(x, y)}`, 'regla');
+  anotaNovedad(
+    W,
+    quien,
+    `${quien === 'gob' ? 'El Estado' : 'La parroquia'} le dio ${enPesosEnteros(y)} a ${recibe.n}.${corto(x, y)}`,
+    'regla'
+  );
   return y;
 }
 function donar(W, casa, x) {
   if (casa === 'h19') return 0;
-  const y = pay(W, casa, 'igl', Math.min(x, W.a[casa].dep), 'Donativo a la iglesia');
+  const y = pagaA(W, casa, 'igl', Math.min(x, W.a[casa].dep), 'Donativo a la iglesia');
   if (y < 1) return 0;
   W.cons += y;
-  news(W, casa, `${W.a[casa].n} donó ${enPesosEnteros(y)} a la parroquia.${corto(x, y)}`, 'regla');
+  anotaNovedad(W, casa, `${W.a[casa].n} donó ${enPesosEnteros(y)} a la parroquia.${corto(x, y)}`, 'regla');
   return y;
 }

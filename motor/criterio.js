@@ -24,7 +24,7 @@ const MIRA = {
 };
 const tieneCri = persona => persona.age >= 13,
   deLaCasa = (W, casa) => deCasa(W, casa).filter(p => tieneCri(p)); // desde los 13 opina sobre cuánto se gasta
-const numeroEntre = (x, minimo, maximo) => (Number.isFinite(aNumero(x)) ? clamp(aNumero(x), minimo, maximo) : undefined);
+const numeroEntre = (x, minimo, maximo) => (Number.isFinite(aNumero(x)) ? acotaEntre(aNumero(x), minimo, maximo) : undefined);
 function limpiaGasto(W, casa, dicho) {
   // deja pasar solo lo que el motor sabe cumplir
   if (!dicho || typeof dicho !== 'object') return null;
@@ -52,10 +52,10 @@ const rigeHoy = (W, cuenta, criterio) =>
     return condicion.o === '<' ? visto < condicion.x : visto > condicion.x;
   }) || criterio; // vale la primera condición que se cumple
 const deSiempre = (W, cuenta) =>
-  clamp(
+  acotaEntre(
     reglaPara(W, 'mpc', cuenta.id) / 100 +
       (0.15 * reglaPara(W, 'expe', cuenta.id)) / 100 -
-      clamp(W.r.s_aho * (tasaDeposito(W, cuenta.bank) - cuenta.piE), -0.06, 0.18) +
+      acotaEntre(W.r.s_aho * (tasaDeposito(W, cuenta.bank) - cuenta.piE), -0.06, 0.18) +
       Ficha.gasto(W, cuenta.id),
     0.4,
     1.15
@@ -66,7 +66,7 @@ function gastaP(W, cuenta, persona) {
   if (!criterio) return [deSiempre(W, cuenta), RIGE.usa / 100];
   const vale = rigeHoy(W, cuenta, criterio);
   return [
-    clamp(
+    acotaEntre(
       (vale.g + reglaPara(W, 'mpc', cuenta.id) - criterio.b[0]) / 100 + (0.15 * (reglaPara(W, 'expe', cuenta.id) - criterio.b[1])) / 100,
       0.3,
       1.3
@@ -77,9 +77,9 @@ function gastaP(W, cuenta, persona) {
 function gastoDe(W, cuenta) {
   // lo que hace la casa sale de lo que quiere cada uno de los que viven ahí
   const meta = conMeta(W, cuenta);
-  if (meta) return [clamp((cuenta.y - meta.x) / Math.max(1, cuenta.y), 0.1, 1.1), 0]; // si le pidieron ahorrar tanto por mes, gasta el resto
+  if (meta) return [acotaEntre((cuenta.y - meta.x) / Math.max(1, cuenta.y), 0.1, 1.1), 0]; // si le pidieron ahorrar tanto por mes, gasta el resto
   const opinan = W.cri ? deLaCasa(W, cuenta.id) : [],
-    pesoTotal = sum(opinan.map(peso));
+    pesoTotal = sumaDe(opinan.map(peso));
   if (!opinan.some(p => p.cri)) return [deSiempre(W, cuenta), RIGE.usa / 100];
   let gasta = 0,
     ahorros = 0;
@@ -93,7 +93,7 @@ function gastoDe(W, cuenta) {
 }
 const gastaTot = (cuenta, z) => ((z[0] * cuenta.y + z[1] * (cuenta.dep + (cuenta.cash || 0))) / Math.max(1, cuenta.y)) * 100; // todo lo que gasta, también lo que saca de lo guardado, por cada $100 que entran: la misma cuenta que budget
 // ───────── cuándo toma gente un lugar ─────────
-const tomaGente = empresa => FIRMS.includes(rubro(empresa)) && !STEADY.includes(empresa);
+const tomaGente = empresa => EMPRESAS.includes(rubro(empresa)) && !STEADY.includes(empresa);
 function limpiaPlanta(W, empresa, dicho) {
   if (!dicho || typeof dicho !== 'object' || !tomaGente(empresa)) return null;
   const j = jefe(W, empresa);
@@ -266,7 +266,7 @@ const quejas = (W, lugar, desde) => (W.a[lugar].qj || []).filter(q => q.d >= des
 const comoEstan = (W, sinCambio, lugar, cuenta) => {
   const precioEn = W =>
     lugar === PAPEL.super
-      ? sum(GOODS.map((g, i) => W.ps[i] * (cuenta ? consumoMensual(cuenta, i) : 1)))
+      ? sumaDe(PRODUCTOS_DEL_PUEBLO.map((g, i) => W.ps[i] * (cuenta ? consumoMensual(cuenta, i) : 1)))
       : lugar === PAPEL.combustible
         ? W.pf
         : W.px[lugar] === undefined

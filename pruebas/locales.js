@@ -16,7 +16,7 @@ const foto = (Motor, W) =>
     !Object.keys(W.sed).length &&
       !W.neg.length &&
       !Motor.locales(W).length &&
-      Motor.firmas(W) === Motor.FIRMS &&
+      Motor.firmas(W) === Motor.EMPRESAS &&
       W.p.every(p => !p.job || Motor.puesto(W, p) === Motor.place(p)),
     'el pueblo del comienzo no abre ningún lugar: cada uno trabaja donde siempre y las empresas son las de siempre'
   );
@@ -72,8 +72,8 @@ informe.ve(
 informe.ve(
   rubros.every(
     rubro =>
-      Motor.sum(localesDelRubro(rubro).map(l => l.emp)) === W.p.filter(p => p.job && deRubro(rubro).includes(clave(p))).length &&
-      Motor.sum(localesDelRubro(rubro).map(l => l.casas)) === casas.length
+      Motor.sumaDe(localesDelRubro(rubro).map(l => l.emp)) === W.p.filter(p => p.job && deRubro(rubro).includes(clave(p))).length &&
+      Motor.sumaDe(localesDelRubro(rubro).map(l => l.casas)) === casas.length
   ),
   'entre todos los lugares de cada rubro suman a todos los que trabajan de eso, y cada casa va a uno solo'
 );
@@ -93,7 +93,7 @@ informe.ve(
   informe.ve(conClientes >= abiertos.length * 0.7, `a ${conClientes} de los ${abiertos.length} lugares va alguna casa`);
 }
 {
-  for (let dia = 0; dia < 7; dia++) Motor.step(W);
+  for (let dia = 0; dia < 7; dia++) Motor.pasaUnDia(W);
   const compras = W.tx.filter(
       x =>
         W.a[x.f].k === 'hogar' &&
@@ -112,19 +112,19 @@ informe.ve(
   const antes = foto(Motor, W),
     copia = JSON.parse(JSON.stringify(W));
   for (let dia = 0; dia < 62; dia++) {
-    Motor.step(W);
+    Motor.pasaUnDia(W);
     W.ev = [];
-    Motor.step(copia);
+    Motor.pasaUnDia(copia);
     copia.ev = [];
   }
   informe.ve(
     antes !== foto(Motor, W) && foto(Motor, W) === foto(Motor, copia),
     'una copia del pueblo, dos meses después, tiene los mismos lugares, la misma gente en cada uno y las mismas ventas'
   );
-  informe.ve(Math.abs(Motor.audit(W)) < 1e-6 && Math.abs(Motor.audit(copia)) < 1e-6, 'la plata cierra');
+  informe.ve(Math.abs(Motor.revisaLasCuentas(W)) < 1e-6 && Math.abs(Motor.revisaLasCuentas(copia)) < 1e-6, 'la plata cierra');
   const ventas = Motor.locales(W, 'super');
   informe.ve(
-    ventas.length < 2 || (Motor.sum(ventas.map(l => l.antes)) > 0 && ventas.filter(l => l.antes > 0).length > 1),
+    ventas.length < 2 || (Motor.sumaDe(ventas.map(l => l.antes)) > 0 && ventas.filter(l => l.antes > 0).length > 1),
     'lo que se vende queda anotado en el local donde se compró'
   );
   const vivos = W.neg.filter(f => Motor.empleadosDe(W, f).length);
@@ -157,7 +157,7 @@ informe.ve(
         !W.neg.includes(cerro) &&
         !Motor.empleadosDe(W, cerro).length &&
         W.a[cerro].dep < 1e-6 &&
-        Math.abs(Motor.audit(W)) < 1e-6),
+        Math.abs(Motor.revisaLasCuentas(W)) < 1e-6),
     'al cerrar un negocio su gente queda buscando trabajo, la caja vuelve al dueño y la plata cierra'
   );
   const casa = casas.slice().sort((a, b) => W.a[b].dep - W.a[a].dep)[0],
@@ -175,7 +175,7 @@ informe.ve(
       Math.abs(W.a[id].dep - capital) < 1e-6 &&
       W.a[id].op + Motor.empleadosDe(W, id).length === 2 &&
       W.lib[id] &&
-      Math.abs(Motor.audit(W)) < 1e-6,
+      Math.abs(Motor.revisaLasCuentas(W)) < 1e-6,
     'una casa abre un negocio en un local libre: pone la plata, queda como dueña y sale a buscar gente'
   );
   informe.ve(
@@ -186,11 +186,11 @@ informe.ve(
     'no se abre en un local ocupado, sin la plata o en un rubro que no es de barrio'
   );
   for (let dia = 0; dia < 45; dia++) {
-    Motor.step(W);
+    Motor.pasaUnDia(W);
     W.ev = [];
   }
   informe.ve(
-    id && Math.abs(Motor.audit(W)) < 1e-6 && (W.a[id].shut || W.a[id].rev > 0 || !Motor.empleadosDe(W, id).length),
+    id && Math.abs(Motor.revisaLasCuentas(W)) < 1e-6 && (W.a[id].shut || W.a[id].rev > 0 || !Motor.empleadosDe(W, id).length),
     'el negocio nuevo entra en las cuentas de todos los días: un mes y medio después la plata sigue cerrando'
   );
 }

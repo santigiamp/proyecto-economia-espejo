@@ -2,7 +2,7 @@
 'use strict';
 
 // ───────── creación del mundo ─────────
-function create(seed, log, border, lugarPedido) {
+function creaPueblo(seed, log, border, lugarPedido) {
   // lugarPedido: la ficha del lugar (poblacion.js). Si no se dice, el pueblo del comienzo
   const datos = lugar(lugarPedido),
     CASAS0 = censo0(datos, seed || 7),
@@ -74,13 +74,18 @@ function puebloSinSociedad() {
     lent: [],
     fam: [],
     fr: [],
-    own: JSON.parse(JSON.stringify(OWN)),
+    own: JSON.parse(JSON.stringify(DUEÑOS_INICIALES)),
     nid: 0,
     dead: [],
     born: 0,
     gone: 0,
     fmi: { left: 0, wait: 0, grace: 0, quota: 0, bad: 0 },
-    land: { o: PLOTS.map((e, k) => (k < 12 ? PAPEL.estancia : k === 12 ? PAPEL.cooperativa : 'gob')), p: 17000, r: 0, n: 0 },
+    land: {
+      o: QUIEN_TRABAJA_EL_LOTE.map((e, k) => (k < 12 ? PAPEL.estancia : k === 12 ? PAPEL.cooperativa : 'gob')),
+      p: 17000,
+      r: 0,
+      n: 0
+    },
     infra: 1,
     laws: [],
     lid: 1,
@@ -109,7 +114,7 @@ function puebloSinProductos() {
     hosp: 1,
     escu: 1,
     oil: 0,
-    px: Object.fromEntries(PRICED.map(f => [f, 1]))
+    px: Object.fromEntries(AJUSTAN_PRECIO.map(f => [f, 1]))
   };
 }
 function puebloSinCuentas(seed, log, border) {
@@ -123,7 +128,7 @@ function puebloSinCuentas(seed, log, border) {
     log: !!log,
     day: 0,
     tc: TC0,
-    r: defaults(),
+    r: reglasIniciales(),
     auto: [],
     shock: {},
     a: {},
@@ -142,7 +147,7 @@ function puebloSinCuentas(seed, log, border) {
     newCred: 0,
     emi: 0,
     usd0: 5000,
-    ps: GOODS.map(g => g.p),
+    ps: PRODUCTOS_DEL_PUEBLO.map(g => g.p),
     pd: PRECIO_DE_PRODUCTOR.map(p => p * (1 + MD0)),
     pc: PRECIO_DE_PRODUCTOR.slice(),
     pf: PF0,
@@ -177,7 +182,7 @@ function creaLosIntegrantes(W, id, apellido, opciones, miembros) {
     y = 0;
   const integrantes = [];
   miembros.forEach(([nombre, edad, oficio, sueldo, cargo, extra]) => {
-    adultosCasa += adult(edad);
+    adultosCasa += partePorEdad(edad);
     const persona = creaLaPersona(W, id, apellido, opciones, { nombre, edad, oficio, sueldo, cargo });
     y += persona.t === 'menor' ? 40 : persona.t === 'jubilado' ? 230 : oficio ? sueldo * 0.9 : persona.t === 'activo' ? 150 : 0;
     persona.mm = (persona.id * 5 + 3) % 12;
@@ -206,7 +211,8 @@ function creaLaPersona(W, id, apellido, opciones, datos) {
     w: sueldo || 0,
     b: sueldo || 1,
     k: 1,
-    edu: etapa === 'menor' ? Math.max(0, edad - 5) * 4 : clamp(oficio ? 30 + (sueldo - 300) / 8 : etapa === 'jubilado' ? 40 : 35, 15, 95),
+    edu:
+      etapa === 'menor' ? Math.max(0, edad - 5) * 4 : acotaEntre(oficio ? 30 + (sueldo - 300) / 8 : etapa === 'jubilado' ? 40 : 35, 15, 95),
     pos: cargo || (etapa === 'menor' ? (edad < 4 ? 'Bebé' : 'Estudiante') : etapa === 'jubilado' ? 'Jubilado/a' : 'Busca trabajo'),
     since: 0
   };
@@ -232,7 +238,7 @@ function reparteLasCosas(id, opciones, miembros) {
   ])
     if (tiene.includes(letra))
       duran[cosa] = Math.round(
-        DUR[cosa][2] * (0.25 + (0.7 * ((id.charCodeAt(1) * 7 + id.length * 13 + cosa.length * 5 + miembros.length * 3) % 10)) / 10)
+        DURABLES[cosa][2] * (0.25 + (0.7 * ((id.charCodeAt(1) * 7 + id.length * 13 + cosa.length * 5 + miembros.length * 3) % 10)) / 10)
       );
   return duran;
 }
@@ -274,7 +280,7 @@ function abreLaCuentaDeCasa(id, apellido, bank, opciones, miembros, datos) {
     cov: 1,
     piE: 0,
     piW: 0,
-    mem: GOODS.map(g => g.p),
+    mem: PRODUCTOS_DEL_PUEBLO.map(g => g.p),
     late: 0,
     wPrev: 0,
     owe: 0,
@@ -289,7 +295,7 @@ function abreLaCuentaDeCasa(id, apellido, bank, opciones, miembros, datos) {
 function conectaLaCasa(W, id, duran) {
   if (!quierePc(W, id)) delete duran.compu;
   W.a[id].net = !!duran.compu || conectan(W, id) > 0;
-  W.a[id].wPrev = sum(
+  W.a[id].wPrev = sumaDe(
     deCasa(W, id)
       .filter(p => p.job)
       .map(p => p.w)
@@ -302,14 +308,14 @@ function preparaLosHogares(W) {
     if (cuenta.np) despensa(W, casa, i % 7 || 7);
     cuenta.cat = cuenta.cat0 = 0;
     cuenta.fc = cuenta.fcs = 0;
-    cuenta.gus = Object.fromEntries(TASTE.map(k => [k, +(1 + 0.4 * noise(W, k + casa)).toFixed(2)]));
+    cuenta.gus = Object.fromEntries(GUSTOS_DE_LA_CASA.map(k => [k, +(1 + 0.4 * azarFijo(W, k + casa)).toFixed(2)]));
   }
   W.com = 'algunos';
   Object.assign(deCasa(W, FIJA)[0], { fijo: 1, diet: 'veg' });
   actualizaHogar(W, FIJA);
   W.a[FIJA].n = W.a[FIJA].s = 'Santino Giampietro';
   abreLocales(W);
-  friends0(W);
+  armaAmistades(W);
   Ficha.pon(W);
   nucleo(W);
   for (const casa of hogares(W)
@@ -353,15 +359,15 @@ function capitalizaLasEmpresas(W, datos, escala) {
   return cajas;
 }
 function llenaLasGondolas(W) {
-  GOODS.forEach((producto, i) => {
-    W.dem[i] = (producto.q * sum(hogares(W).map(h => W.a[h].bk[i])) * 1.45) / 30;
+  PRODUCTOS_DEL_PUEBLO.forEach((producto, i) => {
+    W.dem[i] = (producto.q * sumaDe(hogares(W).map(h => W.a[h].bk[i])) * 1.45) / 30;
   });
   for (const firma of [PAPEL.mayorista, PAPEL.cooperativa]) W.a[firma].dem = W.dem.slice();
   W.a[PAPEL.super].cost = PRECIO_DE_PRODUCTOR.map(p => p * (1 + MD0));
   W.a[PAPEL.mayorista].cost = PRECIO_DE_PRODUCTOR.slice();
   W.a[PAPEL.super].st = W.dem.map(d => d * 13);
   W.a[PAPEL.mayorista].st = W.dem.map(d => d * 13);
-  W.a[PAPEL.cooperativa].st = W.dem.map((d, i) => (GOODS[i].o === 'L' ? d * 9 : 0));
+  W.a[PAPEL.cooperativa].st = W.dem.map((d, i) => (PRODUCTOS_DEL_PUEBLO[i].o === 'L' ? d * 9 : 0));
 }
 function abreLaPlataDelEstadoYLosBancos(W, escala) {
   Object.assign(W.a.gob, { cta: 5200 * escala, adel: 3000 * escala });
@@ -378,7 +384,7 @@ function abreLaPlataDelEstadoYLosBancos(W, escala) {
     W.a[banco].res = depositos - prestamos + 500 * escala;
   }
   W.a.ext.cta = 0;
-  W.a.ext.n = BORDERS[W.border][4];
+  W.a.ext.n = FRONTERAS[W.border][4];
   if (W.border !== 'pais') Object.assign(W.r, { tas: 3, cop: W.border === 'provincia' ? 25 : 32 });
 }
 function arrancaLasCuentas(W, adultos) {
@@ -389,8 +395,8 @@ function arrancaLasCuentas(W, adultos) {
   W.a.gob.opd = 0;
   W.prev = JSON.parse(JSON.stringify(W.flu));
   W.ae = adultos;
-  for (const firma in W.own) board(W, firma);
-  for (const firma in W.bol.on) W.bol.p[firma] = W.bol.p0[firma] = fundV(W, firma);
+  for (const firma in W.own) armaElDirectorio(W, firma);
+  for (const firma in W.bol.on) W.bol.p[firma] = W.bol.p0[firma] = valorDelFondo(W, firma);
   abreLibros(W);
 }
 
@@ -404,7 +410,7 @@ function nuncaAbrio(W, firma) {
   if (W.herd[firma]) W.herd[firma] = 0;
   W.land.o = W.land.o.map(o => (o === firma ? 'gob' : o));
 }
-const lotes0 = W => PLOTS.map(f => (hay(W, f) ? f : 'gob')); // quién trabaja cada lote del campo; el de un lugar que no está queda para el Estado
+const lotes0 = W => QUIEN_TRABAJA_EL_LOTE.map(f => (hay(W, f) ? f : 'gob')); // quién trabaja cada lote del campo; el de un lugar que no está queda para el Estado
 const hay = (W, firma) => !!(W.a[firma] && !W.a[firma].shut); // ¿ese lugar existe y está abierto?
 // Qué pasa con lo que vendía un lugar que no hay. Una sola regla para todos: lo que es una cosa se trae de afuera, pagando en dólares y con flete; lo que es un servicio no se consigue, y la plata queda en manos de quien iba a pagar
 const FLETE = 1.25; // cuánto encarece traer algo de afuera (estimado, el mismo que usan los insumos). Qué papeles venden cosas está en `TRAE`, en datos.js
@@ -412,7 +418,7 @@ const papelDe = id => {
   for (const papel in PAPEL) if (PAPEL[papel] === id) return papel;
 }; // qué papel cumple ese lugar
 const seTrae = (W, id) => !hay(W, id) && TRAE.has(papelDe(id)); // no está, y lo que vendía se puede traer
-const precioAfuera = (W, i) => ((world(W, i) || (PRECIO_DE_PRODUCTOR[i] * W.tc) / TC0) * W.r.wal) / 100; // lo que vale un producto fuera del pueblo, al por mayor
+const precioAfuera = (W, i) => ((precioDeAfueraSinArancel(W, i) || (PRECIO_DE_PRODUCTOR[i] * W.tc) / TC0) * W.r.wal) / 100; // lo que vale un producto fuera del pueblo, al por mayor
 
 // ───────── índices ─────────
 const empleadosDe = (W, empresa) => W.p.filter(p => p.job === empresa);
@@ -432,8 +438,8 @@ const trabajoEfectivo = (W, empresa) =>
   habiles(W, empresa) *
   W.a[empresa].maq *
   W.infra *
-  inputs(W, empresa) *
-  zeal(W, empresa) *
+  rindePorInsumos(W, empresa) *
+  rindeSegunElDueño(W, empresa) *
   rendimientoTecnico(W, empresa) *
-  grid(W, empresa) *
+  parteQueNoSeCorta(W, empresa) *
   (W.r.tru ? 0.7 + 0.3 * chanceDeTrueque(W) : 1); // trabajo efectivo: gente, lo que sabe, máquinas, calles e insumos

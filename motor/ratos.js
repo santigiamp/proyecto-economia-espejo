@@ -71,7 +71,7 @@ function compraPlanta(W, casa, cuantas) {
   const precio = PLANTA * W.px[tienda],
     compra = Math.min(Math.round(cuantas), MACMAX - macetas(W, casa), Math.floor((cuenta.dep * 0.2) / precio));
   if (!(compra > 0)) return 0;
-  const y = pay(W, casa, tienda, compra * precio, 'Plantas y macetas');
+  const y = pagaA(W, casa, tienda, compra * precio, 'Plantas y macetas');
   if (y < compra * precio * 0.99) return 0;
   W.cons += y;
   W.a[tienda].iva += (y * W.r.iva) / (100 + W.r.iva);
@@ -86,6 +86,6 @@ function suRato(W, persona, decision) {
   if (elegidos.length) persona.rat = { k: elegidos, d: W.day };
   const plantas = aNumero(decision.plantas);
   if (!(plantas > 0) || persona.age < 13) return [];
-  const compradas = compraPlanta(W, persona.h, clamp(plantas, 1, 3));
+  const compradas = compraPlanta(W, persona.h, acotaEntre(plantas, 1, 3));
   return [compradas ? `Compró ${compradas > 1 ? compradas + ' plantas' : 'una planta'}` : 'Quiso comprar una planta y no pudo'];
 }

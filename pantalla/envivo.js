@@ -14,7 +14,7 @@ const AHORA = {
   'Gas en los tanques, en meses de uso': W => W.gnl.st / Math.max(1, W.gnl.d),
   'Tasa anual': W => W.r.tasa,
   'Cabezas de ganado del pueblo': W => W.herd.estan + W.herd.coop,
-  'Kilo de asado en el súper': W => W.ps[Motor.GOODS.findIndex(g => /Asado/.test(g.n))],
+  'Kilo de asado en el súper': W => W.ps[Motor.PRODUCTOS_DEL_PUEBLO.findIndex(g => /Asado/.test(g.n))],
   'Precio de un lote': W => W.land.p,
   'Personas enfermas': W => W.p.filter(p => p.sick).length,
   'Esperando turno': W => W.p.filter(p => p.tx && !p.tx.at && p.tx.w).length,
@@ -29,9 +29,9 @@ const AHORA = {
     return (activos.filter(p => !p.job).length / Math.max(1, activos.length)) * 100;
   },
   'Dinero en cuentas': W => W.a.bn.deps + W.a.bs.deps,
-  'Compra de un adulto en el súper': W => Motor.basic(W),
+  'Compra de un adulto en el súper': W => Motor.canastaBasica(W),
   'Avances en uso o en camino': W => Object.keys(W.sci.av).length,
-  'Daños sin arreglar en casas y autos': W => Motor.sum(Motor.hogaresHabitados(W).map(h => (W.a[h].da || 0) + (W.a[h].dc || 0)))
+  'Daños sin arreglar en casas y autos': W => Motor.sumaDe(Motor.hogaresHabitados(W).map(h => (W.a[h].da || 0) + (W.a[h].dc || 0)))
 };
 function vector(W, id, hora = reloj) {
   // la libreta de un agente a esta hora

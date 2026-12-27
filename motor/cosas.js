@@ -10,7 +10,7 @@ const DAN = ['internet'],
         .replace(/[^a-záéíóúüñ ]/g, '')
         .trim()
         .slice(0, 30),
-      edad = (x, y) => (Number.isFinite(aNumero(x)) ? clamp(Math.round(aNumero(x)), 0, 130) : y),
+      edad = (x, y) => (Number.isFinite(aNumero(x)) ? acotaEntre(Math.round(aNumero(x)), 0, 130) : y),
       desde = edad(regla.desde, 0),
       hasta = edad(regla.hasta, 130),
       x = aNumero(regla.x);

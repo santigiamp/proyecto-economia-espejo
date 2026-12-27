@@ -9,7 +9,7 @@ const vm = require('vm'),
   TODA = [0, 1, 2, 3, 4, 5, 6];
 const corre = (W, dias) => {
     for (let i = 0; i < dias; i++) {
-      motor.step(W);
+      motor.pasaUnDia(W);
       W.ev = [];
     }
     return W;
@@ -22,7 +22,7 @@ const corre = (W, dias) => {
     return W;
   };
 const cambio = (nuevo, viejo) => `${((nuevo / viejo - 1) * 100).toFixed(1)}%`,
-  bien = W => Math.abs(motor.audit(W)) < 1e-6;
+  bien = W => Math.abs(motor.revisaLasCuentas(W)) < 1e-6;
 
 prueba.ve(
   motor.catalogo().length >= 13 &&
@@ -212,7 +212,7 @@ prueba.ve(
         reg: [motor.revisa(W, { v: 'votacion', a: ['hogares'], ley: { tit, reg: [{ v: 'cierra', a: ['super'], d: [0] }] } })]
       });
       corre(W, 2);
-      return [motor.leyesHoy(W).some(l => l.tit === tit), motor.audit(W)];
+      return [motor.leyesHoy(W).some(l => l.tit === tit), motor.revisaLasCuentas(W)];
     },
     A = vota(7),
     B = vota(3);

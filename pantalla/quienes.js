@@ -1,7 +1,7 @@
 /* Economía Espejo · Quién es cada persona y cómo se vive en el pueblo: la ficha, cómo se edita y el panel de cultura.
    Lo que dice sale de motor/ficha.js; acá solo se muestra y se cambia. */
 const NIVEL = ['Casi nadie', 'Pocos', 'Como hoy', 'Muchos', 'Casi todos'],
-  CULT = motor => motor.LEVERS.filter(l => l.a === 'cul');
+  CULT = motor => motor.LISTA_DE_PALANCAS.filter(l => l.a === 'cul');
 const punto = texto => (texto ? mayus(texto) + (/[.!?]$/.test(texto) ? '' : '.') : '');
 function htmlQuien(id) {
   // la ficha, en palabras. Sin puntajes
@@ -99,7 +99,7 @@ function guardaQuien(formulario) {
   }
   cambio(`Cambió cómo es ${nombreCompleto(vecino)}`, 'p' + vecino.id, 'quien' + vecino.id, () => Motor.ficha.edita(A, vecino, cambios));
   aviso(`Listo: ${vecino.n} ya es así.`);
-  render();
+  dibujaFicha();
 }
 // ───────── la cultura: lo que se comparte, aparte de las leyes ─────────
 PANEL.cultura = {
@@ -130,5 +130,5 @@ function guardaCultura(formulario) {
     return true;
   });
   aviso('Listo. Lo van a tener en cuenta la próxima vez que decidan con IA.');
-  render();
+  dibujaFicha();
 }

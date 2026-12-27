@@ -10,7 +10,17 @@ const NEG_MAX = 20,
   RUB = {};
 for (const propio of PROPIO) for (let i = 0; i < NEG_MAX; i++) RUB[propio + '_' + i] = propio; // los nombres de cuenta que puede haber para los negocios de barrio (PROPIO, en datos.js)
 const rubro = id => RUB[id] || id; // de qué rubro es una empresa: el suyo, o el de la del centro a la que se parece
-for (const tabla of [NODES, HIRE, DATOS_DE_EMPRESA, INS, RISK, NEED, BIE, USA, ...Object.values(AVA).map(a => a[2])])
+for (const tabla of [
+  NODES,
+  PUESTO_POR_EMPRESA,
+  DATOS_DE_EMPRESA,
+  INS,
+  GASTO_EN_SEGURIDAD,
+  DEPENDE_DE_INSUMOS,
+  BIE,
+  USA,
+  ...Object.values(AVA).map(a => a[2])
+])
   for (const id in RUB)
     if (tabla[RUB[id]] !== undefined)
       Object.defineProperty(tabla, id, {
@@ -19,18 +29,18 @@ for (const tabla of [NODES, HIRE, DATOS_DE_EMPRESA, INS, RISK, NEED, BIE, USA, .
 const FIRMAS = new WeakMap(),
   firmas = W => {
     const negocios = W.neg;
-    if (!negocios || !negocios.length) return FIRMS;
+    if (!negocios || !negocios.length) return EMPRESAS;
     let todas = FIRMAS.get(negocios);
-    if (!todas) FIRMAS.set(negocios, (todas = [...FIRMS, ...negocios]));
+    if (!todas) FIRMAS.set(negocios, (todas = [...EMPRESAS, ...negocios]));
     return todas;
   }; // las empresas de este pueblo: las de siempre y sus negocios de barrio. `W.neg` no se toca: se reemplaza
-const tasadas = W => (W.neg && W.neg.length ? [...PRICED, ...W.neg] : PRICED),
+const tasadas = W => (W.neg && W.neg.length ? [...AJUSTAN_PRECIO, ...W.neg] : AJUSTAN_PRECIO),
   deT = (W, tabla) => (W.neg && W.neg.length ? [...Object.keys(tabla), ...W.neg.filter(f => tabla[f] !== undefined)] : Object.keys(tabla)),
   delRubro = (W, suRubro) => (W.neg && W.neg.length ? [suRubro, ...W.neg.filter(f => RUB[f] === suRubro)] : [suRubro]); // quiénes ponen precio, quiénes están en una tabla del motor y quiénes son de un rubro
 const sitio = (W, firma) => (W.a[firma] && W.a[firma].lug) || firma; // en qué lugar del mapa está una empresa
 const LOC_CADA = 12,
   LOCS = Math.floor(LOTES / LOC_CADA),
-  LOTE0 = Math.max(...FAMILIES.map(f => +f[0].slice(1))) + 1; // un lote para un lugar de trabajo cada doce casas nuevas; LOTE0: el número de la primera casa nueva
+  LOTE0 = Math.max(...FAMILIAS.map(f => +f[0].slice(1))) + 1; // un lote para un lugar de trabajo cada doce casas nuevas; LOTE0: el número de la primera casa nueva
 const MAPA_L = {},
   donde = sitios => {
     Object.assign(MAPA_L, sitios);
@@ -167,7 +177,7 @@ function capitalLocales(W) {
     const centro = W.a[suRubro],
       delCentro = empleadosDe(W, suRubro).length,
       porNegocio = barriales.map(f => empleadosDe(W, f).length),
-      totalGente = Math.max(1, delCentro + sum(porNegocio)),
+      totalGente = Math.max(1, delCentro + sumaDe(porNegocio)),
       antes = { dep: centro.dep, costM: centro.costM, prof: centro.prof, rev: centro.rev };
     barriales.forEach((firma, i) => {
       const parte = porNegocio[i] / totalGente;
@@ -328,7 +338,7 @@ const lotesLibres = W => {
   return libres;
 }; // los locales de barrio que nadie ocupa: los que nunca abrieron y los de un negocio que cerró
 const capitalNeg = (W, suRubro) =>
-  Math.max(HIRE[suRubro][0] * 4, (4 * (W.a[suRubro].costM || 0)) / Math.max(1, empleadosDe(W, suRubro).length)); // con qué se abre: dos meses de gastos de un negocio de dos personas, a lo que le cuesta hoy al del centro (estimado)
+  Math.max(PUESTO_POR_EMPRESA[suRubro][0] * 4, (4 * (W.a[suRubro].costM || 0)) / Math.max(1, empleadosDe(W, suRubro).length)); // con qué se abre: dos meses de gastos de un negocio de dos personas, a lo que le cuesta hoy al del centro (estimado)
 const primeroN = (W, casa, suRubro) => {
   const adultos = W.p.filter(
     persona =>
@@ -395,11 +405,11 @@ function abreNegocio(W, casa, suRubro, lote) {
   W.sed = { ...W.sed, [lote]: id };
   W.neg = [...(W.neg || []), id];
   if (W.lib) abreLibro(W, id);
-  pay(W, casa, id, capital, 'Aporte de los dueños');
-  board(W, id);
-  if (persona) ocupaElPuesto(W, id, persona, HIRE[suRubro][0] * (W.a[suRubro].oi || 1));
+  pagaA(W, casa, id, capital, 'Aporte de los dueños');
+  armaElDirectorio(W, id);
+  if (persona) ocupaElPuesto(W, id, persona, PUESTO_POR_EMPRESA[suRubro][0] * (W.a[suRubro].oi || 1));
   abreBusqueda(W, id, persona ? 1 : 2, ' para abrir');
-  news(W, id, `${hogar.n} abrió un negocio: ${W.a[id].n}.`, 'bien');
+  anotaNovedad(W, id, `${hogar.n} abrió un negocio: ${W.a[id].n}.`, 'bien');
   return id;
 }
 function cierraNegocio(W, firma) {
@@ -419,10 +429,10 @@ function cierraNegocio(W, firma) {
   if (cuenta.iva > 0) cuenta.iva -= cobraImpuesto(W, firma, Math.min(cuenta.iva, cuenta.dep), 'IVA');
   if (cuenta.loan > 0) {
     if (casa && cuenta.dep < cuenta.loan)
-      pay(W, casa, firma, Math.min(cuenta.loan - cuenta.dep, Math.max(0, W.a[casa].dep - (W.a[casa].fijo || 0))), 'Aporte de los dueños');
-    repay(W, firma, cuenta.loan, 'loan');
+      pagaA(W, casa, firma, Math.min(cuenta.loan - cuenta.dep, Math.max(0, W.a[casa].dep - (W.a[casa].fijo || 0))), 'Aporte de los dueños');
+    devuelveCredito(W, firma, cuenta.loan, 'loan');
   }
-  if (casa && cuenta.dep > 0) pay(W, firma, casa, cuenta.dep, 'Retiro por cierre');
+  if (casa && cuenta.dep > 0) pagaA(W, firma, casa, cuenta.dep, 'Retiro por cierre');
   {
     const heredero = casa || 'gob';
     for (const otra of hogares(W)) {
@@ -440,7 +450,7 @@ function cierraNegocio(W, firma) {
   W.sedc[cuenta.lug] = W.day;
   W.neg = W.neg.filter(x => x !== firma);
   W.sed = { ...W.sed };
-  news(W, firma, `Cerró ${cuenta.n}.`, 'mal');
+  anotaNovedad(W, firma, `Cerró ${cuenta.n}.`, 'mal');
   return true;
 }
 function buscaLocal(W) {
@@ -450,7 +460,7 @@ function buscaLocal(W) {
   let mejor = null;
   for (const suRubro of PROPIO) {
     const abiertas = delRubro(W, suRubro).filter(f => !W.a[f].shut),
-      uso = sum(abiertas.map(f => (W.a[f].ud === undefined ? W.a[f].util || 0 : W.a[f].ud))) / abiertas.length;
+      uso = sumaDe(abiertas.map(f => (W.a[f].ud === undefined ? W.a[f].util || 0 : W.a[f].ud))) / abiertas.length;
     if (!(uso > 1.05)) continue;
     for (const lote of libres) {
       const lejos = Math.min(...(sedes(W).r[suRubro] || [suRubro]).map(x => cuadrasL(W, lote, x))),

@@ -25,7 +25,7 @@ let peor = 0,
 W.log = true;
 for (let dia = 0; dia < dias; dia++) {
   W.tx = [];
-  Motor.step(W);
+  Motor.pasaUnDia(W);
   W.ev = [];
   for (const pago of W.tx) {
     if (pago.d !== W.day) continue;
@@ -33,7 +33,7 @@ for (let dia = 0; dia < dias; dia++) {
     if (pago.t === id) suma(movimientos.i, pago.k, pago.f, pago.x);
     if (pago.f === id) suma(movimientos.o, pago.k, pago.t, pago.x);
   }
-  peor = Math.max(peor, Math.abs(Motor.audit(W)));
+  peor = Math.max(peor, Math.abs(Motor.revisaLasCuentas(W)));
 }
 const tabla = (titulo, grupo) => {
   const filas = Object.entries(grupo).sort((a, b) => b[1].x - a[1].x),

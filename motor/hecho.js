@@ -10,7 +10,7 @@ function ocurre(W, hecho) {
   // hecho: { txt, tit, lu, ve, a, dias, reg, paso }. ve: 'puerta' (quien pasa por lu), 'todos' o 'les' (a quienes les toca, en a). paso: quiénes pasan por esa puerta en su camino de todos los días
   if (hechoHoy(W) || !hecho.txt || (hecho.ve === 'puerta' && W.a[hecho.lu] && W.a[hecho.lu].shut)) return false;
   const reg = enLista(hecho.reg),
-    duracion = clamp(Math.round(hecho.dias || 7), 1, 60),
+    duracion = acotaEntre(Math.round(hecho.dias || 7), 1, 60),
     productos = enOferta(reg);
   W.he = {
     txt: String(hecho.txt).slice(0, 300),
@@ -28,7 +28,7 @@ function ocurre(W, hecho) {
     van: []
   };
   if (reg.length) sanciona(W, { tit: hecho.tit, txt: hecho.txt, reg, he: 1, fo: hecho.fondo ? 1 : 0, dias: W.he.dura ? duracion + 1 : 0 });
-  news(W, hecho.lu && W.a[hecho.lu] ? hecho.lu : 'gob', W.he.txt, 'regla');
+  anotaNovedad(W, hecho.lu && W.a[hecho.lu] ? hecho.lu : 'gob', W.he.txt, 'regla');
   return true;
 }
 const esFondo = reg => enLista(reg).some(r => r.queda) && enLista(reg).every(deUna),
@@ -60,7 +60,7 @@ function hechoDia(W) {
       !persona.sick &&
       hab &&
       (persona.job === enCurso.lu ||
-        (destinos.has(persona.id) && (persona.job || persona.t === 'menor' || dice(W, 'pasa' + persona.id) < 0.4)))
+        (destinos.has(persona.id) && (persona.job || persona.t === 'menor' || tiraDado(W, 'pasa' + persona.id) < 0.4)))
     )
       seEntera(W, persona, persona.job === enCurso.lu ? 'trabaja' : 'puerta');
 }
@@ -68,7 +68,7 @@ function enGondola(W, casa) {
   const enCurso = hechoHoy(W);
   if (!enCurso || enCurso.ve !== 'puerta' || enCurso.lu !== PAPEL.super) return;
   const adultos = quedan(W, casa).filter(p => p.age >= 18 && !p.sick);
-  if (adultos.length) seEntera(W, adultos[Math.floor(dice(W, 'mandado' + casa) * (adultos.length - 0.01))], PAPEL.super);
+  if (adultos.length) seEntera(W, adultos[Math.floor(tiraDado(W, 'mandado' + casa) * (adultos.length - 0.01))], PAPEL.super);
 } // quien fue a comprar lo ve
 const recienVen = W =>
   W.he
@@ -86,7 +86,7 @@ function leCuenta(W, persona, grupo) {
         ? W.p.filter(q => persona.job && q.job === persona.job)
         : (s => W.p.filter(q => s.has(q.id) && q.h !== persona.h))(
             new Set(
-              links(W)
+              todosLosVinculos(W)
                 .filter(lazo => lazo[2] === (grupo === 'familia' ? 'fam' : 'ami') && (lazo[0] === persona.id || lazo[1] === persona.id))
                 .map(l => (l[0] === persona.id ? l[1] : l[0]))
             )
@@ -103,18 +103,18 @@ function porElHecho(W, persona, dicho, fallas) {
     acciones = [];
   if (!enCurso || persona.age < 13) return acciones;
   if (Number.isFinite(aNumero(dicho.super))) {
-    const x = clamp(Math.round(aNumero(dicho.super)), 0, 30);
+    const x = acotaEntre(Math.round(aNumero(dicho.super)), 0, 30);
     cuenta.sp = cuenta.sp === undefined ? W.day + x : Math.min(cuenta.sp, W.day + x);
     acciones.push(x ? `Va al súper en ${x} ${x > 1 ? 'días' : 'día'}` : 'Va al súper hoy');
   }
   for (const pedido of enLista(dicho.lleva).slice(0, 4)) {
     const i = aNumero(pedido && pedido.i),
       cantidad = aNumero(pedido && pedido.x);
-    if (!GOODS[i] || !(cantidad > 0)) continue;
+    if (!PRODUCTOS_DEL_PUEBLO[i] || !(cantidad > 0)) continue;
     const y = Math.min(cantidad, consumoMensual(cuenta, i) * 3 + 2);
-    if (y < cantidad) fallas.push(`llevar tanto de ${GOODS[i].n.toLowerCase()}: no entra en la casa`);
+    if (y < cantidad) fallas.push(`llevar tanto de ${PRODUCTOS_DEL_PUEBLO[i].n.toLowerCase()}: no entra en la casa`);
     (cuenta.ll = cuenta.ll || {})[i] = Math.max(cuenta.ll[i] || 0, y);
-    acciones.push(`Lleva de más: ${GOODS[i].n.toLowerCase()}`);
+    acciones.push(`Lleva de más: ${PRODUCTOS_DEL_PUEBLO[i].n.toLowerCase()}`);
   }
   for (const grupo of enLista(dicho.cuenta).slice(0, 4))
     if (ACUENTA[grupo]) {
@@ -130,6 +130,6 @@ function vanYa(W, casas) {
     delete cuenta.sp;
     cuenta.us = W.day;
     cuenta.fu = 1;
-    shop(W, casa);
+    compraEnElSuper(W, casa);
   }
 } // quien dijo «hoy», va hoy

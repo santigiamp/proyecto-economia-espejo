@@ -826,8 +826,8 @@ const Ficha = (() => {
       0.5
     );
     estado.v *= 1 - vuelve;
-    const media = sum(losDeCasa) / losDeCasa.length;
-    estado.v += (media - estado.v) * 0.06 + (dice(W, 'an' + persona.id) - 0.5) * 9;
+    const media = sumaDe(losDeCasa) / losDeCasa.length;
+    estado.v += (media - estado.v) * 0.06 + (tiraDado(W, 'an' + persona.id) - 0.5) * 9;
   }
   // lo que le pasó desde el mes anterior y cómo anda la casa
   function reaccionaALoQuePaso(W, persona, estado, { hogar, permeable, echados }) {
@@ -901,8 +901,12 @@ const Ficha = (() => {
     const antes = estado.be || 0,
       rasgos = persona.fi.r;
     let ahora = antes;
-    if (estado.v < -28 && dice(W, 'cae' + persona.id) < 0.22 + rasgos.nervio / 400) ahora = Math.min(1, antes + 0.35);
-    else if (antes && estado.v > -14 && dice(W, 'sale' + persona.id + 'b') < 0.3 + rasgos.tenaz / 300 + Math.min(0.15, cuantosLazos * 0.03))
+    if (estado.v < -28 && tiraDado(W, 'cae' + persona.id) < 0.22 + rasgos.nervio / 400) ahora = Math.min(1, antes + 0.35);
+    else if (
+      antes &&
+      estado.v > -14 &&
+      tiraDado(W, 'sale' + persona.id + 'b') < 0.3 + rasgos.tenaz / 300 + Math.min(0.15, cuantosLazos * 0.03)
+    )
       ahora = Math.max(0, antes - 0.3);
     if (ahora < 0.06) ahora = 0;
     if (!antes && ahora) anota(W, persona, avisos[0]);
@@ -934,7 +938,7 @@ const Ficha = (() => {
       persona.age < meta[1] ||
       persona.age > meta[2] ||
       (ficha.s !== 'nada' && !meta[3](x)) ||
-      dice(W, 'otro' + persona.id) < 0.008 * (1.4 - ficha.r.tenaz / 100)
+      tiraDado(W, 'otro' + persona.id) < 0.008 * (1.4 - ficha.r.tenaz / 100)
     )
       ficha.s = suena(semi(W), clave, ficha, x);
     if (
@@ -942,7 +946,7 @@ const Ficha = (() => {
       !persona.pl &&
       !persona.fijo &&
       hogar.dep > (hogar.fijo || 400) * 0.8 &&
-      dice(W, 'est' + persona.id) < 0.02 + ficha.r.tenaz / 1400
+      tiraDado(W, 'est' + persona.id) < 0.02 + ficha.r.tenaz / 1400
     ) {
       planea(W, persona, { k: 'estudiar', x: '' });
       if (persona.pl) anota(W, persona, 'Se puso a estudiar');
@@ -951,7 +955,7 @@ const Ficha = (() => {
       persona.pl.k === 'estudiar' &&
       persona.pl.x === '' &&
       persona.an.v < -30 &&
-      dice(W, 'larga' + persona.id) < 0.16 - ficha.r.tenaz / 800
+      tiraDado(W, 'larga' + persona.id) < 0.16 - ficha.r.tenaz / 800
     ) {
       delete persona.pl;
       anota(W, persona, 'Dejó de estudiar');

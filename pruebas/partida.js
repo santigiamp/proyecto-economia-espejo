@@ -7,10 +7,10 @@ const nace = (niveles, dias = 0) => {
   const { M: motor } = abre(semilla),
     [epoca, primerDia] = motor.arranque(new Date(2026, 11, 24, 12));
   motor.ponFecha(epoca);
-  const W = motor.create(semilla, true, 'pais');
+  const W = motor.creaPueblo(semilla, true, 'pais');
   while (W.day < primerDia + dias) {
     if (W.day < primerDia) motor.previa(W, niveles, primerDia);
-    motor.step(W);
+    motor.pasaUnDia(W);
     W.ev = [];
     if (W.day === primerDia) motor.previa(W, niveles, primerDia);
   }
@@ -27,7 +27,7 @@ prueba.ve(
 for (const caso in motor.CONDS) {
   const [motorCaso, W, situacion] = nace(nivel(caso));
   porCaso[caso] = situacion;
-  const desvio = Math.abs(motorCaso.audit(W));
+  const desvio = Math.abs(motorCaso.revisaLasCuentas(W));
   prueba.ve(desvio < 1e-6, `semilla ${semilla}, ${caso}: la plata cierra (${desvio.toExponential(1)})`);
   prueba.ve(Object.values(situacion).every(Number.isFinite), `semilla ${semilla}, ${caso}: todos los números existen`);
 }
@@ -45,7 +45,7 @@ prueba.ve(
 );
 {
   const [motorJunto, W] = nace(motor.PARTIDAS.find(p => p[0] === 'junto')[3]);
-  prueba.ve(Math.abs(motorJunto.audit(W)) < 1e-6, `semilla ${semilla}, todo junto: la plata cierra`);
+  prueba.ve(Math.abs(motorJunto.revisaLasCuentas(W)) < 1e-6, `semilla ${semilla}, todo junto: la plata cierra`);
 }
 {
   const [, , repetida] = nace(nivel('tra'));
