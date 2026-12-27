@@ -3,106 +3,135 @@
 
 // ───────── contabilidad ─────────
 const NOCOSA = /tierra|Compra de casa|Arriendo|Alquiler|Aporte|Comisión|acciones|Dividendos|Honorarios|Sueldo/; // pagos que no son la compra de una cosa: si el lugar no está, no se hacen ni se traen de afuera
-const ausB = (W, b) => (W.aus && W.aus[b]) || 0; // lo que dejó en ese banco gente que se fue y no pudo cambiar a dólares: es plata de afuera, de nadie del pueblo; para el banco es un depósito como cualquier otro
-const tieneCuentaPropia = a => a.k === 'hogar' || a.k === 'empresa' || a.k === 'iglesia';
+const ausB = (W, banco) => (W.aus && W.aus[banco]) || 0; // lo que dejó en ese banco gente que se fue y no pudo cambiar a dólares: es plata de afuera, de nadie del pueblo; para el banco es un depósito como cualquier otro
+const tieneCuentaPropia = cuenta => cuenta.k === 'hogar' || cuenta.k === 'empresa' || cuenta.k === 'iglesia';
 function move(W, id, x) {
   // x>0 acredita, x<0 debita
-  const a = W.a[id];
-  a.cum += x;
-  if (tieneCuentaPropia(a)) {
-    a.dep += x;
-    const b = W.a[a.bank];
-    b.deps += x;
-    b.res += x;
-  } else if (a.k === 'banco') a.res += x;
-  else if (a.k === 'gob') a.cta += x;
-  else if (a.k === 'ext') {
+  const cuenta = W.a[id];
+  cuenta.cum += x;
+  if (tieneCuentaPropia(cuenta)) {
+    cuenta.dep += x;
+    const banco = W.a[cuenta.bank];
+    banco.deps += x;
+    banco.res += x;
+  } else if (cuenta.k === 'banco') cuenta.res += x;
+  else if (cuenta.k === 'gob') cuenta.cta += x;
+  else if (cuenta.k === 'ext') {
     if (esNacional(W)) W.a.bc.usd -= x / W.tc;
-    else a.cta += x;
+    else cuenta.cta += x;
   }
 }
-function pay(W, f, t, x, k, det) {
-  if (!(x > 0.005)) return 0;
-  if (W.a[t].shut && W.a[t].k === 'empresa') {
-    const n = W.nohay || (W.nohay = {}),
-      q = n[t] || (n[t] = {});
-    q[k] = (q[k] || 0) + x;
-    return f !== 'ext' && seTrae(W, t) && !NOCOSA.test(k) ? deAfuera(W, f, x, k, det) : 0;
-  } // queda anotado qué se quiso comprar y no se pudo (W.nohay) · a un lugar que cerró o que nunca abrió nadie le paga: lo que no se le compra queda en manos de quien iba a pagar
-  const A = W.a[f],
-    T = W.a[t];
-  vendeLocal(W, f, t, x);
-  let y = 0; // parte en bonos, si el que paga tiene y el otro los toma
+function pagaAUnLugarCerrado(W, quienPaga, quienCobra, x, concepto, detalle) {
+  // queda anotado qué se quiso comprar y no se pudo (W.nohay) · a un lugar que cerró o que nunca abrió nadie le paga: lo que no se le compra queda en manos de quien iba a pagar
+  const noHubo = W.nohay || (W.nohay = {}),
+    pedido = noHubo[quienCobra] || (noHubo[quienCobra] = {});
+  pedido[concepto] = (pedido[concepto] || 0) + x;
+  return quienPaga !== 'ext' && seTrae(W, quienCobra) && !NOCOSA.test(concepto) ? deAfuera(W, quienPaga, x, concepto, detalle) : 0;
+}
+function pagaParteEnBonos(W, quienPaga, quienCobra, x, concepto) {
+  // si el que paga tiene bonos y el otro los toma, esa parte se paga con bonos. Devuelve cuánto se cubrió así
+  const cuentaPaga = W.a[quienPaga],
+    cuentaCobra = W.a[quienCobra];
+  let enBonos = 0; // parte en bonos, si el que paga tiene y el otro los toma
   if (
-    A.qb > 0.5 &&
+    cuentaPaga.qb > 0.5 &&
     W.qb &&
-    ((t === 'gob' && f !== 'gob') || (tieneCuentaPropia(T) && /^Compra (en|may)|IVA|Alquiler|Remedios|Bar|Peluq|Ropa|Combust/.test(k)))
+    ((quienCobra === 'gob' && quienPaga !== 'gob') ||
+      (tieneCuentaPropia(cuentaCobra) && /^Compra (en|may)|IVA|Alquiler|Remedios|Bar|Peluq|Ropa|Combust/.test(concepto)))
   ) {
-    const v = t === 'gob' ? 1 : W.qv;
-    y = Math.min(x * (t === 'gob' ? 0.8 : 0.5), A.qb * v);
-    const z = y / v;
-    A.qb -= z;
-    A.cum -= z;
-    if (t === 'gob') W.qb -= z;
-    else T.qb = (T.qb || 0) + z;
-    T.cum += z;
+    const valorBono = quienCobra === 'gob' ? 1 : W.qv;
+    enBonos = Math.min(x * (quienCobra === 'gob' ? 0.8 : 0.5), cuentaPaga.qb * valorBono);
+    const bonos = enBonos / valorBono;
+    cuentaPaga.qb -= bonos;
+    cuentaPaga.cum -= bonos;
+    if (quienCobra === 'gob') W.qb -= bonos;
+    else cuentaCobra.qb = (cuentaCobra.qb || 0) + bonos;
+    cuentaCobra.cum += bonos;
   }
-  move(W, f, y - x);
-  move(W, t, x - y);
-  const o = W.flu[f].out,
-    i = W.flu[t].in;
-  o[k] = (o[k] || 0) + x;
-  i[k] = (i[k] || 0) + x;
-  if (W.ac) {
-    const p = W.ac[f] || (W.ac[f] = { i: {}, o: {} }),
-      q = W.ac[t] || (W.ac[t] = { i: {}, o: {} });
-    p.o[k] = (p.o[k] || 0) + x;
-    q.i[k] = (q.i[k] || 0) + x;
-  }
-  if (W.lib) {
-    anota(W, f, k, x, false);
-    anota(W, t, k, x, true);
-  }
-  if (W.log) {
-    const q = f + '|' + t,
-      z = W.pairN[q];
-    if (!z) W.pairN[q] = { f, t, x, k, m: x };
-    else {
-      z.x += x;
-      if (x > z.m) {
-        z.m = x;
-        z.k = k;
-      }
+  return enBonos;
+}
+function anotaEnAcumulado(W, quienPaga, quienCobra, x, concepto) {
+  // lo que cada uno cobró y pagó desde el cambio (W.ac)
+  const libroPaga = W.ac[quienPaga] || (W.ac[quienPaga] = { i: {}, o: {} }),
+    libroCobra = W.ac[quienCobra] || (W.ac[quienCobra] = { i: {}, o: {} });
+  libroPaga.o[concepto] = (libroPaga.o[concepto] || 0) + x;
+  libroCobra.i[concepto] = (libroCobra.i[concepto] || 0) + x;
+}
+function registraMovimiento(W, quienPaga, quienCobra, x, concepto, detalle) {
+  const par = quienPaga + '|' + quienCobra,
+    junto = W.pairN[par];
+  if (!junto) W.pairN[par] = { f: quienPaga, t: quienCobra, x, k: concepto, m: x };
+  else {
+    junto.x += x;
+    if (x > junto.m) {
+      junto.m = x;
+      junto.k = concepto;
     }
-    W.tx.push({ d: W.day, f, t, x, k, det });
-    if (W.tx.length > 1600) W.tx.splice(0, 400);
-    W.ev.push({ f, t, x, k, d: W.day, n: typeof det === 'string' ? det : '', q: Array.isArray(det) ? sum(det.map(d => d[1])) : 0 });
-    if (W.ev.length > 5000) W.ev.splice(0, 1000);
   }
+  W.tx.push({ d: W.day, f: quienPaga, t: quienCobra, x, k: concepto, det: detalle });
+  if (W.tx.length > 1600) W.tx.splice(0, 400);
+  W.ev.push({
+    f: quienPaga,
+    t: quienCobra,
+    x,
+    k: concepto,
+    d: W.day,
+    n: typeof detalle === 'string' ? detalle : '',
+    q: Array.isArray(detalle) ? sum(detalle.map(d => d[1])) : 0
+  });
+  if (W.ev.length > 5000) W.ev.splice(0, 1000);
+}
+function pay(W, quienPaga, quienCobra, x, concepto, detalle) {
+  if (!(x > 0.005)) return 0;
+  if (W.a[quienCobra].shut && W.a[quienCobra].k === 'empresa') return pagaAUnLugarCerrado(W, quienPaga, quienCobra, x, concepto, detalle);
+  vendeLocal(W, quienPaga, quienCobra, x);
+  const enBonos = pagaParteEnBonos(W, quienPaga, quienCobra, x, concepto);
+  move(W, quienPaga, enBonos - x);
+  move(W, quienCobra, x - enBonos);
+  const salidas = W.flu[quienPaga].out,
+    entradas = W.flu[quienCobra].in;
+  salidas[concepto] = (salidas[concepto] || 0) + x;
+  entradas[concepto] = (entradas[concepto] || 0) + x;
+  if (W.ac) anotaEnAcumulado(W, quienPaga, quienCobra, x, concepto);
+  if (W.lib) {
+    anota(W, quienPaga, concepto, x, false);
+    anota(W, quienCobra, concepto, x, true);
+  }
+  if (W.log) registraMovimiento(W, quienPaga, quienCobra, x, concepto, detalle);
   return x;
 }
 const cashed = W => {
   let x = 0;
-  for (const h of hogares(W)) x += W.a[h].cash || 0;
+  for (const casa of hogares(W)) x += W.a[casa].cash || 0;
   return x;
 }; // billetes en las casas
 const peer = (W, id) => {
   let x = 0;
-  for (const l of W.lent) {
-    if (l.f === id) x += l.x;
-    if (l.t === id) x -= l.x;
+  for (const deuda of W.lent) {
+    if (deuda.f === id) x += deuda.x;
+    if (deuda.t === id) x -= deuda.x;
   }
   return x;
 }; // lo que le deben otros hogares menos lo que debe
 function patrimonioFinanciero(W, id) {
-  const a = W.a[id];
-  if (tieneCuentaPropia(a))
-    return peer(W, id) + (a.qb || 0) + (a.cash || 0) + a.dep + (a.froz || 0) + (a.usd || 0) * W.tc - a.loan - a.hipo - (a.card || 0);
-  if (a.k === 'banco') return a.res + a.loans + a.bonos - a.deps - a.red;
-  if (a.k === 'gob') return a.cta - W.qb - W.a[BANKS[0]].bonos - W.a[BANKS[1]].bonos - a.adel - (a.fx || 0) * W.tc;
-  if (a.k === 'bc')
+  const cuenta = W.a[id];
+  if (tieneCuentaPropia(cuenta))
     return (
-      a.usd * W.tc +
+      peer(W, id) +
+      (cuenta.qb || 0) +
+      (cuenta.cash || 0) +
+      cuenta.dep +
+      (cuenta.froz || 0) +
+      (cuenta.usd || 0) * W.tc -
+      cuenta.loan -
+      cuenta.hipo -
+      (cuenta.card || 0)
+    );
+  if (cuenta.k === 'banco') return cuenta.res + cuenta.loans + cuenta.bonos - cuenta.deps - cuenta.red;
+  if (cuenta.k === 'gob') return cuenta.cta - W.qb - W.a[BANKS[0]].bonos - W.a[BANKS[1]].bonos - cuenta.adel - (cuenta.fx || 0) * W.tc;
+  if (cuenta.k === 'bc')
+    return (
+      cuenta.usd * W.tc +
       (esNacional(W) ? W.a.gob.adel : -W.a.ext.cta) +
       W.a[BANKS[0]].red +
       W.a[BANKS[1]].red -
@@ -123,73 +152,73 @@ function patrimonioFinanciero(W, id) {
 const NOCTA = /^(Préstamo|Cuota|Devoluci|Depósito|Compra de dólares|Venta de dólares)/;
 function huella(A, B) {
   // para cada uno: cuánto se separó, contra lo que mueve en un mes, y por qué pagos
-  const R = {},
-    V = { i: {}, o: {} };
+  const rastros = {},
+    vacio = { i: {}, o: {} };
   for (const id in A.a) {
-    const p = (A.ac || {})[id] || V,
-      q = (B.ac || {})[id] || V,
-      l = [];
-    let mv = 0;
-    for (const s of ['i', 'o'])
-      for (const k of new Set([...Object.keys(p[s]), ...Object.keys(q[s])])) {
-        const d = (p[s][k] || 0) - (q[s][k] || 0);
-        if (!NOCTA.test(k)) mv += q[s][k] || 0;
-        if (Math.abs(d) > 1) l.push([s, k, d]);
+    const con = (A.ac || {})[id] || vacio,
+      sin = (B.ac || {})[id] || vacio,
+      pagos = [];
+    let movido = 0;
+    for (const lado of ['i', 'o'])
+      for (const concepto of new Set([...Object.keys(con[lado]), ...Object.keys(sin[lado])])) {
+        const difer = (con[lado][concepto] || 0) - (sin[lado][concepto] || 0);
+        if (!NOCTA.test(concepto)) movido += sin[lado][concepto] || 0;
+        if (Math.abs(difer) > 1) pagos.push([lado, concepto, difer]);
       }
-    if (!l.length) continue;
-    l.sort((x, y) => Math.abs(y[2]) - Math.abs(x[2]));
-    const F = B.prev && B.prev[id],
-      mes = F ? Math.max(sum(Object.values(F.in)), sum(Object.values(F.out))) : 0,
-      di = sum(l.filter(x => x[0] === 'i').map(x => x[2])),
-      dd = sum(l.filter(x => x[0] === 'o').map(x => x[2])),
-      g = Math.max(Math.abs(di), Math.abs(dd)),
-      n = Math.max(1, (B.day - (B.ac0 || B.day)) / 30);
-    R[id] = { l, di, dd, z: g / Math.max(60, mes) / n, g, mv };
+    if (!pagos.length) continue;
+    pagos.sort((x, y) => Math.abs(y[2]) - Math.abs(x[2]));
+    const previo = B.prev && B.prev[id],
+      mensual = previo ? Math.max(sum(Object.values(previo.in)), sum(Object.values(previo.out))) : 0,
+      difEntradas = sum(pagos.filter(x => x[0] === 'i').map(x => x[2])),
+      difSalidas = sum(pagos.filter(x => x[0] === 'o').map(x => x[2])),
+      mayor = Math.max(Math.abs(difEntradas), Math.abs(difSalidas)),
+      meses = Math.max(1, (B.day - (B.ac0 || B.day)) / 30);
+    rastros[id] = { l: pagos, di: difEntradas, dd: difSalidas, z: mayor / Math.max(60, mensual) / meses, g: mayor, mv: movido };
   } // z: parte de lo que mueve en un mes, por mes
-  return R;
+  return rastros;
 }
 function audit(W) {
   // cada peso tiene contrapartida: devuelve el mayor desvío encontrado
-  let e = 0,
-    s = 0;
+  let desvio = 0,
+    suma = 0;
   for (const id in W.a) {
-    const n = patrimonioFinanciero(W, id);
-    s += n;
-    e = Math.max(e, Math.abs(n - W.a[id].cum));
+    const patrimonio = patrimonioFinanciero(W, id);
+    suma += patrimonio;
+    desvio = Math.max(desvio, Math.abs(patrimonio - W.a[id].cum));
   }
-  for (const b of BANKS) {
-    let d = 0,
-      l = 0;
+  for (const banco of BANKS) {
+    let depositos = 0,
+      prestamos = 0;
     for (const id in W.a)
-      if (W.a[id].bank === b) {
-        d += W.a[id].dep + (W.a[id].froz || 0);
-        l += W.a[id].loan + W.a[id].hipo + (W.a[id].card || 0);
+      if (W.a[id].bank === banco) {
+        depositos += W.a[id].dep + (W.a[id].froz || 0);
+        prestamos += W.a[id].loan + W.a[id].hipo + (W.a[id].card || 0);
       }
-    d += ausB(W, b);
-    e = Math.max(e, Math.abs(d - W.a[b].deps), Math.abs(l - W.a[b].loans));
+    depositos += ausB(W, banco);
+    desvio = Math.max(desvio, Math.abs(depositos - W.a[banco].deps), Math.abs(prestamos - W.a[banco].loans));
   }
-  return Math.max(e, Math.abs(s));
+  return Math.max(desvio, Math.abs(suma));
 }
-function setTC(W, v) {
-  const k = v - W.tc,
-    d = W.a.bc.usd * k;
-  W.a.bc.cum += d;
-  W.a.ext.cum -= d;
-  for (const h of hogares(W)) {
-    const x = (W.a[h].usd || 0) * k;
-    W.a[h].cum += x;
+function setTC(W, nuevo) {
+  const suba = nuevo - W.tc,
+    delCentral = W.a.bc.usd * suba;
+  W.a.bc.cum += delCentral;
+  W.a.ext.cum -= delCentral;
+  for (const casa of hogares(W)) {
+    const x = (W.a[casa].usd || 0) * suba;
+    W.a[casa].cum += x;
     W.a.ext.cum -= x;
   }
   if (W.a.gob.fx) {
-    const x = W.a.gob.fx * k;
+    const x = W.a.gob.fx * suba;
     W.a.gob.cum -= x;
     W.a.ext.cum += x;
   }
-  W.tc = v;
+  W.tc = nuevo;
 }
-function news(W, n, t, tone) {
+function news(W, quien, texto, tono) {
   if (W.log) {
-    W.news.unshift({ d: W.day, n, t, tone });
+    W.news.unshift({ d: W.day, n: quien, t: texto, tone: tono });
     W.news.length = Math.min(W.news.length, 40);
   }
 }
@@ -229,226 +258,249 @@ const CTA = {
   otr: ['Diferencias y redondeos', 'GA'],
   iga: ['Impuesto a las ganancias', 'GA']
 };
-const ctn = (f, c) => (CTN[c] && CTN[c][f]) || CTA[c][0],
-  VAR = f => (CONENE.includes(f) ? ['cmv', 'exp', 'ene'] : ['cmv', 'exp']),
+const ctn = (empresa, codigo) => (CTN[codigo] && CTN[codigo][empresa]) || CTA[codigo][0],
+  VAR = empresa => (CONENE.includes(empresa) ? ['cmv', 'exp', 'ene'] : ['cmv', 'exp']),
   memoC = {};
-function ctaDe(k, ent, bank) {
-  // contra qué cuenta va cada cobro (ent) o pago
-  const q = (ent ? '+' : '-') + (bank ? 'b' : '') + k;
-  if (memoC[q] !== undefined) return memoC[q];
-  const r = x => (memoC[q] = x);
-  if (/^Rescate de bonos|^Compra de bonos/.test(k)) return r('');
-  if (ent)
-    return r(
-      /^Aporte de los|^Emisión de acc|^Inversión extr|^Rescate bancario/.test(k)
+function ctaDe(concepto, esCobro, esBanco) {
+  // contra qué cuenta va cada cobro (esCobro) o pago
+  const clave = (esCobro ? '+' : '-') + (esBanco ? 'b' : '') + concepto;
+  if (memoC[clave] !== undefined) return memoC[clave];
+  const recuerda = x => (memoC[clave] = x);
+  if (/^Rescate de bonos|^Compra de bonos/.test(concepto)) return recuerda('');
+  if (esCobro)
+    return recuerda(
+      /^Aporte de los|^Emisión de acc|^Inversión extr|^Rescate bancario/.test(concepto)
         ? 'cap'
-        : k === 'Préstamo nuevo'
+        : concepto === 'Préstamo nuevo'
           ? 'loa'
-          : /^Compra de casa/.test(k)
+          : /^Compra de casa/.test(concepto)
             ? 'inm'
-            : /tierra/.test(k) && !/Arriendo/.test(k)
+            : /tierra/.test(concepto) && !/Arriendo/.test(concepto)
               ? 'tie'
-              : !bank && /^Intereses|Siniestro|Reaseguro|empresas públicas/.test(k)
+              : !esBanco && /^Intereses|Siniestro|Reaseguro|empresas públicas/.test(concepto)
                 ? 'oin'
                 : 'ven'
     );
-  return r(
-    k === 'Cuota de capital'
+  return recuerda(
+    concepto === 'Cuota de capital'
       ? 'loa'
-      : k === 'IVA'
+      : concepto === 'IVA'
         ? 'iva'
-        : k === 'Dividendos'
+        : concepto === 'Dividendos'
           ? 'div'
-          : /^Compra de máq|^Obras en la|^Importación de máq/.test(k)
+          : /^Compra de máq|^Obras en la|^Importación de máq/.test(concepto)
             ? 'bie'
-            : /viviend|^Compra de casa/.test(k)
+            : /viviend|^Compra de casa/.test(concepto)
               ? 'inm'
-              : /tierra/.test(k) && !/Arriendo/.test(k)
+              : /tierra/.test(concepto) && !/Arriendo/.test(concepto)
                 ? 'tie'
-                : bank && /Intereses/.test(k)
+                : esBanco && /Intereses/.test(concepto)
                   ? 'cmv'
-                  : /^Compra |^Importación|^Energía comprada|Insumos|^Materiales|Siniestro|Reaseguro/.test(k)
+                  : /^Compra |^Importación|^Energía comprada|Insumos|^Materiales|Siniestro|Reaseguro/.test(concepto)
                     ? 'cmv'
-                    : /^Sueldo|Aguinaldo|directorio/.test(k)
+                    : /^Sueldo|Aguinaldo|directorio/.test(concepto)
                       ? 'sue'
-                      : /Nafta|Electricidad|^Gas$|^Agua y/.test(k)
+                      : /Nafta|Electricidad|^Gas$|^Agua y/.test(concepto)
                         ? 'ene'
-                        : /las ganancias/.test(k)
+                        : /las ganancias/.test(concepto)
                           ? 'iga'
-                          : /Reten|Regal|Arancel/.test(k)
+                          : /Reten|Regal|Arancel/.test(concepto)
                             ? 'exp'
-                            : /Tasa local|Impuesto|Patente/.test(k)
+                            : /Tasa local|Impuesto|Patente/.test(concepto)
                               ? 'imp'
-                              : /Intereses|Comisiones banc/.test(k)
+                              : /Intereses|Comisiones banc/.test(concepto)
                                 ? 'fin'
-                                : /Mantenim|Arreglo|Reparac|Indemniz/.test(k)
+                                : /Mantenim|Arreglo|Reparac|Indemniz/.test(concepto)
                                   ? 'man'
                                   : 'ser'
   );
 }
-function asiento(W, f, k, c, x, d = W.day) {
-  // c: [debe, haber]; suma con el asiento igual del mismo día
-  const L = W.lib[f];
+function asiento(W, empresa, concepto, partida, x, dia = W.day) {
+  // partida: [debe, haber]; suma con el asiento igual del mismo día
+  const libro = W.lib[empresa];
   if (Math.abs(x) < 1e-6) return;
   if (x < 0) {
-    c = [c[1], c[0]];
+    partida = [partida[1], partida[0]];
     x = -x;
   }
-  const s = L.s;
-  s[c[0]] = (s[c[0]] || 0) + x;
-  s[c[1]] = (s[c[1]] || 0) - x;
-  const m = L.m;
-  for (let i = m.length - 1; i >= 0 && m[i][0] === d; i--)
-    if (m[i][1] === k && m[i][2] === c[0] && m[i][3] === c[1]) {
-      m[i][4] += x;
+  const saldos = libro.s;
+  saldos[partida[0]] = (saldos[partida[0]] || 0) + x;
+  saldos[partida[1]] = (saldos[partida[1]] || 0) - x;
+  const asientos = libro.m;
+  for (let i = asientos.length - 1; i >= 0 && asientos[i][0] === dia; i--)
+    if (asientos[i][1] === concepto && asientos[i][2] === partida[0] && asientos[i][3] === partida[1]) {
+      asientos[i][4] += x;
       return;
     }
-  m.push([d, k, c[0], c[1], x]);
+  asientos.push([dia, concepto, partida[0], partida[1], x]);
 }
-function anota(W, id, k, x, ent) {
-  const L = W.lib && W.lib[id];
-  if (!L) return;
-  const c = ctaDe(k, ent, W.a[id].k === 'banco');
-  if (c) asiento(W, id, k, ent ? ['ban', c] : [c, 'ban'], x);
+function anota(W, id, concepto, x, esCobro) {
+  const libro = W.lib && W.lib[id];
+  if (!libro) return;
+  const codigo = ctaDe(concepto, esCobro, W.a[id].k === 'banco');
+  if (codigo) asiento(W, id, concepto, esCobro ? ['ban', codigo] : [codigo, 'ban'], x);
 }
-const stockV = (W, f) =>
-  f === PAPEL.super
+const stockV = (W, empresa) =>
+  empresa === PAPEL.super
     ? sum(W.a[PAPEL.super].st.map((q, i) => q * W.pd[i]))
-    : f === PAPEL.mayorista
+    : empresa === PAPEL.mayorista
       ? sum(W.a[PAPEL.mayorista].st.map((q, i) => q * W.a[PAPEL.mayorista].cost[i]))
-      : f === PAPEL.cooperativa
+      : empresa === PAPEL.cooperativa
         ? sum(W.a[PAPEL.cooperativa].st.map((q, i) => q * W.pc[i] * 0.8)) + W.herd[PAPEL.cooperativa] * headPrice(W)
-        : f === PAPEL.estancia
+        : empresa === PAPEL.estancia
           ? W.herd[PAPEL.estancia] * headPrice(W) + W.silo * W.bol.gr.p
           : 0; // al costo
-const casasV = (W, f) => sum(hogares(W).map(h => (W.a[h].prop === f && W.a[h].lot !== 1 && !W.a[h].obr ? valorDeCasa(W, h) : 0))),
-  tieV = (W, f) => W.land.o.filter(o => o === f).length * W.land.p,
-  cajaV = a => (a.k === 'banco' ? a.res : a.dep + (a.froz || 0) + (a.qb || 0));
+const casasV = (W, empresa) =>
+    sum(hogares(W).map(casa => (W.a[casa].prop === empresa && W.a[casa].lot !== 1 && !W.a[casa].obr ? valorDeCasa(W, casa) : 0))),
+  tieV = (W, empresa) => W.land.o.filter(o => o === empresa).length * W.land.p,
+  cajaV = cuenta => (cuenta.k === 'banco' ? cuenta.res : cuenta.dep + (cuenta.froz || 0) + (cuenta.qb || 0));
 function abreLibros(W) {
   W.lib = {};
-  for (const f of [...firmas(W), ...BANKS]) abreLibro(W, f);
+  for (const empresa of [...firmas(W), ...BANKS]) abreLibro(W, empresa);
 }
-function abreLibro(W, f) {
+function abreLibro(W, empresa) {
   {
-    const a = W.a[f],
-      b = a.k === 'banco',
-      s = b
-        ? { ban: a.res, pre: a.loans, bon: a.bonos, dep: -a.deps, red: -a.red, bie: 6000 }
+    const cuenta = W.a[empresa],
+      esBanco = cuenta.k === 'banco',
+      saldos = esBanco
+        ? { ban: cuenta.res, pre: cuenta.loans, bon: cuenta.bonos, dep: -cuenta.deps, red: -cuenta.red, bie: 6000 }
         : {
-            ban: cajaV(a),
-            mer: stockV(W, f),
-            bie: a.costM * (BIE[f] || 2.5),
-            inm: casasV(W, f),
-            tie: tieV(W, f),
-            loa: -a.loan,
-            iva: -a.iva
+            ban: cajaV(cuenta),
+            mer: stockV(W, empresa),
+            bie: cuenta.costM * (BIE[empresa] || 2.5),
+            inm: casasV(W, empresa),
+            tie: tieV(W, empresa),
+            loa: -cuenta.loan,
+            iva: -cuenta.iva
           };
-    s.cap = -sum(Object.values(s));
-    W.lib[f] = { s, i: { ...s }, m: [], p: null, h: [] };
+    saldos.cap = -sum(Object.values(saldos));
+    W.lib[empresa] = { s: saldos, i: { ...saldos }, m: [], p: null, h: [] };
   }
+}
+function asientosDeFinDeMesDeBanco(W, empresa) {
+  const cuenta = W.a[empresa],
+    libro = W.lib[empresa],
+    saldos = libro.s;
+  const creditosNuevos = cuenta.loans - (saldos.pre || 0),
+    aPagar = clave => -(saldos[clave] || 0),
+    netoAntes =
+      -(saldos.cap || 0) -
+      (saldos.acu || 0) -
+      (saldos.div || 0) +
+      sum(
+        Object.keys(saldos)
+          .filter(k => /IN|GA/.test(CTA[k][1]))
+          .map(k => -saldos[k])
+      ) -
+      (saldos.bie || 0),
+    perdidas = netoAntes - (cuenta.res + cuenta.loans + cuenta.bonos - cuenta.deps - cuenta.red);
+  if (libro.abs) {
+    asiento(W, empresa, 'Absorbe al otro banco', ['pre', 'cap'], -perdidas);
+    asiento(W, empresa, 'Clientes que se suman', ['pre', 'dep'], creditosNuevos + perdidas);
+    libro.abs = 0;
+  } else {
+    asiento(W, empresa, 'Créditos dados menos cuotas cobradas', ['pre', 'dep'], creditosNuevos + perdidas);
+    asiento(W, empresa, 'Préstamos que no se cobran', ['inc', 'pre'], perdidas);
+  }
+  asiento(W, empresa, 'Compra o cobro de bonos', ['bon', 'ban'], cuenta.bonos - (saldos.bon || 0));
+  asiento(W, empresa, 'Adelantos del Banco Central', ['ban', 'red'], cuenta.red - aPagar('red'));
+  asiento(W, empresa, 'Movimiento de las cuentas de clientes', ['ban', 'dep'], cuenta.deps - aPagar('dep'));
+}
+function asientosDeFinDeMesDeEmpresa(W, empresa) {
+  const cuenta = W.a[empresa],
+    saldos = W.lib[empresa].s;
+  asiento(W, empresa, 'IVA incluido en las ventas', ['ven', 'iva'], cuenta.iva + (saldos.iva || 0));
+  asiento(
+    W,
+    empresa,
+    'Recuento de existencias',
+    ['mer', empresa === PAPEL.cooperativa || empresa === PAPEL.estancia ? 'exi' : 'cmv'],
+    stockV(W, empresa) - (saldos.mer || 0)
+  );
+  asiento(W, empresa, 'Nuevo valor de las casas', ['inm', 'ten'], casasV(W, empresa) - (saldos.inm || 0));
+  asiento(W, empresa, 'Nuevo valor de las tierras', ['tie', 'ten'], tieV(W, empresa) - (saldos.tie || 0));
+  asiento(W, empresa, 'Deuda que el banco dio por perdida', ['loa', 'oin'], -(cuenta.loan + (saldos.loa || 0)));
+  if (W.qb > 0 || W.r.bon) W.qbx = 1;
+  if (W.qbx) asiento(W, empresa, 'Diferencia por usar bonos', ['ban', 'otr'], cajaV(cuenta) - saldos.ban);
+}
+function armaBalanceDelMes(W, empresa) {
+  // saca el resultado y el balance, los guarda y deja los saldos listos para el mes que empieza
+  const cuenta = W.a[empresa],
+    libro = W.lib[empresa],
+    saldos = libro.s,
+    dia = W.day;
+  const resultados = {},
+    mayor = {};
+  for (const clave in saldos) if (/IN|GA/.test(CTA[clave][1])) resultados[clave] = -saldos[clave];
+  const ganancia = sum(Object.values(resultados));
+  for (const clave of new Set([...Object.keys(libro.i), ...Object.keys(saldos)])) {
+    const debe = sum(libro.m.filter(m => m[2] === clave).map(m => m[4])),
+      haber = sum(libro.m.filter(m => m[3] === clave).map(m => m[4])),
+      i = libro.i[clave] || 0;
+    if (Math.abs(i) + debe + haber > 0.01) mayor[clave] = [i, debe, haber, i + debe - haber];
+  }
+  const balance = {};
+  for (const clave in saldos) if (!/IN|GA/.test(CTA[clave][1]) && Math.abs(saldos[clave]) > 0.005) balance[clave] = saldos[clave];
+  const gastosFijos = -sum(
+    Object.keys(resultados)
+      .filter(k => CTA[k][1] === 'GA' && !['cmv', 'iga'].includes(k))
+      .map(k => resultados[k])
+  );
+  libro.p = {
+    d: dia,
+    asi: libro.m.map(m => [m[0], m[1], m[2], m[3], +m[4].toFixed(2)]),
+    may: mayor,
+    r: resultados,
+    R: ganancia,
+    bal: balance,
+    dif: Math.max(Math.abs(sum(Object.values(balance)) - ganancia), Math.abs(saldos.ban - cajaV(cuenta)))
+  };
+  libro.h.push(
+    [
+      W.day,
+      resultados.ven || 0,
+      -(resultados.cmv || 0),
+      gastosFijos,
+      ganancia,
+      -(saldos.cap || 0) - (saldos.acu || 0) - (saldos.div || 0) + ganancia
+    ].map(x => +x.toFixed(1))
+  );
+  if (libro.h.length > 36) libro.h.shift();
+  for (const clave in resultados) delete saldos[clave];
+  saldos.acu = (saldos.acu || 0) + (saldos.div || 0) - ganancia;
+  delete saldos.div;
+  libro.i = { ...saldos };
+  libro.m = [];
 }
 function cierraLibros(W) {
   // fin de mes: ajustes, resultado y balance
-  for (const f in W.lib) {
-    const a = W.a[f],
-      L = W.lib[f],
-      s = L.s,
-      bk = a.k === 'banco',
-      d = W.day;
-    if (a.shut) {
-      delete W.lib[f];
+  for (const empresa in W.lib) {
+    const cuenta = W.a[empresa],
+      saldos = W.lib[empresa].s;
+    if (cuenta.shut) {
+      delete W.lib[empresa];
       continue;
     }
-    if (bk) {
-      const nc = a.loans - (s.pre || 0),
-        fl = k => -(s[k] || 0),
-        pn0 =
-          -(s.cap || 0) -
-          (s.acu || 0) -
-          (s.div || 0) +
-          sum(
-            Object.keys(s)
-              .filter(k => /IN|GA/.test(CTA[k][1]))
-              .map(k => -s[k])
-          ) -
-          (s.bie || 0),
-        los = pn0 - (a.res + a.loans + a.bonos - a.deps - a.red);
-      if (L.abs) {
-        asiento(W, f, 'Absorbe al otro banco', ['pre', 'cap'], -los);
-        asiento(W, f, 'Clientes que se suman', ['pre', 'dep'], nc + los);
-        L.abs = 0;
-      } else {
-        asiento(W, f, 'Créditos dados menos cuotas cobradas', ['pre', 'dep'], nc + los);
-        asiento(W, f, 'Préstamos que no se cobran', ['inc', 'pre'], los);
-      }
-      asiento(W, f, 'Compra o cobro de bonos', ['bon', 'ban'], a.bonos - (s.bon || 0));
-      asiento(W, f, 'Adelantos del Banco Central', ['ban', 'red'], a.red - fl('red'));
-      asiento(W, f, 'Movimiento de las cuentas de clientes', ['ban', 'dep'], a.deps - fl('dep'));
-    } else {
-      asiento(W, f, 'IVA incluido en las ventas', ['ven', 'iva'], a.iva + (s.iva || 0));
-      asiento(
-        W,
-        f,
-        'Recuento de existencias',
-        ['mer', f === PAPEL.cooperativa || f === PAPEL.estancia ? 'exi' : 'cmv'],
-        stockV(W, f) - (s.mer || 0)
-      );
-      asiento(W, f, 'Nuevo valor de las casas', ['inm', 'ten'], casasV(W, f) - (s.inm || 0));
-      asiento(W, f, 'Nuevo valor de las tierras', ['tie', 'ten'], tieV(W, f) - (s.tie || 0));
-      asiento(W, f, 'Deuda que el banco dio por perdida', ['loa', 'oin'], -(a.loan + (s.loa || 0)));
-      if (W.qb > 0 || W.r.bon) W.qbx = 1;
-      if (W.qbx) asiento(W, f, 'Diferencia por usar bonos', ['ban', 'otr'], cajaV(a) - s.ban);
-    }
-    asiento(W, f, 'Desgaste del mes', ['amo', 'bie'], (s.bie || 0) * FIJO.desC);
-    const r = {},
-      may = {};
-    for (const k in s) if (/IN|GA/.test(CTA[k][1])) r[k] = -s[k];
-    const R = sum(Object.values(r));
-    for (const k of new Set([...Object.keys(L.i), ...Object.keys(s)])) {
-      const D = sum(L.m.filter(m => m[2] === k).map(m => m[4])),
-        H = sum(L.m.filter(m => m[3] === k).map(m => m[4])),
-        i = L.i[k] || 0;
-      if (Math.abs(i) + D + H > 0.01) may[k] = [i, D, H, i + D - H];
-    }
-    const bal = {};
-    for (const k in s) if (!/IN|GA/.test(CTA[k][1]) && Math.abs(s[k]) > 0.005) bal[k] = s[k];
-    const G = -sum(
-      Object.keys(r)
-        .filter(k => CTA[k][1] === 'GA' && !['cmv', 'iga'].includes(k))
-        .map(k => r[k])
-    );
-    L.p = {
-      d,
-      asi: L.m.map(m => [m[0], m[1], m[2], m[3], +m[4].toFixed(2)]),
-      may,
-      r,
-      R,
-      bal,
-      dif: Math.max(Math.abs(sum(Object.values(bal)) - R), Math.abs(s.ban - cajaV(a)))
-    };
-    L.h.push([W.day, r.ven || 0, -(r.cmv || 0), G, R, -(s.cap || 0) - (s.acu || 0) - (s.div || 0) + R].map(x => +x.toFixed(1)));
-    if (L.h.length > 36) L.h.shift();
-    for (const k in r) delete s[k];
-    s.acu = (s.acu || 0) + (s.div || 0) - R;
-    delete s.div;
-    L.i = { ...s };
-    L.m = [];
+    if (cuenta.k === 'banco') asientosDeFinDeMesDeBanco(W, empresa);
+    else asientosDeFinDeMesDeEmpresa(W, empresa);
+    asiento(W, empresa, 'Desgaste del mes', ['amo', 'bie'], (saldos.bie || 0) * FIJO.desC);
+    armaBalanceDelMes(W, empresa);
   }
 }
-function costos(W, f) {
+function costos(W, empresa) {
   // qué parte de lo que gasta depende de cuánto vende y cuánto tiene que vender para no perder
-  const L = W.lib && W.lib[f],
-    p = L && L.p;
-  if (!p) return null;
-  const r = p.r,
-    v = r.ven || 0,
-    V = VAR(f),
-    va = -sum(V.map(k => r[k] || 0)),
-    fi = -sum(
-      Object.keys(r)
-        .filter(k => CTA[k][1] === 'GA' && !V.includes(k) && !['iga', 'inc', 'otr'].includes(k))
-        .map(k => r[k])
+  const libro = W.lib && W.lib[empresa],
+    cierre = libro && libro.p;
+  if (!cierre) return null;
+  const resultados = cierre.r,
+    ventas = resultados.ven || 0,
+    variables = VAR(empresa),
+    gastoVariable = -sum(variables.map(k => resultados[k] || 0)),
+    gastoFijo = -sum(
+      Object.keys(resultados)
+        .filter(clave => CTA[clave][1] === 'GA' && !variables.includes(clave) && !['iga', 'inc', 'otr'].includes(clave))
+        .map(k => resultados[k])
     ),
-    mc = v > 1 ? 1 - va / v : 0;
-  return { v, va, fi, mc, eq: mc > 0.01 ? fi / mc : null, R: p.R };
+    margen = ventas > 1 ? 1 - gastoVariable / ventas : 0;
+  return { v: ventas, va: gastoVariable, fi: gastoFijo, mc: margen, eq: margen > 0.01 ? gastoFijo / margen : null, R: cierre.R };
 }

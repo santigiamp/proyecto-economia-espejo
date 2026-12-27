@@ -3,52 +3,53 @@
 
 // ───────── ciencia: un instituto público que a veces descubre algo ─────────
 // Lo que se investiga se acumula todos los meses según cuánta gente trabaja y con qué equipos. Cuándo llega un avance no se sabe de antemano. Después tarda en llegar a todos.
-const avanceTecnico = (W, k) => ((W.sci.av[k] || 0) * W.r.s_ava) / 100,
-  rendimientoTecnico = (W, f) => {
+const avanceTecnico = (W, avance) => ((W.sci.av[avance] || 0) * W.r.s_ava) / 100,
+  rendimientoTecnico = (W, empresa) => {
     let x = 1;
-    for (const k in W.sci.av) x += (AVA[k][2][f] || 0) * avanceTecnico(W, k);
-    return x * cambiaTec(W, f, 'rinde');
+    for (const avance in W.sci.av) x += (AVA[avance][2][empresa] || 0) * avanceTecnico(W, avance);
+    return x * cambiaTec(W, empresa, 'rinde');
   };
-function discover(W, k) {
-  const S = W.sci;
-  if (!AVA[k] || S.av[k] !== undefined) return false;
-  S.av[k] = 0.02;
-  S.l.push({ k, d: W.day });
-  S.k = 0;
-  S.meta = 26 * (0.6 + 0.8 * dice(W, 'meta' + S.l.length));
-  if (S.foco === k) S.foco = '';
-  news(W, 'gob', `Avance del instituto: ${AVA[k][0].toLowerCase()}. De a poco lo van a ir usando todos.`, 'bien');
+function discover(W, avance) {
+  const ciencia = W.sci;
+  if (!AVA[avance] || ciencia.av[avance] !== undefined) return false;
+  ciencia.av[avance] = 0.02;
+  ciencia.l.push({ k: avance, d: W.day });
+  ciencia.k = 0;
+  ciencia.meta = 26 * (0.6 + 0.8 * dice(W, 'meta' + ciencia.l.length));
+  if (ciencia.foco === avance) ciencia.foco = '';
+  news(W, 'gob', `Avance del instituto: ${AVA[avance][0].toLowerCase()}. De a poco lo van a ir usando todos.`, 'bien');
   return true;
 }
 function science(W) {
-  const S = W.sci,
-    t = W.p.filter(p => place(p) === PAPEL.instituto && !p.sick && !p.leave && !p.vac),
-    n = sum(t.map(p => p.k)),
-    left = Object.keys(AVA).filter(k => S.av[k] === undefined),
-    want = W.r.cie * W.gIdx + Math.min(S.fund, 900 * W.gIdx);
-  let g = 0;
-  for (const k in S.av) S.av[k] = Math.min(1, S.av[k] + ((0.03 + 0.16 * S.av[k]) * W.r.s_dif) / 100);
-  if (n > 0 && left.length && want > 1) {
-    const c = want * 0.4;
-    govFund(W, want);
-    const a = pagaElEstado(W, PAPEL.electro, c, 'Equipos de investigación');
-    if (hay(W, PAPEL.electro)) W.a[PAPEL.electro].iva += (a * W.r.iva) / (100 + W.r.iva);
-    equip(W, a);
-    const b = pagaElEstado(W, 'ext', dolaresParaImportar(W, want - c), 'Equipos de laboratorio');
-    W.imp += b;
-    g = a + b;
-    S.fund = Math.max(0, S.fund - Math.max(0, g - W.r.cie * W.gIdx));
+  const ciencia = W.sci,
+    equipo = W.p.filter(p => place(p) === PAPEL.instituto && !p.sick && !p.leave && !p.vac),
+    saber = sum(equipo.map(p => p.k)),
+    pendientes = Object.keys(AVA).filter(k => ciencia.av[k] === undefined),
+    presupuesto = W.r.cie * W.gIdx + Math.min(ciencia.fund, 900 * W.gIdx);
+  let gastado = 0;
+  for (const avance in ciencia.av)
+    ciencia.av[avance] = Math.min(1, ciencia.av[avance] + ((0.03 + 0.16 * ciencia.av[avance]) * W.r.s_dif) / 100);
+  if (saber > 0 && pendientes.length && presupuesto > 1) {
+    const paraEquipos = presupuesto * 0.4;
+    govFund(W, presupuesto);
+    const pagadoAca = pagaElEstado(W, PAPEL.electro, paraEquipos, 'Equipos de investigación');
+    if (hay(W, PAPEL.electro)) W.a[PAPEL.electro].iva += (pagadoAca * W.r.iva) / (100 + W.r.iva);
+    equip(W, pagadoAca);
+    const pagadoAfuera = pagaElEstado(W, 'ext', dolaresParaImportar(W, presupuesto - paraEquipos), 'Equipos de laboratorio');
+    W.imp += pagadoAfuera;
+    gastado = pagadoAca + pagadoAfuera;
+    ciencia.fund = Math.max(0, ciencia.fund - Math.max(0, gastado - W.r.cie * W.gIdx));
   }
-  S.g = g;
-  if (!left.length) return;
-  S.k += n * (0.35 + 0.65 * Math.sqrt(Math.min(4, g / (400 * W.gIdx))));
-  if (S.k >= S.meta) discover(W, S.foco || left[Math.floor(dice(W, 'hallazgo') * left.length)]);
+  ciencia.g = gastado;
+  if (!pendientes.length) return;
+  ciencia.k += saber * (0.35 + 0.65 * Math.sqrt(Math.min(4, gastado / (400 * W.gIdx))));
+  if (ciencia.k >= ciencia.meta) discover(W, ciencia.foco || pendientes[Math.floor(dice(W, 'hallazgo') * pendientes.length)]);
 }
-function sponsor(W, f, x, k) {
-  const y = pay(W, f, 'gob', Math.min(x, Math.max(0, W.a[f].dep * 0.8)), 'Aporte a la investigación', W.a[f].n);
+function sponsor(W, empresa, x, avance) {
+  const y = pay(W, empresa, 'gob', Math.min(x, Math.max(0, W.a[empresa].dep * 0.8)), 'Aporte a la investigación', W.a[empresa].n);
   if (y < 1) return false;
   W.sci.fund += y;
-  if (k && W.sci.av[k] === undefined) W.sci.foco = k;
-  news(W, f, `${W.a[f].n} puso $${plataAbreviada(Math.round(y))} para investigar.`, 'bien');
+  if (avance && W.sci.av[avance] === undefined) W.sci.foco = avance;
+  news(W, empresa, `${W.a[empresa].n} puso $${plataAbreviada(Math.round(y))} para investigar.`, 'bien');
   return true;
 }

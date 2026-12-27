@@ -53,37 +53,37 @@ const PIEZAS = {},
     'topePx',
     'noDespide'
   ]);
-function pieza(id, d) {
+function pieza(id, datos) {
   if (PIEZAS[id]) throw new Error(`La pieza «${id}» ya existe.`);
-  for (const k in d) if (!CAMPOS.has(k)) throw new Error(`La pieza «${id}» trae «${k}», que nadie usa.`);
-  for (const k of ['ia', 'limpia', 'dice']) if (!d[k]) throw new Error(`A la pieza «${id}» le falta «${k}».`);
-  PIEZAS[id] = { id, ...d };
+  for (const campo in datos) if (!CAMPOS.has(campo)) throw new Error(`La pieza «${id}» trae «${campo}», que nadie usa.`);
+  for (const campo of ['ia', 'limpia', 'dice']) if (!datos[campo]) throw new Error(`A la pieza «${id}» le falta «${campo}».`);
+  PIEZAS[id] = { id, ...datos };
 }
 const catalogo = () => Object.values(PIEZAS),
-  suPieza = r => PIEZAS[r.v] || {};
-const hacen = (W, l, k) => {
-  for (const r of l.reg) if (suPieza(r)[k]) suPieza(r)[k](W, r, l);
+  suPieza = regla => PIEZAS[regla.v] || {};
+const hacen = (W, ley, campo) => {
+  for (const regla of ley.reg) if (suPieza(regla)[campo]) suPieza(regla)[campo](W, regla, ley);
 };
 const rigen = W => (W.queda && W.queda.length ? [...(W.nor || []), ...W.queda] : W.nor || []); // lo que vale hoy: leyes, hechos que duran y lo que quedó
-const enchufes = (W, k) => {
-  const o = [];
-  for (const l of rigen(W)) for (const r of l.reg) if (suPieza(r)[k]) o.push([suPieza(r)[k], r, l]);
-  return o;
+const enchufes = (W, campo) => {
+  const puestos = [];
+  for (const ley of rigen(W)) for (const regla of ley.reg) if (suPieza(regla)[campo]) puestos.push([suPieza(regla)[campo], regla, ley]);
+  return puestos;
 };
-const junta = (W, k, x, ...m) => {
-    for (const [f, r, l] of enchufes(W, k)) x *= f(W, r, l, ...m);
+const junta = (W, campo, x, ...demas) => {
+    for (const [cambia, regla, ley] of enchufes(W, campo)) x *= cambia(W, regla, ley, ...demas);
     return x;
   },
-  alguna = (W, k, ...m) => enchufes(W, k).some(([f, r, l]) => f(W, r, l, ...m));
+  alguna = (W, campo, ...demas) => enchufes(W, campo).some(([f, r, l]) => f(W, r, l, ...demas));
 const suman = new WeakMap(),
-  tocaHoy = (W, r, id) => {
-    if (r.a[0] === 'hogares' && r.a.length < 2 && !r.si) return W.a[id].k === 'hogar';
-    let z = suman.get(r);
-    if (!z || z.W !== W || z.d !== W.day) suman.set(r, (z = { W, d: W.day, s: new Set(quien(W, r.a, r.si)) }));
+  tocaHoy = (W, regla, id) => {
+    if (regla.a[0] === 'hogares' && regla.a.length < 2 && !regla.si) return W.a[id].k === 'hogar';
+    let z = suman.get(regla);
+    if (!z || z.W !== W || z.d !== W.day) suman.set(regla, (z = { W, d: W.day, s: new Set(quien(W, regla.a, regla.si)) }));
     return z.s.has(id);
   }; // si hoy le llega a ese agente; se busca una vez por día
-const cambiaTec = (W, id, c) => (rigen(W).length ? Math.max(0.05, junta(W, 'tecnica', 1, id, c)) : 1); // por cuánto cambió, por una técnica nueva, lo que ese agente rinde o usa
-const deUna = r => !!r.queda || !!(suPieza(r).deUna && suPieza(r).deUna(r)),
+const cambiaTec = (W, id, aspecto) => (rigen(W).length ? Math.max(0.05, junta(W, 'tecnica', 1, id, aspecto)) : 1); // por cuánto cambió, por una técnica nueva, lo que ese agente rinde o usa
+const deUna = regla => !!regla.queda || !!(suPieza(regla).deUna && suPieza(regla).deUna(regla)),
   enOferta = reg => [
     ...new Set(
       enLista(reg)
@@ -91,12 +91,12 @@ const deUna = r => !!r.queda || !!(suPieza(r).deUna && suPieza(r).deUna(r)),
         .flatMap(r => r.g)
     )
   ];
-const productos = g =>
-  enLista(g).includes('todos')
+const productos = pedidos =>
+  enLista(pedidos).includes('todos')
     ? GOODS.map((_, i) => i)
     : [
         ...new Set(
-          enLista(g)
+          enLista(pedidos)
             .map(aNumero)
             .filter(i => GOODS[i])
         )
@@ -106,19 +106,23 @@ const productos = g =>
 // Lo que se cobra o se produce de una vez por mes mira cuánto anduvo en el mes, no cómo está justo ese día
 const REDES = { luz: 'luz', agua: 'agua', gas: 'gnl' },
   ABONO = new Set(['Boletos de colectivo', 'Internet y teléfono', 'Prepaga']);
-const andaHoy = (W, f) =>
-  !(W.nor || []).length ? 1 : diasCierra(W, f) >= 7 ? 0 : junta(W, 'anda', 1, f) * (f === 'agua' ? 1 - 0.8 * (1 - andaHoy(W, 'luz')) : 1); // qué parte de lo suyo puede hacer hoy. Las bombas del agua andan con luz
-const corte = (W, f, mes) => {
-  const Z = W[REDES[f]];
-  return Z ? 1 - (1 - (Z.cut || 0)) * (mes ? 1 - paro(W, f) : andaHoy(W, f)) : 0;
+const andaHoy = (W, lugar) =>
+  !(W.nor || []).length
+    ? 1
+    : diasCierra(W, lugar) >= 7
+      ? 0
+      : junta(W, 'anda', 1, lugar) * (lugar === 'agua' ? 1 - 0.8 * (1 - andaHoy(W, 'luz')) : 1); // qué parte de lo suyo puede hacer hoy. Las bombas del agua andan con luz
+const corte = (W, red, mes) => {
+  const estado = W[REDES[red]];
+  return estado ? 1 - (1 - (estado.cut || 0)) * (mes ? 1 - paro(W, red) : andaHoy(W, red)) : 0;
 }; // qué parte de la luz, el agua o el gas no le llega hoy al pueblo (o no le llegó en el mes): lo que falta y lo que está parado
-const paro = (W, f) => (W.cer && W.cer[f] ? Math.min(1, sum(W.cer[f].filter(z => z[0] > W.day - 30).map(z => z[1])) / 30) : 0); // qué parte del último mes no anduvo
+const paro = (W, lugar) => (W.cer && W.cer[lugar] ? Math.min(1, sum(W.cer[lugar].filter(z => z[0] > W.day - 30).map(z => z[1])) / 30) : 0); // qué parte del último mes no anduvo
 function anotaParo(W) {
   if (!(W.nor || []).length && !W.cer) return;
-  for (const f of firmas(W)) {
-    const x = 1 - andaHoy(W, f);
-    if (x > 0) ((W.cer = W.cer || {})[f] = W.cer[f] || []).push([W.day, x]);
+  for (const empresa of firmas(W)) {
+    const x = 1 - andaHoy(W, empresa);
+    if (x > 0) ((W.cer = W.cer || {})[empresa] = W.cer[empresa] || []).push([W.day, x]);
   }
-  for (const f in W.cer || {}) if (!(W.cer[f] = W.cer[f].filter(z => z[0] > W.day - 30)).length) delete W.cer[f];
+  for (const lugar in W.cer || {}) if (!(W.cer[lugar] = W.cer[lugar].filter(z => z[0] > W.day - 30)).length) delete W.cer[lugar];
   if (W.cer && !Object.keys(W.cer).length) delete W.cer;
 }

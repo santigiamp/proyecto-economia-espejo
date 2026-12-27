@@ -3,233 +3,261 @@
 
 // ───────── Bolsa de Comercio: acciones y granos ─────────
 // Una rueda por semana. Cada hogar le pone su propio valor a cada empresa con lo que ve: lo que tiene, lo que gana, lo que paga su banco, si viene subiendo y su ánimo. El precio se mueve según quién aparece más: compradores o vendedores.
-const fundV = (W, f) =>
-  W.a[f].k === 'banco'
-    ? Math.max(0.03 * W.a[f].deps, patrimonioFinanciero(W, f)) * 1.1
-    : Math.max(W.a[f].costM * 0.8, patrimonioFinanciero(W, f) + 14 * Math.max(0, W.a[f].avp || 0)); // lo que tiene más 14 meses de ganancia
-const listed = (W, f) => !!(W.bol && W.bol.on[f] && !W.a[f].shut),
-  firmVal = (W, f) => (listed(W, f) ? W.bol.p[f] : fundV(W, f));
-const spare = a => Math.max(0, a.dep - 2 * (a.fijo || 400)),
+const fundV = (W, empresa) =>
+  W.a[empresa].k === 'banco'
+    ? Math.max(0.03 * W.a[empresa].deps, patrimonioFinanciero(W, empresa)) * 1.1
+    : Math.max(W.a[empresa].costM * 0.8, patrimonioFinanciero(W, empresa) + 14 * Math.max(0, W.a[empresa].avp || 0)); // lo que tiene más 14 meses de ganancia
+const listed = (W, empresa) => !!(W.bol && W.bol.on[empresa] && !W.a[empresa].shut),
+  firmVal = (W, empresa) => (listed(W, empresa) ? W.bol.p[empresa] : fundV(W, empresa));
+const spare = cuenta => Math.max(0, cuenta.dep - 2 * (cuenta.fijo || 400)),
   risk = W => Math.min(1, (W.pro.exr * W.r.s_exp) / 100); // cuánto pesa el miedo a otra expropiación
-function worth(W, h, f) {
+function worth(W, casa, empresa) {
   // lo que vale la empresa entera para ese hogar
-  const a = W.a[h],
-    H = W.bol.h[f] || [],
-    p = W.bol.p[f] || fundV(W, f),
-    up = H.length > 8 ? clamp(p / H[H.length - 9] - 1, -0.4, 0.4) : 0,
-    real = (tasaDeposito(W, a.bank) - (a.piE || 0)) * 12;
+  const cuenta = W.a[casa],
+    historia = W.bol.h[empresa] || [],
+    precio = W.bol.p[empresa] || fundV(W, empresa),
+    suba = historia.length > 8 ? clamp(precio / historia[historia.length - 9] - 1, -0.4, 0.4) : 0,
+    real = (tasaDeposito(W, cuenta.bank) - (cuenta.piE || 0)) * 12;
   return (
-    fundV(W, f) *
+    fundV(W, empresa) *
     Math.sqrt(0.1 / clamp(0.1 + real, 0.03, 0.5)) *
     Math.max(
       0.2,
       1 +
-        reglaPara(W, 'expe', h) / 500 +
-        (up * 0.8 * W.r.s_mom) / 100 +
-        (fija(W, 'acc' + h + f) - 0.5) * 0.4 +
-        (dice(W, 'rueda' + h + f) - 0.5) * 0.1 +
+        reglaPara(W, 'expe', casa) / 500 +
+        (suba * 0.8 * W.r.s_mom) / 100 +
+        (fija(W, 'acc' + casa + empresa) - 0.5) * 0.4 +
+        (dice(W, 'rueda' + casa + empresa) - 0.5) * 0.1 +
         W.bol.mood
     ) *
     (1 - 0.5 * risk(W)) *
     (1 - 0.4 * W.fear)
   );
 }
-function trade1(W, f) {
+function juntaOrdenesDeCasas(W, empresa, compras, ventas) {
+  const socios = W.own[empresa],
+    precio = W.bol.p[empresa];
+  for (const casa of hogaresHabitados(W)) {
+    if (casa === 'h19') continue;
+    const x = W.a[casa],
+      tiene = socios[casa] || 0,
+      vale = worth(W, casa, empresa),
+      sobra = spare(x);
+    if (tiene > 0.001 && x.dep < 0.35 * (x.fijo || 400)) ventas.push([casa, tiene * precio * 0.3]);
+    else if (vale > precio * 1.03 && sobra > 20) compras.push([casa, sobra * Math.min(0.12, 0.5 * (vale / precio - 1))]);
+    else if (vale < precio * 0.97 && tiene > 0.001 && tiene <= 0.3)
+      ventas.push([casa, tiene * precio * clamp((precio / vale - 1) * 0.6, 0.03, 0.3)]);
+  }
+}
+function sumaOrdenDeAfuera(W, empresa, compras, ventas) {
+  // los de afuera miran además el precio del dólar
+  const socios = W.own[empresa],
+    precio = W.bol.p[empresa];
+  const valorAfuera =
+      fundV(W, empresa) *
+      Math.max(0.2, 1 + W.bol.mood + (W.tc / W.tcM - 1) * -0.5 + (dice(W, 'afuera' + empresa) - 0.5) * 0.14) *
+      (1 - 0.6 * risk(W)),
+    parteAfuera = socios.ext || 0;
+  if (valorAfuera > precio * 1.05 && W.r.ied > 0) compras.push(['ext', precio * 0.006 * Math.min(2, W.r.ied / 100)]);
+  else if (valorAfuera < precio * 0.95 && parteAfuera > 0.01)
+    ventas.push(['ext', (dolaresDisponibles(W, Math.min(parteAfuera, 0.015) * precio) * W.r.cue) / 100]);
+}
+function cruzaOrdenes(W, empresa, compras, ventas, cruzado, pedido, ofrecido) {
+  // de la orden más grande a la más chica, cada comprador le paga a cada vendedor. Devuelve la plata que cambió de manos
+  const B = W.bol,
+    cuenta = W.a[empresa],
+    socios = W.own[empresa],
+    precio = B.p[empresa];
+  let operado = 0;
+  const compradores = compras.map(q => [q[0], (q[1] * cruzado) / pedido]).sort((q, r) => r[1] - q[1]),
+    vendedores = ventas.map(q => [q[0], (q[1] * cruzado) / ofrecido]).sort((q, r) => r[1] - q[1]);
+  let i = 0,
+    j = 0;
+  while (i < compradores.length && j < vendedores.length) {
+    const monto = Math.min(compradores[i][1], vendedores[j][1]),
+      [comprador] = compradores[i],
+      [vendedor] = vendedores[j];
+    if (monto > 0.5 && comprador !== vendedor) {
+      const y = pay(
+          W,
+          comprador,
+          vendedor,
+          W.a[comprador].k === 'hogar' ? Math.min(monto, W.a[comprador].dep) : monto,
+          'Compra de acciones',
+          cuenta.n
+        ),
+        parte = Math.min(socios[vendedor] || 0, y / precio);
+      socios[vendedor] -= parte;
+      if (socios[vendedor] < 1e-6) {
+        socios[comprador] = (socios[comprador] || 0) + socios[vendedor];
+        delete socios[vendedor];
+      }
+      socios[comprador] = (socios[comprador] || 0) + parte;
+      operado += y;
+      B.ops.unshift({ d: W.day, f: empresa, b: comprador, s: vendedor, x: y, q: parte });
+    }
+    compradores[i][1] -= monto;
+    vendedores[j][1] -= monto;
+    if (compradores[i][1] < 0.01) i++;
+    if (vendedores[j] && vendedores[j][1] < 0.01) j++;
+  }
+  return operado;
+}
+function trade1(W, empresa) {
   // la rueda de una empresa: junta órdenes, cruza lo que coincide y mueve el precio
   const B = W.bol,
-    a = W.a[f],
-    O = W.own[f],
-    p = B.p[f],
-    buy = [],
-    sell = [];
-  for (const h of hogaresHabitados(W)) {
-    if (h === 'h19') continue;
-    const x = W.a[h],
-      s = O[h] || 0,
-      v = worth(W, h, f),
-      sp = spare(x);
-    if (s > 0.001 && x.dep < 0.35 * (x.fijo || 400)) sell.push([h, s * p * 0.3]);
-    else if (v > p * 1.03 && sp > 20) buy.push([h, sp * Math.min(0.12, 0.5 * (v / p - 1))]);
-    else if (v < p * 0.97 && s > 0.001 && s <= 0.3) sell.push([h, s * p * clamp((p / v - 1) * 0.6, 0.03, 0.3)]);
-  }
-  const vx =
-      fundV(W, f) * Math.max(0.2, 1 + W.bol.mood + (W.tc / W.tcM - 1) * -0.5 + (dice(W, 'afuera' + f) - 0.5) * 0.14) * (1 - 0.6 * risk(W)),
-    se = O.ext || 0;
-  if (vx > p * 1.05 && W.r.ied > 0) buy.push(['ext', p * 0.006 * Math.min(2, W.r.ied / 100)]);
-  else if (vx < p * 0.95 && se > 0.01) sell.push(['ext', (dolaresDisponibles(W, Math.min(se, 0.015) * p) * W.r.cue) / 100]);
-  const b = sum(buy.map(x => x[1])),
-    s = sum(sell.map(x => x[1])),
-    x = Math.min(b, s);
-  let n = 0;
-  if (x > 1) {
-    const L = buy.map(q => [q[0], (q[1] * x) / b]).sort((q, r) => r[1] - q[1]),
-      R = sell.map(q => [q[0], (q[1] * x) / s]).sort((q, r) => r[1] - q[1]);
-    let i = 0,
-      j = 0;
-    while (i < L.length && j < R.length) {
-      const m = Math.min(L[i][1], R[j][1]),
-        [c] = L[i],
-        [v] = R[j];
-      if (m > 0.5 && c !== v) {
-        const y = pay(W, c, v, W.a[c].k === 'hogar' ? Math.min(m, W.a[c].dep) : m, 'Compra de acciones', a.n),
-          q = Math.min(O[v] || 0, y / p);
-        O[v] -= q;
-        if (O[v] < 1e-6) {
-          O[c] = (O[c] || 0) + O[v];
-          delete O[v];
-        }
-        O[c] = (O[c] || 0) + q;
-        n += y;
-        B.ops.unshift({ d: W.day, f, b: c, s: v, x: y, q });
-      }
-      L[i][1] -= m;
-      R[j][1] -= m;
-      if (L[i][1] < 0.01) i++;
-      if (R[j] && R[j][1] < 0.01) j++;
-    }
-  }
-  B.p[f] = Math.max(1, p * (1 + (0.05 * (b - s)) / (b + s + 0.002 * p + 1)));
-  B.vm += n;
-  (B.h[f] = B.h[f] || []).push(+B.p[f].toFixed(1));
-  if (B.h[f].length > 160) B.h[f].shift();
-  B.o[f] = [Math.round(b), Math.round(s)];
+    precio = B.p[empresa],
+    compras = [],
+    ventas = [];
+  juntaOrdenesDeCasas(W, empresa, compras, ventas);
+  sumaOrdenDeAfuera(W, empresa, compras, ventas);
+  const pedido = sum(compras.map(x => x[1])),
+    ofrecido = sum(ventas.map(x => x[1])),
+    cruzado = Math.min(pedido, ofrecido);
+  const operado = cruzado > 1 ? cruzaOrdenes(W, empresa, compras, ventas, cruzado, pedido, ofrecido) : 0;
+  B.p[empresa] = Math.max(1, precio * (1 + (0.05 * (pedido - ofrecido)) / (pedido + ofrecido + 0.002 * precio + 1)));
+  B.vm += operado;
+  (B.h[empresa] = B.h[empresa] || []).push(+B.p[empresa].toFixed(1));
+  if (B.h[empresa].length > 160) B.h[empresa].shift();
+  B.o[empresa] = [Math.round(pedido), Math.round(ofrecido)];
 }
 const parity = W => ((((W.tc / TC0) * W.r.wal) / 100) * (1 - W.r.ret / 100)) / 0.95; // lo que queda por vender el grano afuera, después de retenciones y puerto
 function grains(W) {
   // la pizarra: el campo no vende por menos que exportar; la aceitera paga más cuando hay poco grano para lo que puede moler
-  const G = W.bol.gr,
-    P = parity(W),
-    lo = 0.93 * P,
-    hi = 1.25 * P,
-    cap = trabajoEfectivo(W, PAPEL.aceitera) * 1900,
-    w = chair(W, PAPEL.estancia),
-    wait = clamp(w ? W.a[w.h].dE || 0 : 0, 0, 0.5);
-  let a = lo,
-    b = hi;
+  const grano = W.bol.gr,
+    paridad = parity(W),
+    piso = 0.93 * paridad,
+    techo = 1.25 * paridad,
+    molienda = trabajoEfectivo(W, PAPEL.aceitera) * 1900,
+    jefe = chair(W, PAPEL.estancia),
+    espera = clamp(jefe ? W.a[jefe.h].dE || 0 : 0, 0, 0.5);
+  let desde = piso,
+    hasta = techo;
   for (let i = 0; i < 24; i++) {
-    const p = (a + b) / 2,
-      dem = Math.min(cap, 3200) * clamp(((hi - p) / (hi - lo)) * 1.3, 0, 1),
-      of = (W.silo + 900) * clamp((0.5 + 4 * (p / P - 1)) * (1 - wait), 0.05, 1);
-    if (dem > of) a = p;
-    else b = p;
+    const precio = (desde + hasta) / 2,
+      demanda = Math.min(molienda, 3200) * clamp(((techo - precio) / (techo - piso)) * 1.3, 0, 1),
+      oferta = (W.silo + 900) * clamp((0.5 + 4 * (precio / paridad - 1)) * (1 - espera), 0.05, 1);
+    if (demanda > oferta) desde = precio;
+    else hasta = precio;
   } // hasta que lo pedido iguale a lo ofrecido
-  G.p += ((a + b) / 2 - G.p) * 0.5;
-  G.h.push(+G.p.toFixed(4));
-  if (G.h.length > 160) G.h.shift();
+  grano.p += ((desde + hasta) / 2 - grano.p) * 0.5;
+  grano.h.push(+grano.p.toFixed(4));
+  if (grano.h.length > 160) grano.h.shift();
 }
 function session(W) {
   const B = W.bol;
   grains(W);
   B.mood *= 0.93;
   if (W.pro.reg !== 'priv' || W.r.tru) return;
-  for (const f in B.on) if (listed(W, f)) trade1(W, f);
+  for (const empresa in B.on) if (listed(W, empresa)) trade1(W, empresa);
   B.ops.length = Math.min(B.ops.length, 40);
 }
-function place1(W, f, sh, p, get) {
+function place1(W, empresa, parte, precio, cobra) {
   // ofrece una parte de la empresa: primero a los hogares que la ven barata, después a los de afuera. Devuelve cuánto se vendió
-  const O = W.own[f],
-    n0 = W.a[f].n,
-    L = hogaresHabitados(W)
+  const socios = W.own[empresa],
+    nombre = W.a[empresa].n,
+    interesados = hogaresHabitados(W)
       .filter(h => h !== 'h19' && spare(W.a[h]) > 20)
-      .map(h => [h, worth(W, h, f)])
-      .filter(x => x[1] > p * 0.9)
+      .map(h => [h, worth(W, h, empresa)])
+      .filter(x => x[1] > precio * 0.9)
       .sort((x, y) => y[1] - x[1]);
-  let left = sh;
-  for (const [h] of L) {
-    if (left < 0.002) break;
-    if (O[h] > 0.3) continue;
-    const x = Math.min(left * p, spare(W.a[h]) * 0.4);
+  let resta = parte;
+  for (const [casa] of interesados) {
+    if (resta < 0.002) break;
+    if (socios[casa] > 0.3) continue;
+    const x = Math.min(resta * precio, spare(W.a[casa]) * 0.4);
     if (x < 5) continue;
-    const y = get(h, x);
-    O[h] = (O[h] || 0) + y / p;
-    left -= y / p;
+    const y = cobra(casa, x);
+    socios[casa] = (socios[casa] || 0) + y / precio;
+    resta -= y / precio;
   }
-  if (left > 0.002 && W.r.ied > 0) {
-    const s = left * (1 - risk(W)),
-      y = get('ext', s * p);
-    O.ext = (O.ext || 0) + y / p;
-    left -= y / p;
+  if (resta > 0.002 && W.r.ied > 0) {
+    const paraAfuera = resta * (1 - risk(W)),
+      y = cobra('ext', paraAfuera * precio);
+    socios.ext = (socios.ext || 0) + y / precio;
+    resta -= y / precio;
   }
-  return sh - left;
+  return parte - resta;
 }
-function goPublic(W, f, pct) {
+function goPublic(W, empresa, porciento) {
   // los dueños ofrecen una parte y la empresa empieza a cotizar
   const B = W.bol,
-    a = W.a[f],
-    O = W.own[f];
-  if (!O || a.shut || B.on[f] || W.pro.reg !== 'priv' || W.pro.wk[f] || !(pct > 0)) return false;
-  const p = fundV(W, f),
-    old = Object.entries(O),
-    k = pct / 100;
-  const s = place1(W, f, k, p, (b, x) => {
+    cuenta = W.a[empresa],
+    socios = W.own[empresa];
+  if (!socios || cuenta.shut || B.on[empresa] || W.pro.reg !== 'priv' || W.pro.wk[empresa] || !(porciento > 0)) return false;
+  const precio = fundV(W, empresa),
+    antes = Object.entries(socios),
+    parte = porciento / 100;
+  const vendido = place1(W, empresa, parte, precio, (comprador, x) => {
     let y = 0;
-    for (const [o, q] of old) if (o !== b) y += pay(W, b, o, x * q, 'Compra de acciones', a.n);
+    for (const [socio, suParte] of antes)
+      if (socio !== comprador) y += pay(W, comprador, socio, x * suParte, 'Compra de acciones', cuenta.n);
     return y;
   });
-  if (s < 0.01) return false;
-  for (const [o, q] of old) {
-    O[o] -= s * q;
-    if (O[o] < 1e-6) delete O[o];
+  if (vendido < 0.01) return false;
+  for (const [socio, suParte] of antes) {
+    socios[socio] -= vendido * suParte;
+    if (socios[socio] < 1e-6) delete socios[socio];
   }
-  fixOwn(W, f);
-  B.on[f] = 1;
-  B.n[f] = 1e4;
-  B.p[f] = p;
-  B.h[f] = [+p.toFixed(1)];
-  B.p0[f] = p;
-  board(W, f);
-  news(W, f, `${a.n} empezó a cotizar en la Bolsa: sus dueños vendieron ${Math.round(s * 100)}%.`, 'regla');
+  fixOwn(W, empresa);
+  B.on[empresa] = 1;
+  B.n[empresa] = 1e4;
+  B.p[empresa] = precio;
+  B.h[empresa] = [+precio.toFixed(1)];
+  B.p0[empresa] = precio;
+  board(W, empresa);
+  news(W, empresa, `${cuenta.n} empezó a cotizar en la Bolsa: sus dueños vendieron ${Math.round(vendido * 100)}%.`, 'regla');
   return true;
 }
-function issue(W, f, pct) {
+function issue(W, empresa, porciento) {
   // acciones nuevas: la plata entra a la empresa y los dueños de antes quedan con una parte más chica
-  const a = W.a[f],
-    O = W.own[f];
-  if (!listed(W, f) || a.k !== 'empresa' || W.pro.reg !== 'priv') return false;
-  const p = firmVal(W, f),
-    k = pct / 100;
-  let got = 0;
-  const before = { ...O };
-  const s = place1(W, f, k, p, (b, x) => {
-    const y = pay(W, b, f, x, 'Emisión de acciones', a.n);
-    got += y;
+  const cuenta = W.a[empresa],
+    socios = W.own[empresa];
+  if (!listed(W, empresa) || cuenta.k !== 'empresa' || W.pro.reg !== 'priv') return false;
+  const precio = firmVal(W, empresa),
+    parte = porciento / 100;
+  let juntado = 0;
+  const before = { ...socios };
+  const vendido = place1(W, empresa, parte, precio, (comprador, x) => {
+    const y = pay(W, comprador, empresa, x, 'Emisión de acciones', cuenta.n);
+    juntado += y;
     return y;
   });
-  if (s < 0.005) return false;
-  const t = 1 + s;
-  for (const o in O) O[o] /= t;
-  fixOwn(W, f);
-  W.bol.p[f] = p + got;
-  W.bol.n[f] = (W.bol.n[f] || 1e4) * t;
-  grow(W, f, got);
-  board(W, f);
-  news(W, f, `${a.n} emitió acciones nuevas y juntó $${plataAbreviada(Math.round(got))} para crecer.`, 'bien');
+  if (vendido < 0.005) return false;
+  const factor = 1 + vendido;
+  for (const socio in socios) socios[socio] /= factor;
+  fixOwn(W, empresa);
+  W.bol.p[empresa] = precio + juntado;
+  W.bol.n[empresa] = (W.bol.n[empresa] || 1e4) * factor;
+  grow(W, empresa, juntado);
+  board(W, empresa);
+  news(W, empresa, `${cuenta.n} emitió acciones nuevas y juntó $${plataAbreviada(Math.round(juntado))} para crecer.`, 'bien');
   return true;
 }
-const fixOwn = (W, f) => {
-  const O = W.own[f],
-    t = sum(Object.values(O));
-  if (t > 0) for (const o in O) O[o] /= t;
+const fixOwn = (W, empresa) => {
+  const socios = W.own[empresa],
+    total = sum(Object.values(socios));
+  if (total > 0) for (const socio in socios) socios[socio] /= total;
 };
-function grow(W, f, x) {
+function grow(W, empresa, x) {
   // usa plata nueva para máquinas, obras y gente
-  const a = W.a[f],
+  const cuenta = W.a[empresa],
     y =
-      pay(W, f, PAPEL.fabrica, f === PAPEL.fabrica ? 0 : x * 0.3, 'Compra de máquinas') +
-      pay(W, f, winner(W), CONSTRUCTORAS.includes(f) ? 0 : x * 0.2, 'Obras en la empresa'),
-    z = pay(W, f, 'ext', dolaresParaImportar(W, x * 0.2), 'Importación de máquinas');
+      pay(W, empresa, PAPEL.fabrica, empresa === PAPEL.fabrica ? 0 : x * 0.3, 'Compra de máquinas') +
+      pay(W, empresa, winner(W), CONSTRUCTORAS.includes(empresa) ? 0 : x * 0.2, 'Obras en la empresa'),
+    z = pay(W, empresa, 'ext', dolaresParaImportar(W, x * 0.2), 'Importación de máquinas');
   W.imp += z;
-  a.maq *= 1 + Math.min(0.4, (0.1 * (y + z)) / (a.costM || 1));
-  abreBusqueda(W, f, 1, ' por la ampliación');
-  if (STEADY.includes(f)) a.n0++;
+  cuenta.maq *= 1 + Math.min(0.4, (0.1 * (y + z)) / (cuenta.costM || 1));
+  abreBusqueda(W, empresa, 1, ' por la ampliación');
+  if (STEADY.includes(empresa)) cuenta.n0++;
 }
-function forward(W, n) {
-  if (W.bol.gr.fwd || !(n > 0)) return false;
-  W.bol.gr.fwd = { p: W.bol.gr.p, left: n, n };
-  news(W, PAPEL.estancia, `La estancia le vendió a la aceitera la cosecha de los próximos ${n} meses al precio de hoy.`, 'regla');
+function forward(W, meses) {
+  if (W.bol.gr.fwd || !(meses > 0)) return false;
+  W.bol.gr.fwd = { p: W.bol.gr.p, left: meses, n: meses };
+  news(W, PAPEL.estancia, `La estancia le vendió a la aceitera la cosecha de los próximos ${meses} meses al precio de hoy.`, 'regla');
   return true;
 }
 const ixB = W => {
-  const l = Object.keys(W.bol.on).filter(f => listed(W, f));
-  return l.length ? (sum(l.map(f => W.bol.p[f] / W.bol.p0[f])) / l.length) * 100 : 0;
+  const cotizadas = Object.keys(W.bol.on).filter(f => listed(W, f));
+  return cotizadas.length ? (sum(cotizadas.map(f => W.bol.p[f] / W.bol.p0[f])) / cotizadas.length) * 100 : 0;
 };
