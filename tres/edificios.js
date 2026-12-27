@@ -6,32 +6,32 @@
 import * as T from 'three';
 import { azar, cartelUV } from './materiales.js';
 export const METROS = 6;
-const { PI, sin, cos, abs, min, max, floor, round, hypot, sqrt } = Math;
+const { PI, sin: seno, cos: coseno, abs, min, max, floor, round, hypot, sqrt } = Math;
 
 // ───── color ─────
-const LIN = new Map(),
-  C = new T.Color();
-const lin = c => {
-  if (c === undefined) return [1, 1, 1];
-  if (Array.isArray(c)) return c;
-  let v = LIN.get(c);
-  if (!v) {
-    C.set(c);
-    LIN.set(c, (v = [C.r, C.g, C.b]));
+const LINEALES = new Map(),
+  conversor = new T.Color();
+const aLineal = color => {
+  if (color === undefined) return [1, 1, 1];
+  if (Array.isArray(color)) return color;
+  let rgb = LINEALES.get(color);
+  if (!rgb) {
+    conversor.set(color);
+    LINEALES.set(color, (rgb = [conversor.r, conversor.g, conversor.b]));
   }
-  return v;
+  return rgb;
 };
-const tono = (c, f) => lin(c).map(v => v * f);
-const natural = (c, s = 0.55, l = 1) => {
-  const k = 'n' + c + s + l;
-  if (!LIN.has(k)) {
-    C.set(c);
-    const q = {};
-    C.getHSL(q, T.SRGBColorSpace);
-    C.setHSL(q.h, q.s * s, min(0.93, q.l * l), T.SRGBColorSpace);
-    LIN.set(k, [C.r, C.g, C.b]);
+const tono = (color, factor) => aLineal(color).map(v => v * factor);
+const natural = (color, saturacion = 0.55, claridad = 1) => {
+  const clave = 'n' + color + saturacion + claridad;
+  if (!LINEALES.has(clave)) {
+    conversor.set(color);
+    const hsl = {};
+    conversor.getHSL(hsl, T.SRGBColorSpace);
+    conversor.setHSL(hsl.h, hsl.s * saturacion, min(0.93, hsl.l * claridad), T.SRGBColorSpace);
+    LINEALES.set(clave, [conversor.r, conversor.g, conversor.b]);
   }
-  return LIN.get(k);
+  return LINEALES.get(clave);
 }; // los colores del mapa 2D, menos saturados
 const BLANCO = '#e6e2d8',
   HUESO = '#d9d2c2',
@@ -43,34 +43,37 @@ const BLANCO = '#e6e2d8',
   BRONCE = '#8a6a3c';
 
 // ───── contornos de abertura: de abajo a la izquierda, por arriba, hasta abajo a la derecha ─────
-const contorno = (w, h, arco, n = 6) => {
-  const a = w / 2,
-    L = [[-a, 0]];
+const contorno = (ancho, alto, arco, cantidad = 6) => {
+  const medio = ancho / 2,
+    puntos = [[-medio, 0]];
   if (!arco) {
-    L.push([-a, h], [a, h]);
+    puntos.push([-medio, alto], [medio, alto]);
   } else if (arco === 'medio') {
-    for (let i = 0; i <= n; i++) L.push([-a * cos((PI * i) / n), h - a + a * sin((PI * i) / n)]);
+    for (let i = 0; i <= cantidad; i++)
+      puntos.push([-medio * coseno((PI * i) / cantidad), alto - medio + medio * seno((PI * i) / cantidad)]);
   } else if (arco === 'ojiva') {
-    const e = h - w * 0.866,
-      m = n / 2;
-    for (let i = 0; i <= m; i++) L.push([a - w * cos(((PI / 3) * i) / m), e + w * sin(((PI / 3) * i) / m)]);
-    for (let i = m - 1; i >= 0; i--) L.push([-a + w * cos(((PI / 3) * i) / m), e + w * sin(((PI / 3) * i) / m)]);
+    const arranque = alto - ancho * 0.866,
+      mitad = cantidad / 2;
+    for (let i = 0; i <= mitad; i++)
+      puntos.push([medio - ancho * coseno(((PI / 3) * i) / mitad), arranque + ancho * seno(((PI / 3) * i) / mitad)]);
+    for (let i = mitad - 1; i >= 0; i--)
+      puntos.push([-medio + ancho * coseno(((PI / 3) * i) / mitad), arranque + ancho * seno(((PI / 3) * i) / mitad)]);
   } else {
-    const r = w * 0.16;
-    for (let i = 0; i <= n; i++) {
-      const q = -1 + (2 * i) / n;
-      L.push([a * q, h - r * q * q]);
+    const flecha = ancho * 0.16;
+    for (let i = 0; i <= cantidad; i++) {
+      const lado = -1 + (2 * i) / cantidad;
+      puntos.push([medio * lado, alto - flecha * lado * lado]);
     }
   }
-  L.push([a, 0]);
-  return L;
+  puntos.push([medio, 0]);
+  return puntos;
 };
 
 // ───── taller: junta caras por material ─────
 class Taller {
-  constructor(d, sem) {
-    this.d = d;
-    this.R = azar(sem);
+  constructor(detalle, semilla) {
+    this.d = detalle;
+    this.R = azar(semilla);
     this.B = {};
     this.M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
     this.alto = 0;
@@ -78,952 +81,1151 @@ class Taller {
     this.du = floor(this.R() * 30) * 0.2;
     this.oscuras = false;
   }
-  entre(a, b) {
-    return a + (b - a) * this.R();
+  entre(desde, hasta) {
+    return desde + (hasta - desde) * this.R();
   }
-  uno(l) {
-    return l[floor(this.R() * l.length)];
+  uno(lista) {
+    return lista[floor(this.R() * lista.length)];
   }
-  en(x, y, z, ry, fn, rx = 0, rz = 0) {
+  en(x, y, z, giroY, dibuja, giroX = 0, giroZ = 0) {
     // dibuja fn en un marco corrido y girado
-    const K = this.M,
-      cy = cos(ry),
-      sy = sin(ry),
-      cx = cos(rx),
-      sx = sin(rx),
-      cz = cos(rz),
-      sz = sin(rz),
-      r = [
-        cy * cz + sy * sx * sz,
-        -cy * sz + sy * sx * cz,
-        sy * cx,
+    const anterior = this.M,
+      cosY = coseno(giroY),
+      senY = seno(giroY),
+      cosX = coseno(giroX),
+      senX = seno(giroX),
+      cosZ = coseno(giroZ),
+      senZ = seno(giroZ),
+      propio = [
+        cosY * cosZ + senY * senX * senZ,
+        -cosY * senZ + senY * senX * cosZ,
+        senY * cosX,
         x,
-        cx * sz,
-        cx * cz,
-        -sx,
+        cosX * senZ,
+        cosX * cosZ,
+        -senX,
         y,
-        -sy * cz + cy * sx * sz,
-        sy * sz + cy * sx * cz,
-        cy * cx,
+        -senY * cosZ + cosY * senX * senZ,
+        senY * senZ + cosY * senX * cosZ,
+        cosY * cosX,
         z
       ],
-      q = [];
+      junto = [];
     for (let i = 0; i < 3; i++)
       for (let j = 0; j < 4; j++)
-        q.push(K[i * 4] * r[j] + K[i * 4 + 1] * r[4 + j] + K[i * 4 + 2] * r[8 + j] + (j === 3 ? K[i * 4 + 3] : 0));
-    this.M = q;
-    fn();
-    this.M = K;
+        junto.push(
+          anterior[i * 4] * propio[j] +
+            anterior[i * 4 + 1] * propio[4 + j] +
+            anterior[i * 4 + 2] * propio[8 + j] +
+            (j === 3 ? anterior[i * 4 + 3] : 0)
+        );
+    this.M = junto;
+    dibuja();
+    this.M = anterior;
   }
-  lado(k, w, d, fn, y = 0, x = 0, z = 0) {
-    const [a, b, g] = { s: [0, d / 2, 0], e: [w / 2, 0, PI / 2], n: [0, -d / 2, PI], o: [-w / 2, 0, -PI / 2] }[k];
-    this.en(x + a, y, z + b, g, fn);
+  lado(cara, ancho, fondo, dibuja, y = 0, x = 0, z = 0) {
+    const [correX, correZ, angulo] = {
+      s: [0, fondo / 2, 0],
+      e: [ancho / 2, 0, PI / 2],
+      n: [0, -fondo / 2, PI],
+      o: [-ancho / 2, 0, -PI / 2]
+    }[cara];
+    this.en(x + correX, y, z + correZ, angulo, dibuja);
   } // marco apoyado en una pared: x a la derecha mirándola de afuera, z hacia afuera
-  bolsa(m) {
-    return this.B[m] || (this.B[m] = { p: [], n: [], u: [], c: [], i: [], l: [], h: [] });
+  bolsa(nombre) {
+    return this.B[nombre] || (this.B[nombre] = { p: [], n: [], u: [], c: [], i: [], l: [], h: [] });
   }
-  vert(b, p, n, u, v, c, f = 1) {
-    const M = this.M,
-      y = M[4] * p[0] + M[5] * p[1] + M[6] * p[2] + M[7];
-    b.p.push(M[0] * p[0] + M[1] * p[1] + M[2] * p[2] + M[3], y, M[8] * p[0] + M[9] * p[1] + M[10] * p[2] + M[11]);
+  vert(bolsa, punto, normal, texturaU, texturaV, color, luz = 1) {
+    const matriz = this.M,
+      y = matriz[4] * punto[0] + matriz[5] * punto[1] + matriz[6] * punto[2] + matriz[7];
+    bolsa.p.push(
+      matriz[0] * punto[0] + matriz[1] * punto[1] + matriz[2] * punto[2] + matriz[3],
+      y,
+      matriz[8] * punto[0] + matriz[9] * punto[1] + matriz[10] * punto[2] + matriz[11]
+    );
     if (y > this.alto) this.alto = y;
-    b.n.push(M[0] * n[0] + M[1] * n[1] + M[2] * n[2], M[4] * n[0] + M[5] * n[1] + M[6] * n[2], M[8] * n[0] + M[9] * n[1] + M[10] * n[2]);
-    b.u.push(u, v);
-    b.c.push(c[0] * f, c[1] * f, c[2] * f);
-    return b.p.length / 3 - 1;
+    bolsa.n.push(
+      matriz[0] * normal[0] + matriz[1] * normal[1] + matriz[2] * normal[2],
+      matriz[4] * normal[0] + matriz[5] * normal[1] + matriz[6] * normal[2],
+      matriz[8] * normal[0] + matriz[9] * normal[1] + matriz[10] * normal[2]
+    );
+    bolsa.u.push(texturaU, texturaV);
+    bolsa.c.push(color[0] * luz, color[1] * luz, color[2] * luz);
+    return bolsa.p.length / 3 - 1;
   }
-  poli(m, P, o = {}) {
+  poli(nombre, puntos, opciones = {}) {
     // cara plana y convexa, en sentido antihorario vista de afuera. El uv sale solo: u a lo largo, v hacia arriba, en metros
-    const b = this.bolsa(m),
-      c = lin(o.col);
-    let n = o.n;
-    if (!n) {
+    const bolsa = this.bolsa(nombre),
+      color = aLineal(opciones.col);
+    let normal = opciones.n;
+    if (!normal) {
       let x = 0,
         y = 0,
         z = 0;
-      for (let i = 0; i < P.length; i++) {
-        const p = P[i],
-          q = P[(i + 1) % P.length];
-        x += (p[1] - q[1]) * (p[2] + q[2]);
-        y += (p[2] - q[2]) * (p[0] + q[0]);
-        z += (p[0] - q[0]) * (p[1] + q[1]);
+      for (let i = 0; i < puntos.length; i++) {
+        const punto = puntos[i],
+          otro = puntos[(i + 1) % puntos.length];
+        x += (punto[1] - otro[1]) * (punto[2] + otro[2]);
+        y += (punto[2] - otro[2]) * (punto[0] + otro[0]);
+        z += (punto[0] - otro[0]) * (punto[1] + otro[1]);
       }
-      const l = hypot(x, y, z);
-      if (l < 1e-7) return;
-      n = [x / l, y / l, z / l];
+      const largo = hypot(x, y, z);
+      if (largo < 1e-7) return;
+      normal = [x / largo, y / largo, z / largo];
     }
-    let ux = n[2],
-      uz = -n[0];
-    const l = hypot(ux, uz);
-    let U;
-    if (l < 0.02) U = p => [p[0], -p[2] * (n[1] > 0 ? 1 : -1)];
+    let haciaX = normal[2],
+      haciaZ = -normal[0];
+    const largo = hypot(haciaX, haciaZ);
+    let calculaUV;
+    if (largo < 0.02) calculaUV = punto => [punto[0], -punto[2] * (normal[1] > 0 ? 1 : -1)];
     else {
-      ux /= l;
-      uz /= l;
-      const vx = n[1] * uz,
-        vy = n[2] * ux - n[0] * uz,
-        vz = -n[1] * ux;
-      U = p => [p[0] * ux + p[2] * uz, p[0] * vx + p[1] * vy + p[2] * vz];
+      haciaX /= largo;
+      haciaZ /= largo;
+      const arribaX = normal[1] * haciaZ,
+        arribaY = normal[2] * haciaX - normal[0] * haciaZ,
+        arribaZ = -normal[1] * haciaX;
+      calculaUV = punto => [punto[0] * haciaX + punto[2] * haciaZ, punto[0] * arribaX + punto[1] * arribaY + punto[2] * arribaZ];
     }
-    const k0 = b.p.length / 3;
-    P.forEach((p, i) => {
-      let [u, v] = o.uv ? o.uv[i] : U(p);
-      if (!o.uv) {
-        if (o.giro) [u, v] = [v, u];
-        u += this.du;
+    const primero = bolsa.p.length / 3;
+    puntos.forEach((punto, i) => {
+      let [texturaU, texturaV] = opciones.uv ? opciones.uv[i] : calculaUV(punto);
+      if (!opciones.uv) {
+        if (opciones.giro) [texturaU, texturaV] = [texturaV, texturaU];
+        texturaU += this.du;
       }
-      this.vert(b, p, n, u, v, c, o.f === undefined ? 1 : o.f.length ? o.f[i] : o.f);
-      if (m === 'vidrio') {
-        b.l.push(o.luz);
-        b.h.push(...o.hoja);
+      this.vert(
+        bolsa,
+        punto,
+        normal,
+        texturaU,
+        texturaV,
+        color,
+        opciones.f === undefined ? 1 : opciones.f.length ? opciones.f[i] : opciones.f
+      );
+      if (nombre === 'vidrio') {
+        bolsa.l.push(opciones.luz);
+        bolsa.h.push(...opciones.hoja);
       }
     });
-    for (let i = 1; i + 1 < P.length; i++) b.i.push(k0, k0 + i, k0 + i + 1);
+    for (let i = 1; i + 1 < puntos.length; i++) bolsa.i.push(primero, primero + i, primero + i + 1);
   }
-  caja(m, x, y, z, sx, sy, sz, o = {}) {
+  caja(nombre, x, y, z, ancho, alto, fondo, opciones = {}) {
     // apoyada en y, centrada en x, z. sin: caras que no se ven (s n e o t); piso: 1 dibuja la de abajo
-    if (!this.d && !o.fijo) {
-      const l = [sx, sy, sz].sort((a, b) => b - a);
-      if (l[0] * l[1] < 1.3 || l[1] < 0.28) return;
+    if (!this.d && !opciones.fijo) {
+      const medidas = [ancho, alto, fondo].sort((a, b) => b - a);
+      if (medidas[0] * medidas[1] < 1.3 || medidas[1] < 0.28) return;
     }
-    const a = sx / 2,
-      c = sz / 2,
-      Y = y + sy,
-      no = o.sin || '',
-      mad = m === 'madera' || o.veta,
-      lx = mad && sx >= sy && sx >= sz,
-      lz = mad && !lx && sz >= sy,
-      q = { col: o.col, f: o.f },
-      g = v => ({ ...q, giro: o.giro ? !v : v });
-    if (!no.includes('s'))
+    const medioX = ancho / 2,
+      medioZ = fondo / 2,
+      techo = y + alto,
+      ocultas = opciones.sin || '',
+      veteada = nombre === 'madera' || opciones.veta,
+      vetaX = veteada && ancho >= alto && ancho >= fondo,
+      vetaZ = veteada && !vetaX && fondo >= alto,
+      base = { col: opciones.col, f: opciones.f },
+      conGiro = girada => ({ ...base, giro: opciones.giro ? !girada : girada });
+    if (!ocultas.includes('s'))
       this.poli(
-        m,
+        nombre,
         [
-          [x - a, y, z + c],
-          [x + a, y, z + c],
-          [x + a, Y, z + c],
-          [x - a, Y, z + c]
+          [x - medioX, y, z + medioZ],
+          [x + medioX, y, z + medioZ],
+          [x + medioX, techo, z + medioZ],
+          [x - medioX, techo, z + medioZ]
         ],
-        g(lx)
+        conGiro(vetaX)
       );
-    if (!no.includes('n'))
+    if (!ocultas.includes('n'))
       this.poli(
-        m,
+        nombre,
         [
-          [x + a, y, z - c],
-          [x - a, y, z - c],
-          [x - a, Y, z - c],
-          [x + a, Y, z - c]
+          [x + medioX, y, z - medioZ],
+          [x - medioX, y, z - medioZ],
+          [x - medioX, techo, z - medioZ],
+          [x + medioX, techo, z - medioZ]
         ],
-        g(lx)
+        conGiro(vetaX)
       );
-    if (!no.includes('e'))
+    if (!ocultas.includes('e'))
       this.poli(
-        m,
+        nombre,
         [
-          [x + a, y, z + c],
-          [x + a, y, z - c],
-          [x + a, Y, z - c],
-          [x + a, Y, z + c]
+          [x + medioX, y, z + medioZ],
+          [x + medioX, y, z - medioZ],
+          [x + medioX, techo, z - medioZ],
+          [x + medioX, techo, z + medioZ]
         ],
-        g(lz)
+        conGiro(vetaZ)
       );
-    if (!no.includes('o'))
+    if (!ocultas.includes('o'))
       this.poli(
-        m,
+        nombre,
         [
-          [x - a, y, z - c],
-          [x - a, y, z + c],
-          [x - a, Y, z + c],
-          [x - a, Y, z - c]
+          [x - medioX, y, z - medioZ],
+          [x - medioX, y, z + medioZ],
+          [x - medioX, techo, z + medioZ],
+          [x - medioX, techo, z - medioZ]
         ],
-        g(lz)
+        conGiro(vetaZ)
       );
-    if (!no.includes('t'))
+    if (!ocultas.includes('t'))
       this.poli(
-        m,
+        nombre,
         [
-          [x - a, Y, z + c],
-          [x + a, Y, z + c],
-          [x + a, Y, z - c],
-          [x - a, Y, z - c]
+          [x - medioX, techo, z + medioZ],
+          [x + medioX, techo, z + medioZ],
+          [x + medioX, techo, z - medioZ],
+          [x - medioX, techo, z - medioZ]
         ],
-        g(lx)
+        conGiro(vetaX)
       );
-    if (o.piso && this.d)
+    if (opciones.piso && this.d)
       this.poli(
-        m,
+        nombre,
         [
-          [x - a, y, z - c],
-          [x + a, y, z - c],
-          [x + a, y, z + c],
-          [x - a, y, z + c]
+          [x - medioX, y, z - medioZ],
+          [x + medioX, y, z - medioZ],
+          [x + medioX, y, z + medioZ],
+          [x - medioX, y, z + medioZ]
         ],
-        { ...g(lx), f: 0.6 }
+        { ...conGiro(vetaX), f: 0.6 }
       );
   }
-  torno(m, x, y, z, P, n = 12, o = {}) {
+  agregaTiraDelTorno({
+    x,
+    y,
+    z,
+    gajos,
+    opciones,
+    bolsa,
+    color,
+    desdeAng,
+    hastaAng,
+    recorrido,
+    j,
+    radio0,
+    altura0,
+    radio1,
+    altura1,
+    largo,
+    primero,
+    normal0,
+    normal1
+  }) {
+    for (let i = 0; i <= gajos; i++) {
+      const angulo = desdeAng + ((hastaAng - desdeAng) * i) / gajos,
+        seno1 = seno(angulo),
+        coseno1 = coseno(angulo),
+        aLoLargo = opciones.giro ? 0 : (angulo - desdeAng) * max(radio0, radio1, 0.05);
+      for (const [radio, altura, normalP, alturaUV, luz] of [
+        [radio0, altura0, normal0, recorrido, opciones.f ? opciones.f[j] : 1],
+        [radio1, altura1, normal1, recorrido + largo, opciones.f ? opciones.f[j + 1] : 1]
+      ]) {
+        const coordenadas = opciones.giro ? [alturaUV, (angulo - desdeAng) * max(radio0, radio1)] : [aLoLargo, alturaUV];
+        this.vert(
+          bolsa,
+          [x + seno1 * radio, y + altura, z + coseno1 * radio],
+          [seno1 * normalP[0], normalP[1], coseno1 * normalP[0]],
+          coordenadas[0],
+          coordenadas[1],
+          color,
+          luz
+        );
+      }
+    }
+    for (let i = 0; i < gajos; i++) {
+      const base = primero + i * 2;
+      if (radio0 > 1e-4) bolsa.i.push(base, base + 2, base + 3);
+      if (radio1 > 1e-4) bolsa.i.push(base, base + 3, base + 1);
+    }
+  }
+
+  torno(nombre, x, y, z, perfil, gajos = 12, opciones = {}) {
     // perfil [radio, altura] girado alrededor de un eje vertical; de abajo hacia arriba
     if (!this.d) {
-      const r = max(...P.map(p => p[0])),
-        h = abs(P[P.length - 1][1] - P[0][1]);
-      if (r * h < 0.5 && !o.fijo) return;
-      n = max(6, round(n * 0.45));
-      if (P.length > 4) {
-        const e = o.fijo && (o.suave || o.perfil) ? max(1, floor((P.length - 1) / 5)) : 3;
-        P = P.filter((_, i) => i % e === 0 || i === P.length - 1);
+      const radio = max(...perfil.map(p => p[0])),
+        alto = abs(perfil[perfil.length - 1][1] - perfil[0][1]);
+      if (radio * alto < 0.5 && !opciones.fijo) return;
+      gajos = max(6, round(gajos * 0.45));
+      if (perfil.length > 4) {
+        const paso = opciones.fijo && (opciones.suave || opciones.perfil) ? max(1, floor((perfil.length - 1) / 5)) : 3;
+        perfil = perfil.filter((_, i) => i % paso === 0 || i === perfil.length - 1);
       }
     }
-    const b = this.bolsa(m),
-      c = lin(o.col),
-      a0 = o.a0 || 0,
-      a1 = o.a1 === undefined ? 2 * PI : o.a1;
-    let v = 0;
-    for (let j = 0; j + 1 < P.length; j++) {
-      const [r0, y0] = P[j],
-        [r1, y1] = P[j + 1],
-        L = hypot(r1 - r0, y1 - y0);
-      if (L < 1e-6) continue;
-      const nr = (y1 - y0) / L,
-        ny = (r0 - r1) / L,
-        k0 = b.p.length / 3;
-      const nor = q => {
-          if (!o.suave) return [nr, ny];
-          const A = P[max(0, q - 1)],
-            B = P[min(P.length - 1, q + 1)],
-            l = hypot(B[0] - A[0], B[1] - A[1]) || 1;
-          return [(B[1] - A[1]) / l, (A[0] - B[0]) / l];
+    const bolsa = this.bolsa(nombre),
+      color = aLineal(opciones.col),
+      desdeAng = opciones.a0 || 0,
+      hastaAng = opciones.a1 === undefined ? 2 * PI : opciones.a1;
+    let recorrido = 0;
+    for (let j = 0; j + 1 < perfil.length; j++) {
+      const [radio0, altura0] = perfil[j],
+        [radio1, altura1] = perfil[j + 1],
+        largo = hypot(radio1 - radio0, altura1 - altura0);
+      if (largo < 1e-6) continue;
+      const normalR = (altura1 - altura0) / largo,
+        normalY = (radio0 - radio1) / largo,
+        primero = bolsa.p.length / 3;
+      const normalEn = punto => {
+          if (!opciones.suave) return [normalR, normalY];
+          const A = perfil[max(0, punto - 1)],
+            B = perfil[min(perfil.length - 1, punto + 1)],
+            largo = hypot(B[0] - A[0], B[1] - A[1]) || 1;
+          return [(B[1] - A[1]) / largo, (A[0] - B[0]) / largo];
         },
-        N0 = nor(j),
-        N1 = nor(j + 1);
-      for (let i = 0; i <= n; i++) {
-        const a = a0 + ((a1 - a0) * i) / n,
-          s = sin(a),
-          k = cos(a),
-          u = o.giro ? 0 : (a - a0) * max(r0, r1, 0.05);
-        for (const [r, yy, N, vv, f] of [
-          [r0, y0, N0, v, o.f ? o.f[j] : 1],
-          [r1, y1, N1, v + L, o.f ? o.f[j + 1] : 1]
-        ]) {
-          const U = o.giro ? [vv, (a - a0) * max(r0, r1)] : [u, vv];
-          this.vert(b, [x + s * r, y + yy, z + k * r], [s * N[0], N[1], k * N[0]], U[0], U[1], c, f);
-        }
-      }
-      for (let i = 0; i < n; i++) {
-        const q = k0 + i * 2;
-        if (r0 > 1e-4) b.i.push(q, q + 2, q + 3);
-        if (r1 > 1e-4) b.i.push(q, q + 3, q + 1);
-      }
-      v += L;
+        normal0 = normalEn(j),
+        normal1 = normalEn(j + 1);
+      this.agregaTiraDelTorno({
+        x,
+        y,
+        z,
+        gajos,
+        opciones,
+        bolsa,
+        color,
+        desdeAng,
+        hastaAng,
+        recorrido,
+        j,
+        radio0,
+        altura0,
+        radio1,
+        altura1,
+        largo,
+        primero,
+        normal0,
+        normal1
+      });
+      recorrido += largo;
     }
   }
-  cil(m, x, y, z, r, h, n = 10, o = {}) {
-    const r1 = o.r1 === undefined ? r : o.r1;
+  cil(nombre, x, y, z, radio, alto, gajos = 10, opciones = {}) {
+    const radioArriba = opciones.r1 === undefined ? radio : opciones.r1;
     this.torno(
-      m,
+      nombre,
       x,
       y,
       z,
-      o.tapa === 0
+      opciones.tapa === 0
         ? [
-            [r, 0],
-            [r1, h]
+            [radio, 0],
+            [radioArriba, alto]
           ]
         : [
-            [r, 0],
-            [r1, h],
-            [0, h]
+            [radio, 0],
+            [radioArriba, alto],
+            [0, alto]
           ],
-      n,
-      o
+      gajos,
+      opciones
     );
   }
-  tubo(m, P, r, n = 6, o = {}) {
+  tubo(nombre, puntos, radio, gajos = 6, opciones = {}) {
     // caño que pasa por varios puntos
     if (!this.d) {
-      if (r < 0.12) return;
-      n = 5;
+      if (radio < 0.12) return;
+      gajos = 5;
     }
-    const b = this.bolsa(m),
-      c = lin(o.col);
-    for (let j = 0; j + 1 < P.length; j++) {
-      const A = P[j],
-        B = P[j + 1],
-        d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
-        L = hypot(...d);
-      if (L < 1e-5) continue;
-      d[0] /= L;
-      d[1] /= L;
-      d[2] /= L;
-      const h = abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-      let e = [d[1] * h[2] - d[2] * h[1], d[2] * h[0] - d[0] * h[2], d[0] * h[1] - d[1] * h[0]];
-      const le = hypot(...e);
-      e = e.map(v => v / le);
-      const f = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]],
-        k0 = b.p.length / 3,
-        x = j ? r * 0.4 : 0;
-      for (let i = 0; i <= n; i++) {
-        const a = (2 * PI * i) / n,
-          s = sin(a),
-          k = cos(a),
-          N = [e[0] * k + f[0] * s, e[1] * k + f[1] * s, e[2] * k + f[2] * s];
-        this.vert(b, [A[0] + N[0] * r - d[0] * x, A[1] + N[1] * r - d[1] * x, A[2] + N[2] * r - d[2] * x], N, a * r, 0, c);
-        this.vert(b, [B[0] + N[0] * r, B[1] + N[1] * r, B[2] + N[2] * r], N, a * r, L, c);
+    const bolsa = this.bolsa(nombre),
+      color = aLineal(opciones.col);
+    for (let j = 0; j + 1 < puntos.length; j++) {
+      const A = puntos[j],
+        B = puntos[j + 1],
+        rumbo = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
+        largo = hypot(...rumbo);
+      if (largo < 1e-5) continue;
+      rumbo[0] /= largo;
+      rumbo[1] /= largo;
+      rumbo[2] /= largo;
+      const ayuda = abs(rumbo[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+      let costado = [
+        rumbo[1] * ayuda[2] - rumbo[2] * ayuda[1],
+        rumbo[2] * ayuda[0] - rumbo[0] * ayuda[2],
+        rumbo[0] * ayuda[1] - rumbo[1] * ayuda[0]
+      ];
+      const largoCostado = hypot(...costado);
+      costado = costado.map(v => v / largoCostado);
+      const otroCostado = [
+          rumbo[1] * costado[2] - rumbo[2] * costado[1],
+          rumbo[2] * costado[0] - rumbo[0] * costado[2],
+          rumbo[0] * costado[1] - rumbo[1] * costado[0]
+        ],
+        primero = bolsa.p.length / 3,
+        x = j ? radio * 0.4 : 0;
+      for (let i = 0; i <= gajos; i++) {
+        const angulo = (2 * PI * i) / gajos,
+          seno1 = seno(angulo),
+          coseno1 = coseno(angulo),
+          normal = [
+            costado[0] * coseno1 + otroCostado[0] * seno1,
+            costado[1] * coseno1 + otroCostado[1] * seno1,
+            costado[2] * coseno1 + otroCostado[2] * seno1
+          ];
+        this.vert(
+          bolsa,
+          [A[0] + normal[0] * radio - rumbo[0] * x, A[1] + normal[1] * radio - rumbo[1] * x, A[2] + normal[2] * radio - rumbo[2] * x],
+          normal,
+          angulo * radio,
+          0,
+          color
+        );
+        this.vert(
+          bolsa,
+          [B[0] + normal[0] * radio, B[1] + normal[1] * radio, B[2] + normal[2] * radio],
+          normal,
+          angulo * radio,
+          largo,
+          color
+        );
       }
-      for (let i = 0; i < n; i++) {
-        const q = k0 + i * 2;
-        b.i.push(q, q + 2, q + 3, q, q + 3, q + 1);
+      for (let i = 0; i < gajos; i++) {
+        const base = primero + i * 2;
+        bolsa.i.push(base, base + 2, base + 3, base, base + 3, base + 1);
       }
     }
   }
-  viga(m, A, B, w, h, o = {}) {
+  viga(nombre, A, B, ancho, alto, opciones = {}) {
     // barra de sección rectangular entre dos puntos
-    const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
-      L = hypot(...d);
-    if (!this.d && !o.fijo && L * max(w, h) < 1.2) return;
-    const ry = Math.atan2(d[0], d[2]),
-      rx = -Math.asin(d[1] / L),
-      q = o.col,
-      a = w / 2,
-      c = h / 2,
-      g = { col: q, giro: 1 };
+    const rumbo = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
+      largo = hypot(...rumbo);
+    if (!this.d && !opciones.fijo && largo * max(ancho, alto) < 1.2) return;
+    const giroY = Math.atan2(rumbo[0], rumbo[2]),
+      giroX = -Math.asin(rumbo[1] / largo),
+      color = opciones.col,
+      medioAncho = ancho / 2,
+      medioAlto = alto / 2,
+      veta = { col: color, giro: 1 };
     this.en(
       A[0],
       A[1],
       A[2],
-      ry,
+      giroY,
       () => {
         this.poli(
-          m,
+          nombre,
           [
-            [a, -c, 0],
-            [a, -c, L],
-            [a, c, L],
-            [a, c, 0]
+            [medioAncho, -medioAlto, 0],
+            [medioAncho, -medioAlto, largo],
+            [medioAncho, medioAlto, largo],
+            [medioAncho, medioAlto, 0]
           ].reverse(),
-          g
+          veta
         );
         this.poli(
-          m,
+          nombre,
           [
-            [-a, -c, 0],
-            [-a, -c, L],
-            [-a, c, L],
-            [-a, c, 0]
+            [-medioAncho, -medioAlto, 0],
+            [-medioAncho, -medioAlto, largo],
+            [-medioAncho, medioAlto, largo],
+            [-medioAncho, medioAlto, 0]
           ],
-          g
+          veta
         );
         this.poli(
-          m,
+          nombre,
           [
-            [-a, c, 0],
-            [-a, c, L],
-            [a, c, L],
-            [a, c, 0]
+            [-medioAncho, medioAlto, 0],
+            [-medioAncho, medioAlto, largo],
+            [medioAncho, medioAlto, largo],
+            [medioAncho, medioAlto, 0]
           ],
-          { col: q }
+          { col: color }
         );
         this.poli(
-          m,
+          nombre,
           [
-            [a, -c, 0],
-            [a, -c, L],
-            [-a, -c, L],
-            [-a, -c, 0]
+            [medioAncho, -medioAlto, 0],
+            [medioAncho, -medioAlto, largo],
+            [-medioAncho, -medioAlto, largo],
+            [-medioAncho, -medioAlto, 0]
           ],
-          { col: q }
+          { col: color }
         );
-        if (o.puntas) {
+        if (opciones.puntas) {
           this.poli(
-            m,
+            nombre,
             [
-              [-a, -c, L],
-              [a, -c, L],
-              [a, c, L],
-              [-a, c, L]
+              [-medioAncho, -medioAlto, largo],
+              [medioAncho, -medioAlto, largo],
+              [medioAncho, medioAlto, largo],
+              [-medioAncho, medioAlto, largo]
             ],
-            g
+            veta
           );
           this.poli(
-            m,
+            nombre,
             [
-              [a, -c, 0],
-              [-a, -c, 0],
-              [-a, c, 0],
-              [a, c, 0]
+              [medioAncho, -medioAlto, 0],
+              [-medioAncho, -medioAlto, 0],
+              [-medioAncho, medioAlto, 0],
+              [medioAncho, medioAlto, 0]
             ],
-            g
+            veta
           );
         }
       },
-      rx
+      giroX
     );
   }
-  cornisa(w, d, y, P, o = {}) {
+  cornisa(ancho, fondo, y, perfil, opciones = {}) {
     // moldura que da la vuelta al edificio. Perfil [sale, sube], de abajo hacia arriba
-    const x = o.x || 0,
-      z = o.z || 0,
-      m = o.mat || 'liso',
-      c = { col: o.col || BLANCO };
+    const x = opciones.x || 0,
+      z = opciones.z || 0,
+      nombre = opciones.mat || 'liso',
+      pintura = { col: opciones.col || BLANCO };
     if (!this.d) {
-      const s = max(...P.map(p => p[0])),
-        a = P[0][1],
-        b = P[P.length - 1][1];
-      P = [
-        [s, a],
-        [s, b],
-        [0, b]
+      const sale = max(...perfil.map(p => p[0])),
+        desdeY = perfil[0][1],
+        hastaY = perfil[perfil.length - 1][1];
+      perfil = [
+        [sale, desdeY],
+        [sale, hastaY],
+        [0, hastaY]
       ];
     }
-    for (let j = 0; j + 1 < P.length; j++) {
-      const [a, p] = P[j],
-        [b, q] = P[j + 1],
-        A = w / 2 + a,
-        B = w / 2 + b,
-        E = d / 2 + a,
-        F = d / 2 + b,
-        Y = y + p,
-        Z = y + q,
-        k = { ...c, f: b > a && q - p < 0.02 ? 0.6 : 1 };
-      if (o.lados === undefined || o.lados.includes('s'))
+    for (let j = 0; j + 1 < perfil.length; j++) {
+      const [sale0, sube0] = perfil[j],
+        [sale1, sube1] = perfil[j + 1],
+        A = ancho / 2 + sale0,
+        B = ancho / 2 + sale1,
+        fondo0 = fondo / 2 + sale0,
+        fondo1 = fondo / 2 + sale1,
+        alto0 = y + sube0,
+        alto1 = y + sube1,
+        pinta = { ...pintura, f: sale1 > sale0 && sube1 - sube0 < 0.02 ? 0.6 : 1 };
+      if (opciones.lados === undefined || opciones.lados.includes('s'))
         this.poli(
-          m,
+          nombre,
           [
-            [x - A, Y, z + E],
-            [x + A, Y, z + E],
-            [x + B, Z, z + F],
-            [x - B, Z, z + F]
+            [x - A, alto0, z + fondo0],
+            [x + A, alto0, z + fondo0],
+            [x + B, alto1, z + fondo1],
+            [x - B, alto1, z + fondo1]
           ],
-          k
+          pinta
         );
-      if (o.lados === undefined || o.lados.includes('e'))
+      if (opciones.lados === undefined || opciones.lados.includes('e'))
         this.poli(
-          m,
+          nombre,
           [
-            [x + A, Y, z + E],
-            [x + A, Y, z - E],
-            [x + B, Z, z - F],
-            [x + B, Z, z + F]
+            [x + A, alto0, z + fondo0],
+            [x + A, alto0, z - fondo0],
+            [x + B, alto1, z - fondo1],
+            [x + B, alto1, z + fondo1]
           ],
-          k
+          pinta
         );
-      if (o.lados === undefined || o.lados.includes('n'))
+      if (opciones.lados === undefined || opciones.lados.includes('n'))
         this.poli(
-          m,
+          nombre,
           [
-            [x + A, Y, z - E],
-            [x - A, Y, z - E],
-            [x - B, Z, z - F],
-            [x + B, Z, z - F]
+            [x + A, alto0, z - fondo0],
+            [x - A, alto0, z - fondo0],
+            [x - B, alto1, z - fondo1],
+            [x + B, alto1, z - fondo1]
           ],
-          k
+          pinta
         );
-      if (o.lados === undefined || o.lados.includes('o'))
+      if (opciones.lados === undefined || opciones.lados.includes('o'))
         this.poli(
-          m,
+          nombre,
           [
-            [x - A, Y, z - E],
-            [x - A, Y, z + E],
-            [x - B, Z, z + F],
-            [x - B, Z, z - F]
+            [x - A, alto0, z - fondo0],
+            [x - A, alto0, z + fondo0],
+            [x - B, alto1, z + fondo1],
+            [x - B, alto1, z - fondo1]
           ],
-          k
+          pinta
         );
     }
   }
-  banda(m, A, B, z0, z1, o = {}) {
+  banda(nombre, A, B, atras, adelante, opciones = {}) {
     // aro entre dos contornos con los mismos puntos: A el de afuera, B el de adentro
-    const c = { col: o.col };
+    const pintura = { col: opciones.col };
     for (let i = 0; i + 1 < A.length; i++) {
-      const a = A[i],
-        b = A[i + 1],
-        p = B[i],
-        q = B[i + 1];
+      const fuera0 = A[i],
+        fuera1 = A[i + 1],
+        dentro0 = B[i],
+        dentro1 = B[i + 1];
       this.poli(
-        m,
+        nombre,
         [
-          [p[0], p[1], z1],
-          [q[0], q[1], z1],
-          [b[0], b[1], z1],
-          [a[0], a[1], z1]
+          [dentro0[0], dentro0[1], adelante],
+          [dentro1[0], dentro1[1], adelante],
+          [fuera1[0], fuera1[1], adelante],
+          [fuera0[0], fuera0[1], adelante]
         ],
-        c
+        pintura
       );
-      if (z0 < z1) {
-        if (o.dentro !== 0)
+      if (atras < adelante) {
+        if (opciones.dentro !== 0)
           this.poli(
-            m,
+            nombre,
             [
-              [p[0], p[1], z1],
-              [p[0], p[1], z0],
-              [q[0], q[1], z0],
-              [q[0], q[1], z1]
+              [dentro0[0], dentro0[1], adelante],
+              [dentro0[0], dentro0[1], atras],
+              [dentro1[0], dentro1[1], atras],
+              [dentro1[0], dentro1[1], adelante]
             ],
-            { ...c, f: 0.85 }
+            { ...pintura, f: 0.85 }
           );
-        if (o.fuera)
+        if (opciones.fuera)
           this.poli(
-            m,
+            nombre,
             [
-              [a[0], a[1], z0],
-              [a[0], a[1], z1],
-              [b[0], b[1], z1],
-              [b[0], b[1], z0]
+              [fuera0[0], fuera0[1], atras],
+              [fuera0[0], fuera0[1], adelante],
+              [fuera1[0], fuera1[1], adelante],
+              [fuera1[0], fuera1[1], atras]
             ],
-            c
+            pintura
           );
       }
     }
   }
-  muro(w, h, H, o = {}) {
-    // pared en el marco de su cara, con aberturas de verdad: H = [{ x, y, w, h, arco, prof }]
-    const m = o.mat || 'revoque',
-      col = o.col || BLANCO,
-      y0 = o.y0 || 0,
-      zo = o.zoc,
-      pie = o.pie === undefined ? 0.8 : o.pie,
-      tope = o.tope === undefined ? 0.8 : o.tope,
-      tr = o.x || 0;
-    if (!this.d) {
-      const q = (a, b, M, k) =>
+  paredEnPanos({ huecos, opciones, nombre, col, base, zocalo, cortesX, cortesY, sombraEn }) {
+    for (let j = 0; j + 1 < cortesY.length; j++) {
+      const abajo = cortesY[j],
+        arriba = cortesY[j + 1],
+        medioY = (abajo + arriba) / 2,
+        z = zocalo && medioY < base + zocalo.h,
+        nombreMat = (z && zocalo.mat) || nombre,
+        pintura = (z && zocalo.col) || col,
+        luzAbajo = sombraEn(abajo),
+        luzArriba = sombraEn(arriba);
+      for (let i = 0; i + 1 < cortesX.length; i++) {
+        const izq = cortesX[i],
+          der = cortesX[i + 1],
+          medioX = (izq + der) / 2;
+        if (huecos.some(u => abs(medioX - u.x) < u.w / 2 && medioY > u.y && medioY < u.y + u.h)) continue;
         this.poli(
-          M,
+          nombreMat,
           [
-            [tr - w / 2, a, 0],
-            [tr + w / 2, a, 0],
-            [tr + w / 2, b, 0],
-            [tr - w / 2, b, 0]
+            [izq, abajo, 0],
+            [der, abajo, 0],
+            [der, arriba, 0],
+            [izq, arriba, 0]
           ],
-          { col: k, giro: o.giro }
-        );
-      if (zo && zo.h > 0.8) {
-        q(y0, y0 + zo.h, zo.mat || m, zo.col || col);
-        q(y0 + zo.h, y0 + h, m, col);
-      } else q(y0, y0 + h, m, col);
-      return;
-    }
-    const uni = l => l.sort((a, b) => a - b).filter((v, i, q) => !i || v - q[i - 1] > 0.004),
-      X = uni([tr - w / 2, tr + w / 2, ...H.flatMap(q => [q.x - q.w / 2, q.x + q.w / 2])]).filter(
-        v => v >= tr - w / 2 - 0.001 && v <= tr + w / 2 + 0.001
-      ),
-      Y = uni([
-        y0,
-        y0 + h,
-        ...(pie < 1 ? [y0 + 0.3] : []),
-        ...(tope < 1 && h > 1.4 ? [y0 + h - 0.4] : []),
-        ...(zo ? [y0 + zo.h] : []),
-        ...H.flatMap(q => [q.y, q.y + q.h])
-      ]).filter(v => v >= y0 - 0.001 && v <= y0 + h + 0.001);
-    const F = y => min(1, pie + (1 - pie) * min(1, (y - y0) / 0.3), h > 1.4 ? tope + (1 - tope) * min(1, (y0 + h - y) / 0.4) : 1);
-    for (let j = 0; j + 1 < Y.length; j++) {
-      const a = Y[j],
-        b = Y[j + 1],
-        my = (a + b) / 2,
-        z = zo && my < y0 + zo.h,
-        M = (z && zo.mat) || m,
-        k = (z && zo.col) || col,
-        fa = F(a),
-        fb = F(b);
-      for (let i = 0; i + 1 < X.length; i++) {
-        const p = X[i],
-          q = X[i + 1],
-          mx = (p + q) / 2;
-        if (H.some(u => abs(mx - u.x) < u.w / 2 && my > u.y && my < u.y + u.h)) continue;
-        this.poli(
-          M,
-          [
-            [p, a, 0],
-            [q, a, 0],
-            [q, b, 0],
-            [p, b, 0]
-          ],
-          { col: k, f: [fa, fa, fb, fb], giro: o.giro }
+          { col: pintura, f: [luzAbajo, luzAbajo, luzArriba, luzArriba], giro: opciones.giro }
         );
       }
     }
-    for (const q of H) {
-      const L = contorno(q.w, q.h, q.arco, q.n).map(p => [p[0] + q.x, p[1] + q.y]),
-        pr = q.prof === undefined ? 0.17 : q.prof,
-        T0 = q.y + q.h;
-      if (q.arco)
-        for (let i = 1; i + 2 < L.length; i++) {
-          const a = L[i],
-            b = L[i + 1];
-          if (b[0] - a[0] > 1e-4)
+  }
+
+  vanosDelMuro({ huecos, opciones, nombre, col, base }) {
+    for (const hueco of huecos) {
+      const borde = contorno(hueco.w, hueco.h, hueco.arco, hueco.n).map(p => [p[0] + hueco.x, p[1] + hueco.y]),
+        hondo = hueco.prof === undefined ? 0.17 : hueco.prof,
+        dintel = hueco.y + hueco.h;
+      if (hueco.arco)
+        for (let i = 1; i + 2 < borde.length; i++) {
+          const punto = borde[i],
+            proximo = borde[i + 1];
+          if (proximo[0] - punto[0] > 1e-4)
             this.poli(
-              m,
+              nombre,
               [
-                [a[0], a[1], 0],
-                [b[0], b[1], 0],
-                [b[0], T0, 0],
-                [a[0], T0, 0]
+                [punto[0], punto[1], 0],
+                [proximo[0], proximo[1], 0],
+                [proximo[0], dintel, 0],
+                [punto[0], dintel, 0]
               ],
-              { col, giro: o.giro }
+              { col, giro: opciones.giro }
             );
         }
-      L.push(L[0]);
-      for (let i = 0; i + 1 < L.length; i++) {
-        const a = L[i],
-          b = L[i + 1];
-        if (i === L.length - 2 && q.y <= y0 + 0.02) continue;
+      borde.push(borde[0]);
+      for (let i = 0; i + 1 < borde.length; i++) {
+        const punto = borde[i],
+          proximo = borde[i + 1];
+        if (i === borde.length - 2 && hueco.y <= base + 0.02) continue;
         this.poli(
-          q.jamba || m,
+          hueco.jamba || nombre,
           [
-            [a[0], a[1], 0],
-            [a[0], a[1], -pr],
-            [b[0], b[1], -pr],
-            [b[0], b[1], 0]
+            [punto[0], punto[1], 0],
+            [punto[0], punto[1], -hondo],
+            [proximo[0], proximo[1], -hondo],
+            [proximo[0], proximo[1], 0]
           ],
-          { col: q.cjamba || col, f: [0.95, 0.6, 0.6, 0.95] }
+          { col: hueco.cjamba || col, f: [0.95, 0.6, 0.6, 0.95] }
         );
       }
     }
   }
-  cristal(x, y, w, h, z, o = {}) {
-    const L = contorno(w, h, o.arco, o.n).reverse(),
-      tipo = this.oscuras && !(o.tipo > 0) ? 4 : o.tipo || 0;
+
+  muro(ancho, alto, huecos, opciones = {}) {
+    // pared en el marco de su cara, con aberturas de verdad: huecos = [{ x, y, w, h, arco, prof }]
+    const nombre = opciones.mat || 'revoque',
+      col = opciones.col || BLANCO,
+      base = opciones.y0 || 0,
+      zocalo = opciones.zoc,
+      pie = opciones.pie === undefined ? 0.8 : opciones.pie,
+      tope = opciones.tope === undefined ? 0.8 : opciones.tope,
+      corrido = opciones.x || 0;
+    if (!this.d) {
+      const pone = (desdeY, hastaY, nombreMat, pintura) =>
+        this.poli(
+          nombreMat,
+          [
+            [corrido - ancho / 2, desdeY, 0],
+            [corrido + ancho / 2, desdeY, 0],
+            [corrido + ancho / 2, hastaY, 0],
+            [corrido - ancho / 2, hastaY, 0]
+          ],
+          { col: pintura, giro: opciones.giro }
+        );
+      if (zocalo && zocalo.h > 0.8) {
+        pone(base, base + zocalo.h, zocalo.mat || nombre, zocalo.col || col);
+        pone(base + zocalo.h, base + alto, nombre, col);
+      } else pone(base, base + alto, nombre, col);
+      return;
+    }
+    const uni = lista => lista.sort((a, b) => a - b).filter((v, i, q) => !i || v - q[i - 1] > 0.004),
+      cortesX = uni([corrido - ancho / 2, corrido + ancho / 2, ...huecos.flatMap(q => [q.x - q.w / 2, q.x + q.w / 2])]).filter(
+        v => v >= corrido - ancho / 2 - 0.001 && v <= corrido + ancho / 2 + 0.001
+      ),
+      cortesY = uni([
+        base,
+        base + alto,
+        ...(pie < 1 ? [base + 0.3] : []),
+        ...(tope < 1 && alto > 1.4 ? [base + alto - 0.4] : []),
+        ...(zocalo ? [base + zocalo.h] : []),
+        ...huecos.flatMap(q => [q.y, q.y + q.h])
+      ]).filter(v => v >= base - 0.001 && v <= base + alto + 0.001);
+    const sombraEn = y =>
+      min(1, pie + (1 - pie) * min(1, (y - base) / 0.3), alto > 1.4 ? tope + (1 - tope) * min(1, (base + alto - y) / 0.4) : 1);
+    this.paredEnPanos({ huecos, opciones, nombre, col, base, zocalo, cortesX, cortesY, sombraEn });
+    this.vanosDelMuro({ huecos, opciones, nombre, col, base });
+  }
+  cristal(x, y, ancho, alto, z, opciones = {}) {
+    const borde = contorno(ancho, alto, opciones.arco, opciones.n).reverse(),
+      tipo = this.oscuras && !(opciones.tipo > 0) ? 4 : opciones.tipo || 0;
     this.poli(
-      o.mat || 'vidrio',
-      L.map(p => [p[0] + x, p[1] + y, z]),
+      opciones.mat || 'vidrio',
+      borde.map(p => [p[0] + x, p[1] + y, z]),
       {
-        uv: L.map(p => [p[0] + w / 2, p[1]]),
-        luz: o.luz === undefined ? this.R() : o.luz,
-        hoja: [w, h, tipo + (this.d ? 0 : 10), this.R()],
-        col: o.cv
+        uv: borde.map(p => [p[0] + ancho / 2, p[1]]),
+        luz: opciones.luz === undefined ? this.R() : opciones.luz,
+        hoja: [ancho, alto, tipo + (this.d ? 0 : 10), this.R()],
+        col: opciones.cv
       }
     );
   }
-  ventana(q) {
-    // marco, hojas, vidrio, alféizar y lo que lleve: guarda, postigos, reja, cantero
-    const { x, y, w, h } = q,
-      pr = q.prof === undefined ? 0.17 : q.prof,
-      mc = q.marco || BLANCO,
-      mm = q.mmat || 'liso';
-    if (!this.d) return this.cristal(x, y, w, h, 0.035, { ...q, n: 4 });
-    const g = q.g || 0.055,
-      z = -pr + 0.07,
-      mv = L => L.map(p => [p[0] + x, p[1] + y]);
-    this.cristal(x, y, w, h, -pr + 0.025, q);
-    if (!q.sinMarco)
+  guardaYDintelDeVentana({ vano, x, y, ancho, alto, corre }) {
+    if (vano.guarda) {
+      const ancha = vano.eg || 0.12;
       this.banda(
-        mm,
-        mv([...contorno(w, h, q.arco, q.n), [-w / 2, 0]]),
-        mv([...contorno(w - 2 * g, h - 2 * g, q.arco, q.n).map(p => [p[0], p[1] + g]), [-w / 2 + g, g]]),
-        q.arco ? z : z - 0.05,
-        z,
-        { col: mc }
+        vano.gmat || 'liso',
+        corre(contorno(ancho + 2 * ancha, alto + ancha, vano.arco, vano.n)),
+        corre(contorno(ancho, alto, vano.arco, vano.n)),
+        0,
+        0.045,
+        { col: vano.guarda, fuera: 1, dentro: 0 }
       );
-    const n = q.hojas === undefined ? (w > 0.75 ? max(2, round(w / 0.85)) : 1) : q.hojas;
-    for (let i = 1; i < n; i++) {
-      const u = x - w / 2 + (w * i) / n,
-        a = q.gm || 0.045,
-        t = q.arco
-          ? y + h - (q.arco === 'ojiva' ? w * 0.866 * abs((2 * i) / n - 1) : w * 0.5 * (1 - sqrt(max(0, 1 - ((2 * i) / n - 1) ** 2)))) - g
-          : y + h - g;
-      this.caja(mm, u, y + g, z - 0.03, a, t - y - g, 0.05, { col: mc, sin: 'nt' });
+      if (vano.clave) this.caja(vano.gmat || 'liso', x, y + alto - 0.05, 0.05, 0.2, ancha + 0.16, 0.09, { col: vano.guarda, sin: 'n' });
     }
-    for (const t of q.trav || []) this.caja(mm, x, y + h * t - 0.022, z - 0.032, w - 2 * g, 0.045, 0.045, { col: mc, sin: 'neo' });
-    if (q.alf !== 0)
-      this.caja(q.amat || 'liso', x, y - 0.06, 0.02 - pr / 2, w + 0.16, 0.06, pr + 0.14, { col: q.alf || HUESO, sin: 'n', piso: 1 });
-    if (q.guarda) {
-      const e = q.eg || 0.12;
-      this.banda(q.gmat || 'liso', mv(contorno(w + 2 * e, h + e, q.arco, q.n)), mv(contorno(w, h, q.arco, q.n)), 0, 0.045, {
-        col: q.guarda,
-        fuera: 1,
-        dentro: 0
-      });
-      if (q.clave) this.caja(q.gmat || 'liso', x, y + h - 0.05, 0.05, 0.2, e + 0.16, 0.09, { col: q.guarda, sin: 'n' });
+    if (vano.dintel) {
+      this.caja('liso', x, y + alto + 0.16, 0.07, ancho + 0.5, 0.07, 0.2, { col: vano.dintel, sin: 'n', piso: 1 });
+      this.caja('liso', x, y + alto + 0.08, 0.04, ancho + 0.34, 0.08, 0.1, { col: vano.dintel, sin: 'nt' });
     }
-    if (q.dintel) {
-      this.caja('liso', x, y + h + 0.16, 0.07, w + 0.5, 0.07, 0.2, { col: q.dintel, sin: 'n', piso: 1 });
-      this.caja('liso', x, y + h + 0.08, 0.04, w + 0.34, 0.08, 0.1, { col: q.dintel, sin: 'nt' });
-    }
-    if (q.postigos)
-      for (const s of [-1, 1]) {
-        const a = w / 2 + w / 4 + 0.03;
-        this.caja('madera', x + s * a, y - 0.02, 0.035, w / 2, h + 0.04, 0.045, { col: q.postigos, sin: 'n' });
-        for (const v of [0.8])
-          this.caja('madera', x + s * a, y + h * v, 0.068, w / 2 - 0.05, 0.08, 0.025, { col: tono(q.postigos, 0.85), sin: 'n' });
+  }
+
+  postigosYRejaDeVentana({ vano, x, y, ancho, alto }) {
+    if (vano.postigos)
+      for (const lado of [-1, 1]) {
+        const corrido = ancho / 2 + ancho / 4 + 0.03;
+        this.caja('madera', x + lado * corrido, y - 0.02, 0.035, ancho / 2, alto + 0.04, 0.045, { col: vano.postigos, sin: 'n' });
+        for (const parte of [0.8])
+          this.caja('madera', x + lado * corrido, y + alto * parte, 0.068, ancho / 2 - 0.05, 0.08, 0.025, {
+            col: tono(vano.postigos, 0.85),
+            sin: 'n'
+          });
       }
-    if (q.reja) {
-      const k = max(3, round(w / 0.16));
-      for (let i = 0; i <= k; i++)
+    if (vano.reja) {
+      const barrotes = max(3, round(ancho / 0.16));
+      for (let i = 0; i <= barrotes; i++)
         this.tubo(
           'metal',
           [
-            [x - w / 2 + (w * i) / k, y - 0.02, 0.05],
-            [x - w / 2 + (w * i) / k, y + h + 0.02, 0.05]
+            [x - ancho / 2 + (ancho * i) / barrotes, y - 0.02, 0.05],
+            [x - ancho / 2 + (ancho * i) / barrotes, y + alto + 0.02, 0.05]
           ],
           0.011,
           3,
-          { col: q.reja }
+          { col: vano.reja }
         );
-      for (const v of [0.06, 0.5, 0.94]) this.caja('metal', x, y + h * v, 0.05, w + 0.06, 0.03, 0.012, { col: q.reja, sin: 'eon' });
-    }
-    if (q.cantero) {
-      this.caja('madera', x, y - 0.3, 0.2, w * 0.95, 0.2, 0.24, { col: '#7a5236', piso: 1 });
-      this.mata(x, y - 0.12, 0.2, w * 0.42, 0.34, this.uno(['#b4584c', '#c99a3e', '#a85a7c', '#5f7f43']), 5, 0.13);
+      for (const parte of [0.06, 0.5, 0.94])
+        this.caja('metal', x, y + alto * parte, 0.05, ancho + 0.06, 0.03, 0.012, { col: vano.reja, sin: 'eon' });
     }
   }
-  hoja(q) {
+
+  ventana(vano) {
+    // marco, hojas, vidrio, alféizar y lo que lleve: guarda, postigos, reja, cantero
+    const { x, y, w: ancho, h: alto } = vano,
+      hondo = vano.prof === undefined ? 0.17 : vano.prof,
+      colorMarco = vano.marco || BLANCO,
+      matMarco = vano.mmat || 'liso';
+    if (!this.d) return this.cristal(x, y, ancho, alto, 0.035, { ...vano, n: 4 });
+    const grosor = vano.g || 0.055,
+      z = -hondo + 0.07,
+      corre = puntos => puntos.map(p => [p[0] + x, p[1] + y]);
+    this.cristal(x, y, ancho, alto, -hondo + 0.025, vano);
+    if (!vano.sinMarco)
+      this.banda(
+        matMarco,
+        corre([...contorno(ancho, alto, vano.arco, vano.n), [-ancho / 2, 0]]),
+        corre([
+          ...contorno(ancho - 2 * grosor, alto - 2 * grosor, vano.arco, vano.n).map(p => [p[0], p[1] + grosor]),
+          [-ancho / 2 + grosor, grosor]
+        ]),
+        vano.arco ? z : z - 0.05,
+        z,
+        { col: colorMarco }
+      );
+    const hojas = vano.hojas === undefined ? (ancho > 0.75 ? max(2, round(ancho / 0.85)) : 1) : vano.hojas;
+    for (let i = 1; i < hojas; i++) {
+      const centro = x - ancho / 2 + (ancho * i) / hojas,
+        grosorMedio = vano.gm || 0.045,
+        tope = vano.arco
+          ? y +
+            alto -
+            (vano.arco === 'ojiva'
+              ? ancho * 0.866 * abs((2 * i) / hojas - 1)
+              : ancho * 0.5 * (1 - sqrt(max(0, 1 - ((2 * i) / hojas - 1) ** 2)))) -
+            grosor
+          : y + alto - grosor;
+      this.caja(matMarco, centro, y + grosor, z - 0.03, grosorMedio, tope - y - grosor, 0.05, { col: colorMarco, sin: 'nt' });
+    }
+    for (const parte of vano.trav || [])
+      this.caja(matMarco, x, y + alto * parte - 0.022, z - 0.032, ancho - 2 * grosor, 0.045, 0.045, { col: colorMarco, sin: 'neo' });
+    if (vano.alf !== 0)
+      this.caja(vano.amat || 'liso', x, y - 0.06, 0.02 - hondo / 2, ancho + 0.16, 0.06, hondo + 0.14, {
+        col: vano.alf || HUESO,
+        sin: 'n',
+        piso: 1
+      });
+    this.guardaYDintelDeVentana({ vano, x, y, ancho, alto, corre });
+    this.postigosYRejaDeVentana({ vano, x, y, ancho, alto });
+    if (vano.cantero) {
+      this.caja('madera', x, y - 0.3, 0.2, ancho * 0.95, 0.2, 0.24, { col: '#7a5236', piso: 1 });
+      this.mata(x, y - 0.12, 0.2, ancho * 0.42, 0.34, this.uno(['#b4584c', '#c99a3e', '#a85a7c', '#5f7f43']), 5, 0.13);
+    }
+  }
+  hojaDeVidrio({ puerta, x, y, z, W, altoHoja }) {
+    this.cristal(x, y, W, altoHoja, z - 0.03, {
+      tipo: puerta.piso === undefined ? 1 : puerta.piso,
+      arco: puerta.arco,
+      n: puerta.n,
+      luz: puerta.luz
+    });
+    const paneles = puerta.hojas || 2;
+    for (let i = 0; i <= paneles; i++)
+      this.caja('metal', x - W / 2 + (W * i) / paneles, y, z, 0.06, puerta.arco ? altoHoja - W * 0.3 : altoHoja, 0.05, {
+        col: puerta.marco || OSCURO,
+        sin: 'nt'
+      });
+    for (const parte of [0, 0.02, puerta.arco ? 0.7 : 0.97])
+      this.caja('metal', x, y + altoHoja * parte, z, W, parte ? 0.06 : 0.12, 0.045, { col: puerta.marco || OSCURO, sin: 'neo' });
+    for (const lado of paneles > 1 ? [-1, 1] : [1])
+      this.tubo(
+        'metal',
+        [
+          [x + lado * 0.1, y + 0.9, z + 0.08],
+          [x + lado * 0.1, y + 1.45, z + 0.08]
+        ],
+        0.016,
+        5,
+        { col: '#b9bcbc' }
+      );
+  }
+
+  hojaDePorton({ puerta, x, y, col, z, nombre, W, altoHoja }) {
+    this.poli(
+      nombre,
+      [
+        [x - W / 2, y, z],
+        [x + W / 2, y, z],
+        [x + W / 2, y + altoHoja, z],
+        [x - W / 2, y + altoHoja, z]
+      ],
+      { col, giro: puerta.giro === undefined ? 1 : puerta.giro }
+    );
+    const filas = puerta.filas || 5,
+      columnas = puerta.cols || 1,
+      pintura = tono(col, 0.94);
+    for (let i = 0; i < filas; i++)
+      for (let j = 0; j < columnas; j++)
+        this.tablero(
+          nombre,
+          x - W / 2 + (W * (j + 0.5)) / columnas,
+          y + (altoHoja * i) / filas + 0.05,
+          W / columnas - 0.12,
+          altoHoja / filas - 0.1,
+          z,
+          pintura,
+          0.02
+        );
+    this.caja('metal', x, y + altoHoja * 0.42, z + 0.03, 0.16, 0.03, 0.03, { col: '#a9acad' });
+  }
+
+  cortinaDeEnrollar({ x, y, col, z, W, altoHoja }) {
+    this.poli(
+      'chapa',
+      [
+        [x - W / 2, y, z],
+        [x + W / 2, y, z],
+        [x + W / 2, y + altoHoja, z],
+        [x - W / 2, y + altoHoja, z]
+      ],
+      { col, giro: 1 }
+    );
+    this.caja('metal', x, y, z + 0.02, W, 0.1, 0.05, { col: tono(col, 0.7), sin: 'neo' });
+  }
+
+  marcoDePuerta({ puerta, ancho, alto, hondo, z, corre, grosor }) {
+    this.banda(
+      puerta.mm || 'liso',
+      corre(contorno(ancho, alto, puerta.arco, puerta.n)),
+      corre(contorno(ancho - 2 * grosor, alto - grosor, puerta.arco, puerta.n)),
+      -hondo,
+      z + 0.04,
+      { col: puerta.marco || BLANCO }
+    );
+  }
+
+  hoja(puerta) {
     // puerta con su marco: tablero, chapa, vidrio, portón de cochera o cortina de enrollar
-    const { x, w, h } = q,
-      y = q.y || 0,
-      pr = q.prof === undefined ? 0.17 : q.prof,
-      col = q.col || '#5d4230',
-      z = -pr + 0.05,
-      m = q.mat || 'madera',
-      t = q.tipo || 'tablero';
+    const { x, w: ancho, h: alto } = puerta,
+      y = puerta.y || 0,
+      hondo = puerta.prof === undefined ? 0.17 : puerta.prof,
+      col = puerta.col || '#5d4230',
+      z = -hondo + 0.05,
+      nombre = puerta.mat || 'madera',
+      tipo = puerta.tipo || 'tablero';
     if (!this.d) {
-      if (t === 'vidrio') return this.cristal(x, y, w, h, 0.035, { tipo: q.piso || 1, arco: q.arco, n: 4 });
+      if (tipo === 'vidrio') return this.cristal(x, y, ancho, alto, 0.035, { tipo: puerta.piso || 1, arco: puerta.arco, n: 4 });
       return this.poli(
-        m === 'chapa' ? 'metal' : m,
-        contorno(w, h, q.arco, 4)
+        nombre === 'chapa' ? 'metal' : nombre,
+        contorno(ancho, alto, puerta.arco, 4)
           .reverse()
           .map(p => [p[0] + x, p[1] + y, 0.03]),
         { col }
       );
     }
-    const mv = L => L.map(p => [p[0] + x, p[1] + y]),
-      g = q.gp || 0.07;
-    this.banda(q.mm || 'liso', mv(contorno(w, h, q.arco, q.n)), mv(contorno(w - 2 * g, h - g, q.arco, q.n)), -pr, z + 0.04, {
-      col: q.marco || BLANCO
-    });
-    const W = w - 2 * g,
-      H = h - g;
-    if (t === 'vidrio') {
-      this.cristal(x, y, W, H, z - 0.03, { tipo: q.piso === undefined ? 1 : q.piso, arco: q.arco, n: q.n, luz: q.luz });
-      const n = q.hojas || 2;
-      for (let i = 0; i <= n; i++)
-        this.caja('metal', x - W / 2 + (W * i) / n, y, z, 0.06, q.arco ? H - W * 0.3 : H, 0.05, { col: q.marco || OSCURO, sin: 'nt' });
-      for (const v of [0, 0.02, q.arco ? 0.7 : 0.97])
-        this.caja('metal', x, y + H * v, z, W, v ? 0.06 : 0.12, 0.045, { col: q.marco || OSCURO, sin: 'neo' });
-      for (const s of n > 1 ? [-1, 1] : [1])
-        this.tubo(
-          'metal',
-          [
-            [x + s * 0.1, y + 0.9, z + 0.08],
-            [x + s * 0.1, y + 1.45, z + 0.08]
-          ],
-          0.016,
-          5,
-          { col: '#b9bcbc' }
-        );
+    const corre = puntos => puntos.map(p => [p[0] + x, p[1] + y]),
+      grosor = puerta.gp || 0.07;
+    this.marcoDePuerta({ puerta, ancho, alto, hondo, z, corre, grosor });
+    const W = ancho - 2 * grosor,
+      altoHoja = alto - grosor;
+    if (tipo === 'vidrio') {
+      this.hojaDeVidrio({ puerta, x, y, z, W, altoHoja });
       return;
     }
-    if (t === 'porton') {
-      this.poli(
-        m,
-        [
-          [x - W / 2, y, z],
-          [x + W / 2, y, z],
-          [x + W / 2, y + H, z],
-          [x - W / 2, y + H, z]
-        ],
-        { col, giro: q.giro === undefined ? 1 : q.giro }
-      );
-      const n = q.filas || 5,
-        c = q.cols || 1,
-        k = tono(col, 0.94);
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < c; j++)
-          this.tablero(m, x - W / 2 + (W * (j + 0.5)) / c, y + (H * i) / n + 0.05, W / c - 0.12, H / n - 0.1, z, k, 0.02);
-      this.caja('metal', x, y + H * 0.42, z + 0.03, 0.16, 0.03, 0.03, { col: '#a9acad' });
+    if (tipo === 'porton') {
+      this.hojaDePorton({ puerta, x, y, col, z, nombre, W, altoHoja });
       return;
     }
-    if (t === 'enrollar') {
-      this.poli(
-        'chapa',
-        [
-          [x - W / 2, y, z],
-          [x + W / 2, y, z],
-          [x + W / 2, y + H, z],
-          [x - W / 2, y + H, z]
-        ],
-        { col, giro: 1 }
-      );
-      this.caja('metal', x, y, z + 0.02, W, 0.1, 0.05, { col: tono(col, 0.7), sin: 'neo' });
+    if (tipo === 'enrollar') {
+      this.cortinaDeEnrollar({ x, y, col, z, W, altoHoja });
       return;
     }
     this.poli(
-      m,
-      contorno(W, H, q.arco, q.n)
+      nombre,
+      contorno(W, altoHoja, puerta.arco, puerta.n)
         .reverse()
         .map(p => [p[0] + x, p[1] + y, z]),
       { col }
     );
-    const n = q.hojas || 1,
-      a = q.arco ? H - W * 0.52 : H,
-      F = q.filas || 3;
-    for (let j = 0; j < n; j++) {
-      const u = x - W / 2 + (W * (j + 0.5)) / n;
-      for (let i = 0; i < F; i++)
-        this.tablero(m, u, y + 0.12 + ((a - 0.16) * i) / F, W / n - 0.16, (a - 0.16) / F - 0.1, z, tono(col, 0.92), 0.025);
-      this.cil('metal', u + (n > 1 && !j ? 1 : n > 1 ? -1 : 1) * (W / n / 2 - 0.09), y + 1.0, z + 0.05, 0.03, 0.035, 6, { col: '#b08d4c' });
+    const hojas = puerta.hojas || 1,
+      altoRecto = puerta.arco ? altoHoja - W * 0.52 : altoHoja,
+      filas = puerta.filas || 3;
+    for (let j = 0; j < hojas; j++) {
+      const centro = x - W / 2 + (W * (j + 0.5)) / hojas;
+      for (let i = 0; i < filas; i++)
+        this.tablero(
+          nombre,
+          centro,
+          y + 0.12 + ((altoRecto - 0.16) * i) / filas,
+          W / hojas - 0.16,
+          (altoRecto - 0.16) / filas - 0.1,
+          z,
+          tono(col, 0.92),
+          0.025
+        );
+      this.cil('metal', centro + (hojas > 1 && !j ? 1 : hojas > 1 ? -1 : 1) * (W / hojas / 2 - 0.09), y + 1.0, z + 0.05, 0.03, 0.035, 6, {
+        col: '#b08d4c'
+      });
     }
-    for (let j = 1; j < n; j++) this.caja(m, x - W / 2 + (W * j) / n, y, z, 0.05, a, 0.03, { col: tono(col, 0.7), sin: 'nt' });
+    for (let j = 1; j < hojas; j++)
+      this.caja(nombre, x - W / 2 + (W * j) / hojas, y, z, 0.05, altoRecto, 0.03, { col: tono(col, 0.7), sin: 'nt' });
   }
-  tablero(m, x, y, w, h, z, col, e) {
-    const a = w / 2,
-      k = 0.035,
-      Z = z + e;
+  tablero(nombre, x, y, ancho, alto, z, color, sale) {
+    const medio = ancho / 2,
+      bisel = 0.035,
+      frente = z + sale;
     this.poli(
-      m,
+      nombre,
       [
-        [x - a + k, y + k, Z],
-        [x + a - k, y + k, Z],
-        [x + a - k, y + h - k, Z],
-        [x - a + k, y + h - k, Z]
+        [x - medio + bisel, y + bisel, frente],
+        [x + medio - bisel, y + bisel, frente],
+        [x + medio - bisel, y + alto - bisel, frente],
+        [x - medio + bisel, y + alto - bisel, frente]
       ],
-      { col }
+      { col: color }
     );
-    for (const [p, q, r, s] of [
+    for (const [puntaA, puntaB, puntaC, puntaD] of [
       [
-        [-a, 0],
-        [a, 0],
-        [a - k, k],
-        [-a + k, k]
+        [-medio, 0],
+        [medio, 0],
+        [medio - bisel, bisel],
+        [-medio + bisel, bisel]
       ],
       [
-        [a, 0],
-        [a, h],
-        [a - k, h - k],
-        [a - k, k]
+        [medio, 0],
+        [medio, alto],
+        [medio - bisel, alto - bisel],
+        [medio - bisel, bisel]
       ],
       [
-        [a, h],
-        [-a, h],
-        [-a + k, h - k],
-        [a - k, h - k]
+        [medio, alto],
+        [-medio, alto],
+        [-medio + bisel, alto - bisel],
+        [medio - bisel, alto - bisel]
       ],
       [
-        [-a, h],
-        [-a, 0],
-        [-a + k, k],
-        [-a + k, h - k]
+        [-medio, alto],
+        [-medio, 0],
+        [-medio + bisel, bisel],
+        [-medio + bisel, alto - bisel]
       ]
     ])
       this.poli(
-        m,
+        nombre,
         [
-          [x + p[0], y + p[1], z],
-          [x + q[0], y + q[1], z],
-          [x + r[0], y + r[1], Z],
-          [x + s[0], y + s[1], Z]
+          [x + puntaA[0], y + puntaA[1], z],
+          [x + puntaB[0], y + puntaB[1], z],
+          [x + puntaC[0], y + puntaC[1], frente],
+          [x + puntaD[0], y + puntaD[1], frente]
         ],
-        { col, f: 0.8 }
+        { col: color, f: 0.8 }
       );
   }
-  letras(p, x, y, z, h, col, o = {}) {
-    const q = cartelUV(p);
-    if (!q || (!this.d && h < 0.5)) return;
-    const w = o.w || h * 4;
+  letras(clave, x, y, z, alto, col, opciones = {}) {
+    const celda = cartelUV(clave);
+    if (!celda || (!this.d && alto < 0.5)) return;
+    const ancho = opciones.w || alto * 4;
     this.poli(
       'cartel',
       [
-        [x - w / 2, y, z],
-        [x + w / 2, y, z],
-        [x + w / 2, y + h, z],
-        [x - w / 2, y + h, z]
+        [x - ancho / 2, y, z],
+        [x + ancho / 2, y, z],
+        [x + ancho / 2, y + alto, z],
+        [x - ancho / 2, y + alto, z]
       ],
       {
         col: col || '#ffffff',
         uv: [
-          [q[0], q[1]],
-          [q[2], q[1]],
-          [q[2], q[3]],
-          [q[0], q[3]]
+          [celda[0], celda[1]],
+          [celda[2], celda[1]],
+          [celda[2], celda[3]],
+          [celda[0], celda[3]]
         ]
       }
     );
   }
-  dibujo(p, x, y, z, s, col) {
-    const q = cartelUV(p),
-      m = (q[0] + q[2]) / 2,
-      k = (q[2] - q[0]) / 8,
-      a = s / 2;
-    if (!this.d && s < 0.9) return;
+  dibujo(clave, x, y, z, tamaño, col) {
+    const celda = cartelUV(clave),
+      medioU = (celda[0] + celda[2]) / 2,
+      octavo = (celda[2] - celda[0]) / 8,
+      medio = tamaño / 2;
+    if (!this.d && tamaño < 0.9) return;
     this.poli(
       'cartel',
       [
-        [x - a, y - a, z],
-        [x + a, y - a, z],
-        [x + a, y + a, z],
-        [x - a, y + a, z]
+        [x - medio, y - medio, z],
+        [x + medio, y - medio, z],
+        [x + medio, y + medio, z],
+        [x - medio, y + medio, z]
       ],
       {
         col: col || '#ffffff',
         uv: [
-          [m - k, q[1]],
-          [m + k, q[1]],
-          [m + k, q[3]],
-          [m - k, q[3]]
+          [medioU - octavo, celda[1]],
+          [medioU + octavo, celda[1]],
+          [medioU + octavo, celda[3]],
+          [medioU - octavo, celda[3]]
         ]
       }
     );
   } // la parte cuadrada del medio de una celda
-  mata(x, y, z, r, h, col, n = 9, fondo = r) {
+  mata(x, y, z, radio, alto, col, cantidad = 9, fondo = radio) {
     // arbusto o flores: hojas cruzadas, con la luz como si fuera un bulto redondo
-    if (!this.d) n = 2;
-    const b = this.bolsa('hoja'),
-      c = lin(col);
-    for (let i = 0; i < n; i++) {
-      const a = i * 2.4 + this.R(),
-        q = i ? 0.55 : 0,
-        cx = x + cos(a) * r * q,
-        cz = z + sin(a) * fondo * q,
-        s = (i ? 0.62 : 1) * this.entre(0.85, 1.15),
-        e = this.R() * PI,
-        u = cos(e) * r * s,
-        v = sin(e) * fondo * s,
-        y0 = y - 0.04 + (i ? h * 0.22 * this.R() : 0),
-        y1 = y0 + h * (i ? 0.8 : 1),
-        k = b.p.length / 3,
-        f = this.entre(1.5, 2.2);
-      for (const [p, t] of [
+    if (!this.d) cantidad = 2;
+    const bolsa = this.bolsa('hoja'),
+      color = aLineal(col);
+    for (let i = 0; i < cantidad; i++) {
+      const angulo = i * 2.4 + this.R(),
+        apartado = i ? 0.55 : 0,
+        centroX = x + coseno(angulo) * radio * apartado,
+        centroZ = z + seno(angulo) * fondo * apartado,
+        escala = (i ? 0.62 : 1) * this.entre(0.85, 1.15),
+        giro = this.R() * PI,
+        brazoX = coseno(giro) * radio * escala,
+        brazoZ = seno(giro) * fondo * escala,
+        abajo = y - 0.04 + (i ? alto * 0.22 * this.R() : 0),
+        arriba = abajo + alto * (i ? 0.8 : 1),
+        primero = bolsa.p.length / 3,
+        brillo = this.entre(1.5, 2.2);
+      for (const [lado, punta] of [
         [-1, 0],
         [1, 0],
         [1, 1],
         [-1, 1]
       ]) {
-        const X = cx + u * p,
-          Z = cz + v * p,
-          nx = (X - x) / (r + 0.01),
-          nz = (Z - z) / (fondo + 0.01),
-          l = hypot(nx, 0.9, nz);
-        this.vert(b, [X, t ? y1 : y0, Z], [nx / l, 0.9 / l, nz / l], (p + 1) / 2, t, c, f * (t ? 1.05 : 0.55));
+        const esquinaX = centroX + brazoX * lado,
+          esquinaZ = centroZ + brazoZ * lado,
+          normalX = (esquinaX - x) / (radio + 0.01),
+          normalZ = (esquinaZ - z) / (fondo + 0.01),
+          largo = hypot(normalX, 0.9, normalZ);
+        this.vert(
+          bolsa,
+          [esquinaX, punta ? arriba : abajo, esquinaZ],
+          [normalX / largo, 0.9 / largo, normalZ / largo],
+          (lado + 1) / 2,
+          punta,
+          color,
+          brillo * (punta ? 1.05 : 0.55)
+        );
       }
-      b.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      bolsa.i.push(primero, primero + 1, primero + 2, primero, primero + 2, primero + 3);
     }
   }
   salida() {
-    const F = T.Float32BufferAttribute;
+    const Atributo = T.Float32BufferAttribute;
     return Object.entries(this.B)
       .filter(([, b]) => b.i.length)
-      .map(([mat, b]) => {
-        const g = new T.BufferGeometry();
-        g.setAttribute('position', new F(b.p, 3));
-        g.setAttribute('normal', new F(b.n, 3));
-        g.setAttribute('uv', new F(b.u, 2));
-        g.setAttribute('color', new F(b.c, 3));
+      .map(([mat, bolsa]) => {
+        const geometria = new T.BufferGeometry();
+        geometria.setAttribute('position', new Atributo(bolsa.p, 3));
+        geometria.setAttribute('normal', new Atributo(bolsa.n, 3));
+        geometria.setAttribute('uv', new Atributo(bolsa.u, 2));
+        geometria.setAttribute('color', new Atributo(bolsa.c, 3));
         if (mat === 'vidrio') {
-          g.setAttribute('aLuz', new F(b.l, 1));
-          g.setAttribute('aHoja', new F(b.h, 4));
+          geometria.setAttribute('aLuz', new Atributo(bolsa.l, 1));
+          geometria.setAttribute('aHoja', new Atributo(bolsa.h, 4));
         }
-        g.setIndex(b.i);
-        return { geo: g, mat };
+        geometria.setIndex(bolsa.i);
+        return { geo: geometria, mat };
       });
   }
 }
 
 // ───── techos ─────
-const puntas = (t, x0, x1, y, z, col) => {
-  if (!t.d) return;
-  const n = floor((x1 - x0) / 0.4),
-    a = (x0 + x1) / 2 - n * 0.2 + 0.2;
-  for (let i = 0; i < n; i++) {
-    const x = a + i * 0.4;
-    t.poli(
+const puntas = (taller, desdeX, hastaX, y, z, col) => {
+  if (!taller.d) return;
+  const cantidad = floor((hastaX - desdeX) / 0.4),
+    primera = (desdeX + hastaX) / 2 - cantidad * 0.2 + 0.2;
+  for (let i = 0; i < cantidad; i++) {
+    const x = primera + i * 0.4;
+    taller.poli(
       'liso',
       [
         [x - 0.16, y - 0.03, z],
@@ -1031,60 +1233,60 @@ const puntas = (t, x0, x1, y, z, col) => {
         [x + 0.12, y + 0.055, z],
         [x - 0.12, y + 0.055, z]
       ],
-      { col: tono(col, t.entre(0.55, 0.85)) }
+      { col: tono(col, taller.entre(0.55, 0.85)) }
     );
   }
 }; // las bocas de las tejas, en el borde del alero
-const canaleta = (t, x0, x1, y, z, col = '#b9b4a8') => {
-  if (!t.d) return;
-  const r = 0.075,
-    Q = [
-      [-r, 0],
-      [-r * 0.5, -r * 0.87],
-      [r * 0.5, -r * 0.87],
-      [r, 0]
+const canaleta = (taller, desdeX, hastaX, y, z, col = '#b9b4a8') => {
+  if (!taller.d) return;
+  const radio = 0.075,
+    media = [
+      [-radio, 0],
+      [-radio * 0.5, -radio * 0.87],
+      [radio * 0.5, -radio * 0.87],
+      [radio, 0]
     ];
   for (let i = 0; i < 3; i++) {
-    const a = Q[i],
-      b = Q[i + 1];
-    t.poli(
+    const punto = media[i],
+      proximo = media[i + 1];
+    taller.poli(
       'metal',
       [
-        [x0, y + a[1], z + a[0]],
-        [x1, y + a[1], z + a[0]],
-        [x1, y + b[1], z + b[0]],
-        [x0, y + b[1], z + b[0]]
+        [desdeX, y + punto[1], z + punto[0]],
+        [hastaX, y + punto[1], z + punto[0]],
+        [hastaX, y + proximo[1], z + proximo[0]],
+        [desdeX, y + proximo[1], z + proximo[0]]
       ],
       { col }
     );
   }
-  t.poli(
+  taller.poli(
     'metal',
     [
-      [x0, y - 0.015, z + r],
-      [x1, y - 0.015, z + r],
-      [x1, y - 0.015, z - r],
-      [x0, y - 0.015, z - r]
+      [desdeX, y - 0.015, z + radio],
+      [hastaX, y - 0.015, z + radio],
+      [hastaX, y - 0.015, z - radio],
+      [desdeX, y - 0.015, z - radio]
     ],
     { col: tono(col, 0.35) }
   );
-  for (const [x, s] of [
-    [x0, -1],
-    [x1, 1]
+  for (const [x, lado] of [
+    [desdeX, -1],
+    [hastaX, 1]
   ])
-    t.poli(
+    taller.poli(
       'metal',
-      (s < 0 ? Q : [...Q].reverse()).map(q => [x, y + q[1], z + q[0]]),
+      (lado < 0 ? media : [...media].reverse()).map(q => [x, y + q[1], z + q[0]]),
       { col }
     );
 };
-const bajada = (t, x, z, y1, saca, col = '#b9b4a8') =>
-  t.tubo(
+const bajada = (taller, x, z, altura, saca, col = '#b9b4a8') =>
+  taller.tubo(
     'metal',
     [
-      [x, y1, z + saca],
-      [x, y1 - 0.25, z + saca * 0.9],
-      [x, y1 - 0.6, z + 0.07],
+      [x, altura, z + saca],
+      [x, altura - 0.25, z + saca * 0.9],
+      [x, altura - 0.6, z + 0.07],
       [x, 0.25, z + 0.07],
       [x, 0.1, z + 0.2]
     ],
@@ -1092,399 +1294,452 @@ const bajada = (t, x, z, y1, saca, col = '#b9b4a8') =>
     5,
     { col }
   );
-const dosAguas = (t, w, d, y, h, o = {}) => {
-  // cumbrera a lo largo de x
-  const al = o.al === undefined ? 0.5 : o.al,
-    av = o.av === undefined ? 0.35 : o.av,
-    g = 0.13,
-    mt = o.mat || 'teja',
-    col = lin(o.col || TEJA[0]),
-    m = h / (d / 2),
-    E = d / 2 + al,
-    ye = y - m * al,
-    L = w / 2 + av,
-    bo = o.borde || '#8b6a4c';
-  for (const s of [0, PI])
-    t.en(0, 0, 0, s, () => {
-      t.poli(
-        mt,
-        [
-          [-L, ye + g, E],
-          [L, ye + g, E],
-          [L, y + h + g, 0],
-          [-L, y + h + g, 0]
-        ],
-        { col }
-      );
-      t.poli(
-        'liso',
-        [
-          [-L, ye, E],
-          [L, ye, E],
-          [L, ye + g, E],
-          [-L, ye + g, E]
-        ],
-        { col: bo }
-      );
-      if (t.d) {
-        t.poli(
-          'madera',
-          [
-            [-L, y + h, 0],
-            [L, y + h, 0],
-            [L, ye, E],
-            [-L, ye, E]
-          ],
-          { col: o.cielo || '#c9b698', f: [0.7, 0.7, 0.62, 0.62] }
-        );
-        if (mt === 'teja') puntas(t, -L, L, ye + g, E + 0.012, col);
-        if (o.canaleta !== 0) {
-          canaleta(t, -L - 0.02, L + 0.02, ye + g - 0.03, E + 0.085, o.zinc);
-          if (!s || !o.unaBajada) bajada(t, (s ? -1 : 1) * (w / 2 - 0.12), d / 2, ye + 0.05, al + 0.06, o.zinc);
-        }
-      }
-    });
-  for (const s of [1, -1]) {
-    const q = [
-        [s * L, ye, E],
-        [s * L, y + h, 0],
-        [s * L, y + h + g, 0],
-        [s * L, ye + g, E]
-      ],
-      r = [
-        [s * L, y + h, 0],
-        [s * L, ye, -E],
-        [s * L, ye + g, -E],
-        [s * L, y + h + g, 0]
-      ];
-    for (const k of [q, r]) t.poli('liso', s > 0 ? k : k.reverse(), { col: bo });
-  }
-  if (t.d) {
-    t.tubo(
-      mt === 'teja' ? 'revoque' : 'metal',
+const faldonDeDosAguas = (
+  taller,
+  { ancho, fondo, y, alto, opciones, alero, grueso, matTeja, col, aleroZ, yAlero, puntaX, colorBorde, giro }
+) => {
+  taller.poli(
+    matTeja,
+    [
+      [-puntaX, yAlero + grueso, aleroZ],
+      [puntaX, yAlero + grueso, aleroZ],
+      [puntaX, y + alto + grueso, 0],
+      [-puntaX, y + alto + grueso, 0]
+    ],
+    { col }
+  );
+  taller.poli(
+    'liso',
+    [
+      [-puntaX, yAlero, aleroZ],
+      [puntaX, yAlero, aleroZ],
+      [puntaX, yAlero + grueso, aleroZ],
+      [-puntaX, yAlero + grueso, aleroZ]
+    ],
+    { col: colorBorde }
+  );
+  if (taller.d) {
+    taller.poli(
+      'madera',
       [
-        [-L - 0.03, y + h + g - 0.015, 0],
-        [L + 0.03, y + h + g - 0.015, 0]
+        [-puntaX, y + alto, 0],
+        [puntaX, y + alto, 0],
+        [puntaX, yAlero, aleroZ],
+        [-puntaX, yAlero, aleroZ]
       ],
-      mt === 'teja' ? 0.1 : 0.07,
-      6,
-      { col: tono(col, mt === 'teja' ? 0.8 : 0.9) }
+      { col: opciones.cielo || '#c9b698', f: [0.7, 0.7, 0.62, 0.62] }
     );
-    if (mt === 'teja')
-      for (const s of [1, -1])
-        for (const k of [1, -1])
-          t.viga('revoque', [s * (L - 0.04), ye + g + 0.03, k * E], [s * (L - 0.04), y + h + g + 0.03, 0], 0.16, 0.08, {
-            col: tono(col, 0.8)
-          });
+    if (matTeja === 'teja') puntas(taller, -puntaX, puntaX, yAlero + grueso, aleroZ + 0.012, col);
+    if (opciones.canaleta !== 0) {
+      canaleta(taller, -puntaX - 0.02, puntaX + 0.02, yAlero + grueso - 0.03, aleroZ + 0.085, opciones.zinc);
+      if (!giro || !opciones.unaBajada)
+        bajada(taller, (giro ? -1 : 1) * (ancho / 2 - 0.12), fondo / 2, yAlero + 0.05, alero + 0.06, opciones.zinc);
+    }
   }
-  if (o.muro !== 0)
-    for (const k of ['e', 'o'])
-      t.lado(
-        k,
-        w,
-        d,
-        () => {
-          const M = o.muro || {};
-          t.poli(
-            M.mat || 'revoque',
-            [
-              [-d / 2, 0, 0],
-              [d / 2, 0, 0],
-              [0, h, 0]
-            ],
-            { col: M.col || BLANCO, f: [0.85, 0.85, 0.7], giro: M.giro }
+};
+
+const caballeteDeDosAguas = (taller, { y, alto, grueso, matTeja, col, aleroZ, yAlero, puntaX }) => {
+  if (taller.d) {
+    taller.tubo(
+      matTeja === 'teja' ? 'revoque' : 'metal',
+      [
+        [-puntaX - 0.03, y + alto + grueso - 0.015, 0],
+        [puntaX + 0.03, y + alto + grueso - 0.015, 0]
+      ],
+      matTeja === 'teja' ? 0.1 : 0.07,
+      6,
+      { col: tono(col, matTeja === 'teja' ? 0.8 : 0.9) }
+    );
+    if (matTeja === 'teja')
+      for (const lado of [1, -1])
+        for (const ala of [1, -1])
+          taller.viga(
+            'revoque',
+            [lado * (puntaX - 0.04), yAlero + grueso + 0.03, ala * aleroZ],
+            [lado * (puntaX - 0.04), y + alto + grueso + 0.03, 0],
+            0.16,
+            0.08,
+            { col: tono(col, 0.8) }
           );
-          if (t.d && o.ojo !== 0) {
-            t.caja('liso', 0, h * 0.32, 0.02, 0.5, 0.4, 0.05, { col: BLANCO });
+  }
+};
+
+const hastialesDeDosAguas = (taller, { ancho, fondo, y, alto, opciones }) => {
+  if (opciones.muro !== 0)
+    for (const costado of ['e', 'o'])
+      taller.lado(
+        costado,
+        ancho,
+        fondo,
+        () => {
+          const datosMuro = opciones.muro || {};
+          taller.poli(
+            datosMuro.mat || 'revoque',
+            [
+              [-fondo / 2, 0, 0],
+              [fondo / 2, 0, 0],
+              [0, alto, 0]
+            ],
+            { col: datosMuro.col || BLANCO, f: [0.85, 0.85, 0.7], giro: datosMuro.giro }
+          );
+          if (taller.d && opciones.ojo !== 0) {
+            taller.caja('liso', 0, alto * 0.32, 0.02, 0.5, 0.4, 0.05, { col: BLANCO });
             for (let i = 0; i < 4; i++)
-              t.caja('liso', 0, h * 0.32 + 0.05 + i * 0.08, 0.05, 0.4, 0.035, 0.03, { col: '#8d8576', sin: 'neo' });
+              taller.caja('liso', 0, alto * 0.32 + 0.05 + i * 0.08, 0.05, 0.4, 0.035, 0.03, { col: '#8d8576', sin: 'neo' });
           }
         },
         y
       );
 };
-const cuatroAguas = (t, w, d, y, h, o = {}) => {
-  const al = o.al === undefined ? 0.5 : o.al,
-    g = 0.13,
-    mt = o.mat || 'teja',
-    col = lin(o.col || TEJA[0]),
-    m = h / (d / 2),
-    A = w / 2 + al,
-    E = d / 2 + al,
-    ye = y - m * al,
-    r = max(0, (w - d) / 2),
-    Y = y + h + g,
-    bo = o.borde || '#8b6a4c';
-  for (const [s, a, e, q] of [
-    [0, A, E, r],
-    [PI / 2, E, A, 0],
-    [PI, A, E, r],
-    [-PI / 2, E, A, 0]
-  ])
-    t.en(0, 0, 0, s, () => {
-      const z = q || a === A ? 0 : r;
-      t.poli(
-        mt,
-        q
-          ? [
-              [-a, ye + g, e],
-              [a, ye + g, e],
-              [q, Y, z],
-              [-q, Y, z]
-            ]
-          : [
-              [-a, ye + g, e],
-              [a, ye + g, e],
-              [0, Y, z]
-            ],
-        { col }
-      );
-      t.poli(
-        'liso',
-        [
-          [-a, ye, e],
-          [a, ye, e],
-          [a, ye + g, e],
-          [-a, ye + g, e]
-        ],
-        { col: bo }
-      );
-      if (t.d) {
-        t.poli(
-          'madera',
-          [
-            [-a + al, ye, e - al],
-            [a - al, ye, e - al],
-            [a, ye, e],
-            [-a, ye, e]
-          ],
-          { col: o.cielo || '#c9b698', f: 0.62 }
-        );
-        if (mt === 'teja') puntas(t, -a, a, ye + g, e + 0.012, col);
-        if (o.canaleta !== 0) {
-          canaleta(t, -a - 0.1, a + 0.1, ye + g - 0.03, e + 0.085);
-          if (a === A) bajada(t, (s ? -1 : 1) * (w / 2 - 0.12), d / 2, ye + 0.05, al + 0.06);
-        }
-      }
+
+const dosAguas = (taller, ancho, fondo, y, alto, opciones = {}) => {
+  // cumbrera a lo largo de x
+  const alero = opciones.al === undefined ? 0.5 : opciones.al,
+    vuelo = opciones.av === undefined ? 0.35 : opciones.av,
+    grueso = 0.13,
+    matTeja = opciones.mat || 'teja',
+    col = aLineal(opciones.col || TEJA[0]),
+    pendiente = alto / (fondo / 2),
+    aleroZ = fondo / 2 + alero,
+    yAlero = y - pendiente * alero,
+    puntaX = ancho / 2 + vuelo,
+    colorBorde = opciones.borde || '#8b6a4c';
+  for (const giro of [0, PI])
+    taller.en(0, 0, 0, giro, () => {
+      faldonDeDosAguas(taller, { ancho, fondo, y, alto, opciones, alero, grueso, matTeja, col, aleroZ, yAlero, puntaX, colorBorde, giro });
     });
-  if (t.d) {
-    const k = mt === 'teja' ? 'revoque' : 'metal',
-      c = tono(col, 0.8);
-    if (r)
-      t.tubo(
-        k,
+  for (const lado of [1, -1]) {
+    const frontal = [
+        [lado * puntaX, yAlero, aleroZ],
+        [lado * puntaX, y + alto, 0],
+        [lado * puntaX, y + alto + grueso, 0],
+        [lado * puntaX, yAlero + grueso, aleroZ]
+      ],
+      trasera = [
+        [lado * puntaX, y + alto, 0],
+        [lado * puntaX, yAlero, -aleroZ],
+        [lado * puntaX, yAlero + grueso, -aleroZ],
+        [lado * puntaX, y + alto + grueso, 0]
+      ];
+    for (const tira of [frontal, trasera]) taller.poli('liso', lado > 0 ? tira : tira.reverse(), { col: colorBorde });
+  }
+  caballeteDeDosAguas(taller, { y, alto, grueso, matTeja, col, aleroZ, yAlero, puntaX });
+  hastialesDeDosAguas(taller, { ancho, fondo, y, alto, opciones });
+};
+const faldonDeCuatroAguas = (
+  taller,
+  { ancho, fondo, opciones, alero, grueso, matTeja, col, A, yAlero, cumbrera, yCumbre, colorBorde, giro, medioLado, afuera, punta }
+) => {
+  const z = punta || medioLado === A ? 0 : cumbrera;
+  taller.poli(
+    matTeja,
+    punta
+      ? [
+          [-medioLado, yAlero + grueso, afuera],
+          [medioLado, yAlero + grueso, afuera],
+          [punta, yCumbre, z],
+          [-punta, yCumbre, z]
+        ]
+      : [
+          [-medioLado, yAlero + grueso, afuera],
+          [medioLado, yAlero + grueso, afuera],
+          [0, yCumbre, z]
+        ],
+    { col }
+  );
+  taller.poli(
+    'liso',
+    [
+      [-medioLado, yAlero, afuera],
+      [medioLado, yAlero, afuera],
+      [medioLado, yAlero + grueso, afuera],
+      [-medioLado, yAlero + grueso, afuera]
+    ],
+    { col: colorBorde }
+  );
+  if (taller.d) {
+    taller.poli(
+      'madera',
+      [
+        [-medioLado + alero, yAlero, afuera - alero],
+        [medioLado - alero, yAlero, afuera - alero],
+        [medioLado, yAlero, afuera],
+        [-medioLado, yAlero, afuera]
+      ],
+      { col: opciones.cielo || '#c9b698', f: 0.62 }
+    );
+    if (matTeja === 'teja') puntas(taller, -medioLado, medioLado, yAlero + grueso, afuera + 0.012, col);
+    if (opciones.canaleta !== 0) {
+      canaleta(taller, -medioLado - 0.1, medioLado + 0.1, yAlero + grueso - 0.03, afuera + 0.085);
+      if (medioLado === A) bajada(taller, (giro ? -1 : 1) * (ancho / 2 - 0.12), fondo / 2, yAlero + 0.05, alero + 0.06);
+    }
+  }
+};
+
+const cuatroAguas = (taller, ancho, fondo, y, alto, opciones = {}) => {
+  const alero = opciones.al === undefined ? 0.5 : opciones.al,
+    grueso = 0.13,
+    matTeja = opciones.mat || 'teja',
+    col = aLineal(opciones.col || TEJA[0]),
+    pendiente = alto / (fondo / 2),
+    A = ancho / 2 + alero,
+    aleroZ = fondo / 2 + alero,
+    yAlero = y - pendiente * alero,
+    cumbrera = max(0, (ancho - fondo) / 2),
+    yCumbre = y + alto + grueso,
+    colorBorde = opciones.borde || '#8b6a4c';
+  for (const [giro, medioLado, afuera, punta] of [
+    [0, A, aleroZ, cumbrera],
+    [PI / 2, aleroZ, A, 0],
+    [PI, A, aleroZ, cumbrera],
+    [-PI / 2, aleroZ, A, 0]
+  ])
+    taller.en(0, 0, 0, giro, () => {
+      faldonDeCuatroAguas(taller, {
+        ancho,
+        fondo,
+        opciones,
+        alero,
+        grueso,
+        matTeja,
+        col,
+        A,
+        yAlero,
+        cumbrera,
+        yCumbre,
+        colorBorde,
+        giro,
+        medioLado,
+        afuera,
+        punta
+      });
+    });
+  if (taller.d) {
+    const matCaballete = matTeja === 'teja' ? 'revoque' : 'metal',
+      color = tono(col, 0.8);
+    if (cumbrera)
+      taller.tubo(
+        matCaballete,
         [
-          [-r, Y - 0.01, 0],
-          [r, Y - 0.01, 0]
+          [-cumbrera, yCumbre - 0.01, 0],
+          [cumbrera, yCumbre - 0.01, 0]
         ],
         0.1,
         6,
-        { col: c }
+        { col: color }
       );
-    for (const s of [1, -1])
-      for (const q of [1, -1])
-        t.tubo(
-          k,
+    for (const ladoX of [1, -1])
+      for (const ladoZ of [1, -1])
+        taller.tubo(
+          matCaballete,
           [
-            [s * A, ye + g, q * E],
-            [s * r, Y, 0]
+            [ladoX * A, yAlero + grueso, ladoZ * aleroZ],
+            [ladoX * cumbrera, yCumbre, 0]
           ],
           0.09,
           5,
-          { col: c }
+          { col: color }
         );
   }
 };
-const unAgua = (t, w, d, y, h, o = {}) => {
-  // más alto atrás; h: cuánto sube
-  const al = o.al === undefined ? 0.3 : o.al,
-    g = o.g || 0.07,
-    m = h / d,
-    L = w / 2 + (o.av === undefined ? 0.25 : o.av),
-    y0 = y - m * al,
-    y1 = y + h + m * al,
-    z0 = d / 2 + al,
-    z1 = -d / 2 - al,
-    col = o.col || '#9aa0a0',
-    bo = o.borde || tono(col, 0.6);
-  t.poli(
-    o.mat || 'chapa',
+const murosDeUnAgua = (taller, { ancho, fondo, y, alto, opciones }) => {
+  if (opciones.muro !== 0) {
+    const datosMuro = opciones.muro || {},
+      pintura = { col: datosMuro.col || BLANCO },
+      matMuro = datosMuro.mat || 'revoque',
+      medioAncho = ancho / 2,
+      medioFondo = fondo / 2;
+    taller.poli(
+      matMuro,
+      [
+        [medioAncho, y, medioFondo],
+        [medioAncho, y, -medioFondo],
+        [medioAncho, y + alto, -medioFondo]
+      ],
+      pintura
+    );
+    taller.poli(
+      matMuro,
+      [
+        [-medioAncho, y, -medioFondo],
+        [-medioAncho, y, medioFondo],
+        [-medioAncho, y + alto, -medioFondo]
+      ],
+      pintura
+    );
+    taller.poli(
+      matMuro,
+      [
+        [medioAncho, y, -medioFondo],
+        [-medioAncho, y, -medioFondo],
+        [-medioAncho, y + alto, -medioFondo],
+        [medioAncho, y + alto, -medioFondo]
+      ],
+      pintura
+    );
+  }
+};
+
+const unAgua = (taller, ancho, fondo, y, alto, opciones = {}) => {
+  // más alto atrás; alto: cuánto sube
+  const alero = opciones.al === undefined ? 0.3 : opciones.al,
+    grueso = opciones.g || 0.07,
+    pendiente = alto / fondo,
+    puntaX = ancho / 2 + (opciones.av === undefined ? 0.25 : opciones.av),
+    yBajo = y - pendiente * alero,
+    yAlto = y + alto + pendiente * alero,
+    zFrente = fondo / 2 + alero,
+    zAtras = -fondo / 2 - alero,
+    col = opciones.col || '#9aa0a0',
+    colorBorde = opciones.borde || tono(col, 0.6);
+  taller.poli(
+    opciones.mat || 'chapa',
     [
-      [-L, y0 + g, z0],
-      [L, y0 + g, z0],
-      [L, y1 + g, z1],
-      [-L, y1 + g, z1]
+      [-puntaX, yBajo + grueso, zFrente],
+      [puntaX, yBajo + grueso, zFrente],
+      [puntaX, yAlto + grueso, zAtras],
+      [-puntaX, yAlto + grueso, zAtras]
     ],
     { col }
   );
-  t.poli(
+  taller.poli(
     'metal',
     [
-      [-L, y0, z0],
-      [L, y0, z0],
-      [L, y0 + g, z0],
-      [-L, y0 + g, z0]
+      [-puntaX, yBajo, zFrente],
+      [puntaX, yBajo, zFrente],
+      [puntaX, yBajo + grueso, zFrente],
+      [-puntaX, yBajo + grueso, zFrente]
     ],
-    { col: bo }
+    { col: colorBorde }
   );
-  t.poli(
+  taller.poli(
     'metal',
     [
-      [L, y1, z1],
-      [-L, y1, z1],
-      [-L, y1 + g, z1],
-      [L, y1 + g, z1]
+      [puntaX, yAlto, zAtras],
+      [-puntaX, yAlto, zAtras],
+      [-puntaX, yAlto + grueso, zAtras],
+      [puntaX, yAlto + grueso, zAtras]
     ],
-    { col: bo }
+    { col: colorBorde }
   );
-  t.poli(
+  taller.poli(
     'metal',
     [
-      [L, y0, z0],
-      [L, y1, z1],
-      [L, y1 + g, z1],
-      [L, y0 + g, z0]
+      [puntaX, yBajo, zFrente],
+      [puntaX, yAlto, zAtras],
+      [puntaX, yAlto + grueso, zAtras],
+      [puntaX, yBajo + grueso, zFrente]
     ],
-    { col: bo }
+    { col: colorBorde }
   );
-  t.poli(
+  taller.poli(
     'metal',
     [
-      [-L, y1, z1],
-      [-L, y0, z0],
-      [-L, y0 + g, z0],
-      [-L, y1 + g, z1]
+      [-puntaX, yAlto, zAtras],
+      [-puntaX, yBajo, zFrente],
+      [-puntaX, yBajo + grueso, zFrente],
+      [-puntaX, yAlto + grueso, zAtras]
     ],
-    { col: bo }
+    { col: colorBorde }
   );
-  if (t.d)
-    t.poli(
+  if (taller.d)
+    taller.poli(
       'chapa',
       [
-        [-L, y1, z1],
-        [L, y1, z1],
-        [L, y0, z0],
-        [-L, y0, z0]
+        [-puntaX, yAlto, zAtras],
+        [puntaX, yAlto, zAtras],
+        [puntaX, yBajo, zFrente],
+        [-puntaX, yBajo, zFrente]
       ],
       { col: tono(col, 0.5) }
     );
-  if (o.muro !== 0) {
-    const M = o.muro || {},
-      k = { col: M.col || BLANCO },
-      mt = M.mat || 'revoque',
-      a = w / 2,
-      e = d / 2;
-    t.poli(
-      mt,
-      [
-        [a, y, e],
-        [a, y, -e],
-        [a, y + h, -e]
-      ],
-      k
-    );
-    t.poli(
-      mt,
-      [
-        [-a, y, -e],
-        [-a, y, e],
-        [-a, y + h, -e]
-      ],
-      k
-    );
-    t.poli(
-      mt,
-      [
-        [a, y, -e],
-        [-a, y, -e],
-        [-a, y + h, -e],
-        [a, y + h, -e]
-      ],
-      k
-    );
-  }
+  murosDeUnAgua(taller, { ancho, fondo, y, alto, opciones });
 };
-const azotea = (t, w, d, y, o = {}) => {
-  // techo plano con su pretil, su babeta y su desagüe
-  const p = o.p === undefined ? 0.6 : o.p,
-    e = 0.2,
-    x = o.x || 0,
-    z = o.z || 0,
-    m = o.mat || 'revoque',
-    col = o.col || BLANCO,
-    cp = o.cop || HUESO;
-  t.poli(
-    o.piso || 'losa',
+const paredDelPretil = (taller, { pretil, espesor, nombreMat, col, colorTapa, largo }) => {
+  taller.poli(
+    nombreMat,
     [
-      [x - w / 2, y + 0.04, z + d / 2],
-      [x + w / 2, y + 0.04, z + d / 2],
-      [x + w / 2, y + 0.04, z - d / 2],
-      [x - w / 2, y + 0.04, z - d / 2]
+      [-largo / 2, 0, 0],
+      [largo / 2, 0, 0],
+      [largo / 2, pretil, 0],
+      [-largo / 2, pretil, 0]
     ],
-    { col: o.cpiso || '#a39a8d' }
+    { col }
   );
-  if (!p) return;
-  for (const [k, a, b] of [
-    ['s', w, d],
-    ['e', d, w],
-    ['n', w, d],
-    ['o', d, w]
+  taller.poli(
+    nombreMat,
+    [
+      [largo / 2 - espesor, 0.04, -espesor],
+      [-largo / 2 + espesor, 0.04, -espesor],
+      [-largo / 2 + espesor, pretil, -espesor],
+      [largo / 2 - espesor, pretil, -espesor]
+    ],
+    { col, f: [0.6, 0.6, 0.9, 0.9] }
+  );
+  taller.poli(
+    'hormigon',
+    [
+      [-largo / 2 - 0.04, pretil + 0.06, 0.04],
+      [largo / 2 + 0.04, pretil + 0.06, 0.04],
+      [largo / 2 - espesor - 0.04, pretil + 0.06, -espesor - 0.04],
+      [-largo / 2 + espesor + 0.04, pretil + 0.06, -espesor - 0.04]
+    ],
+    { col: colorTapa }
+  );
+};
+
+const azotea = (taller, ancho, fondo, y, opciones = {}) => {
+  // techo plano con su pretil, su babeta y su desagüe
+  const pretil = opciones.p === undefined ? 0.6 : opciones.p,
+    espesor = 0.2,
+    x = opciones.x || 0,
+    z = opciones.z || 0,
+    nombreMat = opciones.mat || 'revoque',
+    col = opciones.col || BLANCO,
+    colorTapa = opciones.cop || HUESO;
+  taller.poli(
+    opciones.piso || 'losa',
+    [
+      [x - ancho / 2, y + 0.04, z + fondo / 2],
+      [x + ancho / 2, y + 0.04, z + fondo / 2],
+      [x + ancho / 2, y + 0.04, z - fondo / 2],
+      [x - ancho / 2, y + 0.04, z - fondo / 2]
+    ],
+    { col: opciones.cpiso || '#a39a8d' }
+  );
+  if (!pretil) return;
+  for (const [cara, largo, hondo] of [
+    ['s', ancho, fondo],
+    ['e', fondo, ancho],
+    ['n', ancho, fondo],
+    ['o', fondo, ancho]
   ])
-    t.lado(
-      k,
-      w,
-      d,
+    taller.lado(
+      cara,
+      ancho,
+      fondo,
       () => {
-        t.poli(
-          m,
-          [
-            [-a / 2, 0, 0],
-            [a / 2, 0, 0],
-            [a / 2, p, 0],
-            [-a / 2, p, 0]
-          ],
-          { col }
-        );
-        t.poli(
-          m,
-          [
-            [a / 2 - e, 0.04, -e],
-            [-a / 2 + e, 0.04, -e],
-            [-a / 2 + e, p, -e],
-            [a / 2 - e, p, -e]
-          ],
-          { col, f: [0.6, 0.6, 0.9, 0.9] }
-        );
-        t.poli(
-          'hormigon',
-          [
-            [-a / 2 - 0.04, p + 0.06, 0.04],
-            [a / 2 + 0.04, p + 0.06, 0.04],
-            [a / 2 - e - 0.04, p + 0.06, -e - 0.04],
-            [-a / 2 + e + 0.04, p + 0.06, -e - 0.04]
-          ],
-          { col: cp }
-        );
-        if (t.d) {
-          t.poli(
+        paredDelPretil(taller, { pretil, espesor, nombreMat, col, colorTapa, largo });
+        if (taller.d) {
+          taller.poli(
             'hormigon',
             [
-              [-a / 2 - 0.04, p - 0.02, 0],
-              [a / 2 + 0.04, p - 0.02, 0],
-              [a / 2 + 0.04, p + 0.06, 0.04],
-              [-a / 2 - 0.04, p + 0.06, 0.04]
+              [-largo / 2 - 0.04, pretil - 0.02, 0],
+              [largo / 2 + 0.04, pretil - 0.02, 0],
+              [largo / 2 + 0.04, pretil + 0.06, 0.04],
+              [-largo / 2 - 0.04, pretil + 0.06, 0.04]
             ],
-            { col: cp }
+            { col: colorTapa }
           );
-          t.poli(
+          taller.poli(
             'hormigon',
             [
-              [a / 2 - e - 0.04, p, -e - 0.04],
-              [-a / 2 + e + 0.04, p, -e - 0.04],
-              [-a / 2 + e + 0.04, p + 0.06, -e - 0.04],
-              [a / 2 - e - 0.04, p + 0.06, -e - 0.04]
+              [largo / 2 - espesor - 0.04, pretil, -espesor - 0.04],
+              [-largo / 2 + espesor + 0.04, pretil, -espesor - 0.04],
+              [-largo / 2 + espesor + 0.04, pretil + 0.06, -espesor - 0.04],
+              [largo / 2 - espesor - 0.04, pretil + 0.06, -espesor - 0.04]
             ],
-            { col: cp }
+            { col: colorTapa }
           );
         }
       },
@@ -1495,59 +1750,60 @@ const azotea = (t, w, d, y, o = {}) => {
 };
 
 // ───── cosas sueltas que hacen creíble un edificio ─────
-const chimenea = (t, x, y, z, h, o = {}) => {
-  const s = o.s || 0.62;
-  t.caja(o.mat || 'ladrillo', x, y, z, s, h, s, { col: o.col, fijo: 1 });
-  t.caja('hormigon', x, y + h, z, s + 0.16, 0.09, s + 0.16, { col: '#b5aea2', piso: 1 });
-  for (const k of [-1, 1]) t.cil('revoque', x + k * s * 0.22, y + h + 0.09, z, 0.1, 0.28, 7, { r1: 0.08, col: '#9b5b42' });
+const chimenea = (taller, x, y, z, alto, opciones = {}) => {
+  const lado = opciones.s || 0.62;
+  taller.caja(opciones.mat || 'ladrillo', x, y, z, lado, alto, lado, { col: opciones.col, fijo: 1 });
+  taller.caja('hormigon', x, y + alto, z, lado + 0.16, 0.09, lado + 0.16, { col: '#b5aea2', piso: 1 });
+  for (const boca of [-1, 1]) taller.cil('revoque', x + boca * lado * 0.22, y + alto + 0.09, z, 0.1, 0.28, 7, { r1: 0.08, col: '#9b5b42' });
 };
-const tanque = (t, x, y, z, r = 0.55, col = '#3c4a55') => {
-  t.caja('hormigon', x, y, z, r * 2.1, 0.16, r * 2.1, { col: '#a8a49a' });
-  t.torno(
+const tanque = (taller, x, y, z, radio = 0.55, col = '#3c4a55') => {
+  taller.caja('hormigon', x, y, z, radio * 2.1, 0.16, radio * 2.1, { col: '#a8a49a' });
+  taller.torno(
     'liso',
     x,
     y + 0.16,
     z,
     [
-      [r * 0.94, 0],
-      [r, 0.06],
-      [r, 0.4],
-      [r * 0.96, 0.44],
-      [r, 0.48],
-      [r, 0.9],
-      [r * 0.96, 0.94],
-      [r, 0.98],
-      [r * 0.97, 1.2],
-      [r * 0.6, 1.38],
-      [r * 0.3, 1.42],
-      [r * 0.3, 1.5],
+      [radio * 0.94, 0],
+      [radio, 0.06],
+      [radio, 0.4],
+      [radio * 0.96, 0.44],
+      [radio, 0.48],
+      [radio, 0.9],
+      [radio * 0.96, 0.94],
+      [radio, 0.98],
+      [radio * 0.97, 1.2],
+      [radio * 0.6, 1.38],
+      [radio * 0.3, 1.42],
+      [radio * 0.3, 1.5],
       [0, 1.5]
     ],
     12,
     { col }
   );
-  t.tubo(
+  taller.tubo(
     'metal',
     [
-      [x + r * 0.7, y + 0.3, z + r * 0.8],
-      [x + r * 0.7, y - 0.3, z + r * 0.8]
+      [x + radio * 0.7, y + 0.3, z + radio * 0.8],
+      [x + radio * 0.7, y - 0.3, z + radio * 0.8]
     ],
     0.03,
     5,
     { col: '#7d8486' }
   );
 };
-const aire = (t, x, y, z = 0.02) => {
-  if (!t.d) return;
-  t.caja('liso', x, y, z + 0.19, 0.8, 0.55, 0.3, { col: '#dedcd4', piso: 1, sin: 'n' });
-  t.poli(
+const aire = (taller, x, y, z = 0.02) => {
+  if (!taller.d) return;
+  taller.caja('liso', x, y, z + 0.19, 0.8, 0.55, 0.3, { col: '#dedcd4', piso: 1, sin: 'n' });
+  taller.poli(
     'liso',
-    Array.from({ length: 10 }, (_, i) => [x - 0.12 + cos((i * PI) / 5) * 0.21, y + 0.275 + sin((i * PI) / 5) * 0.21, z + 0.345]),
+    Array.from({ length: 10 }, (_, i) => [x - 0.12 + coseno((i * PI) / 5) * 0.21, y + 0.275 + seno((i * PI) / 5) * 0.21, z + 0.345]),
     { col: '#3a3f42' }
   );
-  for (const s of [-0.11, 0, 0.11]) t.caja('liso', x - 0.12, y + 0.27 + s, z + 0.35, 0.42, 0.014, 0.01, { col: '#c9c7bf', sin: 'neotb' });
-  for (const s of [-0.3, 0.3]) t.caja('metal', x + s, y - 0.05, z + 0.16, 0.04, 0.05, 0.32, { col: GRIS });
-  t.tubo(
+  for (const corre of [-0.11, 0, 0.11])
+    taller.caja('liso', x - 0.12, y + 0.27 + corre, z + 0.35, 0.42, 0.014, 0.01, { col: '#c9c7bf', sin: 'neotb' });
+  for (const corre of [-0.3, 0.3]) taller.caja('metal', x + corre, y - 0.05, z + 0.16, 0.04, 0.05, 0.32, { col: GRIS });
+  taller.tubo(
     'liso',
     [
       [x + 0.42, y + 0.15, z + 0.12],
@@ -1559,37 +1815,40 @@ const aire = (t, x, y, z = 0.02) => {
     { col: '#d8d6cf' }
   );
 }; // en el marco de una pared
-const equipo = (t, x, y, z, sx, sy, sz, n = 1) => {
-  t.caja('metal', x, y + 0.15, z, sx, sy, sz, { col: '#b4b8b6', fijo: 1 });
-  if (!t.d) return;
-  for (const s of [-1, 1]) t.caja('metal', x + s * sx * 0.38, y, z, 0.12, 0.15, sz, { col: '#6a6f70' });
+const equipo = (taller, x, y, z, ancho, alto, fondo, cantidad = 1) => {
+  taller.caja('metal', x, y + 0.15, z, ancho, alto, fondo, { col: '#b4b8b6', fijo: 1 });
+  if (!taller.d) return;
+  for (const lado of [-1, 1]) taller.caja('metal', x + lado * ancho * 0.38, y, z, 0.12, 0.15, fondo, { col: '#6a6f70' });
   for (let i = 0; i < 5; i++)
-    t.caja('metal', x, y + 0.3 + (i * (sy - 0.3)) / 5, z + sz / 2 + 0.012, sx * 0.86, 0.05, 0.03, { col: '#7c8283', sin: 'neo' });
-  for (let i = 0; i < n; i++) {
-    const u = x - sx / 2 + (sx * (i + 0.5)) / n,
-      r = min(sz, sx / n) * 0.36;
-    t.torno(
+    taller.caja('metal', x, y + 0.3 + (i * (alto - 0.3)) / 5, z + fondo / 2 + 0.012, ancho * 0.86, 0.05, 0.03, {
+      col: '#7c8283',
+      sin: 'neo'
+    });
+  for (let i = 0; i < cantidad; i++) {
+    const centro = x - ancho / 2 + (ancho * (i + 0.5)) / cantidad,
+      radio = min(fondo, ancho / cantidad) * 0.36;
+    taller.torno(
       'metal',
-      u,
-      y + sy + 0.15,
+      centro,
+      y + alto + 0.15,
       z,
       [
-        [r, 0],
-        [r, 0.12],
-        [r - 0.05, 0.12],
-        [r - 0.05, 0.03],
+        [radio, 0],
+        [radio, 0.12],
+        [radio - 0.05, 0.12],
+        [radio - 0.05, 0.03],
         [0, 0.03]
       ],
       10,
       { col: '#5a6062' }
     );
-    t.caja('metal', u, y + sy + 0.24, z, r * 1.9, 0.02, 0.05, { col: '#c5c8c6' });
-    t.caja('metal', u, y + sy + 0.24, z, 0.05, 0.02, r * 1.9, { col: '#c5c8c6' });
+    taller.caja('metal', centro, y + alto + 0.24, z, radio * 1.9, 0.02, 0.05, { col: '#c5c8c6' });
+    taller.caja('metal', centro, y + alto + 0.24, z, 0.05, 0.02, radio * 1.9, { col: '#c5c8c6' });
   }
 };
-const eolico = (t, x, y, z) => {
-  t.cil('metal', x, y, z, 0.16, 0.35, 8, { col: '#b9bdbb' });
-  t.torno(
+const eolico = (taller, x, y, z) => {
+  taller.cil('metal', x, y, z, 0.16, 0.35, 8, { col: '#b9bdbb' });
+  taller.torno(
     'metal',
     x,
     y + 0.35,
@@ -1606,44 +1865,44 @@ const eolico = (t, x, y, z) => {
     { col: '#cdd0ce' }
   );
 };
-const antena = (t, x, y, z, h = 1.8) => {
-  if (!t.d) return;
-  t.tubo(
+const antena = (taller, x, y, z, alto = 1.8) => {
+  if (!taller.d) return;
+  taller.tubo(
     'metal',
     [
       [x, y, z],
-      [x, y + h, z]
+      [x, y + alto, z]
     ],
     0.02,
     4,
     { col: '#8f9698' }
   );
-  t.viga('metal', [x - 0.5, y + h - 0.1, z], [x + 0.5, y + h - 0.1, z], 0.02, 0.02, { col: '#a9afb0' });
+  taller.viga('metal', [x - 0.5, y + alto - 0.1, z], [x + 0.5, y + alto - 0.1, z], 0.02, 0.02, { col: '#a9afb0' });
   for (let i = 0; i < 5; i++)
-    t.viga(
+    taller.viga(
       'metal',
-      [x - 0.42 + i * 0.2, y + h - 0.1, z - 0.3 + i * 0.03],
-      [x - 0.42 + i * 0.2, y + h - 0.1, z + 0.3 - i * 0.03],
+      [x - 0.42 + i * 0.2, y + alto - 0.1, z - 0.3 + i * 0.03],
+      [x - 0.42 + i * 0.2, y + alto - 0.1, z + 0.3 - i * 0.03],
       0.012,
       0.012,
       { col: '#a9afb0' }
     );
 };
-const solar = (t, x, y, z, w = 1.7, d = 1, rx = 0.4) =>
-  t.en(
+const solar = (taller, x, y, z, ancho = 1.7, fondo = 1, inclina = 0.4) =>
+  taller.en(
     x,
     y,
     z,
     0,
     () => {
-      t.caja('metal', 0, 0, 0, w, 0.045, d, { col: '#b9bdbe', fijo: 1 });
-      t.poli(
+      taller.caja('metal', 0, 0, 0, ancho, 0.045, fondo, { col: '#b9bdbe', fijo: 1 });
+      taller.poli(
         'vidrio',
         [
-          [-w / 2 + 0.03, 0.05, d / 2 - 0.03],
-          [w / 2 - 0.03, 0.05, d / 2 - 0.03],
-          [w / 2 - 0.03, 0.05, -d / 2 + 0.03],
-          [-w / 2 + 0.03, 0.05, -d / 2 + 0.03]
+          [-ancho / 2 + 0.03, 0.05, fondo / 2 - 0.03],
+          [ancho / 2 - 0.03, 0.05, fondo / 2 - 0.03],
+          [ancho / 2 - 0.03, 0.05, -fondo / 2 + 0.03],
+          [-ancho / 2 + 0.03, 0.05, -fondo / 2 + 0.03]
         ],
         {
           uv: [
@@ -1656,27 +1915,28 @@ const solar = (t, x, y, z, w = 1.7, d = 1, rx = 0.4) =>
           hoja: [0.01, 0.01, 3, 0.2]
         }
       );
-      if (t.d)
-        for (let i = 1; i < 4; i++) t.caja('liso', -w / 2 + (w * i) / 4, 0.05, 0, 0.012, 0.004, d - 0.06, { col: '#8f9aa3', sin: 'nseo' });
+      if (taller.d)
+        for (let i = 1; i < 4; i++)
+          taller.caja('liso', -ancho / 2 + (ancho * i) / 4, 0.05, 0, 0.012, 0.004, fondo - 0.06, { col: '#8f9aa3', sin: 'nseo' });
     },
-    rx
+    inclina
   );
-const bandera = (t, x, y, z, h = 6, s = 1) => {
-  if (!t.d) t.viga('metal', [x, y, z], [x, y + h, z], 0.08, 0.08, { col: '#c4c6c2', fijo: 1 });
-  t.tubo(
+const bandera = (taller, x, y, z, alto = 6, escala = 1) => {
+  if (!taller.d) taller.viga('metal', [x, y, z], [x, y + alto, z], 0.08, 0.08, { col: '#c4c6c2', fijo: 1 });
+  taller.tubo(
     'metal',
     [
       [x, y, z],
-      [x, y + h, z]
+      [x, y + alto, z]
     ],
     0.035,
     6,
     { col: '#c4c6c2' }
   );
-  t.torno(
+  taller.torno(
     'metal',
     x,
-    y + h,
+    y + alto,
     z,
     [
       [0, -0.05],
@@ -1687,33 +1947,33 @@ const bandera = (t, x, y, z, h = 6, s = 1) => {
     6,
     { col: BRONCE }
   );
-  const W = 1.8 * s,
-    H = 1.1 * s,
-    n = t.d ? 9 : 2,
-    K = ['#3b6b4c', '#d8b04a', '#3b6b4c'],
-    F = u => [x + 0.04 + W * u * 0.96, 0.13 * sin(u * 8 + 0.5) * u + 0.05 * u];
+  const W = 1.8 * escala,
+    altoPaño = 1.1 * escala,
+    tramos = taller.d ? 9 : 2,
+    franjas = ['#3b6b4c', '#d8b04a', '#3b6b4c'],
+    ondaEn = parte => [x + 0.04 + W * parte * 0.96, 0.13 * seno(parte * 8 + 0.5) * parte + 0.05 * parte];
   for (let j = 0; j < 3; j++)
-    for (let i = 0; i < n; i++) {
-      const [a, p] = F(i / n),
-        [b, q] = F((i + 1) / n),
-        Y = y + h - 0.12 - H + (H * j) / 3,
-        e = v => -0.1 * v * v;
-      t.poli(
+    for (let i = 0; i < tramos; i++) {
+      const [x0Paño, z0Paño] = ondaEn(i / tramos),
+        [x1Paño, z1Paño] = ondaEn((i + 1) / tramos),
+        yFranja = y + alto - 0.12 - altoPaño + (altoPaño * j) / 3,
+        caidaEn = parte => -0.1 * parte * parte;
+      taller.poli(
         'tela',
         [
-          [a, Y + e(i / n), z + p],
-          [b, Y + e((i + 1) / n), z + q],
-          [b, Y + H / 3 + e((i + 1) / n), z + q],
-          [a, Y + H / 3 + e(i / n), z + p]
+          [x0Paño, yFranja + caidaEn(i / tramos), z + z0Paño],
+          [x1Paño, yFranja + caidaEn((i + 1) / tramos), z + z1Paño],
+          [x1Paño, yFranja + altoPaño / 3 + caidaEn((i + 1) / tramos), z + z1Paño],
+          [x0Paño, yFranja + altoPaño / 3 + caidaEn(i / tramos), z + z0Paño]
         ],
-        { col: K[j] }
+        { col: franjas[j] }
       );
     }
 };
-const farol = (t, x, y, z = 0) => {
-  if (!t.d) return;
-  t.caja('metal', x, y - 0.06, z + 0.02, 0.09, 0.26, 0.04, { col: HIERRO });
-  t.tubo(
+const farol = (taller, x, y, z = 0) => {
+  if (!taller.d) return;
+  taller.caja('metal', x, y - 0.06, z + 0.02, 0.09, 0.26, 0.04, { col: HIERRO });
+  taller.tubo(
     'metal',
     [
       [x, y + 0.1, z + 0.03],
@@ -1723,7 +1983,7 @@ const farol = (t, x, y, z = 0) => {
     4,
     { col: HIERRO }
   );
-  t.torno(
+  taller.torno(
     'lampara',
     x,
     y - 0.12,
@@ -1735,7 +1995,7 @@ const farol = (t, x, y, z = 0) => {
     6,
     { col: '#f0e6cc' }
   );
-  t.torno(
+  taller.torno(
     'metal',
     x,
     y + 0.08,
@@ -1749,8 +2009,8 @@ const farol = (t, x, y, z = 0) => {
     { col: HIERRO }
   );
 }; // de pared
-const globo = (t, x, y, z, h = 3) => {
-  t.torno(
+const globo = (taller, x, y, z, alto = 3) => {
+  taller.torno(
     'metal',
     x,
     y,
@@ -1760,15 +2020,15 @@ const globo = (t, x, y, z, h = 3) => {
       [0.16, 0.12],
       [0.08, 0.3],
       [0.05, 0.5],
-      [0.045, h]
+      [0.045, alto]
     ],
     8,
     { col: HIERRO }
   );
-  t.torno(
+  taller.torno(
     'lampara',
     x,
-    y + h,
+    y + alto,
     z,
     [
       [0.05, 0],
@@ -1781,427 +2041,434 @@ const globo = (t, x, y, z, h = 3) => {
     { col: '#f4eedd', suave: 1 }
   );
 };
-const maceta = (t, x, y, z, r = 0.28, col = '#a5623f', planta = '#5c7a42') => {
-  t.torno(
+const maceta = (taller, x, y, z, radio = 0.28, col = '#a5623f', planta = '#5c7a42') => {
+  taller.torno(
     'revoque',
     x,
     y,
     z,
     [
-      [r * 0.7, 0],
-      [r, r * 1.5],
-      [r * 1.08, r * 1.5],
-      [r * 1.08, r * 1.75],
-      [r * 0.9, r * 1.75],
-      [r * 0.9, r * 1.6],
-      [0, r * 1.6]
+      [radio * 0.7, 0],
+      [radio, radio * 1.5],
+      [radio * 1.08, radio * 1.5],
+      [radio * 1.08, radio * 1.75],
+      [radio * 0.9, radio * 1.75],
+      [radio * 0.9, radio * 1.6],
+      [0, radio * 1.6]
     ],
     9,
     { col }
   );
-  t.mata(x, y + r * 1.7, z, r * 1.25, r * 3, planta, 7);
+  taller.mata(x, y + radio * 1.7, z, radio * 1.25, radio * 3, planta, 7);
 };
-const cantero = (t, x, y, z, w, d, col, plantas, h = 0.3) => {
-  t.caja('hormigon', x, y, z, w, h, d, { col: col || '#b9b3a6' });
-  const n = max(1, round(w / 0.55));
-  for (let i = 0; i < n; i++)
-    t.mata(
-      x - w / 2 + (w * (i + 0.5)) / n,
-      y + h,
+const cantero = (taller, x, y, z, ancho, fondo, col, plantas, alto = 0.3) => {
+  taller.caja('hormigon', x, y, z, ancho, alto, fondo, { col: col || '#b9b3a6' });
+  const matas = max(1, round(ancho / 0.55));
+  for (let i = 0; i < matas; i++)
+    taller.mata(
+      x - ancho / 2 + (ancho * (i + 0.5)) / matas,
+      y + alto,
       z,
-      (w / n) * 0.7,
-      t.entre(0.4, 0.7),
-      t.uno(plantas || ['#5d7a43', '#6d8a4a', '#4f6d3d']),
-      t.d ? 5 : 2,
-      d * 0.5
+      (ancho / matas) * 0.7,
+      taller.entre(0.4, 0.7),
+      taller.uno(plantas || ['#5d7a43', '#6d8a4a', '#4f6d3d']),
+      taller.d ? 5 : 2,
+      fondo * 0.5
     );
 };
-const banco = (t, x, y, z, ry = 0) =>
-  t.en(x, y, z, ry, () => {
-    for (let i = 0; i < 4; i++) t.caja('madera', 0, 0.43, -0.18 + i * 0.12, 1.7, 0.035, 0.1, { col: '#8a5f3c', piso: 1 });
-    for (let i = 0; i < 3; i++) t.caja('madera', 0, 0.56 + i * 0.13, -0.27 - i * 0.03, 1.7, 0.1, 0.03, { col: '#8a5f3c' });
-    for (const s of [-0.7, 0.7]) {
-      t.caja('metal', s, 0, 0, 0.05, 0.43, 0.4, { col: HIERRO });
-      t.caja('metal', s, 0.43, -0.27, 0.05, 0.5, 0.04, { col: HIERRO });
+const banco = (taller, x, y, z, giro = 0) =>
+  taller.en(x, y, z, giro, () => {
+    for (let i = 0; i < 4; i++) taller.caja('madera', 0, 0.43, -0.18 + i * 0.12, 1.7, 0.035, 0.1, { col: '#8a5f3c', piso: 1 });
+    for (let i = 0; i < 3; i++) taller.caja('madera', 0, 0.56 + i * 0.13, -0.27 - i * 0.03, 1.7, 0.1, 0.03, { col: '#8a5f3c' });
+    for (const lado of [-0.7, 0.7]) {
+      taller.caja('metal', lado, 0, 0, 0.05, 0.43, 0.4, { col: HIERRO });
+      taller.caja('metal', lado, 0.43, -0.27, 0.05, 0.5, 0.04, { col: HIERRO });
     }
   });
-const columna = (t, x, y, z, r, h, o = {}) => {
-  const c = { col: o.col || PIEDRA },
-    m = o.mat || 'liso',
-    n = o.n || 12,
-    e = r * 1.45;
-  t.caja(m, x, y, z, e * 2, r * 0.4, e * 2, c);
-  if (t.d)
-    t.torno(
-      m,
+const columna = (taller, x, y, z, radio, alto, opciones = {}) => {
+  const pintura = { col: opciones.col || PIEDRA },
+    nombreMat = opciones.mat || 'liso',
+    gajos = opciones.n || 12,
+    medioBase = radio * 1.45;
+  taller.caja(nombreMat, x, y, z, medioBase * 2, radio * 0.4, medioBase * 2, pintura);
+  if (taller.d)
+    taller.torno(
+      nombreMat,
       x,
-      y + r * 0.4,
+      y + radio * 0.4,
       z,
       [
-        [e, 0],
-        [e, r * 0.3],
-        [r * 1.1, r * 0.6]
+        [medioBase, 0],
+        [medioBase, radio * 0.3],
+        [radio * 1.1, radio * 0.6]
       ],
-      n,
-      c
+      gajos,
+      pintura
     );
-  t.torno(
-    m,
+  taller.torno(
+    nombreMat,
     x,
-    y + r,
+    y + radio,
     z,
     [
-      [r, 0],
-      [r * 0.99, (h - 2.6 * r) * 0.4],
-      [r * 0.85, h - 2.6 * r]
+      [radio, 0],
+      [radio * 0.99, (alto - 2.6 * radio) * 0.4],
+      [radio * 0.85, alto - 2.6 * radio]
     ],
-    n,
-    { ...c, suave: 1, f: [0.85, 1, 0.85], fijo: 1 }
+    gajos,
+    { ...pintura, suave: 1, f: [0.85, 1, 0.85], fijo: 1 }
   );
-  if (t.d)
-    t.torno(
-      m,
+  if (taller.d)
+    taller.torno(
+      nombreMat,
       x,
-      y + h - 1.6 * r,
+      y + alto - 1.6 * radio,
       z,
       [
-        [r * 0.85, 0],
-        [r * 0.95, r * 0.15],
-        [r * 0.85, r * 0.3],
-        [r * 1.05, r * 0.7],
-        [r * 1.4, r * 1.15]
+        [radio * 0.85, 0],
+        [radio * 0.95, radio * 0.15],
+        [radio * 0.85, radio * 0.3],
+        [radio * 1.05, radio * 0.7],
+        [radio * 1.4, radio * 1.15]
       ],
-      n,
-      c
+      gajos,
+      pintura
     );
-  t.caja(m, x, y + h - r * 0.45, z, e * 2, r * 0.45, e * 2, { ...c, piso: 1 });
+  taller.caja(nombreMat, x, y + alto - radio * 0.45, z, medioBase * 2, radio * 0.45, medioBase * 2, { ...pintura, piso: 1 });
 };
-const balaustrada = (t, x0, x1, y, z, o = {}) => {
-  const h = o.h || 0.8,
-    c = { col: o.col || BLANCO },
-    L = x1 - x0,
-    n = max(2, round(L / (o.paso || 0.36))),
-    m = (x0 + x1) / 2;
-  t.caja('liso', m, y, z, L, 0.12, 0.24, { ...c, fijo: 1, sin: 'eo' });
-  t.caja('liso', m, y + h - 0.12, z, L, 0.12, 0.26, { ...c, fijo: 1, piso: 1, sin: 'eo' });
-  if (!t.d) return;
-  for (let i = 0; i < n; i++) {
-    const x = x0 + (L * (i + 0.5)) / n;
-    t.torno(
+const balaustrada = (taller, desdeX, hastaX, y, z, opciones = {}) => {
+  const alto = opciones.h || 0.8,
+    pintura = { col: opciones.col || BLANCO },
+    largo = hastaX - desdeX,
+    cantidad = max(2, round(largo / (opciones.paso || 0.36))),
+    centro = (desdeX + hastaX) / 2;
+  taller.caja('liso', centro, y, z, largo, 0.12, 0.24, { ...pintura, fijo: 1, sin: 'eo' });
+  taller.caja('liso', centro, y + alto - 0.12, z, largo, 0.12, 0.26, { ...pintura, fijo: 1, piso: 1, sin: 'eo' });
+  if (!taller.d) return;
+  for (let i = 0; i < cantidad; i++) {
+    const x = desdeX + (largo * (i + 0.5)) / cantidad;
+    taller.torno(
       'liso',
       x,
       y + 0.12,
       z,
       [
         [0.055, 0],
-        [0.095, (h - 0.24) * 0.32],
-        [0.045, h - 0.24]
+        [0.095, (alto - 0.24) * 0.32],
+        [0.045, alto - 0.24]
       ],
       4,
-      c
+      pintura
     );
   }
-  for (const x of o.pilares === 0 ? [] : [x0, x1]) t.caja('liso', x, y, z, 0.3, h + 0.06, 0.3, c);
+  for (const x of opciones.pilares === 0 ? [] : [desdeX, hastaX]) taller.caja('liso', x, y, z, 0.3, alto + 0.06, 0.3, pintura);
 };
-const baranda = (t, x0, x1, y, z, o = {}) => {
-  if (!t.d) return;
-  const h = o.h || 1,
-    c = { col: o.col || HIERRO },
-    n = round((x1 - x0) / (o.paso || 0.19));
-  t.caja('metal', (x0 + x1) / 2, y + h - 0.04, z, x1 - x0, 0.04, 0.05, { ...c, piso: 1 });
-  t.caja('metal', (x0 + x1) / 2, y + 0.06, z, x1 - x0, 0.03, 0.03, c);
-  for (let i = 0; i <= n; i++)
-    t.tubo(
+const baranda = (taller, desdeX, hastaX, y, z, opciones = {}) => {
+  if (!taller.d) return;
+  const alto = opciones.h || 1,
+    pintura = { col: opciones.col || HIERRO },
+    cantidad = round((hastaX - desdeX) / (opciones.paso || 0.19));
+  taller.caja('metal', (desdeX + hastaX) / 2, y + alto - 0.04, z, hastaX - desdeX, 0.04, 0.05, { ...pintura, piso: 1 });
+  taller.caja('metal', (desdeX + hastaX) / 2, y + 0.06, z, hastaX - desdeX, 0.03, 0.03, pintura);
+  for (let i = 0; i <= cantidad; i++)
+    taller.tubo(
       'metal',
       [
-        [x0 + ((x1 - x0) * i) / n, y + 0.06, z],
-        [x0 + ((x1 - x0) * i) / n, y + h - 0.04, z]
+        [desdeX + ((hastaX - desdeX) * i) / cantidad, y + 0.06, z],
+        [desdeX + ((hastaX - desdeX) * i) / cantidad, y + alto - 0.04, z]
       ],
       0.011,
       3,
-      c
+      pintura
     );
 };
-const toldo = (t, x, y, w, o = {}) => {
+const toldo = (taller, x, y, ancho, opciones = {}) => {
   // de lona a rayas, con su faldón y sus brazos
-  const s = o.s || 1.3,
-    c = o.c || 0.55,
-    n = o.liso ? 1 : max(2, round(w / 0.42)),
-    a = lin(o.col || '#8f3d33'),
-    b = lin(o.col2 || '#ddd6c6');
-  if (!t.d) {
-    t.poli(
+  const salida = opciones.s || 1.3,
+    caida = opciones.c || 0.55,
+    franjas = opciones.liso ? 1 : max(2, round(ancho / 0.42)),
+    colorLona = aLineal(opciones.col || '#8f3d33'),
+    colorRaya = aLineal(opciones.col2 || '#ddd6c6');
+  if (!taller.d) {
+    taller.poli(
       'tela',
       [
-        [x - w / 2, y - c, s],
-        [x + w / 2, y - c, s],
-        [x + w / 2, y, 0.02],
-        [x - w / 2, y, 0.02]
+        [x - ancho / 2, y - caida, salida],
+        [x + ancho / 2, y - caida, salida],
+        [x + ancho / 2, y, 0.02],
+        [x - ancho / 2, y, 0.02]
       ],
-      { col: a.map((v, i) => (o.liso ? v : (v + b[i]) / 2)) }
+      { col: colorLona.map((v, i) => (opciones.liso ? v : (v + colorRaya[i]) / 2)) }
     );
     return;
   }
-  for (let i = 0; i < n; i++) {
-    const p = x - w / 2 + (w * i) / n,
-      q = p + w / n,
-      k = i % 2 ? b : a,
-      m = (p + q) / 2;
-    t.poli(
+  for (let i = 0; i < franjas; i++) {
+    const izq = x - ancho / 2 + (ancho * i) / franjas,
+      der = izq + ancho / franjas,
+      colorPaño = i % 2 ? colorRaya : colorLona,
+      medioX = (izq + der) / 2;
+    taller.poli(
       'tela',
       [
-        [p, y - c, s],
-        [q, y - c, s],
-        [q, y - c * 0.42, s * 0.5],
-        [p, y - c * 0.42, s * 0.5]
+        [izq, y - caida, salida],
+        [der, y - caida, salida],
+        [der, y - caida * 0.42, salida * 0.5],
+        [izq, y - caida * 0.42, salida * 0.5]
       ],
-      { col: k }
+      { col: colorPaño }
     );
-    t.poli(
+    taller.poli(
       'tela',
       [
-        [p, y - c * 0.42, s * 0.5],
-        [q, y - c * 0.42, s * 0.5],
-        [q, y, 0.02],
-        [p, y, 0.02]
+        [izq, y - caida * 0.42, salida * 0.5],
+        [der, y - caida * 0.42, salida * 0.5],
+        [der, y, 0.02],
+        [izq, y, 0.02]
       ],
-      { col: k }
+      { col: colorPaño }
     );
-    t.poli(
+    taller.poli(
       'tela',
       [
-        [p, y - c - 0.18, s + 0.01],
-        [m, y - c - 0.24, s + 0.02],
-        [q, y - c - 0.18, s + 0.01],
-        [q, y - c, s],
-        [p, y - c, s]
+        [izq, y - caida - 0.18, salida + 0.01],
+        [medioX, y - caida - 0.24, salida + 0.02],
+        [der, y - caida - 0.18, salida + 0.01],
+        [der, y - caida, salida],
+        [izq, y - caida, salida]
       ],
-      { col: k, f: 0.92 }
+      { col: colorPaño, f: 0.92 }
     );
   }
-  for (const k of [-1, 1]) {
-    const u = x + (k * w) / 2;
-    t.poli(
+  for (const lado of [-1, 1]) {
+    const punta = x + (lado * ancho) / 2;
+    taller.poli(
       'tela',
       [
-        [u, y, 0.02],
-        [u, y - c, 0.02],
-        [u, y - c, s],
-        [u, y - c * 0.42, s * 0.5]
+        [punta, y, 0.02],
+        [punta, y - caida, 0.02],
+        [punta, y - caida, salida],
+        [punta, y - caida * 0.42, salida * 0.5]
       ],
-      { col: a, f: 0.8 }
+      { col: colorLona, f: 0.8 }
     );
-    t.tubo(
+    taller.tubo(
       'metal',
       [
-        [u - k * 0.1, y - c - 0.5, 0.02],
-        [u - k * 0.1, y - c + 0.02, s - 0.05]
+        [punta - lado * 0.1, y - caida - 0.5, 0.02],
+        [punta - lado * 0.1, y - caida + 0.02, salida - 0.05]
       ],
       0.018,
       4,
       { col: '#d0cec6' }
     );
   }
-  t.tubo(
+  taller.tubo(
     'metal',
     [
-      [x - w / 2, y - c, s],
-      [x + w / 2, y - c, s]
+      [x - ancho / 2, y - caida, salida],
+      [x + ancho / 2, y - caida, salida]
     ],
     0.02,
     4,
     { col: '#d0cec6' }
   );
 };
-const escalones = (t, x, z, w, n, h, p, o = {}) => {
-  for (let i = 0; i < n; i++)
-    t.caja(o.mat || 'hormigon', x, i * h, z - (i * p) / 2, w, h, p * (n - i), { col: o.col || '#bdb6a8', fijo: n > 3 && !i });
+const escalones = (taller, x, z, ancho, cantidad, alzada, pisada, opciones = {}) => {
+  for (let i = 0; i < cantidad; i++)
+    taller.caja(opciones.mat || 'hormigon', x, i * alzada, z - (i * pisada) / 2, ancho, alzada, pisada * (cantidad - i), {
+      col: opciones.col || '#bdb6a8',
+      fijo: cantidad > 3 && !i
+    });
 }; // z: el medio del escalón de abajo
-const conteiner = (t, x, y, z, col, ry = 0, L = 6.05) =>
-  t.en(x, y, z, ry, () => {
-    const k = { col };
-    t.caja('chapa', 0, 0.06, 0, L - 0.1, 2.44, 2.34, { ...k, fijo: 1, sin: 'eo' });
-    t.poli(
+const conteiner = (taller, x, y, z, col, giro = 0, largo = 6.05) =>
+  taller.en(x, y, z, giro, () => {
+    const pintura = { col };
+    taller.caja('chapa', 0, 0.06, 0, largo - 0.1, 2.44, 2.34, { ...pintura, fijo: 1, sin: 'eo' });
+    taller.poli(
       'chapa',
       [
-        [L / 2 - 0.05, 0.06, 1.17],
-        [L / 2 - 0.05, 0.06, -1.17],
-        [L / 2 - 0.05, 2.5, -1.17],
-        [L / 2 - 0.05, 2.5, 1.17]
+        [largo / 2 - 0.05, 0.06, 1.17],
+        [largo / 2 - 0.05, 0.06, -1.17],
+        [largo / 2 - 0.05, 2.5, -1.17],
+        [largo / 2 - 0.05, 2.5, 1.17]
       ],
-      { ...k, f: 0.95 }
+      { ...pintura, f: 0.95 }
     );
-    t.poli(
+    taller.poli(
       'metal',
       [
-        [-L / 2 + 0.05, 0.06, -1.17],
-        [-L / 2 + 0.05, 0.06, 1.17],
-        [-L / 2 + 0.05, 2.5, 1.17],
-        [-L / 2 + 0.05, 2.5, -1.17]
+        [-largo / 2 + 0.05, 0.06, -1.17],
+        [-largo / 2 + 0.05, 0.06, 1.17],
+        [-largo / 2 + 0.05, 2.5, 1.17],
+        [-largo / 2 + 0.05, 2.5, -1.17]
       ],
-      k
+      pintura
     );
-    if (!t.d) return;
-    const q = { col: tono(col, 0.82) };
-    for (const a of [-1, 1]) {
-      for (const b of [-1, 1]) t.caja('metal', a * (L / 2 - 0.07), 0, b * 1.15, 0.15, 2.59, 0.15, q);
-      for (const v of [0, 2.47]) t.caja('metal', 0, v, a * 1.17, L - 0.25, 0.12, 0.1, q);
+    if (!taller.d) return;
+    const marcos = { col: tono(col, 0.82) };
+    for (const punta of [-1, 1]) {
+      for (const borde of [-1, 1]) taller.caja('metal', punta * (largo / 2 - 0.07), 0, borde * 1.15, 0.15, 2.59, 0.15, marcos);
+      for (const altura of [0, 2.47]) taller.caja('metal', 0, altura, punta * 1.17, largo - 0.25, 0.12, 0.1, marcos);
     }
-    for (const s of [-0.75, -0.3, 0.3, 0.75])
-      t.tubo(
+    for (const corre of [-0.75, -0.3, 0.3, 0.75])
+      taller.tubo(
         'metal',
         [
-          [-L / 2 + 0.02, 0.15, s],
-          [-L / 2 + 0.02, 2.4, s]
+          [-largo / 2 + 0.02, 0.15, corre],
+          [-largo / 2 + 0.02, 2.4, corre]
         ],
         0.02,
         4,
         { col: '#c0c2be' }
       );
   });
-const silo = (t, x, z, r, h, o = {}) => {
+const silo = (taller, x, z, radio, alto, opciones = {}) => {
   // de chapa acanalada, con techo cónico, escalera y boca
-  const y = o.y || 0,
-    col = o.col || '#c3c7c5';
-  t.cil('hormigon', x, 0, z, r + 0.2, 0.25 + y, t.d ? 18 : 6, { col: '#a9a59b' });
-  t.torno(
+  const y = opciones.y || 0,
+    col = opciones.col || '#c3c7c5';
+  taller.cil('hormigon', x, 0, z, radio + 0.2, 0.25 + y, taller.d ? 18 : 6, { col: '#a9a59b' });
+  taller.torno(
     'chapa',
     x,
     y + 0.25,
     z,
     [
-      [r, 0],
-      [r, h]
+      [radio, 0],
+      [radio, alto]
     ],
     20,
     { col, giro: 1, fijo: 1 }
   );
-  for (let i = 1; i < h / 1.2 && t.d; i++)
-    t.torno(
+  for (let i = 1; i < alto / 1.2 && taller.d; i++)
+    taller.torno(
       'metal',
       x,
       y + 0.25 + i * 1.2,
       z,
       [
-        [r + 0.03, 0],
-        [r + 0.03, 0.05]
+        [radio + 0.03, 0],
+        [radio + 0.03, 0.05]
       ],
       16,
       { col: tono(col, 0.8) }
     );
-  t.torno(
+  taller.torno(
     'metal',
     x,
-    y + 0.25 + h,
+    y + 0.25 + alto,
     z,
     [
-      [r + 0.12, -0.06],
-      [r + 0.12, 0],
-      [r * 0.22, r * 0.5],
-      [r * 0.22, r * 0.5 + 0.25],
-      [r * 0.28, r * 0.5 + 0.25],
-      [0, r * 0.5 + 0.45]
+      [radio + 0.12, -0.06],
+      [radio + 0.12, 0],
+      [radio * 0.22, radio * 0.5],
+      [radio * 0.22, radio * 0.5 + 0.25],
+      [radio * 0.28, radio * 0.5 + 0.25],
+      [0, radio * 0.5 + 0.45]
     ],
     18,
     { col: tono(col, 0.95), fijo: 1 }
   );
-  if (t.d) {
-    for (const s of [-0.2, 0.2])
-      t.tubo(
+  if (taller.d) {
+    for (const lado of [-0.2, 0.2])
+      taller.tubo(
         'metal',
         [
-          [x + s, 0.4, z + r + 0.1],
-          [x + s, y + h + 0.3, z + r + 0.1]
+          [x + lado, 0.4, z + radio + 0.1],
+          [x + lado, y + alto + 0.3, z + radio + 0.1]
         ],
         0.02,
         4,
         { col: '#8a9092' }
       );
-    for (let i = 0; i < h / 0.45; i++) t.caja('metal', x, 0.6 + i * 0.45, z + r + 0.1, 0.4, 0.025, 0.025, { col: '#8a9092', sin: 'eo' });
+    for (let i = 0; i < alto / 0.45; i++)
+      taller.caja('metal', x, 0.6 + i * 0.45, z + radio + 0.1, 0.4, 0.025, 0.025, { col: '#8a9092', sin: 'eo' });
     for (let i = 0; i < 8; i++) {
-      const a = (i * PI) / 4 + 0.2;
-      t.caja('metal', x + sin(a) * (r + 0.03), y + 0.25, z + cos(a) * (r + 0.03), 0.07, h, 0.07, { col: tono(col, 0.85), sin: 't' });
+      const angulo = (i * PI) / 4 + 0.2;
+      taller.caja('metal', x + seno(angulo) * (radio + 0.03), y + 0.25, z + coseno(angulo) * (radio + 0.03), 0.07, alto, 0.07, {
+        col: tono(col, 0.85),
+        sin: 't'
+      });
     }
   }
 };
-const cisterna = (t, x, z, r, h, o = {}) => {
-  const col = o.col || '#dcdad2',
-    n = 24;
-  t.cil('hormigon', x, 0, z, r + 0.3, 0.2, 16, { col: '#a9a59b' });
-  t.torno(
+const cisterna = (taller, x, z, radio, alto, opciones = {}) => {
+  const col = opciones.col || '#dcdad2',
+    gajos = 24;
+  taller.cil('hormigon', x, 0, z, radio + 0.3, 0.2, 16, { col: '#a9a59b' });
+  taller.torno(
     'metal',
     x,
     0.2,
     z,
     [
-      [r, 0],
-      [r, h],
-      [r * 0.5, h + r * 0.12],
-      [0, h + r * 0.16]
+      [radio, 0],
+      [radio, alto],
+      [radio * 0.5, alto + radio * 0.12],
+      [0, alto + radio * 0.16]
     ],
-    n,
+    gajos,
     { col, fijo: 1 }
   );
-  if (!t.d) return;
-  for (const k of [0.33, 0.66, 1])
-    t.torno(
+  if (!taller.d) return;
+  for (const parte of [0.33, 0.66, 1])
+    taller.torno(
       'metal',
       x,
-      0.2 + h * k,
+      0.2 + alto * parte,
       z,
       [
-        [r + 0.02, -0.06],
-        [r + 0.04, -0.03],
-        [r + 0.02, 0]
+        [radio + 0.02, -0.06],
+        [radio + 0.04, -0.03],
+        [radio + 0.02, 0]
       ],
-      n,
+      gajos,
       { col: tono(col, 0.85) }
     );
-  if (o.faja)
-    t.torno(
+  if (opciones.faja)
+    taller.torno(
       'liso',
       x,
-      0.2 + h * 0.74,
+      0.2 + alto * 0.74,
       z,
       [
-        [r + 0.012, 0],
-        [r + 0.012, 0.55]
+        [radio + 0.012, 0],
+        [radio + 0.012, 0.55]
       ],
-      n,
-      { col: o.faja }
+      gajos,
+      { col: opciones.faja }
     );
-  const P = [];
+  const puntos = [];
   for (let i = 0; i <= 14; i++) {
-    const a = -0.5 + i * 0.17;
-    P.push([x + sin(a) * (r + 0.35), 0.3 + (h * i) / 14, z + cos(a) * (r + 0.35)]);
+    const angulo = -0.5 + i * 0.17;
+    puntos.push([x + seno(angulo) * (radio + 0.35), 0.3 + (alto * i) / 14, z + coseno(angulo) * (radio + 0.35)]);
   }
-  for (let i = 0; i < 14; i++) t.viga('metal', P[i], P[i + 1], 0.5, 0.05, { col: '#7f8688' });
-  t.tubo(
+  for (let i = 0; i < 14; i++) taller.viga('metal', puntos[i], puntos[i + 1], 0.5, 0.05, { col: '#7f8688' });
+  taller.tubo(
     'metal',
-    P.map(p => [p[0], p[1] + 1, p[2]]),
+    puntos.map(p => [p[0], p[1] + 1, p[2]]),
     0.02,
     4,
     { col: '#c9a23c' }
   );
-  t.torno(
+  taller.torno(
     'metal',
     x,
-    0.2 + h + 0.9,
+    0.2 + alto + 0.9,
     z,
     [
-      [r, 0],
-      [r, 0.04]
+      [radio, 0],
+      [radio, 0.04]
     ],
-    n,
+    gajos,
     { col: '#c9a23c' }
   );
   for (let i = 0; i < 12; i++) {
-    const a = (i * PI) / 6;
-    t.tubo(
+    const angulo = (i * PI) / 6;
+    taller.tubo(
       'metal',
       [
-        [x + sin(a) * r, h + 0.2, z + cos(a) * r],
-        [x + sin(a) * r, h + 1.1, z + cos(a) * r]
+        [x + seno(angulo) * radio, alto + 0.2, z + coseno(angulo) * radio],
+        [x + seno(angulo) * radio, alto + 1.1, z + coseno(angulo) * radio]
       ],
       0.015,
       3,
@@ -2209,56 +2476,59 @@ const cisterna = (t, x, z, r, h, o = {}) => {
     );
   }
 };
-const montana = (t, m, x, z, r, h, col, n = 11) => {
-  const R = Array.from({ length: n }, () => t.entre(0.85, 1.15)),
-    b = t.bolsa(m),
-    c = lin(col),
-    A = t.d ? 4 : 2,
-    k = b.p.length / 3;
+const montana = (taller, nombreMat, x, z, radio, alto, col, gajos = 11) => {
+  const rugosidad = Array.from({ length: gajos }, () => taller.entre(0.85, 1.15)),
+    bolsa = taller.bolsa(nombreMat),
+    color = aLineal(col),
+    A = taller.d ? 4 : 2,
+    primero = bolsa.p.length / 3;
   for (let j = 0; j <= A; j++)
-    for (let i = 0; i <= n; i++) {
-      const f = j / A,
-        a = (i / n) * 2 * PI,
-        q = r * (1 - f * 0.96) * (1 + (R[i % n] - 1) * (1 - f * 0.6)),
-        H = h * (1 - (1 - f) ** 1.25);
-      t.vert(
-        b,
-        [x + sin(a) * q, H, z + cos(a) * q],
-        [sin(a) * 0.55, 0.83, cos(a) * 0.55],
-        x + sin(a) * q,
-        z + cos(a) * q,
-        c,
-        0.75 + 0.25 * f
+    for (let i = 0; i <= gajos; i++) {
+      const parte = j / A,
+        angulo = (i / gajos) * 2 * PI,
+        radioAca = radio * (1 - parte * 0.96) * (1 + (rugosidad[i % gajos] - 1) * (1 - parte * 0.6)),
+        altura = alto * (1 - (1 - parte) ** 1.25);
+      taller.vert(
+        bolsa,
+        [x + seno(angulo) * radioAca, altura, z + coseno(angulo) * radioAca],
+        [seno(angulo) * 0.55, 0.83, coseno(angulo) * 0.55],
+        x + seno(angulo) * radioAca,
+        z + coseno(angulo) * radioAca,
+        color,
+        0.75 + 0.25 * parte
       );
     }
   for (let j = 0; j < A; j++)
-    for (let i = 0; i < n; i++) {
-      const q = k + j * (n + 1) + i;
-      b.i.push(q, q + 1, q + n + 2, q, q + n + 2, q + n + 1);
+    for (let i = 0; i < gajos; i++) {
+      const desde = primero + j * (gajos + 1) + i;
+      bolsa.i.push(desde, desde + 1, desde + gajos + 2, desde, desde + gajos + 2, desde + gajos + 1);
     }
 }; // pila de arena, piedra o tierra
-const pallet = (t, x, y, z, w, h, d, mat, col, ry = 0) =>
-  t.en(x, y, z, ry, () => {
-    for (const s of [-1, 0, 1]) t.caja('madera', s * w * 0.42, 0, 0, 0.1, 0.1, d, { col: '#a98556' });
-    t.caja('madera', 0, 0.1, 0, w, 0.03, d, { col: '#a98556' });
-    t.caja(mat, 0, 0.13, 0, w * 0.96, h, d * 0.96, { col });
+const pallet = (taller, x, y, z, ancho, alto, fondo, mat, col, giro = 0) =>
+  taller.en(x, y, z, giro, () => {
+    for (const lado of [-1, 0, 1]) taller.caja('madera', lado * ancho * 0.42, 0, 0, 0.1, 0.1, fondo, { col: '#a98556' });
+    taller.caja('madera', 0, 0.1, 0, ancho, 0.03, fondo, { col: '#a98556' });
+    taller.caja(mat, 0, 0.13, 0, ancho * 0.96, alto, fondo * 0.96, { col });
   });
-const cerco = (t, P, h = 2, o = {}) => {
-  for (let j = 0; j + 1 < P.length; j++) {
-    const [ax, az] = P[j],
-      [bx, bz] = P[j + 1],
-      L = hypot(bx - ax, bz - az);
-    t.en((ax + bx) / 2, 0, (az + bz) / 2, -Math.atan2(bz - az, bx - ax), () => {
-      const n = max(1, round(L / 2.4));
-      for (let i = 0; i <= n; i++) t.caja(o.mat || 'hormigon', -L / 2 + (L * i) / n, 0, 0, 0.1, h, 0.1, { col: o.col || '#a9a59b' });
-      if (o.tablas) t.caja('madera', 0, 0.1, 0, L, h - 0.2, 0.04, { col: o.tablas, giro: 1 });
+const cerco = (taller, puntos, alto = 2, opciones = {}) => {
+  for (let j = 0; j + 1 < puntos.length; j++) {
+    const [desdeX, desdeZ] = puntos[j],
+      [hastaX, hastaZ] = puntos[j + 1],
+      largo = hypot(hastaX - desdeX, hastaZ - desdeZ);
+    taller.en((desdeX + hastaX) / 2, 0, (desdeZ + hastaZ) / 2, -Math.atan2(hastaZ - desdeZ, hastaX - desdeX), () => {
+      const postes = max(1, round(largo / 2.4));
+      for (let i = 0; i <= postes; i++)
+        taller.caja(opciones.mat || 'hormigon', -largo / 2 + (largo * i) / postes, 0, 0, 0.1, alto, 0.1, {
+          col: opciones.col || '#a9a59b'
+        });
+      if (opciones.tablas) taller.caja('madera', 0, 0.1, 0, largo, alto - 0.2, 0.04, { col: opciones.tablas, giro: 1 });
       else
-        for (const f of [0.2, 0.5, 0.8, 0.97])
-          t.tubo(
+        for (const parte of [0.2, 0.5, 0.8, 0.97])
+          taller.tubo(
             'metal',
             [
-              [-L / 2, h * f, 0],
-              [L / 2, h * f, 0]
+              [-largo / 2, alto * parte, 0],
+              [largo / 2, alto * parte, 0]
             ],
             0.012,
             3,
@@ -2267,55 +2537,58 @@ const cerco = (t, P, h = 2, o = {}) => {
     });
   }
 };
-const reticula = (t, A, B, a, b, n, col, r = 0.05) => {
-  // viga o torre de caños cruzados entre dos puntos; a, b: medio ancho al empezar y al terminar
-  const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
-    L = hypot(...d),
-    v = abs(d[1]) / L > 0.7,
-    U = v ? [1, 0, 0] : [0, 1, 0],
-    V = v ? [0, 0, 1] : hypot(d[0]) > hypot(d[2]) ? [0, 0, 1] : [1, 0, 0],
-    p = (f, i) => {
-      const s = a + (b - a) * f,
-        x = i === 0 || i === 3 ? -s : s,
-        y = i < 2 ? -s : s;
-      return [0, 1, 2].map(k => A[k] + d[k] * f + U[k] * x + V[k] * y);
+const reticula = (taller, A, B, medioIni, medioFin, tramos, col, radio = 0.05) => {
+  // viga o torre de caños cruzados entre dos puntos; medioIni, medioFin: medio ancho al empezar y al terminar
+  const rumbo = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
+    largo = hypot(...rumbo),
+    parada = abs(rumbo[1]) / largo > 0.7,
+    ejeU = parada ? [1, 0, 0] : [0, 1, 0],
+    ejeV = parada ? [0, 0, 1] : hypot(rumbo[0]) > hypot(rumbo[2]) ? [0, 0, 1] : [1, 0, 0],
+    puntoEn = (parte, i) => {
+      const medio = medioIni + (medioFin - medioIni) * parte,
+        x = i === 0 || i === 3 ? -medio : medio,
+        y = i < 2 ? -medio : medio;
+      return [0, 1, 2].map(k => A[k] + rumbo[k] * parte + ejeU[k] * x + ejeV[k] * y);
     };
-  if (!t.d) {
-    for (let i = 0; i < 4; i += 2) t.viga('metal', p(0, i), p(1, i), r * 3, r * 3, { col, fijo: 1 });
+  if (!taller.d) {
+    for (let i = 0; i < 4; i += 2) taller.viga('metal', puntoEn(0, i), puntoEn(1, i), radio * 3, radio * 3, { col, fijo: 1 });
     return;
   }
-  for (let i = 0; i < 4; i++) t.viga('metal', p(0, i), p(1, i), r * 1.6, r * 1.6, { col });
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < 4; i++) t.viga('metal', p((j + ((i + j) % 2)) / n, i), p((j + 1 - ((i + j) % 2)) / n, (i + 1) % 4), r, r, { col });
+  for (let i = 0; i < 4; i++) taller.viga('metal', puntoEn(0, i), puntoEn(1, i), radio * 1.6, radio * 1.6, { col });
+  for (let j = 0; j < tramos; j++)
+    for (let i = 0; i < 4; i++)
+      taller.viga('metal', puntoEn((j + ((i + j) % 2)) / tramos, i), puntoEn((j + 1 - ((i + j) % 2)) / tramos, (i + 1) % 4), radio, radio, {
+        col
+      });
 };
-const excavadora = (t, x, z, ry, col = '#c98f2b') =>
-  t.en(x, 0, z, ry, () => {
+const excavadora = (taller, x, z, giro, col = '#c98f2b') =>
+  taller.en(x, 0, z, giro, () => {
     // mira hacia +x
-    for (const s of [-1, 1]) {
-      t.caja('metal', 0, 0.12, s * 0.95, 2.9, 0.6, 0.5, { col: '#2c2e2f', fijo: 1 });
-      for (const e of [-1, 1])
-        t.en(e * 1.45, 0.42, s * 0.95, 0, () => t.cil('metal', 0, -0.25, 0, 0.3, 0.5, 10, { col: '#3a3c3d' }), PI / 2);
-      for (let i = 0; i < 8; i++) t.caja('metal', -1.25 + i * 0.36, 0.72, s * 0.95, 0.16, 0.04, 0.54, { col: '#1f2122' });
+    for (const lado of [-1, 1]) {
+      taller.caja('metal', 0, 0.12, lado * 0.95, 2.9, 0.6, 0.5, { col: '#2c2e2f', fijo: 1 });
+      for (const punta of [-1, 1])
+        taller.en(punta * 1.45, 0.42, lado * 0.95, 0, () => taller.cil('metal', 0, -0.25, 0, 0.3, 0.5, 10, { col: '#3a3c3d' }), PI / 2);
+      for (let i = 0; i < 8; i++) taller.caja('metal', -1.25 + i * 0.36, 0.72, lado * 0.95, 0.16, 0.04, 0.54, { col: '#1f2122' });
     }
-    t.caja('metal', 0, 0.6, 0, 1.4, 0.3, 1.2, { col: '#2c2e2f' });
-    t.caja('metal', -0.35, 0.9, 0, 2.6, 0.95, 2.3, { col, fijo: 1 });
-    t.caja('metal', -1.45, 0.85, 0, 0.6, 1.15, 2.2, { col: tono(col, 0.8) });
-    t.caja('metal', 0.45, 1.85, 0.62, 1.3, 1.15, 0.95, { col: '#2f3335', fijo: 1 });
-    for (const [k, w] of [
+    taller.caja('metal', 0, 0.6, 0, 1.4, 0.3, 1.2, { col: '#2c2e2f' });
+    taller.caja('metal', -0.35, 0.9, 0, 2.6, 0.95, 2.3, { col, fijo: 1 });
+    taller.caja('metal', -1.45, 0.85, 0, 0.6, 1.15, 2.2, { col: tono(col, 0.8) });
+    taller.caja('metal', 0.45, 1.85, 0.62, 1.3, 1.15, 0.95, { col: '#2f3335', fijo: 1 });
+    for (const [cara, ancho] of [
       ['s', 1.1],
       ['e', 0.75],
       ['n', 1.1]
     ])
-      t.lado(k, 1.3, 0.95, () => t.cristal(0, 0, w, 0.85, 0.015, { tipo: 3, luz: 1 }), 2, 0.45, 0.62);
-    t.cil('metal', -1.2, 1.85, -0.6, 0.06, 0.5, 6, { col: '#2c2e2f' });
-    const a = [0.7, 1.3, -0.2],
-      b = [2.9, 3.5, -0.2],
-      c = [4.6, 2.2, -0.2],
-      e = [4.2, 0.9, -0.2];
-    t.viga('metal', a, b, 0.36, 0.5, { col, puntas: 1 });
-    t.viga('metal', b, c, 0.3, 0.4, { col, puntas: 1 });
-    t.viga('metal', c, e, 0.2, 0.22, { col: '#2f3335' });
-    t.tubo(
+      taller.lado(cara, 1.3, 0.95, () => taller.cristal(0, 0, ancho, 0.85, 0.015, { tipo: 3, luz: 1 }), 2, 0.45, 0.62);
+    taller.cil('metal', -1.2, 1.85, -0.6, 0.06, 0.5, 6, { col: '#2c2e2f' });
+    const pluma0 = [0.7, 1.3, -0.2],
+      pluma1 = [2.9, 3.5, -0.2],
+      pluma2 = [4.6, 2.2, -0.2],
+      pluma3 = [4.2, 0.9, -0.2];
+    taller.viga('metal', pluma0, pluma1, 0.36, 0.5, { col, puntas: 1 });
+    taller.viga('metal', pluma1, pluma2, 0.3, 0.4, { col, puntas: 1 });
+    taller.viga('metal', pluma2, pluma3, 0.2, 0.22, { col: '#2f3335' });
+    taller.tubo(
       'metal',
       [
         [1.1, 1.2, 0.1],
@@ -2325,7 +2598,7 @@ const excavadora = (t, x, z, ry, col = '#c98f2b') =>
       6,
       { col: '#c8caca' }
     );
-    t.tubo(
+    taller.tubo(
       'metal',
       [
         [2.6, 3.7, -0.2],
@@ -2335,10 +2608,10 @@ const excavadora = (t, x, z, ry, col = '#c98f2b') =>
       6,
       { col: '#c8caca' }
     );
-    t.caja('metal', 4.05, 0.15, -0.2, 0.8, 0.7, 1.1, { col: '#4a4d4e' });
+    taller.caja('metal', 4.05, 0.15, -0.2, 0.8, 0.7, 1.1, { col: '#4a4d4e' });
   });
-const vigia = (t, x, y, z, col = '#a8402f') => {
-  t.torno(
+const vigia = (taller, x, y, z, col = '#a8402f') => {
+  taller.torno(
     'lampara',
     x,
     y,
@@ -2355,395 +2628,505 @@ const vigia = (t, x, y, z, col = '#a8402f') => {
 }; // luz de altura
 
 // ───── un cuerpo de cuatro paredes con sus aberturas ─────
-const V = (x, y, w, h, o = {}) => ({ k: 'ventana', x, y, w, h, ...o }),
-  D = (x, w, h, o = {}) => ({ k: 'hoja', x, y: o.y || 0, w, h, ...o });
-const cuerpo = (t, o) => {
-  const { w, d, h } = o,
-    y = o.y || 0;
-  for (const k of 'seno') {
-    if (o.sin && o.sin.includes(k)) continue;
-    const L = o[k] || [],
-      a = k === 's' || k === 'n' ? w : d;
-    t.lado(
-      k,
-      w,
-      d,
+const datosVentana = (x, y, ancho, alto, opciones = {}) => ({ k: 'ventana', x, y, w: ancho, h: alto, ...opciones }),
+  datosPuerta = (x, ancho, alto, opciones = {}) => ({ k: 'hoja', x, y: opciones.y || 0, w: ancho, h: alto, ...opciones });
+const cuerpo = (taller, opciones) => {
+  const { w: ancho, d: fondo, h: alto } = opciones,
+    y = opciones.y || 0;
+  for (const cara of 'seno') {
+    if (opciones.sin && opciones.sin.includes(cara)) continue;
+    const aberturas = opciones[cara] || [],
+      largo = cara === 's' || cara === 'n' ? ancho : fondo;
+    taller.lado(
+      cara,
+      ancho,
+      fondo,
       () => {
-        t.muro(
-          a,
-          h,
-          L.filter(q => !q.sobre),
-          { ...o, ...(o['m' + k] || {}), x: 0 }
+        taller.muro(
+          largo,
+          alto,
+          aberturas.filter(q => !q.sobre),
+          { ...opciones, ...(opciones['m' + cara] || {}), x: 0 }
         );
-        for (const q of L) t[q.k](q);
+        for (const abertura of aberturas) taller[abertura.k](abertura);
       },
       y,
-      o.x || 0,
-      o.z || 0
+      opciones.x || 0,
+      opciones.z || 0
     );
   }
 };
-const fila = (n, x0, x1, fn) =>
-  Array.from({ length: n }, (_, i) => fn(x0 + (x1 - x0) * (n > 1 ? i / (n - 1) : 0.5), i))
+const fila = (cantidad, desdeX, hastaX, arma) =>
+  Array.from({ length: cantidad }, (_, i) => arma(desdeX + (hastaX - desdeX) * (cantidad > 1 ? i / (cantidad - 1) : 0.5), i))
     .flat()
     .filter(Boolean);
 
 // ───── casas ─────
 const PUERTAS = ['#5a3d2b', '#39524d', '#6b3129', '#3b4d61', '#4a3a2c', '#54603f'],
   MUROS = ['#dccfb4', '#d9c1a8', '#e2dccf', '#c9cfcb', '#e4dcc9', '#cfc9b2', '#d8c6b6', '#d2c7ae'];
-const medidas = b => {
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  return { w, d, i: b.i || 0, px: (b.w * 0.42 + 0.15 - b.w / 2) * METROS, gx: (b.w / 2 - 0.33) * METROS };
+const medidas = lote => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  return { w: ancho, d: fondo, i: lote.i || 0, px: (lote.w * 0.42 + 0.15 - lote.w / 2) * METROS, gx: (lote.w / 2 - 0.33) * METROS };
 };
-const pileta = (t, x, z, w, d) => {
-  const c = { col: '#d3c9b6' };
-  t.poli(
+const pileta = (taller, x, z, ancho, fondo) => {
+  const pintura = { col: '#d3c9b6' };
+  taller.poli(
     'vereda',
     [
-      [x - w / 2 - 1.1, 0.05, z + d / 2 + 1],
-      [x + w / 2 + 1.1, 0.05, z + d / 2 + 1],
-      [x + w / 2 + 1.1, 0.05, z - d / 2 - 1],
-      [x - w / 2 - 1.1, 0.05, z - d / 2 - 1]
+      [x - ancho / 2 - 1.1, 0.05, z + fondo / 2 + 1],
+      [x + ancho / 2 + 1.1, 0.05, z + fondo / 2 + 1],
+      [x + ancho / 2 + 1.1, 0.05, z - fondo / 2 - 1],
+      [x - ancho / 2 - 1.1, 0.05, z - fondo / 2 - 1]
     ],
-    c
+    pintura
   );
-  t.poli(
+  taller.poli(
     'agua',
     [
-      [x - w / 2, 0.07, z + d / 2],
-      [x + w / 2, 0.07, z + d / 2],
-      [x + w / 2, 0.07, z - d / 2],
-      [x - w / 2, 0.07, z - d / 2]
+      [x - ancho / 2, 0.07, z + fondo / 2],
+      [x + ancho / 2, 0.07, z + fondo / 2],
+      [x + ancho / 2, 0.07, z - fondo / 2],
+      [x - ancho / 2, 0.07, z - fondo / 2]
     ],
     { col: '#3f8fa3' }
   );
-  if (!t.d) return;
-  for (const s of [-1, 1]) {
-    t.caja('hormigon', x + s * (w / 2 + 0.15), 0.03, z, 0.34, 0.11, d + 0.6, { col: '#e0d9ca' });
-    t.caja('hormigon', x, 0.03, z + s * (d / 2 + 0.15), w, 0.11, 0.34, { col: '#e0d9ca' });
+  if (!taller.d) return;
+  for (const lado of [-1, 1]) {
+    taller.caja('hormigon', x + lado * (ancho / 2 + 0.15), 0.03, z, 0.34, 0.11, fondo + 0.6, { col: '#e0d9ca' });
+    taller.caja('hormigon', x, 0.03, z + lado * (fondo / 2 + 0.15), ancho, 0.11, 0.34, { col: '#e0d9ca' });
   }
-  for (const s of [-0.22, 0.22])
-    t.tubo(
+  for (const lado of [-0.22, 0.22])
+    taller.tubo(
       'metal',
       [
-        [x - w / 2 + 0.5, 0.1, z - d / 2 - 0.3 + 0],
-        [x - w / 2 + 0.5 + s, 0.75, z - d / 2 - 0.2],
-        [x - w / 2 + 0.5 + s, 0.8, z - d / 2 + 0.15],
-        [x - w / 2 + 0.5 + s, 0.05, z - d / 2 + 0.3]
+        [x - ancho / 2 + 0.5, 0.1, z - fondo / 2 - 0.3 + 0],
+        [x - ancho / 2 + 0.5 + lado, 0.75, z - fondo / 2 - 0.2],
+        [x - ancho / 2 + 0.5 + lado, 0.8, z - fondo / 2 + 0.15],
+        [x - ancho / 2 + 0.5 + lado, 0.05, z - fondo / 2 + 0.3]
       ],
       0.02,
       5,
       { col: '#c9cdcc' }
     );
-  for (const s of [0, 1.5]) {
-    t.caja('madera', x + w / 2 + 0.75, 0.2, z - 0.6 + s, 0.6, 0.07, 1.7, { col: '#b89468', piso: 1 });
-    t.caja('tela', x + w / 2 + 0.75, 0.27, z - 0.6 + s, 0.55, 0.05, 1.6, { col: '#dfd9c9' });
+  for (const corre of [0, 1.5]) {
+    taller.caja('madera', x + ancho / 2 + 0.75, 0.2, z - 0.6 + corre, 0.6, 0.07, 1.7, { col: '#b89468', piso: 1 });
+    taller.caja('tela', x + ancho / 2 + 0.75, 0.27, z - 0.6 + corre, 0.55, 0.05, 1.6, { col: '#dfd9c9' });
   }
 };
-const galeria = (t, x, z, w, s, y, o = {}) => {
+const galeria = (taller, x, z, ancho, salida, y, opciones = {}) => {
   // alero sobre la puerta, con postes
-  const col = o.col || TEJA[0],
-    E = s + 0.1,
-    a = w / 2 + 0.15,
-    mt = o.mat || 'teja',
-    c = o.c || 0.45;
-  t.poli(
-    mt,
+  const col = opciones.col || TEJA[0],
+    borde = salida + 0.1,
+    medio = ancho / 2 + 0.15,
+    matTecho = opciones.mat || 'teja',
+    caida = opciones.c || 0.45;
+  taller.poli(
+    matTecho,
     [
-      [x - a, y - c + 0.1, z + E],
-      [x + a, y - c + 0.1, z + E],
-      [x + a, y + 0.1, z],
-      [x - a, y + 0.1, z]
+      [x - medio, y - caida + 0.1, z + borde],
+      [x + medio, y - caida + 0.1, z + borde],
+      [x + medio, y + 0.1, z],
+      [x - medio, y + 0.1, z]
     ],
     { col }
   );
-  t.poli(
+  taller.poli(
     'liso',
     [
-      [x - a, y - c, z + E],
-      [x + a, y - c, z + E],
-      [x + a, y - c + 0.1, z + E],
-      [x - a, y - c + 0.1, z + E]
+      [x - medio, y - caida, z + borde],
+      [x + medio, y - caida, z + borde],
+      [x + medio, y - caida + 0.1, z + borde],
+      [x - medio, y - caida + 0.1, z + borde]
     ],
     { col: '#8b6a4c' }
   );
-  if (!t.d) return;
-  t.poli(
+  if (!taller.d) return;
+  taller.poli(
     'madera',
     [
-      [x - a, y, z],
-      [x + a, y, z],
-      [x + a, y - c, z + E],
-      [x - a, y - c, z + E]
+      [x - medio, y, z],
+      [x + medio, y, z],
+      [x + medio, y - caida, z + borde],
+      [x - medio, y - caida, z + borde]
     ],
     { col: '#b99f7b', f: 0.65 }
   );
-  for (const k of [1, -1]) {
-    const q = [
-      [x + k * a, y - c, z + E],
-      [x + k * a, y, z],
-      [x + k * a, y + 0.1, z],
-      [x + k * a, y - c + 0.1, z + E]
+  for (const lado of [1, -1]) {
+    const punta = [
+      [x + lado * medio, y - caida, z + borde],
+      [x + lado * medio, y, z],
+      [x + lado * medio, y + 0.1, z],
+      [x + lado * medio, y - caida + 0.1, z + borde]
     ];
-    t.poli('liso', k > 0 ? q : q.reverse(), { col: '#8b6a4c' });
+    taller.poli('liso', lado > 0 ? punta : punta.reverse(), { col: '#8b6a4c' });
   }
-  if (mt === 'teja') puntas(t, x - a, x + a, y - c + 0.1, z + E + 0.01, col);
-  const n = o.n || 2;
-  for (let i = 0; i < n; i++) {
-    const u = x - w / 2 + 0.1 + ((w - 0.2) * i) / (n - 1),
-      h = y - c * 0.9 - 0.16;
-    if (o.poste === 'ladrillo') {
-      t.caja('ladrillo', u, 0, z + s - 0.1, 0.36, 1, 0.36);
-      t.caja('hormigon', u, 1, z + s - 0.1, 0.44, 0.06, 0.44, { col: HUESO, piso: 1 });
-      t.caja('madera', u, 1.06, z + s - 0.1, 0.16, h - 1.06, 0.16, { col: '#6e4d33' });
-    } else if (o.poste === 'columna') columna(t, u, 0, z + s - 0.1, 0.12, h, { col: BLANCO, n: 9 });
-    else t.caja('madera', u, 0, z + s - 0.1, 0.15, h, 0.15, { col: o.cposte || '#6e4d33' });
+  if (matTecho === 'teja') puntas(taller, x - medio, x + medio, y - caida + 0.1, z + borde + 0.01, col);
+  const postes = opciones.n || 2;
+  for (let i = 0; i < postes; i++) {
+    const centro = x - ancho / 2 + 0.1 + ((ancho - 0.2) * i) / (postes - 1),
+      alto = y - caida * 0.9 - 0.16;
+    if (opciones.poste === 'ladrillo') {
+      taller.caja('ladrillo', centro, 0, z + salida - 0.1, 0.36, 1, 0.36);
+      taller.caja('hormigon', centro, 1, z + salida - 0.1, 0.44, 0.06, 0.44, { col: HUESO, piso: 1 });
+      taller.caja('madera', centro, 1.06, z + salida - 0.1, 0.16, alto - 1.06, 0.16, { col: '#6e4d33' });
+    } else if (opciones.poste === 'columna') columna(taller, centro, 0, z + salida - 0.1, 0.12, alto, { col: BLANCO, n: 9 });
+    else taller.caja('madera', centro, 0, z + salida - 0.1, 0.15, alto, 0.15, { col: opciones.cposte || '#6e4d33' });
   }
-  t.caja('madera', x, y - c * 0.9 - 0.17, z + s - 0.1, w, 0.16, 0.14, { col: o.cposte || '#6e4d33', piso: 1 });
+  taller.caja('madera', x, y - caida * 0.9 - 0.17, z + salida - 0.1, ancho, 0.16, 0.14, { col: opciones.cposte || '#6e4d33', piso: 1 });
 };
-const patioCasa = (t, w, d, h, o) => {
+const patioCasa = (taller, ancho, fondo, alto, opciones) => {
   // lo que toda casa tiene afuera: medidor, luces, aire, plantas, umbral
-  if (!t.d) return;
-  const { px, gx } = o;
-  t.lado('s', w, d, () => {
-    farol(t, px + 0.85, 2.05);
-    t.caja('metal', gx + 1.72, 1.2, 0.06, 0.26, 0.42, 0.12, { col: '#9aa09f' });
+  if (!taller.d) return;
+  const { px: puertaX, gx: cocheraX } = opciones;
+  taller.lado('s', ancho, fondo, () => {
+    farol(taller, puertaX + 0.85, 2.05);
+    taller.caja('metal', cocheraX + 1.72, 1.2, 0.06, 0.26, 0.42, 0.12, { col: '#9aa09f' });
   });
-  t.caja('vereda', px, 0, d / 2 + 0.7, 1.7, 0.1, 1.3, { col: '#cfc3b0' });
-  t.caja('hormigon', gx, 0, d / 2 + 0.35, 3, 0.04, 0.8, { col: '#aaa59a' });
-  const F = ['#5d7a43', '#6f8c4c', '#a55f68', '#c2934a', '#56743f', '#8c6a94'];
-  for (let x = -w / 2 + 0.5; x < px - 1.1; x += 0.8)
-    if (t.R() < 0.85) t.mata(x, 0, d / 2 + 0.5, 0.42, t.entre(0.45, 0.95), t.uno(F), 6, 0.3);
-  if (gx - 1.7 - (px + 1.1) > 0.5) t.mata((gx + px - 0.6) / 2, 0, d / 2 + 0.45, 0.3, 0.7, t.uno(F), 6);
-  t.lado('e', w, d, () => {
-    aire(t, t.entre(-1.5, 1.5), 0.5);
-    for (let i = 0; i < 3; i++) t.mata(-d / 2 + 0.8 + i * 0.9, 0, 0.35, 0.4, t.entre(0.4, 0.9), t.uno(F), 5, 0.28);
+  taller.caja('vereda', puertaX, 0, fondo / 2 + 0.7, 1.7, 0.1, 1.3, { col: '#cfc3b0' });
+  taller.caja('hormigon', cocheraX, 0, fondo / 2 + 0.35, 3, 0.04, 0.8, { col: '#aaa59a' });
+  const FLORES = ['#5d7a43', '#6f8c4c', '#a55f68', '#c2934a', '#56743f', '#8c6a94'];
+  for (let x = -ancho / 2 + 0.5; x < puertaX - 1.1; x += 0.8)
+    if (taller.R() < 0.85) taller.mata(x, 0, fondo / 2 + 0.5, 0.42, taller.entre(0.45, 0.95), taller.uno(FLORES), 6, 0.3);
+  if (cocheraX - 1.7 - (puertaX + 1.1) > 0.5)
+    taller.mata((cocheraX + puertaX - 0.6) / 2, 0, fondo / 2 + 0.45, 0.3, 0.7, taller.uno(FLORES), 6);
+  taller.lado('e', ancho, fondo, () => {
+    aire(taller, taller.entre(-1.5, 1.5), 0.5);
+    for (let i = 0; i < 3; i++) taller.mata(-fondo / 2 + 0.8 + i * 0.9, 0, 0.35, 0.4, taller.entre(0.4, 0.9), taller.uno(FLORES), 5, 0.28);
   });
-  t.lado('n', w, d, () => {
-    aire(t, -w * 0.3, 0.4);
-    t.caja('metal', w * 0.12, 0, 0.3, 0.5, 1.05, 0.45, { col: '#d9d7cf' });
+  taller.lado('n', ancho, fondo, () => {
+    aire(taller, -ancho * 0.3, 0.4);
+    taller.caja('metal', ancho * 0.12, 0, 0.3, 0.5, 1.05, 0.45, { col: '#d9d7cf' });
   });
 };
-const casaMedia = (t, b, o) => {
-  const { w, d, i, px, gx } = medidas(b),
-    h = 3,
-    e = (i * 7 + ((i / 3) | 0)) % 6,
-    base = o.color ? lin(o.color) : lin(MUROS[(i * 3 + 1) % 8]),
-    rojo = natural(b.roof || '#a7552f', 0.62, 0.92),
-    rh = t.entre(1.9, 2.4),
-    vm = i % 3 ? BLANCO : '#5a4636',
-    pc = PUERTAS[i % 6],
-    gc = ['#d8d2c4', '#6a4c36', '#8e9494', '#c9bda6'][i % 4],
-    post = i % 2 ? undefined : PUERTAS[(i * 5 + 2) % 6];
-  const W = (x, y, a, c, q = {}) => V(x, y, a, c, { marco: vm, ...q }),
-    puerta = D(px, 1.02, 2.2, { col: pc, marco: vm }),
-    por = D(gx, 2.9, 2.35, {
+// lo que distingue a cada casa de barrio sale de su número de lote
+const rasgosDeCasaMedia = (taller, lote, opciones) => {
+  const { w: ancho, d: fondo, i, px: puertaX, gx: cocheraX } = medidas(lote),
+    alto = 3,
+    estilo = (i * 7 + ((i / 3) | 0)) % 6,
+    color = opciones.color ? aLineal(opciones.color) : aLineal(MUROS[(i * 3 + 1) % 8]),
+    colorTecho = natural(lote.roof || '#a7552f', 0.62, 0.92),
+    altoTecho = taller.entre(1.9, 2.4),
+    colorMarco = i % 3 ? BLANCO : '#5a4636',
+    colorPuerta = PUERTAS[i % 6],
+    colorPorton = ['#d8d2c4', '#6a4c36', '#8e9494', '#c9bda6'][i % 4],
+    colorPostigo = i % 2 ? undefined : PUERTAS[(i * 5 + 2) % 6];
+  return {
+    ancho,
+    fondo,
+    i,
+    puertaX,
+    cocheraX,
+    alto,
+    estilo,
+    color,
+    colorTecho,
+    altoTecho,
+    colorMarco,
+    colorPuerta,
+    colorPorton,
+    colorPostigo
+  };
+};
+const paredesDeCasaMedia = (taller, casa) => {
+  const { ancho, fondo, i, puertaX, cocheraX, alto, estilo, color } = casa,
+    { colorMarco, colorPuerta, colorPorton, colorPostigo } = casa;
+  const W = (x, y, anchoVentana, altoVentana, extras = {}) =>
+      datosVentana(x, y, anchoVentana, altoVentana, { marco: colorMarco, ...extras }),
+    puerta = datosPuerta(puertaX, 1.02, 2.2, { col: colorPuerta, marco: colorMarco }),
+    porton = datosPuerta(cocheraX, 2.9, 2.35, {
       tipo: 'porton',
-      col: gc,
+      col: colorPorton,
       mat: i % 4 === 1 ? 'madera' : 'liso',
       filas: 4,
       cols: i % 4 === 1 ? 1 : 4,
-      marco: vm
+      marco: colorMarco
     }),
-    vx = (-w / 2 + px - 0.6) / 2 - 0.1,
-    col = base;
-  t.puerta = [px, d / 2 + 0.15];
-  const zoc = [
+    ventanalX = (-ancho / 2 + puertaX - 0.6) / 2 - 0.1;
+  taller.puerta = [puertaX, fondo / 2 + 0.15];
+  const zocalo = [
       { h: 0.9, mat: 'ladrillo', col: '#ffffff' },
       { h: 0.55, mat: 'piedra', col: '#b8ab98' },
-      { h: 0.35, col: tono(col, 0.62) }
+      { h: 0.35, col: tono(color, 0.62) }
     ][i % 3],
-    lat = {
-      s: [W(vx, 0.95, 1.7, 1.25, { postigos: post, cantero: i % 4 === 1, guarda: i % 3 === 0 && !post ? BLANCO : 0 }), puerta, por],
-      e: [W(d * 0.22, 1.0, 1.1, 1.1, { reja: i % 5 === 0 ? HIERRO : 0 }), W(-d * 0.2, 1.0, 1.1, 1.1)],
-      o: [W(-d * 0.24, 0.95, 1.4, 1.2, { postigos: post }), W(d * 0.2, 1.45, 0.7, 0.6)],
-      n: [W(-w * 0.3, 0.95, 1.4, 1.2), D(w * 0.02, 0.9, 2.1, { col: '#8a8f8c', mat: 'liso', filas: 2 }), W(w * 0.3, 1.35, 0.9, 0.7)]
+    lados = {
+      s: [
+        W(ventanalX, 0.95, 1.7, 1.25, { postigos: colorPostigo, cantero: i % 4 === 1, guarda: i % 3 === 0 && !colorPostigo ? BLANCO : 0 }),
+        puerta,
+        porton
+      ],
+      e: [W(fondo * 0.22, 1.0, 1.1, 1.1, { reja: i % 5 === 0 ? HIERRO : 0 }), W(-fondo * 0.2, 1.0, 1.1, 1.1)],
+      o: [W(-fondo * 0.24, 0.95, 1.4, 1.2, { postigos: colorPostigo }), W(fondo * 0.2, 1.45, 0.7, 0.6)],
+      n: [
+        W(-ancho * 0.3, 0.95, 1.4, 1.2),
+        datosPuerta(ancho * 0.02, 0.9, 2.1, { col: '#8a8f8c', mat: 'liso', filas: 2 }),
+        W(ancho * 0.3, 1.35, 0.9, 0.7)
+      ]
     };
-  const mur = e === 3 ? { mat: 'ladrillo', col: '#ffffff' } : { col },
-    M = { muro: mur, col: rojo };
-  cuerpo(t, { w, d, h, zoc: e === 3 ? { h: 0.3, mat: 'hormigon', col: '#a8a297' } : zoc, ...mur, ...lat });
-  if (e === 0) {
-    dosAguas(t, w, d, h, rh, M);
-    galeria(t, px, d / 2, 2.5, 1.15, 2.95, { col: rojo, poste: 'ladrillo' });
-  } else if (e === 1) {
-    // hastial al frente sobre la cochera
-    dosAguas(t, w, d, h, rh, M);
-    const a = 3.9,
-      q = d / 2 + 0.5,
-      rr = rh * 0.72;
-    t.en(gx, 0, q - 1.2, PI / 2, () => dosAguas(t, 2.6, a, h - 0.05, rr, { ...M, al: 0.3, av: 0.32, canaleta: 0, ojo: 0 }));
-    t.lado('s', w, d, () => {
-      if (t.d) {
-        t.torno(
-          'liso',
-          gx,
-          h + rr * 0.36,
-          0.15,
-          [
-            [0, 0],
-            [0, 0]
-          ],
-          3
-        );
-      }
+  const datosMuro = estilo === 3 ? { mat: 'ladrillo', col: '#ffffff' } : { col: color };
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    zoc: estilo === 3 ? { h: 0.3, mat: 'hormigon', col: '#a8a297' } : zocalo,
+    ...datosMuro,
+    ...lados
+  });
+  return datosMuro;
+};
+const hastialSobreLaCochera = (taller, casa, datosTecho) => {
+  const { ancho, fondo, puertaX, cocheraX, alto, altoTecho, colorTecho } = casa,
+    datosMuro = datosTecho.muro;
+  // hastial al frente sobre la cochera
+  dosAguas(taller, ancho, fondo, alto, altoTecho, datosTecho);
+  const largo = 3.9,
+    frente = fondo / 2 + 0.5,
+    altoHastial = altoTecho * 0.72;
+  taller.en(cocheraX, 0, frente - 1.2, PI / 2, () =>
+    dosAguas(taller, 2.6, largo, alto - 0.05, altoHastial, { ...datosTecho, al: 0.3, av: 0.32, canaleta: 0, ojo: 0 })
+  );
+  taller.lado('s', ancho, fondo, () => {
+    if (taller.d) {
+      taller.torno(
+        'liso',
+        cocheraX,
+        alto + altoHastial * 0.36,
+        0.15,
+        [
+          [0, 0],
+          [0, 0]
+        ],
+        3
+      );
+    }
+  });
+  for (const lado of [-1, 1])
+    taller.caja(datosMuro.mat || 'revoque', cocheraX + lado * 1.85, 0, fondo / 2 + 0.3, 0.3, alto - 0.1, 0.6, {
+      col: datosMuro.col,
+      sin: 'n'
     });
-    for (const s of [-1, 1]) t.caja(mur.mat || 'revoque', gx + s * 1.85, 0, d / 2 + 0.3, 0.3, h - 0.1, 0.6, { col: mur.col, sin: 'n' });
-    t.caja('madera', gx, 2.5, d / 2 + 0.3, 3.5, 0.42, 0.5, { col: '#6e4d33', piso: 1 });
-    galeria(t, px - 0.35, d / 2, 2.0, 1.0, 2.9, { col: rojo, mat: 'teja' });
-  } else if (e === 2) {
-    cuatroAguas(t, w, d, h, rh, { col: rojo });
-    galeria(t, px, d / 2, 2.4, 1.15, 2.95, { col: rojo, poste: 'columna' });
-  } else if (e === 3) {
-    dosAguas(t, w, d, h, rh, { ...M, mat: 'pizarra', col: natural(b.roof || '#5d6f86', 0.35, 0.95), zinc: '#6d7476' });
-    t.caja('hormigon', px, 2.55, d / 2 + 0.6, 2.6, 0.14, 1.2, { col: '#c8c2b5', piso: 1, fijo: 1 });
-    t.tubo(
-      'metal',
-      [
-        [px + 1.1, 0.1, d / 2 + 1.05],
-        [px + 1.1, 2.55, d / 2 + 1.05]
-      ],
-      0.05,
-      8,
-      { col: OSCURO }
-    );
-    t.tubo(
-      'metal',
-      [
-        [px + 0.9, 0.1, d / 2 + 1.05],
-        [px + 0.9, 2.55, d / 2 + 1.05]
-      ],
-      0.05,
-      8,
-      { col: OSCURO }
-    );
-  } else if (e === 4) {
-    // casa vieja de pueblo: frente alto con cornisa y techo de chapa atrás
-    const H = h + 0.95;
-    t.lado('s', w, d, () => {
-      t.muro(w, H - h, [], { col, y0: h, pie: 1, tope: 1 });
-      t.muro(w, H - h, [], { col, y0: h, pie: 1, tope: 1 });
-    });
-    t.poli(
+  taller.caja('madera', cocheraX, 2.5, fondo / 2 + 0.3, 3.5, 0.42, 0.5, { col: '#6e4d33', piso: 1 });
+  galeria(taller, puertaX - 0.35, fondo / 2, 2.0, 1.0, 2.9, { col: colorTecho, mat: 'teja' });
+};
+const techoDePizarra = (taller, lote, casa, datosTecho) => {
+  const { ancho, fondo, puertaX, alto, altoTecho } = casa;
+  dosAguas(taller, ancho, fondo, alto, altoTecho, {
+    ...datosTecho,
+    mat: 'pizarra',
+    col: natural(lote.roof || '#5d6f86', 0.35, 0.95),
+    zinc: '#6d7476'
+  });
+  taller.caja('hormigon', puertaX, 2.55, fondo / 2 + 0.6, 2.6, 0.14, 1.2, { col: '#c8c2b5', piso: 1, fijo: 1 });
+  taller.tubo(
+    'metal',
+    [
+      [puertaX + 1.1, 0.1, fondo / 2 + 1.05],
+      [puertaX + 1.1, 2.55, fondo / 2 + 1.05]
+    ],
+    0.05,
+    8,
+    { col: OSCURO }
+  );
+  taller.tubo(
+    'metal',
+    [
+      [puertaX + 0.9, 0.1, fondo / 2 + 1.05],
+      [puertaX + 0.9, 2.55, fondo / 2 + 1.05]
+    ],
+    0.05,
+    8,
+    { col: OSCURO }
+  );
+};
+const frenteViejoConCornisa = (taller, casa) => {
+  const { ancho, fondo, puertaX, alto, color } = casa;
+  // casa vieja de pueblo: frente alto con cornisa y techo de chapa atrás
+  const altoFrente = alto + 0.95;
+  taller.lado('s', ancho, fondo, () => {
+    taller.muro(ancho, altoFrente - alto, [], { col: color, y0: alto, pie: 1, tope: 1 });
+    taller.muro(ancho, altoFrente - alto, [], { col: color, y0: alto, pie: 1, tope: 1 });
+  });
+  taller.poli(
+    'revoque',
+    [
+      [ancho / 2, alto, fondo / 2 - 0.28],
+      [-ancho / 2, alto, fondo / 2 - 0.28],
+      [-ancho / 2, altoFrente, fondo / 2 - 0.28],
+      [ancho / 2, altoFrente, fondo / 2 - 0.28]
+    ],
+    { col: color }
+  );
+  taller.caja('hormigon', 0, altoFrente, fondo / 2 - 0.1, ancho + 0.1, 0.08, 0.5, { col: HUESO, piso: 1, fijo: 1 });
+  for (const lado of [1, -1])
+    taller.poli(
       'revoque',
       [
-        [w / 2, h, d / 2 - 0.28],
-        [-w / 2, h, d / 2 - 0.28],
-        [-w / 2, H, d / 2 - 0.28],
-        [w / 2, H, d / 2 - 0.28]
+        [(lado * ancho) / 2, alto, fondo / 2 - (lado > 0 ? 0 : 0.28)],
+        [(lado * ancho) / 2, alto, fondo / 2 - (lado > 0 ? 0.28 : 0)],
+        [(lado * ancho) / 2, altoFrente, fondo / 2 - (lado > 0 ? 0.28 : 0)],
+        [(lado * ancho) / 2, altoFrente, fondo / 2 - (lado > 0 ? 0 : 0.28)]
       ],
-      { col }
+      { col: color }
     );
-    t.caja('hormigon', 0, H, d / 2 - 0.1, w + 0.1, 0.08, 0.5, { col: HUESO, piso: 1, fijo: 1 });
-    for (const s of [1, -1])
-      t.poli(
-        'revoque',
-        [
-          [(s * w) / 2, h, d / 2 - (s > 0 ? 0 : 0.28)],
-          [(s * w) / 2, h, d / 2 - (s > 0 ? 0.28 : 0)],
-          [(s * w) / 2, H, d / 2 - (s > 0 ? 0.28 : 0)],
-          [(s * w) / 2, H, d / 2 - (s > 0 ? 0 : 0.28)]
-        ],
-        { col }
+  const z = fondo / 2;
+  taller.cornisa(
+    ancho,
+    0.01,
+    alto + 0.15,
+    [
+      [0, 0],
+      [0.05, 0.02],
+      [0.08, 0.1],
+      [0.2, 0.16],
+      [0.24, 0.24],
+      [0.24, 0.3],
+      [0, 0.34]
+    ],
+    { z: z - 0.005, col: BLANCO, lados: 's' }
+  );
+  taller.cornisa(
+    ancho,
+    0.01,
+    0.0,
+    [
+      [0.05, 0],
+      [0.05, 0.5],
+      [0, 0.55]
+    ],
+    { z: z - 0.005, col: tono(color, 0.62), lados: 'x' }
+  );
+  if (taller.d)
+    for (const x of [-ancho / 2 + 0.2, puertaX - 0.95, puertaX + 0.95, ancho / 2 - 0.2])
+      taller.caja('liso', x, 0, z + 0.03, 0.32, alto + 0.15, 0.1, { col: BLANCO, sin: 'n' });
+  taller.en(0, 0, -0.15, 0, () =>
+    unAgua(taller, ancho - 0.1, fondo - 0.3, alto - 0.05, 0.7, { al: 0, av: 0, col: '#9b9f9d', muro: { col: color } })
+  );
+};
+const faldonesDesparejos = (taller, casa, datosMuro) => {
+  const { ancho, fondo, puertaX, alto } = casa;
+  // dos faldones a distinta altura, con ventiluces
+  taller.en(0, 0, -fondo * 0.14, 0, () => unAgua(taller, ancho, fondo * 0.72, alto, 1.15, { col: '#7d8584', al: 0.5, muro: datosMuro }));
+  taller.en(0, 0, fondo * 0.36, PI, () =>
+    unAgua(taller, ancho, fondo * 0.28, alto, 0.75, { col: '#7d8584', al: 0.1, av: 0.25, muro: { ...datosMuro } })
+  );
+  taller.caja('madera', puertaX, 2.55, fondo / 2 + 0.55, 2.8, 0.16, 1.1, { col: '#7a5839', piso: 1, fijo: 1 });
+  for (const lado of [-1.2, 1.2]) taller.caja('madera', puertaX + lado, 0, fondo / 2 + 0.95, 0.14, 2.55, 0.14, { col: '#7a5839' });
+};
+const techoDeCasaMedia = (taller, lote, casa, datosMuro) => {
+  const { ancho, fondo, puertaX, alto, estilo, altoTecho, colorTecho } = casa,
+    datosTecho = { muro: datosMuro, col: colorTecho };
+  if (estilo === 0) {
+    dosAguas(taller, ancho, fondo, alto, altoTecho, datosTecho);
+    galeria(taller, puertaX, fondo / 2, 2.5, 1.15, 2.95, { col: colorTecho, poste: 'ladrillo' });
+  } else if (estilo === 1) hastialSobreLaCochera(taller, casa, datosTecho);
+  else if (estilo === 2) {
+    cuatroAguas(taller, ancho, fondo, alto, altoTecho, { col: colorTecho });
+    galeria(taller, puertaX, fondo / 2, 2.4, 1.15, 2.95, { col: colorTecho, poste: 'columna' });
+  } else if (estilo === 3) techoDePizarra(taller, lote, casa, datosTecho);
+  else if (estilo === 4) frenteViejoConCornisa(taller, casa);
+  else faldonesDesparejos(taller, casa, datosMuro);
+};
+// chimenea, panel solar, tanque y antena
+const remateDeCasaMedia = (taller, casa) => {
+  const { ancho, fondo, i, alto, estilo, altoTecho } = casa;
+  if (estilo < 4) {
+    chimenea(taller, -ancho * 0.3, alto + 0.5, -fondo * 0.2, altoTecho + 0.55);
+    if (i % 2)
+      taller.en(
+        ancho * 0.22,
+        alto + altoTecho * 0.42 + 0.16,
+        fondo * 0.29,
+        0,
+        () => solar(taller, 0, 0.12, 0, 1.9, 1.1, 0),
+        Math.atan2(altoTecho, fondo / 2)
       );
-    const z = d / 2;
-    t.cornisa(
-      w,
-      0.01,
-      h + 0.15,
-      [
-        [0, 0],
-        [0.05, 0.02],
-        [0.08, 0.1],
-        [0.2, 0.16],
-        [0.24, 0.24],
-        [0.24, 0.3],
-        [0, 0.34]
-      ],
-      { z: z - 0.005, col: BLANCO, lados: 's' }
-    );
-    t.cornisa(
-      w,
-      0.01,
-      0.0,
-      [
-        [0.05, 0],
-        [0.05, 0.5],
-        [0, 0.55]
-      ],
-      { z: z - 0.005, col: tono(col, 0.62), lados: 'x' }
-    );
-    if (t.d)
-      for (const x of [-w / 2 + 0.2, px - 0.95, px + 0.95, w / 2 - 0.2])
-        t.caja('liso', x, 0, z + 0.03, 0.32, h + 0.15, 0.1, { col: BLANCO, sin: 'n' });
-    t.en(0, 0, -0.15, 0, () => unAgua(t, w - 0.1, d - 0.3, h - 0.05, 0.7, { al: 0, av: 0, col: '#9b9f9d', muro: { col } }));
-  } else {
-    // dos faldones a distinta altura, con ventiluces
-    t.en(0, 0, -d * 0.14, 0, () => unAgua(t, w, d * 0.72, h, 1.15, { col: '#7d8584', al: 0.5, muro: mur }));
-    t.en(0, 0, d * 0.36, PI, () => unAgua(t, w, d * 0.28, h, 0.75, { col: '#7d8584', al: 0.1, av: 0.25, muro: { ...mur } }));
-    t.caja('madera', px, 2.55, d / 2 + 0.55, 2.8, 0.16, 1.1, { col: '#7a5839', piso: 1, fijo: 1 });
-    for (const s of [-1.2, 1.2]) t.caja('madera', px + s, 0, d / 2 + 0.95, 0.14, 2.55, 0.14, { col: '#7a5839' });
-  }
-  if (e < 4) {
-    chimenea(t, -w * 0.3, h + 0.5, -d * 0.2, rh + 0.55);
-    if (i % 2) t.en(w * 0.22, h + rh * 0.42 + 0.16, d * 0.29, 0, () => solar(t, 0, 0.12, 0, 1.9, 1.1, 0), Math.atan2(rh, d / 2));
   }
   if (i % 3 !== 1)
-    tanque(t, w * 0.28, h + (e === 4 ? 0.9 : e < 4 ? rh * 0.35 : 1.0), -d * 0.3, 0.5, ['#33506b', '#4a4f52', '#b9b3a4'][i % 3]);
-  antena(t, -w * 0.1, h + (e < 4 ? rh : 1.2), -0.2, 1.7);
-  patioCasa(t, w, d, h, { px, gx });
-  if (b.pil) pileta(t, w / 2 + 2.6, -0.3, 2.9, 6);
+    tanque(
+      taller,
+      ancho * 0.28,
+      alto + (estilo === 4 ? 0.9 : estilo < 4 ? altoTecho * 0.35 : 1.0),
+      -fondo * 0.3,
+      0.5,
+      ['#33506b', '#4a4f52', '#b9b3a4'][i % 3]
+    );
+  antena(taller, -ancho * 0.1, alto + (estilo < 4 ? altoTecho : 1.2), -0.2, 1.7);
+};
+const casaMedia = (taller, lote, opciones) => {
+  const casa = rasgosDeCasaMedia(taller, lote, opciones),
+    { ancho, fondo, puertaX, cocheraX, alto } = casa;
+  const datosMuro = paredesDeCasaMedia(taller, casa);
+  techoDeCasaMedia(taller, lote, casa, datosMuro);
+  remateDeCasaMedia(taller, casa);
+  patioCasa(taller, ancho, fondo, alto, { px: puertaX, gx: cocheraX });
+  if (lote.pil) pileta(taller, ancho / 2 + 2.6, -0.3, 2.9, 6);
 };
 
-const casaAlta = (t, b, o) => {
-  // dos plantas
-  const { w, d, i, px, gx } = medidas(b),
-    h = 5.9,
-    col = o.color ? lin(o.color) : lin(MUROS[(i * 3 + 1) % 8]),
-    rojo = natural(b.roof || '#8c4a34', 0.62, 0.92),
-    k = i % 3,
-    mc = k === 1 ? '#5a4636' : BLANCO,
-    alta = k === 1 ? { mat: 'ladrillo', col: '#ffffff' } : { col },
-    m2 = { marco: mc, guarda: k === 1 ? 0 : BLANCO, postigos: k === 2 ? PUERTAS[i % 6] : 0 };
-  t.puerta = [px, d / 2 + 0.15];
-  cuerpo(t, {
-    w,
-    d,
+const rasgosDeCasaAlta = (lote, opciones) => {
+  const { w: ancho, d: fondo, i, px: puertaX, gx: cocheraX } = medidas(lote),
+    alto = 5.9,
+    color = opciones.color ? aLineal(opciones.color) : aLineal(MUROS[(i * 3 + 1) % 8]),
+    colorTecho = natural(lote.roof || '#8c4a34', 0.62, 0.92),
+    variante = i % 3,
+    colorMarco = variante === 1 ? '#5a4636' : BLANCO,
+    datosAlta = variante === 1 ? { mat: 'ladrillo', col: '#ffffff' } : { col: color },
+    marcos = { marco: colorMarco, guarda: variante === 1 ? 0 : BLANCO, postigos: variante === 2 ? PUERTAS[i % 6] : 0 };
+  return { ancho, fondo, i, puertaX, cocheraX, alto, color, colorTecho, variante, colorMarco, datosAlta, marcos };
+};
+const plantaBajaDeCasaAlta = (taller, casa) => {
+  const { ancho, fondo, i, puertaX, cocheraX, color, variante, colorMarco, datosAlta, marcos } = casa;
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
     h: 3,
-    ...(k === 1 ? { col } : alta),
+    ...(variante === 1 ? { col: color } : datosAlta),
     zoc: { h: 0.5, mat: 'piedra', col: '#b8ab98' },
     tope: 1,
     s: [
-      V(-4.6, 0.8, 2, 1.5, { marco: mc, reja: k === 0 ? HIERRO : 0 }),
-      V(-2.1, 0.8, 1.1, 1.5, { marco: mc }),
-      D(px, 1.2, 2.35, { col: PUERTAS[(i + 2) % 6], marco: mc }),
-      V(1.9, 0.8, 1.1, 1.5, { marco: mc }),
-      D(gx, 2.9, 2.35, { tipo: 'porton', col: '#6f5138', filas: 5, marco: mc })
+      datosVentana(-4.6, 0.8, 2, 1.5, { marco: colorMarco, reja: variante === 0 ? HIERRO : 0 }),
+      datosVentana(-2.1, 0.8, 1.1, 1.5, { marco: colorMarco }),
+      datosPuerta(puertaX, 1.2, 2.35, { col: PUERTAS[(i + 2) % 6], marco: colorMarco }),
+      datosVentana(1.9, 0.8, 1.1, 1.5, { marco: colorMarco }),
+      datosPuerta(cocheraX, 2.9, 2.35, { tipo: 'porton', col: '#6f5138', filas: 5, marco: colorMarco })
     ],
-    e: [V(-2.6, 0.9, 1.4, 1.3, m2), V(2.4, 0.9, 1.4, 1.3, m2)],
-    o: [V(-2.4, 0.9, 1.4, 1.3, m2), V(2.2, 1.4, 0.8, 0.7, { marco: mc })],
-    n: [D(-3.6, 2.6, 2.2, { tipo: 'vidrio', piso: 0, marco: mc }), V(1.4, 1.1, 1.4, 1.1, m2), V(4.6, 1.1, 1, 1.1, m2)]
+    e: [datosVentana(-2.6, 0.9, 1.4, 1.3, marcos), datosVentana(2.4, 0.9, 1.4, 1.3, marcos)],
+    o: [datosVentana(-2.4, 0.9, 1.4, 1.3, marcos), datosVentana(2.2, 1.4, 0.8, 0.7, { marco: colorMarco })],
+    n: [
+      datosPuerta(-3.6, 2.6, 2.2, { tipo: 'vidrio', piso: 0, marco: colorMarco }),
+      datosVentana(1.4, 1.1, 1.4, 1.1, marcos),
+      datosVentana(4.6, 1.1, 1, 1.1, marcos)
+    ]
   });
-  cuerpo(t, {
-    w,
-    d,
-    h: h - 3,
+};
+const plantaAltaDeCasaAlta = (taller, casa) => {
+  const { ancho, fondo, alto, colorMarco, datosAlta, marcos } = casa;
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto - 3,
     y: 3,
-    ...alta,
+    ...datosAlta,
     pie: 1,
     s: [
-      V(-4.6, 0.75, 1.5, 1.4, m2),
-      D(-0.95 + 0.0, 2.4, 2.15, { tipo: 'vidrio', piso: 0, marco: mc }),
-      V(2.2, 0.75, 0.9, 1.4, m2),
-      V(4.7, 0.75, 1.5, 1.4, m2)
+      datosVentana(-4.6, 0.75, 1.5, 1.4, marcos),
+      datosPuerta(-0.95 + 0.0, 2.4, 2.15, { tipo: 'vidrio', piso: 0, marco: colorMarco }),
+      datosVentana(2.2, 0.75, 0.9, 1.4, marcos),
+      datosVentana(4.7, 0.75, 1.5, 1.4, marcos)
     ],
-    e: [V(-2.4, 0.8, 1.3, 1.3, m2), V(2.2, 0.8, 1.3, 1.3, m2)],
-    o: [V(-2.4, 0.8, 1.3, 1.3, m2), V(2.2, 1.2, 0.8, 0.8, { marco: mc })],
-    n: [V(-4.4, 0.8, 1.4, 1.3, m2), V(0, 1.2, 0.8, 0.8, { marco: mc }), V(4.4, 0.8, 1.4, 1.3, m2)]
+    e: [datosVentana(-2.4, 0.8, 1.3, 1.3, marcos), datosVentana(2.2, 0.8, 1.3, 1.3, marcos)],
+    o: [datosVentana(-2.4, 0.8, 1.3, 1.3, marcos), datosVentana(2.2, 1.2, 0.8, 0.8, { marco: colorMarco })],
+    n: [
+      datosVentana(-4.4, 0.8, 1.4, 1.3, marcos),
+      datosVentana(0, 1.2, 0.8, 0.8, { marco: colorMarco }),
+      datosVentana(4.4, 0.8, 1.4, 1.3, marcos)
+    ]
   });
-  t.cornisa(
-    w,
-    d,
+};
+const balconDeCasaAlta = (taller, casa) => {
+  const { ancho, fondo, variante } = casa;
+  taller.cornisa(
+    ancho,
+    fondo,
     2.95,
     [
       [0, 0],
@@ -2753,62 +3136,160 @@ const casaAlta = (t, b, o) => {
     ],
     { col: BLANCO }
   );
-  t.caja('hormigon', -0.95, 2.82, d / 2 + 0.65, 3.6, 0.18, 1.3, { col: '#cfc8ba', piso: 1, fijo: 1 });
-  t.en(0, 3, d / 2 + 1.24, 0, () => baranda(t, -2.7, 0.8, 0, 0));
-  for (const s of [-2.72, 0.82]) t.en(s, 3, d / 2 + 0.62, PI / 2, () => baranda(t, -0.62, 0.62, 0, 0));
-  for (const s of [-2.6, 0.7])
-    t.caja(k === 1 ? 'madera' : 'liso', s, 0, d / 2 + 1.15, 0.2, 2.82, 0.2, { col: k === 1 ? '#6e4d33' : BLANCO });
-  if (k === 2) cuatroAguas(t, w, d, h, 2.2, { col: rojo, al: 0.6 });
-  else dosAguas(t, w, d, h, 2.5, { col: rojo, muro: alta, al: 0.6 });
-  if (k === 0)
-    t.en(3.6, 0, d / 2 - 0.3, PI / 2, () => {
-      dosAguas(t, 1.6, 3.6, h - 0.1, 1.35, { col: rojo, muro: alta, al: 0.3, av: 0.25, canaleta: 0, ojo: 0 });
+  taller.caja('hormigon', -0.95, 2.82, fondo / 2 + 0.65, 3.6, 0.18, 1.3, { col: '#cfc8ba', piso: 1, fijo: 1 });
+  taller.en(0, 3, fondo / 2 + 1.24, 0, () => baranda(taller, -2.7, 0.8, 0, 0));
+  for (const lado of [-2.72, 0.82]) taller.en(lado, 3, fondo / 2 + 0.62, PI / 2, () => baranda(taller, -0.62, 0.62, 0, 0));
+  for (const corre of [-2.6, 0.7])
+    taller.caja(variante === 1 ? 'madera' : 'liso', corre, 0, fondo / 2 + 1.15, 0.2, 2.82, 0.2, {
+      col: variante === 1 ? '#6e4d33' : BLANCO
     });
-  chimenea(t, -w * 0.32, h + 0.4, -d * 0.2, 2.7, { mat: k === 2 ? 'revoque' : 'ladrillo', col: k === 2 ? col : undefined, s: 0.75 });
-  tanque(t, w * 0.24, h + 0.75, -d * 0.3, 0.55, '#b9b3a4');
-  antena(t, 0.6, h + 2.2, -0.3, 1.6);
-  patioCasa(t, w, d, h, { px, gx });
+};
+const techoDeCasaAlta = (taller, casa) => {
+  const { ancho, fondo, alto, color, colorTecho, variante, datosAlta } = casa;
+  if (variante === 2) cuatroAguas(taller, ancho, fondo, alto, 2.2, { col: colorTecho, al: 0.6 });
+  else dosAguas(taller, ancho, fondo, alto, 2.5, { col: colorTecho, muro: datosAlta, al: 0.6 });
+  if (variante === 0)
+    taller.en(3.6, 0, fondo / 2 - 0.3, PI / 2, () => {
+      dosAguas(taller, 1.6, 3.6, alto - 0.1, 1.35, { col: colorTecho, muro: datosAlta, al: 0.3, av: 0.25, canaleta: 0, ojo: 0 });
+    });
+  chimenea(taller, -ancho * 0.32, alto + 0.4, -fondo * 0.2, 2.7, {
+    mat: variante === 2 ? 'revoque' : 'ladrillo',
+    col: variante === 2 ? color : undefined,
+    s: 0.75
+  });
+  tanque(taller, ancho * 0.24, alto + 0.75, -fondo * 0.3, 0.55, '#b9b3a4');
+  antena(taller, 0.6, alto + 2.2, -0.3, 1.6);
+};
+const casaAlta = (taller, lote, opciones) => {
+  // dos plantas
+  const casa = rasgosDeCasaAlta(lote, opciones),
+    { ancho, fondo, i, puertaX, cocheraX, alto, variante } = casa;
+  taller.puerta = [puertaX, fondo / 2 + 0.15];
+  plantaBajaDeCasaAlta(taller, casa);
+  plantaAltaDeCasaAlta(taller, casa);
+  balconDeCasaAlta(taller, casa);
+  techoDeCasaAlta(taller, casa);
+  patioCasa(taller, ancho, fondo, alto, { px: puertaX, gx: cocheraX });
   if (i % 2)
-    t.en(
+    taller.en(
       -1.4,
-      h + 1.12,
-      d * 0.27,
+      alto + 1.12,
+      fondo * 0.27,
       0,
       () => {
-        for (const s of [0, 1.8]) solar(t, s, 0.1, 0, 1.7, 1.1, 0);
+        for (const corre of [0, 1.8]) solar(taller, corre, 0.1, 0, 1.7, 1.1, 0);
       },
-      Math.atan2(k === 2 ? 2.2 : 2.5, d / 2)
+      Math.atan2(variante === 2 ? 2.2 : 2.5, fondo / 2)
     );
-  if (b.pil) pileta(t, w / 2 + 2.6, -0.3, 2.9, 6);
+  if (lote.pil) pileta(taller, ancho / 2 + 2.6, -0.3, 2.9, 6);
 };
-const casaBaja = (t, b, o) => {
+
+// sin terminar arriba: losa con hierros en espera, el cuarto a medio hacer, el tanque y la ropa tendida
+const azoteaConHierros = (taller, ancho, fondo, alto, ladrillo) => {
+  azotea(taller, ancho, fondo, alto, { p: 0.35, mat: 'bloque', col: ladrillo.col, piso: 'hormigon', cpiso: '#a5a197' });
+  for (const [x, z] of [
+    [-ancho / 2 + 0.2, fondo / 2 - 0.2],
+    [ancho / 2 - 0.2, fondo / 2 - 0.2],
+    [0.3, fondo / 2 - 0.2],
+    [-ancho / 2 + 0.2, -fondo / 2 + 0.2],
+    [ancho / 2 - 0.2, -fondo / 2 + 0.2]
+  ]) {
+    taller.caja('hormigon', x, alto + 0.3, z, 0.26, 0.35, 0.26, { col: '#a5a197' });
+    for (const correX of [-0.07, 0.07])
+      for (const correZ of [-0.07, 0.07])
+        taller.tubo(
+          'metal',
+          [
+            [x + correX, alto + 0.6, z + correZ],
+            [x + correX * 1.2, alto + 1.25, z + correZ]
+          ],
+          0.009,
+          3,
+          { col: '#7a4a35' }
+        );
+  }
+  taller.caja('bloque', -ancho * 0.2, alto + 0.05, -fondo * 0.22, 2.6, 1.0, 2, { col: ladrillo.col, fijo: 1 });
+  taller.caja('hormigon', -ancho * 0.2, alto + 1.05, -fondo * 0.22, 2.8, 0.12, 2.2, { col: '#a5a197', piso: 1 });
+  tanque(taller, -ancho * 0.2, alto + 1.17, -fondo * 0.22, 0.6, '#33506b');
+  if (taller.d) {
+    const z = 1.2,
+      ROPA = ['#b9c4cc', '#a5564a', '#d9cda8', '#6d8597'];
+    for (const x of [0.8, 3.8])
+      taller.tubo(
+        'metal',
+        [
+          [x, alto, z],
+          [x, alto + 1.7, z]
+        ],
+        0.02,
+        4,
+        { col: GRIS }
+      );
+    taller.tubo(
+      'metal',
+      [
+        [0.8, alto + 1.65, z],
+        [3.8, alto + 1.65, z]
+      ],
+      0.008,
+      3,
+      { col: '#d9d6cc' }
+    );
+    for (let j = 0; j < 4; j++)
+      taller.poli(
+        'tela',
+        [
+          [1.05 + j * 0.66, alto + 0.85, z + 0.03],
+          [1.55 + j * 0.66, alto + 0.85, z + 0.05],
+          [1.55 + j * 0.66, alto + 1.64, z],
+          [1.05 + j * 0.66, alto + 1.64, z]
+        ],
+        { col: ROPA[j] }
+      );
+  }
+};
+const chapaConTanque = (taller, ancho, fondo, alto, ladrillo) => {
+  unAgua(taller, ancho, fondo, alto, 0.85, { col: '#a3a7a4', muro: ladrillo });
+  if (taller.d)
+    for (let j = 0; j < 6; j++)
+      taller.caja(j % 2 ? 'ladrillo' : 'bloque', taller.entre(-3.5, 3.5), alto + 0.5 + 0.05 * j, taller.entre(-1.5, 0), 0.3, 0.12, 0.2, {
+        col: '#b9a898'
+      });
+  taller.caja('hormigon', ancho * 0.28, alto, -fondo * 0.36, 1.4, 1.35, 1.2, { col: '#aaa69c', fijo: 1 });
+  tanque(taller, ancho * 0.28, alto + 1.35, -fondo * 0.36, 0.52, '#33506b');
+};
+const casaBaja = (taller, lote, opciones) => {
   // de material sin terminar: bloque a la vista a los costados, frente revocado a medias, chapa y hierros en espera
-  const { w, d, i, px, gx } = medidas(b),
-    h = 2.75,
-    col = o.color ? lin(o.color) : natural(b.wall || '#d5c0a6', 0.8),
-    lad = { mat: 'bloque', col: i % 2 ? '#c08463' : '#b5b2aa' },
-    mc = i % 2 ? '#8b8f8e' : BLANCO,
-    rj = i % 3 === 0 ? '#e0ddd2' : HIERRO;
-  t.puerta = [px, d / 2 + 0.15];
-  cuerpo(t, {
-    w,
-    d,
-    h,
-    ...lad,
-    ms: i % 3 === 1 ? {} : { mat: 'revoque', col, zoc: { h: 0.4, col: tono(col, 0.6) } },
+  const { w: ancho, d: fondo, i, px: puertaX, gx: cocheraX } = medidas(lote),
+    alto = 2.75,
+    color = opciones.color ? aLineal(opciones.color) : natural(lote.wall || '#d5c0a6', 0.8),
+    ladrillo = { mat: 'bloque', col: i % 2 ? '#c08463' : '#b5b2aa' },
+    colorMarco = i % 2 ? '#8b8f8e' : BLANCO,
+    colorReja = i % 3 === 0 ? '#e0ddd2' : HIERRO;
+  taller.puerta = [puertaX, fondo / 2 + 0.15];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    ...ladrillo,
+    ms: i % 3 === 1 ? {} : { mat: 'revoque', col: color, zoc: { h: 0.4, col: tono(color, 0.6) } },
     s: [
-      V(-w * 0.29, 0.95, 1.4, 1.15, { marco: mc, reja: rj }),
-      D(px, 0.95, 2.1, { col: ['#6d7a78', '#5b4632', '#7b3a30'][i % 3], mat: i % 3 === 1 ? 'madera' : 'liso', marco: mc }),
-      D(gx, 2.8, 2.3, { tipo: 'enrollar', col: '#8f999a', marco: '#7b8283' })
+      datosVentana(-ancho * 0.29, 0.95, 1.4, 1.15, { marco: colorMarco, reja: colorReja }),
+      datosPuerta(puertaX, 0.95, 2.1, {
+        col: ['#6d7a78', '#5b4632', '#7b3a30'][i % 3],
+        mat: i % 3 === 1 ? 'madera' : 'liso',
+        marco: colorMarco
+      }),
+      datosPuerta(cocheraX, 2.8, 2.3, { tipo: 'enrollar', col: '#8f999a', marco: '#7b8283' })
     ],
-    e: [V(1.8, 1, 1.1, 1, { marco: mc, reja: rj })],
-    o: [V(-1.6, 1, 1.1, 1, { marco: mc }), V(1.6, 1.4, 0.6, 0.5, { marco: mc })],
-    n: [V(-2.4, 1, 1.2, 1, { marco: mc }), D(1.4, 0.85, 2, { col: '#7d8583', mat: 'liso' })]
+    e: [datosVentana(1.8, 1, 1.1, 1, { marco: colorMarco, reja: colorReja })],
+    o: [datosVentana(-1.6, 1, 1.1, 1, { marco: colorMarco }), datosVentana(1.6, 1.4, 0.6, 0.5, { marco: colorMarco })],
+    n: [datosVentana(-2.4, 1, 1.2, 1, { marco: colorMarco }), datosPuerta(1.4, 0.85, 2, { col: '#7d8583', mat: 'liso' })]
   });
-  t.cornisa(
-    w,
-    d,
-    h - 0.28,
+  taller.cornisa(
+    ancho,
+    fondo,
+    alto - 0.28,
     [
       [0, 0],
       [0.025, 0],
@@ -2817,298 +3298,302 @@ const casaBaja = (t, b, o) => {
     ],
     { mat: 'hormigon', col: '#aaa69c' }
   );
-  if (i % 2) {
-    azotea(t, w, d, h, { p: 0.35, mat: 'bloque', col: lad.col, piso: 'hormigon', cpiso: '#a5a197' });
-    for (const [x, z] of [
-      [-w / 2 + 0.2, d / 2 - 0.2],
-      [w / 2 - 0.2, d / 2 - 0.2],
-      [0.3, d / 2 - 0.2],
-      [-w / 2 + 0.2, -d / 2 + 0.2],
-      [w / 2 - 0.2, -d / 2 + 0.2]
-    ]) {
-      t.caja('hormigon', x, h + 0.3, z, 0.26, 0.35, 0.26, { col: '#a5a197' });
-      for (const a of [-0.07, 0.07])
-        for (const e of [-0.07, 0.07])
-          t.tubo(
-            'metal',
-            [
-              [x + a, h + 0.6, z + e],
-              [x + a * 1.2, h + 1.25, z + e]
-            ],
-            0.009,
-            3,
-            { col: '#7a4a35' }
-          );
-    }
-    t.caja('bloque', -w * 0.2, h + 0.05, -d * 0.22, 2.6, 1.0, 2, { col: lad.col, fijo: 1 });
-    t.caja('hormigon', -w * 0.2, h + 1.05, -d * 0.22, 2.8, 0.12, 2.2, { col: '#a5a197', piso: 1 });
-    tanque(t, -w * 0.2, h + 1.17, -d * 0.22, 0.6, '#33506b');
-    if (t.d) {
-      const z = 1.2,
-        K = ['#b9c4cc', '#a5564a', '#d9cda8', '#6d8597'];
-      for (const x of [0.8, 3.8])
-        t.tubo(
-          'metal',
-          [
-            [x, h, z],
-            [x, h + 1.7, z]
-          ],
-          0.02,
-          4,
-          { col: GRIS }
-        );
-      t.tubo(
-        'metal',
-        [
-          [0.8, h + 1.65, z],
-          [3.8, h + 1.65, z]
-        ],
-        0.008,
-        3,
-        { col: '#d9d6cc' }
-      );
-      for (let j = 0; j < 4; j++)
-        t.poli(
-          'tela',
-          [
-            [1.05 + j * 0.66, h + 0.85, z + 0.03],
-            [1.55 + j * 0.66, h + 0.85, z + 0.05],
-            [1.55 + j * 0.66, h + 1.64, z],
-            [1.05 + j * 0.66, h + 1.64, z]
-          ],
-          { col: K[j] }
-        );
-    }
-  } else {
-    unAgua(t, w, d, h, 0.85, { col: '#a3a7a4', muro: lad });
-    if (t.d)
-      for (let j = 0; j < 6; j++)
-        t.caja(j % 2 ? 'ladrillo' : 'bloque', t.entre(-3.5, 3.5), h + 0.5 + 0.05 * j, t.entre(-1.5, 0), 0.3, 0.12, 0.2, { col: '#b9a898' });
-    t.caja('hormigon', w * 0.28, h, -d * 0.36, 1.4, 1.35, 1.2, { col: '#aaa69c', fijo: 1 });
-    tanque(t, w * 0.28, h + 1.35, -d * 0.36, 0.52, '#33506b');
-  }
-  t.caja('chapa', px, 2.3, d / 2 + 0.5, 1.7, 0.05, 1, { col: '#9aa0a0', piso: 1 });
-  antena(t, 1.4, h + 0.6, 0, 1.6);
-  patioCasa(t, w, d, h, { px, gx });
+  if (i % 2) azoteaConHierros(taller, ancho, fondo, alto, ladrillo);
+  else chapaConTanque(taller, ancho, fondo, alto, ladrillo);
+  taller.caja('chapa', puertaX, 2.3, fondo / 2 + 0.5, 1.7, 0.05, 1, { col: '#9aa0a0', piso: 1 });
+  antena(taller, 1.4, alto + 0.6, 0, 1.6);
+  patioCasa(taller, ancho, fondo, alto, { px: puertaX, gx: cocheraX });
 };
-const casaCampo = (t, b, o) => {
-  // casa de campo: techo de chapa a cuatro aguas y galería a todo el frente
-  const { w, d, i, px, gx } = medidas(b),
-    h = 3.2,
-    col = o.color ? lin(o.color) : lin(['#e0d6c0', '#d8b9a4', '#dcd9cc'][i % 3]),
-    tc = ['#7d3f34', '#6f7a78', '#8a8f8c'][i % 3],
-    verde = ['#3f5a4a', '#5a3d2b', '#3b4d61'][i % 3],
-    v = { marco: BLANCO, postigos: verde };
-  t.puerta = [px, d / 2 + 0.15];
-  cuerpo(t, {
-    w,
-    d,
-    h,
-    col,
-    zoc: { h: 0.7, col: tono(col, 0.66) },
-    s: [
-      V(-3.2, 0.7, 1.1, 1.75, v),
-      D(px, 1.1, 2.45, { col: verde, marco: BLANCO, hojas: 2 }),
-      D(gx, 2.9, 2.4, { tipo: 'porton', col: '#7a5b3f', filas: 1, cols: 3, giro: 0 })
+
+// el tanque de agua sobre su torre de hierro
+const torreDelTanque = (taller, ancho, fondo) => {
+  const x = ancho / 2 + 1.2,
+    z = -fondo / 2 + 0.6;
+  for (const correX of [-0.55, 0.55])
+    for (const correZ of [-0.55, 0.55])
+      taller.viga('metal', [x + correX * 1.2, 0, z + correZ * 1.2], [x + correX, 3.9, z + correZ], 0.08, 0.08, { col: '#7f8688' });
+  taller.caja('madera', x, 3.9, z, 1.5, 0.08, 1.5, { col: '#8a6a4a', piso: 1 });
+  tanque(taller, x, 3.98, z, 0.62, '#b9b3a4');
+  taller.tubo(
+    'metal',
+    [
+      [x, 0, z],
+      [x, 4, z]
     ],
-    e: [V(-2, 0.7, 1.1, 1.6, v), V(2, 0.7, 1.1, 1.6, v)],
-    o: [V(-2, 0.7, 1.1, 1.6, v), V(2, 0.7, 1.1, 1.6, v)],
-    n: [V(-3, 0.7, 1.1, 1.6, v), D(0.4, 1, 2.3, { col: verde }), V(3.2, 0.7, 1.1, 1.6, v)]
+    0.04,
+    5,
+    { col: '#8a9092' }
+  );
+};
+const leñeraAlCostado = (taller, ancho, fondo) => {
+  taller.lado('o', ancho, fondo, () => {
+    for (let j = 0; j < 5; j++)
+      for (let leño = 0; leño < 9 - j; leño++)
+        taller.tubo(
+          'madera',
+          [
+            [-1.2 + leño * 0.16 + j * 0.08, 0.08 + j * 0.14, 0.1],
+            [-1.2 + leño * 0.16 + j * 0.08, 0.08 + j * 0.14, 0.6]
+          ],
+          0.075,
+          5,
+          { col: '#a5825c' }
+        );
   });
-  cuatroAguas(t, w, d, h, 1.7, { mat: 'chapa', col: tc, al: 0.35 });
-  const s = 1.15,
-    x0 = -w / 2,
-    x1 = gx - 1.6;
-  galeria(t, (x0 + x1) / 2, d / 2 + 0.02, x1 - x0, s, 3.05, { mat: 'chapa', col: tc, n: 4, c: 0.35, cposte: BLANCO });
-  t.caja('losa', (x0 + x1) / 2, 0, d / 2 + 0.6, x1 - x0, 0.13, 1.2, { col: '#a65e45' });
-  chimenea(t, -w * 0.28, h + 0.5, -0.6, 1.9);
-  maceta(t, -1.4, 0.13, d / 2 + 0.7, 0.22);
-  maceta(t, 1.35, 0.13, d / 2 + 0.8, 0.2);
-  {
-    const x = w / 2 + 1.2,
-      z = -d / 2 + 0.6;
-    for (const a of [-0.55, 0.55])
-      for (const e of [-0.55, 0.55]) t.viga('metal', [x + a * 1.2, 0, z + e * 1.2], [x + a, 3.9, z + e], 0.08, 0.08, { col: '#7f8688' });
-    t.caja('madera', x, 3.9, z, 1.5, 0.08, 1.5, { col: '#8a6a4a', piso: 1 });
-    tanque(t, x, 3.98, z, 0.62, '#b9b3a4');
-    t.tubo(
-      'metal',
-      [
-        [x, 0, z],
-        [x, 4, z]
-      ],
-      0.04,
-      5,
-      { col: '#8a9092' }
-    );
-  }
-  if (t.d) {
-    t.lado('o', w, d, () => {
-      for (let j = 0; j < 5; j++)
-        for (let k = 0; k < 9 - j; k++)
-          t.tubo(
-            'madera',
-            [
-              [-1.2 + k * 0.16 + j * 0.08, 0.08 + j * 0.14, 0.1],
-              [-1.2 + k * 0.16 + j * 0.08, 0.08 + j * 0.14, 0.6]
-            ],
-            0.075,
-            5,
-            { col: '#a5825c' }
-          );
-    });
-    patioCasa(t, w, d, h, { px, gx });
+};
+const casaCampo = (taller, lote, opciones) => {
+  // casa de campo: techo de chapa a cuatro aguas y galería a todo el frente
+  const { w: ancho, d: fondo, i, px: puertaX, gx: cocheraX } = medidas(lote),
+    alto = 3.2,
+    color = opciones.color ? aLineal(opciones.color) : aLineal(['#e0d6c0', '#d8b9a4', '#dcd9cc'][i % 3]),
+    colorTecho = ['#7d3f34', '#6f7a78', '#8a8f8c'][i % 3],
+    verde = ['#3f5a4a', '#5a3d2b', '#3b4d61'][i % 3],
+    marcos = { marco: BLANCO, postigos: verde };
+  taller.puerta = [puertaX, fondo / 2 + 0.15];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
+    zoc: { h: 0.7, col: tono(color, 0.66) },
+    s: [
+      datosVentana(-3.2, 0.7, 1.1, 1.75, marcos),
+      datosPuerta(puertaX, 1.1, 2.45, { col: verde, marco: BLANCO, hojas: 2 }),
+      datosPuerta(cocheraX, 2.9, 2.4, { tipo: 'porton', col: '#7a5b3f', filas: 1, cols: 3, giro: 0 })
+    ],
+    e: [datosVentana(-2, 0.7, 1.1, 1.6, marcos), datosVentana(2, 0.7, 1.1, 1.6, marcos)],
+    o: [datosVentana(-2, 0.7, 1.1, 1.6, marcos), datosVentana(2, 0.7, 1.1, 1.6, marcos)],
+    n: [datosVentana(-3, 0.7, 1.1, 1.6, marcos), datosPuerta(0.4, 1, 2.3, { col: verde }), datosVentana(3.2, 0.7, 1.1, 1.6, marcos)]
+  });
+  cuatroAguas(taller, ancho, fondo, alto, 1.7, { mat: 'chapa', col: colorTecho, al: 0.35 });
+  const salida = 1.15,
+    desdeX = -ancho / 2,
+    hastaX = cocheraX - 1.6;
+  galeria(taller, (desdeX + hastaX) / 2, fondo / 2 + 0.02, hastaX - desdeX, salida, 3.05, {
+    mat: 'chapa',
+    col: colorTecho,
+    n: 4,
+    c: 0.35,
+    cposte: BLANCO
+  });
+  taller.caja('losa', (desdeX + hastaX) / 2, 0, fondo / 2 + 0.6, hastaX - desdeX, 0.13, 1.2, { col: '#a65e45' });
+  chimenea(taller, -ancho * 0.28, alto + 0.5, -0.6, 1.9);
+  maceta(taller, -1.4, 0.13, fondo / 2 + 0.7, 0.22);
+  maceta(taller, 1.35, 0.13, fondo / 2 + 0.8, 0.2);
+  torreDelTanque(taller, ancho, fondo);
+  if (taller.d) {
+    leñeraAlCostado(taller, ancho, fondo);
+    patioCasa(taller, ancho, fondo, alto, { px: puertaX, gx: cocheraX });
   }
 };
-const casaQuinta = (t, b, o) => {
-  // de barrio cerrado: dos volúmenes blancos corridos, madera, ventanales, pérgola y pileta
-  const { w, d, i, px, gx } = medidas(b),
-    h = 3.1,
-    wh = o.color ? lin(o.color) : lin(['#e8e5dd', '#e0dbcf', '#e6e4df', '#dcd6c9'][i % 4]),
-    md = ['#9a6f49', '#7f5f45', '#a77f57', '#74604e'][i % 4],
-    neg = '#33383b',
-    mm = { marco: neg, mmat: 'metal', g: 0.05 };
-  t.puerta = [px, d / 2 + 0.15];
-  cuerpo(t, {
-    w,
-    d,
-    h,
-    col: wh,
+const rasgosDeQuinta = (lote, opciones) => {
+  const { w: ancho, d: fondo, i, px: puertaX, gx: cocheraX } = medidas(lote),
+    alto = 3.1,
+    colorMuro = opciones.color ? aLineal(opciones.color) : aLineal(['#e8e5dd', '#e0dbcf', '#e6e4df', '#dcd6c9'][i % 4]),
+    colorMadera = ['#9a6f49', '#7f5f45', '#a77f57', '#74604e'][i % 4],
+    negro = '#33383b',
+    metales = { marco: negro, mmat: 'metal', g: 0.05 };
+  return { ancho, fondo, i, puertaX, cocheraX, alto, colorMuro, colorMadera, negro, metales };
+};
+const plantaBajaDeQuinta = (taller, casa) => {
+  const { ancho, fondo, puertaX, cocheraX, alto, colorMuro, colorMadera, negro, metales } = casa;
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: colorMuro,
     pie: 0.9,
     s: [
-      V(-w / 2 + 3, 0.08, 4.6, 2.65, { ...mm, hojas: 4, alf: 0 }),
-      D(px, 1.3, 2.6, { col: md, marco: neg, filas: 1 }),
-      V(px + 1.35, 0.1, 0.5, 2.6, { ...mm, hojas: 1, alf: 0 }),
-      V(3.6, 1.7, 2, 0.8, { ...mm, hojas: 2 }),
-      D(gx, 2.9, 2.5, { tipo: 'porton', col: '#4c5457', mat: 'liso', filas: 5, marco: neg })
+      datosVentana(-ancho / 2 + 3, 0.08, 4.6, 2.65, { ...metales, hojas: 4, alf: 0 }),
+      datosPuerta(puertaX, 1.3, 2.6, { col: colorMadera, marco: negro, filas: 1 }),
+      datosVentana(puertaX + 1.35, 0.1, 0.5, 2.6, { ...metales, hojas: 1, alf: 0 }),
+      datosVentana(3.6, 1.7, 2, 0.8, { ...metales, hojas: 2 }),
+      datosPuerta(cocheraX, 2.9, 2.5, { tipo: 'porton', col: '#4c5457', mat: 'liso', filas: 5, marco: negro })
     ],
-    e: [V(2.6, 0.1, 3.4, 2.6, { ...mm, hojas: 3, alf: 0 }), V(-2.4, 0.1, 3, 2.6, { ...mm, hojas: 3, alf: 0 })],
-    o: [V(-2, 0.9, 1.6, 1.4, mm), V(2.4, 0.9, 1.6, 1.4, mm)],
-    n: [V(-4.6, 0.1, 4.8, 2.5, { ...mm, hojas: 4, alf: 0 }), V(2.8, 1, 2.4, 1.3, mm)]
+    e: [
+      datosVentana(2.6, 0.1, 3.4, 2.6, { ...metales, hojas: 3, alf: 0 }),
+      datosVentana(-2.4, 0.1, 3, 2.6, { ...metales, hojas: 3, alf: 0 })
+    ],
+    o: [datosVentana(-2, 0.9, 1.6, 1.4, metales), datosVentana(2.4, 0.9, 1.6, 1.4, metales)],
+    n: [datosVentana(-4.6, 0.1, 4.8, 2.5, { ...metales, hojas: 4, alf: 0 }), datosVentana(2.8, 1, 2.4, 1.3, metales)]
   });
-  azotea(t, w + 0.7, d + 0.5, h, { p: 0.28, mat: 'revoque', col: wh, piso: 'grava', cpiso: '#cfc9bc', cop: '#5d6467' });
-  t.poli(
+  azotea(taller, ancho + 0.7, fondo + 0.5, alto, {
+    p: 0.28,
+    mat: 'revoque',
+    col: colorMuro,
+    piso: 'grava',
+    cpiso: '#cfc9bc',
+    cop: '#5d6467'
+  });
+  taller.poli(
     'hormigon',
     [
-      [-w / 2 - 0.35, h, -d / 2 - 0.25],
-      [w / 2 + 0.35, h, -d / 2 - 0.25],
-      [w / 2 + 0.35, h, d / 2 + 0.25],
-      [-w / 2 - 0.35, h, d / 2 + 0.25]
+      [-ancho / 2 - 0.35, alto, -fondo / 2 - 0.25],
+      [ancho / 2 + 0.35, alto, -fondo / 2 - 0.25],
+      [ancho / 2 + 0.35, alto, fondo / 2 + 0.25],
+      [-ancho / 2 - 0.35, alto, fondo / 2 + 0.25]
     ],
     { col: '#c9c4b8', f: 0.7 }
   );
-  const W = w * 0.6,
-    E = d - 2.2,
-    X = -w / 2 + W / 2 + 0.9,
-    Z = -0.3,
-    y = h + 0.04;
-  cuerpo(t, {
-    w: W,
-    d: E,
+};
+// el volumen de madera corrido hacia un costado, con su baranda
+const plantaAltaDeQuinta = (taller, casa) => {
+  const { ancho, fondo, alto, colorMuro, colorMadera, metales } = casa;
+  const anchoArriba = ancho * 0.6,
+    fondoAlto = fondo - 2.2,
+    centroX = -ancho / 2 + anchoArriba / 2 + 0.9,
+    centroZ = -0.3,
+    y = alto + 0.04;
+  cuerpo(taller, {
+    w: anchoArriba,
+    d: fondoAlto,
     h: 2.95,
     y,
-    x: X,
-    z: Z,
+    x: centroX,
+    z: centroZ,
     mat: 'madera',
-    col: md,
+    col: colorMadera,
     pie: 0.9,
     giro: 0,
     s: [
-      V(-2.9, 0.25, 3.4, 2.3, { ...mm, hojas: 3, alf: 0 }),
-      V(1.6, 0.25, 2.4, 2.3, { ...mm, hojas: 2, alf: 0 }),
-      V(4.2, 0.25, 0.7, 2.3, { ...mm, hojas: 1, alf: 0 })
+      datosVentana(-2.9, 0.25, 3.4, 2.3, { ...metales, hojas: 3, alf: 0 }),
+      datosVentana(1.6, 0.25, 2.4, 2.3, { ...metales, hojas: 2, alf: 0 }),
+      datosVentana(4.2, 0.25, 0.7, 2.3, { ...metales, hojas: 1, alf: 0 })
     ],
-    e: [V(0, 0.5, 3.4, 1.9, { ...mm, hojas: 3 })],
-    o: [V(1, 0.6, 2, 1.6, mm)],
-    n: [V(-3, 0.9, 1.8, 1.2, mm), V(2.4, 0.9, 1.8, 1.2, mm)]
+    e: [datosVentana(0, 0.5, 3.4, 1.9, { ...metales, hojas: 3 })],
+    o: [datosVentana(1, 0.6, 2, 1.6, metales)],
+    n: [datosVentana(-3, 0.9, 1.8, 1.2, metales), datosVentana(2.4, 0.9, 1.8, 1.2, metales)]
   });
-  azotea(t, W + 0.8, E + 1, y + 2.95, { x: X, z: Z + 0.1, p: 0.24, col: wh, piso: 'grava', cpiso: '#cfc9bc', cop: '#5d6467' });
-  t.poli(
+  azotea(taller, anchoArriba + 0.8, fondoAlto + 1, y + 2.95, {
+    x: centroX,
+    z: centroZ + 0.1,
+    p: 0.24,
+    col: colorMuro,
+    piso: 'grava',
+    cpiso: '#cfc9bc',
+    cop: '#5d6467'
+  });
+  taller.poli(
     'madera',
     [
-      [X - W / 2 - 0.4, y + 2.95, Z - E / 2 - 0.4],
-      [X + W / 2 + 0.4, y + 2.95, Z - E / 2 - 0.4],
-      [X + W / 2 + 0.4, y + 2.95, Z + E / 2 + 0.6],
-      [X - W / 2 - 0.4, y + 2.95, Z + E / 2 + 0.6]
+      [centroX - anchoArriba / 2 - 0.4, y + 2.95, centroZ - fondoAlto / 2 - 0.4],
+      [centroX + anchoArriba / 2 + 0.4, y + 2.95, centroZ - fondoAlto / 2 - 0.4],
+      [centroX + anchoArriba / 2 + 0.4, y + 2.95, centroZ + fondoAlto / 2 + 0.6],
+      [centroX - anchoArriba / 2 - 0.4, y + 2.95, centroZ + fondoAlto / 2 + 0.6]
     ],
     { col: '#a98560', f: 0.65 }
   );
-  t.en(0, y + 0.28, d / 2 + 0.12, 0, () => baranda(t, X - W / 2, X + W / 2, 0, 0, { h: 0.8, paso: 0.3 }));
-  t.caja('hormigon', px + 0.4, 2.75, d / 2 + 0.75, 4, 0.16, 1.3, { col: '#5d6467', piso: 1, fijo: 1 });
-  t.caja('metal', px + 2.25, 0, d / 2 + 1.25, 0.1, 2.75, 0.1, { col: neg });
-  t.caja('piedra', -0.0 + px - 1.15, 0, d / 2 + 0.2, 0.5, 3.4, 0.5, { col: '#b3a793', fijo: 1 });
+  taller.en(0, y + 0.28, fondo / 2 + 0.12, 0, () =>
+    baranda(taller, centroX - anchoArriba / 2, centroX + anchoArriba / 2, 0, 0, { h: 0.8, paso: 0.3 })
+  );
+};
+const casaQuinta = (taller, lote, opciones) => {
+  // de barrio cerrado: dos volúmenes blancos corridos, madera, ventanales, pérgola y pileta
+  const casa = rasgosDeQuinta(lote, opciones),
+    { ancho, fondo, puertaX, cocheraX, alto, negro } = casa;
+  taller.puerta = [puertaX, fondo / 2 + 0.15];
+  plantaBajaDeQuinta(taller, casa);
+  plantaAltaDeQuinta(taller, casa);
+  taller.caja('hormigon', puertaX + 0.4, 2.75, fondo / 2 + 0.75, 4, 0.16, 1.3, { col: '#5d6467', piso: 1, fijo: 1 });
+  taller.caja('metal', puertaX + 2.25, 0, fondo / 2 + 1.25, 0.1, 2.75, 0.1, { col: negro });
+  taller.caja('piedra', -0.0 + puertaX - 1.15, 0, fondo / 2 + 0.2, 0.5, 3.4, 0.5, { col: '#b3a793', fijo: 1 });
   for (let j = 0; j < 6; j++)
-    t.en(w * 0.36 + ((j % 3) - 1) * 1.75, h + 0.32, -2.6 + floor(j / 3) * 2.6, 0, () => solar(t, 0, 0, 0, 1.65, 1.9, 0.28));
-  equipo(t, w * 0.4, h + 0.05, -d / 2 + 1, 1.1, 0.8, 0.8);
-  if (t.d) {
-    cantero(t, -w / 2 + 3, 0, d / 2 + 0.55, 5, 0.7, '#6b7072', ['#5f7a45', '#7b9355', '#8a6f8e', '#6d8a4a']);
-    t.caja('hormigon', px, 0, d / 2 + 0.8, 2, 0.08, 1.5, { col: '#c4beb1' });
-    t.caja('hormigon', gx, 0, d / 2 + 0.4, 3.1, 0.05, 0.8, { col: '#b1aca1' });
-    t.lado('s', w, d, () => {
-      for (const x of [px + 0.85, gx - 1.7]) {
-        t.caja('metal', x, 1.8, 0.06, 0.09, 0.3, 0.1, { col: neg });
-        t.caja('lampara', x, 1.77, 0.06, 0.07, 0.03, 0.08, { col: '#f4eedd', piso: 1 });
+    taller.en(ancho * 0.36 + ((j % 3) - 1) * 1.75, alto + 0.32, -2.6 + floor(j / 3) * 2.6, 0, () =>
+      solar(taller, 0, 0, 0, 1.65, 1.9, 0.28)
+    );
+  equipo(taller, ancho * 0.4, alto + 0.05, -fondo / 2 + 1, 1.1, 0.8, 0.8);
+  if (taller.d) {
+    cantero(taller, -ancho / 2 + 3, 0, fondo / 2 + 0.55, 5, 0.7, '#6b7072', ['#5f7a45', '#7b9355', '#8a6f8e', '#6d8a4a']);
+    taller.caja('hormigon', puertaX, 0, fondo / 2 + 0.8, 2, 0.08, 1.5, { col: '#c4beb1' });
+    taller.caja('hormigon', cocheraX, 0, fondo / 2 + 0.4, 3.1, 0.05, 0.8, { col: '#b1aca1' });
+    taller.lado('s', ancho, fondo, () => {
+      for (const x of [puertaX + 0.85, cocheraX - 1.7]) {
+        taller.caja('metal', x, 1.8, 0.06, 0.09, 0.3, 0.1, { col: negro });
+        taller.caja('lampara', x, 1.77, 0.06, 0.07, 0.03, 0.08, { col: '#f4eedd', piso: 1 });
       }
     });
   }
-  pileta(t, w / 2 + 3.5, 0.1 - 0.7, 3.2, 7.2);
+  pileta(taller, ancho / 2 + 3.5, 0.1 - 0.7, 3.2, 7.2);
 };
-const casaVilla = (t, b, o) => {
-  // casilla: ladrillo sin revocar, madera o bloque, chapa con piedras encima. Con o.urbanizada queda revocada y pintada
-  const { w, d, i } = medidas(b),
-    h = 2.35,
-    ok = o.urbanizada,
-    k = i % 3,
-    sur = b.y < 22.98,
-    mu = ok
+
+const rasgosDeCasilla = (lote, opciones) => {
+  const { w: ancho, d: fondo, i } = medidas(lote),
+    alto = 2.35,
+    arreglada = opciones.urbanizada,
+    variante = i % 3,
+    daAlSur = lote.y < 22.98,
+    datosMuro = arreglada
       ? { mat: 'revoque', col: natural(['#f1d9a8', '#cfe0df', '#f0cfc0', '#dfe3c4', '#e9dcc8', '#d5dcea'][i % 6], 0.8) }
       : [
           { mat: 'bloque', col: '#bd7a58' },
           { mat: 'madera', col: '#8f7354' },
           { mat: 'bloque', col: '#b0aea6' }
-        ][k],
-    mc = ok ? BLANCO : ['#6b5138', '#7d8485', '#6b5138'][k],
-    pc = ['#58705c', '#66503a', '#4d6a80'][k],
-    px = (0.45 - 0.5) * w,
-    rj = i % 2 ? '#d8d4c8' : 0;
-  const P = q => D(q, 0.85, 1.95, { col: pc, mat: k === 1 ? 'madera' : 'liso', marco: mc, filas: 2 }),
-    v = (x, a = 1, c = 0.9) => V(x, 1, a, c, { marco: mc, reja: rj, g: 0.05, alf: ok ? HUESO : '#8d8576' });
-  t.puerta = sur ? [px, d / 2 + 0.3] : [w / 2 + 0.35, 0];
-  cuerpo(t, {
-    w,
-    d,
-    h,
-    ...mu,
-    s: sur ? [v(-w * 0.35), P(px), v(w * 0.3)] : [v(-w * 0.3), v(w * 0.06, 0.9), v(w * 0.35)],
-    e: sur ? [v(-0.6)] : [P(0), v(2, 0.7)],
-    o: [v(0.8, 0.8)],
-    n: [v(-1.5, 0.7, 0.6)]
+        ][variante],
+    colorMarco = arreglada ? BLANCO : ['#6b5138', '#7d8485', '#6b5138'][variante],
+    colorPuerta = ['#58705c', '#66503a', '#4d6a80'][variante],
+    puertaX = (0.45 - 0.5) * ancho,
+    colorReja = i % 2 ? '#d8d4c8' : 0;
+  return { ancho, fondo, i, alto, arreglada, variante, daAlSur, datosMuro, colorMarco, colorPuerta, puertaX, colorReja };
+};
+const paredesDeCasilla = (taller, casa) => {
+  const { ancho, fondo, alto, arreglada, variante, daAlSur, datosMuro, colorMarco, colorPuerta, puertaX, colorReja } = casa;
+  const ponePuerta = corrido =>
+      datosPuerta(corrido, 0.85, 1.95, { col: colorPuerta, mat: variante === 1 ? 'madera' : 'liso', marco: colorMarco, filas: 2 }),
+    poneVentana = (x, anchoVentana = 1, altoVentana = 0.9) =>
+      datosVentana(x, 1, anchoVentana, altoVentana, { marco: colorMarco, reja: colorReja, g: 0.05, alf: arreglada ? HUESO : '#8d8576' });
+  taller.puerta = daAlSur ? [puertaX, fondo / 2 + 0.3] : [ancho / 2 + 0.35, 0];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    ...datosMuro,
+    s: daAlSur
+      ? [poneVentana(-ancho * 0.35), ponePuerta(puertaX), poneVentana(ancho * 0.3)]
+      : [poneVentana(-ancho * 0.3), poneVentana(ancho * 0.06, 0.9), poneVentana(ancho * 0.35)],
+    e: daAlSur ? [poneVentana(-0.6)] : [ponePuerta(0), poneVentana(2, 0.7)],
+    o: [poneVentana(0.8, 0.8)],
+    n: [poneVentana(-1.5, 0.7, 0.6)]
   });
-  if (!ok && k !== 1)
-    for (const s of [-1, 1])
-      for (const z of [-1, 1]) t.caja('hormigon', s * (w / 2 - 0.08), 0, z * (d / 2 - 0.08), 0.22, h, 0.22, { col: '#a19d93', sin: 't' });
-  if (!ok && k === 0)
-    t.lado('s', w, d, () =>
-      t.poli(
+};
+// sin arreglar: las columnas a la vista o el revoque a medias
+const remiendosDeCasilla = (taller, casa) => {
+  const { ancho, fondo, alto, arreglada, variante, puertaX } = casa;
+  if (!arreglada && variante !== 1)
+    for (const lado of [-1, 1])
+      for (const z of [-1, 1])
+        taller.caja('hormigon', lado * (ancho / 2 - 0.08), 0, z * (fondo / 2 - 0.08), 0.22, alto, 0.22, { col: '#a19d93', sin: 't' });
+  if (!arreglada && variante === 0)
+    taller.lado('s', ancho, fondo, () =>
+      taller.poli(
         'revoque',
         [
-          [px + 0.5, 0, 0.012],
-          [w / 2 - 0.2, 0, 0.012],
-          [w / 2 - 0.5, 1.2, 0.012],
-          [w * 0.2, 1.7, 0.012],
-          [px + 0.6, 1.5, 0.012]
+          [puertaX + 0.5, 0, 0.012],
+          [ancho / 2 - 0.2, 0, 0.012],
+          [ancho / 2 - 0.5, 1.2, 0.012],
+          [ancho * 0.2, 1.7, 0.012],
+          [puertaX + 0.6, 1.5, 0.012]
         ],
         { col: '#b5aea0' }
       )
     );
-  const tc = ok ? '#8b9699' : ['#8f9490', '#93705a', '#858d8e'][i % 3];
-  unAgua(t, w, d, h, 0.55, { col: tc, muro: mu, av: 0.3, al: 0.45, g: 0.04 });
-  const Y = z => h + (0.55 * (d / 2 - z)) / d + 0.05,
-    rx = Math.atan2(0.55, d);
-  if (!ok) {
-    const u = -w / 2 + 0.9 + k * 1.5;
-    t.en(u + 1, Y(-0.6), -0.6, 0, () => t.caja('chapa', 0, 0, 0, 2.4, 0.03, 2.6, { col: ['#6d8b96', '#a5835a', '#b9b4a6'][k] }), rx);
-    if (t.d) {
+};
+const techoDeCasilla = (taller, casa) => {
+  const { ancho, fondo, i, alto, arreglada, variante, datosMuro } = casa;
+  const colorTecho = arreglada ? '#8b9699' : ['#8f9490', '#93705a', '#858d8e'][i % 3];
+  unAgua(taller, ancho, fondo, alto, 0.55, { col: colorTecho, muro: datosMuro, av: 0.3, al: 0.45, g: 0.04 });
+  const alturaTecho = z => alto + (0.55 * (fondo / 2 - z)) / fondo + 0.05,
+    inclina = Math.atan2(0.55, fondo);
+  if (!arreglada) {
+    const centro = -ancho / 2 + 0.9 + variante * 1.5;
+    taller.en(
+      centro + 1,
+      alturaTecho(-0.6),
+      -0.6,
+      0,
+      () => taller.caja('chapa', 0, 0, 0, 2.4, 0.03, 2.6, { col: ['#6d8b96', '#a5835a', '#b9b4a6'][variante] }),
+      inclina
+    );
+    if (taller.d) {
       for (const [x, z] of [
         [-2.4, 1.6],
         [0.8, -0.6],
@@ -3116,14 +3601,14 @@ const casaVilla = (t, b, o) => {
         [-1, 2.2],
         [3, -2]
       ])
-        t.caja('ladrillo', x, Y(z), z, 0.3, 0.14, 0.22, { col: '#c9b8a8' });
-      t.en(
+        taller.caja('ladrillo', x, alturaTecho(z), z, 0.3, 0.14, 0.22, { col: '#c9b8a8' });
+      taller.en(
         -2.6,
-        Y(-1.4),
+        alturaTecho(-1.4),
         -1.4,
         0,
         () =>
-          t.torno(
+          taller.torno(
             'liso',
             0,
             0,
@@ -3138,15 +3623,18 @@ const casaVilla = (t, b, o) => {
             12,
             { col: '#26282a' }
           ),
-        rx
+        inclina
       );
     }
   }
-  tanque(t, w / 2 - 1.4, Y(-d / 2 + 1.1) - 0.1, -d / 2 + 1.1, 0.48, ok ? '#cfcabd' : '#33506b');
-  if (!t.d) return;
-  const x = -w / 2 - 0.7;
-  for (const z of [d / 2 + 0.8, -d / 2 + 0.5])
-    t.tubo(
+  tanque(taller, ancho / 2 - 1.4, alturaTecho(-fondo / 2 + 1.1) - 0.1, -fondo / 2 + 1.1, 0.48, arreglada ? '#cfcabd' : '#33506b');
+};
+// poste, soga con ropa, cajón, maceta y caño del costado
+const fondoDeCasilla = (taller, casa) => {
+  const { ancho, fondo, alto, arreglada } = casa;
+  const x = -ancho / 2 - 0.7;
+  for (const z of [fondo / 2 + 0.8, -fondo / 2 + 0.5])
+    taller.tubo(
       'madera',
       [
         [x, 0, z],
@@ -3156,382 +3644,462 @@ const casaVilla = (t, b, o) => {
       5,
       { col: '#7d6952' }
     );
-  t.tubo(
+  taller.tubo(
     'liso',
     [
-      [x + 0.05, 2, d / 2 + 0.8],
+      [x + 0.05, 2, fondo / 2 + 0.8],
       [x + 0.05, 1.85, 0],
-      [x + 0.05, 2, -d / 2 + 0.5]
+      [x + 0.05, 2, -fondo / 2 + 0.5]
     ],
     0.008,
     3,
     { col: '#d8d4c8' }
   );
   for (let j = 0; j < 6; j++) {
-    const z = d / 2 + 0.2 - j * 0.85,
-      c = t.uno(['#a84a3c', '#d9d4c4', '#4a6f96', '#c79a45', '#7d5a70', '#5f7d66']),
-      a = t.entre(0.45, 0.75),
-      y = 1.93 - 0.08 * sin((j / 5) * PI);
-    t.poli(
+    const z = fondo / 2 + 0.2 - j * 0.85,
+      color = taller.uno(['#a84a3c', '#d9d4c4', '#4a6f96', '#c79a45', '#7d5a70', '#5f7d66']),
+      largo = taller.entre(0.45, 0.75),
+      y = 1.93 - 0.08 * seno((j / 5) * PI);
+    taller.poli(
       'tela',
       [
-        [x + 0.04, y - a, z],
-        [x + 0.1, y - a, z - 0.5],
+        [x + 0.04, y - largo, z],
+        [x + 0.1, y - largo, z - 0.5],
         [x + 0.05, y, z - 0.5],
         [x + 0.05, y, z]
       ],
-      { col: c }
+      { col: color }
     );
   }
-  t.caja('madera', w * 0.1, 0, d / 2 + 0.5, 0.9, 0.4, 0.4, { col: '#9b7c58' });
-  maceta(t, w * 0.1 + 0.7, 0, d / 2 + 0.45, 0.16, '#cfcabd');
-  if (!ok && t.d) {
-    t.caja('bloque', w / 2 + 0.5, 0, -1.6, 0.8, 0.75, 1.2, { col: '#bd7a58' });
-    t.tubo(
+  taller.caja('madera', ancho * 0.1, 0, fondo / 2 + 0.5, 0.9, 0.4, 0.4, { col: '#9b7c58' });
+  maceta(taller, ancho * 0.1 + 0.7, 0, fondo / 2 + 0.45, 0.16, '#cfcabd');
+  if (!arreglada && taller.d) {
+    taller.caja('bloque', ancho / 2 + 0.5, 0, -1.6, 0.8, 0.75, 1.2, { col: '#bd7a58' });
+    taller.tubo(
       'metal',
       [
-        [w / 2 - 0.2, 0, -d / 2 - 0.1],
-        [w / 2 - 0.2, h + 1.4, -d / 2 - 0.1]
+        [ancho / 2 - 0.2, 0, -fondo / 2 - 0.1],
+        [ancho / 2 - 0.2, alto + 1.4, -fondo / 2 - 0.1]
       ],
       0.03,
       5,
       { col: '#8a9092' }
     );
   }
-  antena(t, -w * 0.2, h + 0.4, -0.4, 1.4);
-  t.cil('chapa', -w / 2 + 0.5, 0, d / 2 + 0.6, 0.29, 0.85, 12, { col: '#46708a' });
+};
+const casaVilla = (taller, lote, opciones) => {
+  // casilla: ladrillo sin revocar, madera o bloque, chapa con piedras encima. Con o.urbanizada queda revocada y pintada
+  const casa = rasgosDeCasilla(lote, opciones),
+    { ancho, fondo, alto } = casa;
+  paredesDeCasilla(taller, casa);
+  remiendosDeCasilla(taller, casa);
+  techoDeCasilla(taller, casa);
+  if (!taller.d) return;
+  fondoDeCasilla(taller, casa);
+  antena(taller, -ancho * 0.2, alto + 0.4, -0.4, 1.4);
+  taller.cil('chapa', -ancho / 2 + 0.5, 0, fondo / 2 + 0.6, 0.29, 0.85, 12, { col: '#46708a' });
 };
 
-// ───── casa en obra: sube a medida que se paga. f va de 0 a 1 ─────
-const obraCasa = (t, b, f) => {
-  const { w, d, i, px, gx } = medidas(b),
-    h = b.k === 'villa' ? 2.35 : 3,
-    dos = b.k === 'alto' || b.k === 'country',
-    H = dos ? 5.9 : h,
-    R = (a, c) => max(0, min(1, (f - a) / (c - a))),
-    lad = { mat: b.k === 'country' ? 'bloque' : 'ladrillo', col: b.k === 'country' ? '#b5b2aa' : '#ffffff' },
-    HO = '#b1ada3',
-    MA = '#b08a5a';
-  t.puerta = [px, d / 2 + 0.3];
-  t.poli(
+// ───── casa en obra: sube a medida que se paga. avance va de 0 a 1 ─────
+const GRIS_OBRA = '#b1ada3',
+  MADERA_OBRA = '#b08a5a';
+const medidasDeObra = (lote, avance) => {
+  const { w: ancho, d: fondo, px: puertaX, gx: cocheraX } = medidas(lote),
+    alto = lote.k === 'villa' ? 2.35 : 3,
+    dosPisos = lote.k === 'alto' || lote.k === 'country',
+    altoTotal = dosPisos ? 5.9 : alto,
+    tramo = (desde, hasta) => max(0, min(1, (avance - desde) / (hasta - desde))),
+    ladrillo = { mat: lote.k === 'country' ? 'bloque' : 'ladrillo', col: lote.k === 'country' ? '#b5b2aa' : '#ffffff' };
+  return { ancho, fondo, puertaX, cocheraX, alto, dosPisos, altoTotal, tramo, ladrillo, avance };
+};
+// la tierra removida y, encima, las zanjas o la platea
+const terrenoDeObra = (taller, obra) => {
+  const { ancho, fondo, avance } = obra;
+  taller.poli(
     'tierra',
     [
-      [-w / 2 - 1, 0.03, d / 2 + 1.6],
-      [w / 2 + 1, 0.03, d / 2 + 1.6],
-      [w / 2 + 1, 0.03, -d / 2 - 0.8],
-      [-w / 2 - 1, 0.03, -d / 2 - 0.8]
+      [-ancho / 2 - 1, 0.03, fondo / 2 + 1.6],
+      [ancho / 2 + 1, 0.03, fondo / 2 + 1.6],
+      [ancho / 2 + 1, 0.03, -fondo / 2 - 0.8],
+      [-ancho / 2 - 1, 0.03, -fondo / 2 - 0.8]
     ],
     { col: '#b9a486' }
   );
-  if (f < 0.1) {
-    for (const z of [-d / 2, d / 2, 0]) t.caja('tierra', 0, 0, z, w + 0.6, 0.28, 0.5, { col: '#8a7458', fijo: 1 });
-    for (const x of [-w / 2, w / 2, 0.5]) t.caja('tierra', x, 0, 0, 0.5, 0.28, d + 0.6, { col: '#8a7458', fijo: 1 });
-  } else t.caja('hormigon', 0, 0, 0, w + 0.2, 0.18, d + 0.2, { col: HO, fijo: 1 });
-  const alt = (H + 0.4) * R(0.1, 0.62),
-    xs = [-w / 2 + 0.13, -w / 6, w / 6 + 0.4, w / 2 - 0.13],
-    zs = [-d / 2 + 0.13, d / 2 - 0.13],
-    hc = R(0.08, 0.3) * H;
-  if (f >= 0.1)
-    for (const x of xs)
-      for (const z of zs) {
-        t.caja('hormigon', x, 0.18, z, 0.26, max(0.4, hc), 0.26, { col: HO, fijo: 1 });
-        if (f < 0.62)
-          for (const a of [-0.07, 0.07])
-            for (const e of [-0.07, 0.07])
-              t.tubo(
+  if (avance < 0.1) {
+    for (const z of [-fondo / 2, fondo / 2, 0]) taller.caja('tierra', 0, 0, z, ancho + 0.6, 0.28, 0.5, { col: '#8a7458', fijo: 1 });
+    for (const x of [-ancho / 2, ancho / 2, 0.5]) taller.caja('tierra', x, 0, 0, 0.5, 0.28, fondo + 0.6, { col: '#8a7458', fijo: 1 });
+  } else taller.caja('hormigon', 0, 0, 0, ancho + 0.2, 0.18, fondo + 0.2, { col: GRIS_OBRA, fijo: 1 });
+};
+const columnasDeObra = (taller, obra) => {
+  const { ancho, fondo, altoTotal, tramo, avance } = obra;
+  const columnasX = [-ancho / 2 + 0.13, -ancho / 6, ancho / 6 + 0.4, ancho / 2 - 0.13],
+    columnasZ = [-fondo / 2 + 0.13, fondo / 2 - 0.13],
+    altoColumna = tramo(0.08, 0.3) * altoTotal;
+  if (avance >= 0.1)
+    for (const x of columnasX)
+      for (const z of columnasZ) {
+        taller.caja('hormigon', x, 0.18, z, 0.26, max(0.4, altoColumna), 0.26, { col: GRIS_OBRA, fijo: 1 });
+        if (avance < 0.62)
+          for (const correX of [-0.07, 0.07])
+            for (const correZ of [-0.07, 0.07])
+              taller.tubo(
                 'metal',
                 [
-                  [x + a, hc, z + e],
-                  [x + a, hc + 0.75, z + e]
+                  [x + correX, altoColumna, z + correZ],
+                  [x + correX, altoColumna + 0.75, z + correZ]
                 ],
                 0.008,
                 3,
                 { col: '#7a4a35' }
               );
       }
-  const rev = R(0.88, 1) > 0.4 ? { mat: 'revoque', col: '#bdb7a9' } : lad,
-    piso = (y, hh, S, E, O, N) => {
-      if (hh < 0.15) return;
-      const corta = L => L.filter(q => q[1] < hh - 0.1).map(q => ({ x: q[0], y: q[1], w: q[2], h: min(q[3], hh - q[1]), prof: 0.2 })),
-        muro = (k, L) =>
-          t.lado(
-            k,
-            w,
-            d,
-            () => {
-              t.muro(k === 's' || k === 'n' ? w : d, hh, corta(L), { ...(k === 's' ? rev : lad), pie: 0.9, tope: 1 });
-              if (t.d)
-                for (const q of L)
-                  if (hh > q[1] + q[3] + 0.2) t.caja('hormigon', q[0], q[1] + q[3], 0.01, q[2] + 0.5, 0.18, 0.04, { col: HO });
-            },
-            y + 0.18
-          );
-      muro('s', S);
-      muro('e', E);
-      muro('o', O);
-      muro('n', N);
-      for (const k of ['s', 'n', 'e', 'o']) {
-        const L = k === 's' || k === 'n' ? w : d;
-        t.lado(
-          k,
-          w,
-          d,
-          () => {
-            t.poli(
-              'ladrillo',
-              [
-                [-L / 2, hh, 0],
-                [L / 2, hh, 0],
-                [L / 2, hh, -0.2],
-                [-L / 2, hh, -0.2]
-              ],
-              { col: '#d8cfc4' }
-            );
-            t.en(0, 0, -0.2, PI, () =>
-              t.muro(
-                L - 0.4,
-                hh,
-                corta({ s: S, e: E, o: O, n: N }[k]).map(q => ({ ...q, x: -q.x, prof: 0 })),
-                { ...lad, pie: 0.85, tope: 1 }
-              )
-            );
-          },
-          y + 0.18
+};
+// las cuatro paredes de un piso, hasta donde llegaron, con su cara de adentro
+const levantaPisoDeObra = (taller, obra, revoque, y, altoPiso, { frente, este, oeste, contra }) => {
+  const { ancho, fondo, ladrillo } = obra;
+  if (altoPiso < 0.15) return;
+  const corta = huecos =>
+      huecos.filter(q => q[1] < altoPiso - 0.1).map(q => ({ x: q[0], y: q[1], w: q[2], h: min(q[3], altoPiso - q[1]), prof: 0.2 })),
+    levantaMuro = (cara, huecos) =>
+      taller.lado(
+        cara,
+        ancho,
+        fondo,
+        () => {
+          taller.muro(cara === 's' || cara === 'n' ? ancho : fondo, altoPiso, corta(huecos), {
+            ...(cara === 's' ? revoque : ladrillo),
+            pie: 0.9,
+            tope: 1
+          });
+          if (taller.d)
+            for (const hueco of huecos)
+              if (altoPiso > hueco[1] + hueco[3] + 0.2)
+                taller.caja('hormigon', hueco[0], hueco[1] + hueco[3], 0.01, hueco[2] + 0.5, 0.18, 0.04, { col: GRIS_OBRA });
+        },
+        y + 0.18
+      );
+  levantaMuro('s', frente);
+  levantaMuro('e', este);
+  levantaMuro('o', oeste);
+  levantaMuro('n', contra);
+  for (const cara of ['s', 'n', 'e', 'o']) {
+    const largo = cara === 's' || cara === 'n' ? ancho : fondo;
+    taller.lado(
+      cara,
+      ancho,
+      fondo,
+      () => {
+        taller.poli(
+          'ladrillo',
+          [
+            [-largo / 2, altoPiso, 0],
+            [largo / 2, altoPiso, 0],
+            [largo / 2, altoPiso, -0.2],
+            [-largo / 2, altoPiso, -0.2]
+          ],
+          { col: '#d8cfc4' }
         );
-      }
-    };
-  const vs = [
-      [(-w / 2 + px) / 2 - 0.2, 0.95, 1.6, 1.25],
-      [px, 0, 1, 2.2],
-      [gx, 0, 2.9, 2.35]
-    ],
-    lat = [
-      [-d * 0.22, 1, 1.2, 1.2],
-      [d * 0.22, 1, 1.2, 1.2]
-    ];
-  piso(0, min(alt, h - 0.2), vs, lat, lat, [
-    [-w * 0.28, 1, 1.4, 1.2],
-    [w * 0.2, 0, 0.9, 2.1]
-  ]);
-  if (dos && alt > 3) {
-    t.caja('hormigon', 0, 2.95, 0, w + 0.1, 0.2, d + 0.1, { col: HO, fijo: 1, piso: 1 });
-    piso(
-      2.97,
-      min(alt - 3, 2.6),
-      [
-        [-w * 0.33, 0.8, 1.5, 1.4],
-        [0, 0.8, 1.5, 1.4],
-        [w * 0.33, 0.8, 1.5, 1.4]
-      ],
-      lat,
-      lat,
-      lat
+        taller.en(0, 0, -0.2, PI, () =>
+          taller.muro(
+            largo - 0.4,
+            altoPiso,
+            corta({ s: frente, e: este, o: oeste, n: contra }[cara]).map(q => ({ ...q, x: -q.x, prof: 0 })),
+            { ...ladrillo, pie: 0.85, tope: 1 }
+          )
+        );
+      },
+      y + 0.18
     );
   }
-  if (f > 0.62) {
-    if (b.k === 'country' || b.k === 'villa' || b.k === 'bajo') {
-      t.caja('hormigon', 0, H, 0, w + 0.5, 0.2, d + 0.5, { col: HO, fijo: 1, piso: 1 });
-    } else {
-      const rh = 2.1,
-        m = rh / (d / 2),
-        E = d / 2 + 0.45;
-      t.cornisa(
-        w,
-        d,
-        H - 0.1,
-        [
-          [0, 0],
-          [0.03, 0],
-          [0.03, 0.28],
-          [0, 0.28]
-        ],
-        { mat: 'hormigon', col: HO }
-      );
-      const n = round(w / 0.8);
-      if (f < 0.97)
-        for (let j = 0; j <= n; j++)
-          for (const s of [-1, 1]) {
-            const x = -w / 2 + (w * j) / n;
-            t.viga('madera', [x, H - m * 0.45 + 0.15, s * E], [x, H + rh + 0.1, 0], 0.07, 0.15, { col: MA });
-          }
-      t.viga('madera', [-w / 2 - 0.3, H + rh + 0.1, 0], [w / 2 + 0.3, H + rh + 0.1, 0], 0.08, 0.18, { col: MA, fijo: 1 });
-      const q = R(0.72, 0.95),
-        L = (w + 0.6) * q;
-      if (q > 0.02)
-        for (const s of [0, PI])
-          t.en(0, 0, 0, s, () => {
-            const a = s ? w / 2 + 0.3 - L : -w / 2 - 0.3;
-            t.poli(
-              'teja',
-              [
-                [a, H - m * 0.45 + 0.28, E],
-                [a + L, H - m * 0.45 + 0.28, E],
-                [a + L, H + rh + 0.24, 0],
-                [a, H + rh + 0.24, 0]
-              ],
-              { col: natural(b.roof || TEJA[0], 0.62, 0.92) }
-            );
-            t.poli(
-              'madera',
-              [
-                [a, H + rh + 0.2, 0],
-                [a + L, H + rh + 0.2, 0],
-                [a + L, H - m * 0.45 + 0.24, E],
-                [a, H - m * 0.45 + 0.24, E]
-              ],
-              { col: MA, f: 0.6 }
-            );
-            puntas(t, a, a + L, H - m * 0.45 + 0.28, E + 0.01, natural(b.roof || TEJA[0], 0.62, 0.92));
-          });
-      for (const k of ['e', 'o'])
-        t.lado(
-          k,
-          w,
-          d,
-          () =>
-            t.poli(
-              lad.mat,
-              [
-                [(-d / 2) * 0.96, 0, -0.02],
-                [(d / 2) * 0.96, 0, -0.02],
-                [0, rh * 0.96, -0.02]
-              ],
-              { col: lad.col }
-            ),
-          H + 0.1
-        );
-    }
-  }
-  if (f > 0.2 && f < 0.97 && t.d) {
-    const z0 = d / 2 + 0.35,
-      z1 = d / 2 + 1.2,
-      n = 4,
-      tope = min(H + 1, max(2.2, alt + 1.2));
-    for (let j = 0; j <= n; j++)
-      for (const z of [z0, z1])
-        t.tubo(
-          'metal',
-          [
-            [-w / 2 + (w * j) / n, 0, z],
-            [-w / 2 + (w * j) / n, tope, z]
-          ],
-          0.025,
-          5,
-          { col: '#b08a35' }
-        );
-    for (let y = 1.7; y < tope; y += 1.9) {
-      for (const z of [z0, z1])
-        t.tubo(
-          'metal',
-          [
-            [-w / 2, y, z],
-            [w / 2, y, z]
-          ],
-          0.022,
-          4,
-          { col: '#b08a35' }
-        );
-      for (const e of [0, 0.28, 0.56]) t.caja('madera', 0, y + 0.03, z0 + 0.14 + e, w + 0.3, 0.04, 0.26, { col: MA, piso: 1 });
-      t.tubo(
-        'metal',
-        [
-          [-w / 2, y + 0.95, z1],
-          [w / 2, y + 0.95, z1]
-        ],
-        0.02,
-        4,
-        { col: '#b08a35' }
-      );
-    }
-    for (const j of [0, 2])
-      t.tubo(
-        'metal',
-        [
-          [-w / 2 + (w * j) / n, 0.1, z1],
-          [-w / 2 + (w * (j + 1)) / n, tope - 0.3, z1]
-        ],
-        0.02,
-        4,
-        { col: '#b08a35' }
-      );
-  }
-  montana(t, 'arena', w / 2 + 1.3, d / 2 - 0.4, 1.15, 0.95, '#e6d9bd');
-  montana(t, 'grava', w / 2 + 1.3, d / 2 - 3, 1, 0.8, '#cfccc4');
-  if (f < 0.9) {
-    pallet(t, -w / 2 - 0.9, 0, d / 2 - 0.5, 1.1, 1.0 * (1 - f * 0.6), 1.1, 'ladrillo', '#ffffff', 0.1);
-    pallet(t, -w / 2 - 0.9, 0, d / 2 - 2.2, 1, 0.55, 0.8, 'hormigon', '#cfccc4', -0.1);
-  }
-  if (t.d) {
-    t.en(w / 2 + 0.9, 0, d / 2 + 1.1, 0.5, () => {
-      t.en(
-        0,
-        0.85,
-        0,
-        0,
-        () =>
-          t.torno(
-            'metal',
-            0,
-            0,
-            0,
-            [
-              [0.16, -0.35],
-              [0.38, -0.1],
-              [0.38, 0.15],
-              [0.2, 0.5],
-              [0.22, 0.52],
-              [0.17, 0.3]
-            ],
-            12,
-            { col: '#b5552f' }
-          ),
-        0,
-        0.5
-      );
-      for (const s of [-0.35, 0.35]) {
-        t.viga('metal', [-0.35, 0, s], [0, 0.8, s], 0.05, 0.05, { col: '#3b4042' });
-        t.viga('metal', [0.35, 0, s], [0, 0.8, s], 0.05, 0.05, { col: '#3b4042' });
-      }
-    });
-    for (let j = 0; j < 7; j++) t.caja('madera', -w * 0.2, 0.05 + j * 0.05, d / 2 + 1.7 + (j % 3) * 0.04, 3, 0.045, 0.2, { col: MA });
-    t.lado('s', w, d, () => {
-      t.caja('madera', -w / 2 + 1, 0.6, 1.75, 1.7, 0.9, 0.04, { col: '#d9d2bf' });
-      t.letras('OBRA', -w / 2 + 1, 0.85, 1.775, 0.38, '#8a3b2e');
-      for (const s of [-0.7, 0.7]) t.caja('madera', -w / 2 + 1 + s, 0, 1.72, 0.07, 1.5, 0.05, { col: MA });
+};
+const paredesDeObra = (taller, obra, altoMuros) => {
+  const { ancho, fondo, puertaX, cocheraX, alto, dosPisos, tramo, ladrillo } = obra;
+  const revoque = tramo(0.88, 1) > 0.4 ? { mat: 'revoque', col: '#bdb7a9' } : ladrillo;
+  const huecosFrente = [
+      [(-ancho / 2 + puertaX) / 2 - 0.2, 0.95, 1.6, 1.25],
+      [puertaX, 0, 1, 2.2],
+      [cocheraX, 0, 2.9, 2.35]
+    ],
+    huecosLado = [
+      [-fondo * 0.22, 1, 1.2, 1.2],
+      [fondo * 0.22, 1, 1.2, 1.2]
+    ];
+  levantaPisoDeObra(taller, obra, revoque, 0, min(altoMuros, alto - 0.2), {
+    frente: huecosFrente,
+    este: huecosLado,
+    oeste: huecosLado,
+    contra: [
+      [-ancho * 0.28, 1, 1.4, 1.2],
+      [ancho * 0.2, 0, 0.9, 2.1]
+    ]
+  });
+  if (dosPisos && altoMuros > 3) {
+    taller.caja('hormigon', 0, 2.95, 0, ancho + 0.1, 0.2, fondo + 0.1, { col: GRIS_OBRA, fijo: 1, piso: 1 });
+    levantaPisoDeObra(taller, obra, revoque, 2.97, min(altoMuros - 3, 2.6), {
+      frente: [
+        [-ancho * 0.33, 0.8, 1.5, 1.4],
+        [0, 0.8, 1.5, 1.4],
+        [ancho * 0.33, 0.8, 1.5, 1.4]
+      ],
+      este: huecosLado,
+      oeste: huecosLado,
+      contra: huecosLado
     });
   }
 };
-const loteLibre = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    P = [
-      [-w / 2, -d / 2],
-      [w / 2, -d / 2],
-      [w / 2, d / 2],
-      [-w / 2, d / 2]
+const tirantesDeObra = (taller, obra, altoTecho) => {
+  const { ancho, fondo, altoTotal, avance } = obra,
+    pendiente = altoTecho / (fondo / 2),
+    aleroZ = fondo / 2 + 0.45;
+  taller.cornisa(
+    ancho,
+    fondo,
+    altoTotal - 0.1,
+    [
+      [0, 0],
+      [0.03, 0],
+      [0.03, 0.28],
+      [0, 0.28]
+    ],
+    { mat: 'hormigon', col: GRIS_OBRA }
+  );
+  const tirantes = round(ancho / 0.8);
+  if (avance < 0.97)
+    for (let j = 0; j <= tirantes; j++)
+      for (const lado of [-1, 1]) {
+        const x = -ancho / 2 + (ancho * j) / tirantes;
+        taller.viga('madera', [x, altoTotal - pendiente * 0.45 + 0.15, lado * aleroZ], [x, altoTotal + altoTecho + 0.1, 0], 0.07, 0.15, {
+          col: MADERA_OBRA
+        });
+      }
+  taller.viga('madera', [-ancho / 2 - 0.3, altoTotal + altoTecho + 0.1, 0], [ancho / 2 + 0.3, altoTotal + altoTecho + 0.1, 0], 0.08, 0.18, {
+    col: MADERA_OBRA,
+    fijo: 1
+  });
+};
+const tejasDeObra = (taller, lote, obra, altoTecho) => {
+  const { ancho, fondo, altoTotal, tramo } = obra,
+    pendiente = altoTecho / (fondo / 2),
+    aleroZ = fondo / 2 + 0.45;
+  const puesto = tramo(0.72, 0.95),
+    largoTeja = (ancho + 0.6) * puesto;
+  if (puesto > 0.02)
+    for (const giro of [0, PI])
+      taller.en(0, 0, 0, giro, () => {
+        const desde = giro ? ancho / 2 + 0.3 - largoTeja : -ancho / 2 - 0.3;
+        taller.poli(
+          'teja',
+          [
+            [desde, altoTotal - pendiente * 0.45 + 0.28, aleroZ],
+            [desde + largoTeja, altoTotal - pendiente * 0.45 + 0.28, aleroZ],
+            [desde + largoTeja, altoTotal + altoTecho + 0.24, 0],
+            [desde, altoTotal + altoTecho + 0.24, 0]
+          ],
+          { col: natural(lote.roof || TEJA[0], 0.62, 0.92) }
+        );
+        taller.poli(
+          'madera',
+          [
+            [desde, altoTotal + altoTecho + 0.2, 0],
+            [desde + largoTeja, altoTotal + altoTecho + 0.2, 0],
+            [desde + largoTeja, altoTotal - pendiente * 0.45 + 0.24, aleroZ],
+            [desde, altoTotal - pendiente * 0.45 + 0.24, aleroZ]
+          ],
+          { col: MADERA_OBRA, f: 0.6 }
+        );
+        puntas(
+          taller,
+          desde,
+          desde + largoTeja,
+          altoTotal - pendiente * 0.45 + 0.28,
+          aleroZ + 0.01,
+          natural(lote.roof || TEJA[0], 0.62, 0.92)
+        );
+      });
+};
+const hastialesDeObra = (taller, obra, altoTecho) => {
+  const { ancho, fondo, altoTotal, ladrillo } = obra;
+  for (const cara of ['e', 'o'])
+    taller.lado(
+      cara,
+      ancho,
+      fondo,
+      () =>
+        taller.poli(
+          ladrillo.mat,
+          [
+            [(-fondo / 2) * 0.96, 0, -0.02],
+            [(fondo / 2) * 0.96, 0, -0.02],
+            [0, altoTecho * 0.96, -0.02]
+          ],
+          { col: ladrillo.col }
+        ),
+      altoTotal + 0.1
+    );
+};
+const techoDeObra = (taller, lote, obra) => {
+  const { ancho, fondo, altoTotal } = obra;
+  if (lote.k === 'country' || lote.k === 'villa' || lote.k === 'bajo') {
+    taller.caja('hormigon', 0, altoTotal, 0, ancho + 0.5, 0.2, fondo + 0.5, { col: GRIS_OBRA, fijo: 1, piso: 1 });
+  } else {
+    const altoTecho = 2.1;
+    tirantesDeObra(taller, obra, altoTecho);
+    tejasDeObra(taller, lote, obra, altoTecho);
+    hastialesDeObra(taller, obra, altoTecho);
+  }
+};
+const andamioDeObra = (taller, obra, altoMuros) => {
+  const { ancho, fondo, altoTotal } = obra;
+  const zAdentro = fondo / 2 + 0.35,
+    zAfuera = fondo / 2 + 1.2,
+    paños = 4,
+    altoAndamio = min(altoTotal + 1, max(2.2, altoMuros + 1.2));
+  for (let j = 0; j <= paños; j++)
+    for (const z of [zAdentro, zAfuera])
+      taller.tubo(
+        'metal',
+        [
+          [-ancho / 2 + (ancho * j) / paños, 0, z],
+          [-ancho / 2 + (ancho * j) / paños, altoAndamio, z]
+        ],
+        0.025,
+        5,
+        { col: '#b08a35' }
+      );
+  for (let y = 1.7; y < altoAndamio; y += 1.9) {
+    for (const z of [zAdentro, zAfuera])
+      taller.tubo(
+        'metal',
+        [
+          [-ancho / 2, y, z],
+          [ancho / 2, y, z]
+        ],
+        0.022,
+        4,
+        { col: '#b08a35' }
+      );
+    for (const tablon of [0, 0.28, 0.56])
+      taller.caja('madera', 0, y + 0.03, zAdentro + 0.14 + tablon, ancho + 0.3, 0.04, 0.26, { col: MADERA_OBRA, piso: 1 });
+    taller.tubo(
+      'metal',
+      [
+        [-ancho / 2, y + 0.95, zAfuera],
+        [ancho / 2, y + 0.95, zAfuera]
+      ],
+      0.02,
+      4,
+      { col: '#b08a35' }
+    );
+  }
+  for (const j of [0, 2])
+    taller.tubo(
+      'metal',
+      [
+        [-ancho / 2 + (ancho * j) / paños, 0.1, zAfuera],
+        [-ancho / 2 + (ancho * (j + 1)) / paños, altoAndamio - 0.3, zAfuera]
+      ],
+      0.02,
+      4,
+      { col: '#b08a35' }
+    );
+};
+// la arena, la piedra y los pallets que esperan al costado
+const acopioDeObra = (taller, obra) => {
+  const { ancho, fondo, avance } = obra;
+  montana(taller, 'arena', ancho / 2 + 1.3, fondo / 2 - 0.4, 1.15, 0.95, '#e6d9bd');
+  montana(taller, 'grava', ancho / 2 + 1.3, fondo / 2 - 3, 1, 0.8, '#cfccc4');
+  if (avance < 0.9) {
+    pallet(taller, -ancho / 2 - 0.9, 0, fondo / 2 - 0.5, 1.1, 1.0 * (1 - avance * 0.6), 1.1, 'ladrillo', '#ffffff', 0.1);
+    pallet(taller, -ancho / 2 - 0.9, 0, fondo / 2 - 2.2, 1, 0.55, 0.8, 'hormigon', '#cfccc4', -0.1);
+  }
+};
+// la hormigonera, las tablas y el cartel
+const herramientasDeObra = (taller, obra) => {
+  const { ancho, fondo } = obra;
+  taller.en(ancho / 2 + 0.9, 0, fondo / 2 + 1.1, 0.5, () => {
+    taller.en(
+      0,
+      0.85,
+      0,
+      0,
+      () =>
+        taller.torno(
+          'metal',
+          0,
+          0,
+          0,
+          [
+            [0.16, -0.35],
+            [0.38, -0.1],
+            [0.38, 0.15],
+            [0.2, 0.5],
+            [0.22, 0.52],
+            [0.17, 0.3]
+          ],
+          12,
+          { col: '#b5552f' }
+        ),
+      0,
+      0.5
+    );
+    for (const lado of [-0.35, 0.35]) {
+      taller.viga('metal', [-0.35, 0, lado], [0, 0.8, lado], 0.05, 0.05, { col: '#3b4042' });
+      taller.viga('metal', [0.35, 0, lado], [0, 0.8, lado], 0.05, 0.05, { col: '#3b4042' });
+    }
+  });
+  for (let j = 0; j < 7; j++)
+    taller.caja('madera', -ancho * 0.2, 0.05 + j * 0.05, fondo / 2 + 1.7 + (j % 3) * 0.04, 3, 0.045, 0.2, { col: MADERA_OBRA });
+  taller.lado('s', ancho, fondo, () => {
+    taller.caja('madera', -ancho / 2 + 1, 0.6, 1.75, 1.7, 0.9, 0.04, { col: '#d9d2bf' });
+    taller.letras('OBRA', -ancho / 2 + 1, 0.85, 1.775, 0.38, '#8a3b2e');
+    for (const lado of [-0.7, 0.7]) taller.caja('madera', -ancho / 2 + 1 + lado, 0, 1.72, 0.07, 1.5, 0.05, { col: MADERA_OBRA });
+  });
+};
+const obraCasa = (taller, lote, avance) => {
+  const obra = medidasDeObra(lote, avance),
+    { fondo, puertaX, altoTotal, tramo } = obra;
+  taller.puerta = [puertaX, fondo / 2 + 0.3];
+  terrenoDeObra(taller, obra);
+  const altoMuros = (altoTotal + 0.4) * tramo(0.1, 0.62);
+  columnasDeObra(taller, obra);
+  paredesDeObra(taller, obra, altoMuros);
+  if (avance > 0.62) techoDeObra(taller, lote, obra);
+  if (avance > 0.2 && avance < 0.97 && taller.d) andamioDeObra(taller, obra, altoMuros);
+  acopioDeObra(taller, obra);
+  if (taller.d) herramientasDeObra(taller, obra);
+};
+
+const loteLibre = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    esquinas = [
+      [-ancho / 2, -fondo / 2],
+      [ancho / 2, -fondo / 2],
+      [ancho / 2, fondo / 2],
+      [-ancho / 2, fondo / 2]
     ];
-  t.poli(
+  taller.poli(
     'pasto',
     [
-      [-w / 2, 0.03, d / 2],
-      [w / 2, 0.03, d / 2],
-      [w / 2, 0.03, -d / 2],
-      [-w / 2, 0.03, -d / 2]
+      [-ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, -fondo / 2],
+      [-ancho / 2, 0.03, -fondo / 2]
     ],
     { col: '#d8d2a8' }
   );
-  for (const [x, z] of P) {
-    t.caja('madera', x, 0, z, 0.07, 1, 0.07, { col: '#b08a5a' });
-    t.caja('liso', x, 0.92, z, 0.08, 0.12, 0.08, { col: '#a5463a' });
+  for (const [x, z] of esquinas) {
+    taller.caja('madera', x, 0, z, 0.07, 1, 0.07, { col: '#b08a5a' });
+    taller.caja('liso', x, 0.92, z, 0.08, 0.12, 0.08, { col: '#a5463a' });
   }
   for (let i = 0; i < 4; i++) {
-    const a = P[i],
-      c = P[(i + 1) % 4];
-    t.tubo(
+    const punto = esquinas[i],
+      proximo = esquinas[(i + 1) % 4];
+    taller.tubo(
       'liso',
       [
-        [a[0], 0.7, a[1]],
-        [c[0], 0.7, c[1]]
+        [punto[0], 0.7, punto[1]],
+        [proximo[0], 0.7, proximo[1]]
       ],
       0.008,
       3,
@@ -3539,145 +4107,178 @@ const loteLibre = (t, b) => {
     );
   }
   for (let i = 0; i < 14; i++)
-    t.mata(
-      t.entre(-w / 2 + 0.5, w / 2 - 0.5),
+    taller.mata(
+      taller.entre(-ancho / 2 + 0.5, ancho / 2 - 0.5),
       0,
-      t.entre(-d / 2 + 0.5, d / 2 - 0.5),
-      t.entre(0.2, 0.5),
-      t.entre(0.3, 0.8),
-      t.uno(['#8a9a52', '#a19a58', '#6f8a48']),
+      taller.entre(-fondo / 2 + 0.5, fondo / 2 - 0.5),
+      taller.entre(0.2, 0.5),
+      taller.entre(0.3, 0.8),
+      taller.uno(['#8a9a52', '#a19a58', '#6f8a48']),
       4
     );
-  t.lado('s', w, d, () => {
-    const x = w * 0.1;
-    for (const s of [-0.75, 0.75]) t.caja('madera', x + s, 0, -0.6, 0.08, 1.7, 0.08, { col: '#8a6a4a' });
-    t.caja('liso', x, 0.95, -0.55, 1.9, 0.75, 0.04, { col: '#e8e5da', fijo: 1 });
-    t.letras('LIBRE', x, 1.12, -0.52, 0.42, '#2d5f44');
+  taller.lado('s', ancho, fondo, () => {
+    const x = ancho * 0.1;
+    for (const lado of [-0.75, 0.75]) taller.caja('madera', x + lado, 0, -0.6, 0.08, 1.7, 0.08, { col: '#8a6a4a' });
+    taller.caja('liso', x, 0.95, -0.55, 1.9, 0.75, 0.04, { col: '#e8e5da', fijo: 1 });
+    taller.letras('LIBRE', x, 1.12, -0.52, 0.42, '#2d5f44');
   });
-  t.puerta = [0, d / 2];
+  taller.puerta = [0, fondo / 2];
 };
 
 // ───── edificios públicos ─────
 const TIPO = {};
-const circulo = (r, n = 20) => Array.from({ length: n + 1 }, (_, i) => [-r * cos((i / n) * 2 * PI), r * sin((i / n) * 2 * PI)]);
-const roseton = (t, x, y, z, r, o = {}) => {
-  const n = t.d ? 20 : 8,
-    mv = L => L.map(p => [p[0] + x, p[1] + y]),
-    C1 = circulo(r * 1.22, n),
-    C2 = circulo(r, n),
-    pc = { col: o.col || PIEDRA };
-  t.poli(
+const circulo = (radio, cantidad = 20) =>
+  Array.from({ length: cantidad + 1 }, (_, i) => [-radio * coseno((i / cantidad) * 2 * PI), radio * seno((i / cantidad) * 2 * PI)]);
+const roseton = (taller, x, y, z, radio, opciones = {}) => {
+  const puntos = taller.d ? 20 : 8,
+    corre = puntos => puntos.map(p => [p[0] + x, p[1] + y]),
+    aroGrande = circulo(radio * 1.22, puntos),
+    aroChico = circulo(radio, puntos),
+    piedra = { col: opciones.col || PIEDRA };
+  taller.poli(
     'vitral',
-    C2.slice(0, -1)
+    aroChico
+      .slice(0, -1)
       .reverse()
       .map(p => [p[0] + x, p[1] + y, z + 0.02])
   );
-  if (!t.d) return;
-  t.banda('liso', mv(C1), mv(C2), z, z + 0.14, { ...pc, fuera: 1 });
-  t.banda('liso', mv(circulo(r * 0.32, 12)), mv(circulo(r * 0.2, 12)), z + 0.02, z + 0.09, { ...pc, fuera: 1 });
+  if (!taller.d) return;
+  taller.banda('liso', corre(aroGrande), corre(aroChico), z, z + 0.14, { ...piedra, fuera: 1 });
+  taller.banda('liso', corre(circulo(radio * 0.32, 12)), corre(circulo(radio * 0.2, 12)), z + 0.02, z + 0.09, { ...piedra, fuera: 1 });
   for (let i = 0; i < 8; i++) {
-    const a = (i * PI) / 4;
-    t.viga('liso', [x + cos(a) * r * 0.3, y + sin(a) * r * 0.3, z + 0.05], [x + cos(a) * r, y + sin(a) * r, z + 0.05], r * 0.07, 0.07, pc);
-    const c = [cos(a + PI / 8) * r * 0.78 + x, sin(a + PI / 8) * r * 0.78 + y];
-    t.banda(
+    const angulo = (i * PI) / 4;
+    taller.viga(
       'liso',
-      circulo(r * 0.2, 8).map(p => [p[0] + c[0], p[1] + c[1]]),
-      circulo(r * 0.14, 8).map(p => [p[0] + c[0], p[1] + c[1]]),
+      [x + coseno(angulo) * radio * 0.3, y + seno(angulo) * radio * 0.3, z + 0.05],
+      [x + coseno(angulo) * radio, y + seno(angulo) * radio, z + 0.05],
+      radio * 0.07,
+      0.07,
+      piedra
+    );
+    const centro = [coseno(angulo + PI / 8) * radio * 0.78 + x, seno(angulo + PI / 8) * radio * 0.78 + y];
+    taller.banda(
+      'liso',
+      circulo(radio * 0.2, 8).map(p => [p[0] + centro[0], p[1] + centro[1]]),
+      circulo(radio * 0.14, 8).map(p => [p[0] + centro[0], p[1] + centro[1]]),
       z + 0.02,
       z + 0.07,
-      pc
+      piedra
     );
   }
 };
-const piramide = (t, m, x, y, z, a, h, col, n = 4) => {
-  for (let i = 0; i < n; i++) {
-    const p = PI / n + (i * 2 * PI) / n,
-      q = p + (2 * PI) / n,
-      r = a / cos(PI / n);
-    t.poli(
-      m,
+const piramide = (taller, nombreMat, x, y, z, medio, alto, col, caras = 4) => {
+  for (let i = 0; i < caras; i++) {
+    const angulo = PI / caras + (i * 2 * PI) / caras,
+      proximo = angulo + (2 * PI) / caras,
+      radio = medio / coseno(PI / caras);
+    taller.poli(
+      nombreMat,
       [
-        [x + sin(p) * r, y, z + cos(p) * r],
-        [x + sin(q) * r, y, z + cos(q) * r],
-        [x, y + h, z]
+        [x + seno(angulo) * radio, y, z + coseno(angulo) * radio],
+        [x + seno(proximo) * radio, y, z + coseno(proximo) * radio],
+        [x, y + alto, z]
       ],
       { col }
     );
   }
 };
-const fronton = (t, x0, x1, y, z, h, fondo, o = {}) => {
+const fronton = (taller, desdeX, hastaX, y, z, alto, fondo, opciones = {}) => {
   // triángulo clásico con su moldura, sobre un pórtico
-  const c = { col: o.col || BLANCO },
-    m = (x0 + x1) / 2,
-    L = (x1 - x0) / 2,
-    e = 0.22;
-  t.poli(
+  const pintura = { col: opciones.col || BLANCO },
+    centro = (desdeX + hastaX) / 2,
+    medio = (hastaX - desdeX) / 2,
+    marco = 0.22;
+  taller.poli(
     'liso',
     [
-      [x0 + e, y, z],
-      [x1 - e, y, z],
-      [m, y + h - e * 0.6, z]
+      [desdeX + marco, y, z],
+      [hastaX - marco, y, z],
+      [centro, y + alto - marco * 0.6, z]
     ],
-    { col: o.timpano || tono(c.col, 0.86), f: 0.85 }
+    { col: opciones.timpano || tono(pintura.col, 0.86), f: 0.85 }
   );
-  t.poli(
+  taller.poli(
     'chapa',
     [
-      [x1 + 0.15, y - 0.02, z + 0.3],
-      [x1 + 0.15, y - 0.02, z - fondo],
-      [m, y + h + 0.12, z - fondo],
-      [m, y + h + 0.12, z + 0.3]
+      [hastaX + 0.15, y - 0.02, z + 0.3],
+      [hastaX + 0.15, y - 0.02, z - fondo],
+      [centro, y + alto + 0.12, z - fondo],
+      [centro, y + alto + 0.12, z + 0.3]
     ],
-    { col: o.techo || '#8b908c' }
+    { col: opciones.techo || '#8b908c' }
   );
-  t.poli(
+  taller.poli(
     'chapa',
     [
-      [x0 - 0.15, y - 0.02, z - fondo],
-      [x0 - 0.15, y - 0.02, z + 0.3],
-      [m, y + h + 0.12, z + 0.3],
-      [m, y + h + 0.12, z - fondo]
+      [desdeX - 0.15, y - 0.02, z - fondo],
+      [desdeX - 0.15, y - 0.02, z + 0.3],
+      [centro, y + alto + 0.12, z + 0.3],
+      [centro, y + alto + 0.12, z - fondo]
     ],
-    { col: o.techo || '#8b908c' }
+    { col: opciones.techo || '#8b908c' }
   );
-  for (const s of [-1, 1]) {
-    const P = [
-      [m + s * (L + 0.15), y - 0.02],
-      [m, y + h + 0.12],
-      [m, y + h - e],
-      [m + s * (L - e * 1.6), y]
+  for (const lado of [-1, 1]) {
+    const puntos = [
+      [centro + lado * (medio + 0.15), y - 0.02],
+      [centro, y + alto + 0.12],
+      [centro, y + alto - marco],
+      [centro + lado * (medio - marco * 1.6), y]
     ];
-    t.poli(
+    taller.poli(
       'liso',
-      (s < 0 ? P : P)
+      (lado < 0 ? puntos : puntos)
         .slice()
-        [s < 0 ? 'reverse' : 'slice']()
+        [lado < 0 ? 'reverse' : 'slice']()
         .map(p => [p[0], p[1], z + 0.3]),
-      c
+      pintura
     );
-    t.poli(
+    taller.poli(
       'liso',
       [
-        [P[2][0], P[2][1], z + 0.3],
-        [P[3][0], P[3][1], z + 0.3],
-        [P[3][0], P[3][1], z],
-        [P[2][0], P[2][1], z]
-      ][s < 0 ? 'slice' : 'reverse'](),
-      { ...c, f: 0.6 }
+        [puntos[2][0], puntos[2][1], z + 0.3],
+        [puntos[3][0], puntos[3][1], z + 0.3],
+        [puntos[3][0], puntos[3][1], z],
+        [puntos[2][0], puntos[2][1], z]
+      ][lado < 0 ? 'slice' : 'reverse'](),
+      { ...pintura, f: 0.6 }
     );
   }
-  if (t.d) {
-    const n = round((L * 2) / 0.45);
-    for (let i = 1; i < n; i++) t.caja('liso', x0 + ((x1 - x0) * i) / n, y - 0.13, z + 0.16, 0.15, 0.13, 0.2, { ...c, piso: 1 });
+  if (taller.d) {
+    const cantidad = round((medio * 2) / 0.45);
+    for (let i = 1; i < cantidad; i++)
+      taller.caja('liso', desdeX + ((hastaX - desdeX) * i) / cantidad, y - 0.13, z + 0.16, 0.15, 0.13, 0.2, { ...pintura, piso: 1 });
   }
 };
-const pisoVereda = (t, w, d, col = '#cfc7b6', y = 0.06, m = 'vereda') => t.caja(m, 0, 0, 0, w, y, d, { col, fijo: 1 });
-const mansarda = (t, x, y, z, w, d, h, o = {}) => {
+const pisoVereda = (taller, ancho, fondo, col = '#cfc7b6', y = 0.06, nombreMat = 'vereda') =>
+  taller.caja(nombreMat, 0, 0, 0, ancho, y, fondo, { col, fijo: 1 });
+const panoDeMansarda = (taller, { alto, opciones, perfil, cara, largo }) => {
+  for (let j = 0; j < 2; j++) {
+    const [metidaDesde, alturaDesde] = perfil[j],
+      [metidaHasta, alturaHasta] = perfil[j + 1];
+    taller.poli(
+      'pizarra',
+      [
+        [-largo / 2 + metidaDesde, alturaDesde, -metidaDesde],
+        [largo / 2 - metidaDesde, alturaDesde, -metidaDesde],
+        [largo / 2 - metidaHasta, alturaHasta, -metidaHasta],
+        [-largo / 2 + metidaHasta, alturaHasta, -metidaHasta]
+      ],
+      { col: opciones.pz || '#6d757c' }
+    );
+  }
+  if (opciones.oculo !== 0 && (cara === 's' || largo > 2.4)) {
+    taller.caja('liso', 0, 0.15, -0.32, 1.05, alto * 0.68, 0.5, { col: opciones.col || BLANCO, fijo: 1 });
+    taller.cristal(0, 0.35, 0.62, alto * 0.42, -0.05, { arco: 'medio' });
+    if (taller.d) taller.caja('liso', 0, 0.15 + alto * 0.68, -0.26, 1.25, 0.1, 0.7, { col: opciones.col || BLANCO, piso: 1 });
+  }
+};
+
+const mansarda = (taller, x, y, z, ancho, fondo, alto, opciones = {}) => {
   // pizarra empinada con óculo y crestería
-  t.en(x, y, z, 0, () => {
-    t.cornisa(
-      w,
-      d,
+  taller.en(x, y, z, 0, () => {
+    taller.cornisa(
+      ancho,
+      fondo,
       0,
       [
         [0, 0],
@@ -3686,62 +4287,44 @@ const mansarda = (t, x, y, z, w, d, h, o = {}) => {
         [0.22, 0.32],
         [0, 0.36]
       ],
-      { col: o.col || BLANCO }
+      { col: opciones.col || BLANCO }
     );
-    const e = min(w, d) * 0.2,
-      P = [
+    const inclina = min(ancho, fondo) * 0.2,
+      perfil = [
         [0, 0],
-        [e * 0.55, h * 0.5],
-        [e, h]
+        [inclina * 0.55, alto * 0.5],
+        [inclina, alto]
       ];
-    for (const [k, a, b] of [
-      ['s', w, d],
-      ['e', d, w],
-      ['n', w, d],
-      ['o', d, w]
+    for (const [cara, largo, hondo] of [
+      ['s', ancho, fondo],
+      ['e', fondo, ancho],
+      ['n', ancho, fondo],
+      ['o', fondo, ancho]
     ])
-      t.lado(
-        k,
-        w,
-        d,
+      taller.lado(
+        cara,
+        ancho,
+        fondo,
         () => {
-          for (let j = 0; j < 2; j++) {
-            const [p, q] = P[j],
-              [r, s] = P[j + 1];
-            t.poli(
-              'pizarra',
-              [
-                [-a / 2 + p, q, -p],
-                [a / 2 - p, q, -p],
-                [a / 2 - r, s, -r],
-                [-a / 2 + r, s, -r]
-              ],
-              { col: o.pz || '#6d757c' }
-            );
-          }
-          if (o.oculo !== 0 && (k === 's' || a > 2.4)) {
-            t.caja('liso', 0, 0.15, -0.32, 1.05, h * 0.68, 0.5, { col: o.col || BLANCO, fijo: 1 });
-            t.cristal(0, 0.35, 0.62, h * 0.42, -0.05, { arco: 'medio' });
-            if (t.d) t.caja('liso', 0, 0.15 + h * 0.68, -0.26, 1.25, 0.1, 0.7, { col: o.col || BLANCO, piso: 1 });
-          }
+          panoDeMansarda(taller, { alto, opciones, perfil, cara, largo });
         },
         0.36
       );
-    t.poli(
+    taller.poli(
       'metal',
       [
-        [-w / 2 + e, h + 0.36, d / 2 - e],
-        [w / 2 - e, h + 0.36, d / 2 - e],
-        [w / 2 - e, h + 0.36, -d / 2 + e],
-        [-w / 2 + e, h + 0.36, -d / 2 + e]
+        [-ancho / 2 + inclina, alto + 0.36, fondo / 2 - inclina],
+        [ancho / 2 - inclina, alto + 0.36, fondo / 2 - inclina],
+        [ancho / 2 - inclina, alto + 0.36, -fondo / 2 + inclina],
+        [-ancho / 2 + inclina, alto + 0.36, -fondo / 2 + inclina]
       ],
       { col: '#7d8588' }
     );
-    if (t.d) {
-      t.cornisa(
-        w - 2 * e,
-        d - 2 * e,
-        h + 0.34,
+    if (taller.d) {
+      taller.cornisa(
+        ancho - 2 * inclina,
+        fondo - 2 * inclina,
+        alto + 0.34,
         [
           [0, 0],
           [0.07, 0.02],
@@ -3750,13 +4333,13 @@ const mansarda = (t, x, y, z, w, d, h, o = {}) => {
         ],
         { col: '#5c6468' }
       );
-      for (const sx of [-1, 1])
-        for (const sz of [-1, 1])
-          t.torno(
+      for (const ladoX of [-1, 1])
+        for (const ladoZ of [-1, 1])
+          taller.torno(
             'metal',
-            sx * (w / 2 - e),
-            h + 0.45,
-            sz * (d / 2 - e),
+            ladoX * (ancho / 2 - inclina),
+            alto + 0.45,
+            ladoZ * (fondo / 2 - inclina),
             [
               [0.09, 0],
               [0.05, 0.2],
@@ -3770,107 +4353,125 @@ const mansarda = (t, x, y, z, w, d, h, o = {}) => {
     }
   });
 };
-const palmera = (t, x, y, z, h, s = 1) => {
-  t.torno(
+const palmera = (taller, x, y, z, alto, escala = 1) => {
+  taller.torno(
     'hormigon',
     x,
     y,
     z,
     [
-      [0.24 * s, 0],
-      [0.17 * s, h * 0.3],
-      [0.15 * s, h]
+      [0.24 * escala, 0],
+      [0.17 * escala, alto * 0.3],
+      [0.15 * escala, alto]
     ],
     7,
     { col: '#8a765c' }
   );
-  const b = t.bolsa('hoja'),
-    n = t.d ? 13 : 5,
-    c = lin('#5d7a44');
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4,
-      e = (i % 3) * 0.35,
-      sa = sin(a),
-      ca = cos(a);
-    let k = -1;
+  const bolsa = taller.bolsa('hoja'),
+    hojas = taller.d ? 13 : 5,
+    color = aLineal('#5d7a44');
+  for (let i = 0; i < hojas; i++) {
+    const angulo = i * 2.4,
+      caida = (i % 3) * 0.35,
+      seno1 = seno(angulo),
+      coseno1 = coseno(angulo);
+    let previo = -1;
     for (let j = 0; j <= 3; j++) {
-      const f = j / 3,
-        r = f * 1.9 * s,
-        Y = y + h + (0.75 - e) * r - f * f * 1.35 * s,
-        wd = 0.34 * s * (1 - f * 0.5);
-      for (const q of [-1, 1])
-        t.vert(
-          b,
-          [x + sa * r + ca * wd * q, Y - 0.12, z + ca * r - sa * wd * q],
-          [sa * 0.3, 0.9, ca * 0.3],
-          0.3 + 0.2 * q,
-          0.5 + (f - 0.5) * 0.4,
-          c,
-          1.6 - f * 0.3
+      const parte = j / 3,
+        lejos = parte * 1.9 * escala,
+        altura = y + alto + (0.75 - caida) * lejos - parte * parte * 1.35 * escala,
+        medioAncho = 0.34 * escala * (1 - parte * 0.5);
+      for (const borde of [-1, 1])
+        taller.vert(
+          bolsa,
+          [x + seno1 * lejos + coseno1 * medioAncho * borde, altura - 0.12, z + coseno1 * lejos - seno1 * medioAncho * borde],
+          [seno1 * 0.3, 0.9, coseno1 * 0.3],
+          0.3 + 0.2 * borde,
+          0.5 + (parte - 0.5) * 0.4,
+          color,
+          1.6 - parte * 0.3
         );
-      const m = b.p.length / 3 - 2;
-      if (k >= 0) b.i.push(k, k + 1, m + 1, k, m + 1, m);
-      k = m;
+      const ultimo = bolsa.p.length / 3 - 2;
+      if (previo >= 0) bolsa.i.push(previo, previo + 1, ultimo + 1, previo, ultimo + 1, ultimo);
+      previo = ultimo;
     }
   }
 };
 
-TIPO.gob = (t, b) => {
-  // de revoque rosado, con arco central, galerías, pabellones con mansarda y dos patios
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    RO = '#cf9a8c',
-    RC = '#b98275',
-    BL = '#e6ddcd',
-    h1 = 4.3,
-    H = 8.5,
-    z0 = d / 2 - 1.4;
-  pisoVereda(t, w + 1, d + 1.6);
-  t.puerta = [0, d / 2 + 0.9];
-  const va = (x, g = BL) => V(x, 0.9, 1.15, 2.5, { arco: 'medio', guarda: g, tipo: 2, clave: 1 }),
-    vr = (x, y = 5.3) => V(x, y, 1.05, 2.0, { guarda: BL, tipo: 2, dintel: BL }),
-    zoc = { h: h1 - 0.2, mat: 'hormigon', col: RC };
-  cuerpo(t, {
-    w,
-    d: d - 1.4,
+// ───── casa de gobierno ─────
+const ROSADO = '#cf9a8c',
+  ROSADO_OSCURO = '#b98275',
+  BLANCO_GOB = '#e6ddcd';
+const medidasDelGobierno = lote => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    altoBajo = 4.3,
+    alto = 8.5,
+    frenteZ = fondo / 2 - 1.4;
+  const ventanaArco = (x, guarda = BLANCO_GOB) => datosVentana(x, 0.9, 1.15, 2.5, { arco: 'medio', guarda: guarda, tipo: 2, clave: 1 }),
+    ventanaRecta = (x, y = 5.3) => datosVentana(x, y, 1.05, 2.0, { guarda: BLANCO_GOB, tipo: 2, dintel: BLANCO_GOB }),
+    zocalo = { h: altoBajo - 0.2, mat: 'hormigon', col: ROSADO_OSCURO };
+  return { ancho, fondo, altoBajo, alto, frenteZ, ventanaArco, ventanaRecta, zocalo };
+};
+const cuerpoDelGobierno = (taller, gob) => {
+  const { ancho, fondo, alto, ventanaArco, ventanaRecta, zocalo } = gob;
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo - 1.4,
     z: -0.7,
-    h: H,
-    col: RO,
-    zoc,
+    h: alto,
+    col: ROSADO,
+    zoc: zocalo,
     tope: 0.7,
-    s: [...fila(3, -7.1, -3.4, x => va(x)), ...fila(3, 3.4, 7.1, x => va(x))],
-    e: fila(4, -3.4, 3.4, x => [va(x), vr(x)]),
-    o: fila(4, -3.4, 3.4, x => [va(x), vr(x)]),
-    n: fila(7, -8.4, 8.4, (x, i) => [i === 3 ? D(x, 1.6, 3, { hojas: 2, marco: BL }) : va(x), vr(x)])
+    s: [...fila(3, -7.1, -3.4, x => ventanaArco(x)), ...fila(3, 3.4, 7.1, x => ventanaArco(x))],
+    e: fila(4, -3.4, 3.4, x => [ventanaArco(x), ventanaRecta(x)]),
+    o: fila(4, -3.4, 3.4, x => [ventanaArco(x), ventanaRecta(x)]),
+    n: fila(7, -8.4, 8.4, (x, i) => [i === 3 ? datosPuerta(x, 1.6, 3, { hojas: 2, marco: BLANCO_GOB }) : ventanaArco(x), ventanaRecta(x)])
   });
-  for (const s of [-1, 1]) {
-    const x0 = s > 0 ? 2.5 : -8,
-      x1 = s > 0 ? 8 : -2.5,
-      m = (x0 + x1) / 2;
-    for (const x of fila(3, m - 1.85, m + 1.85, x => x)) {
-      t.en(0, 0, z0, 0, () => {
-        t.cristal(x, 4.75, 1.1, 2.5, 0.03, { arco: 'medio', tipo: 2 });
-        if (t.d)
-          t.banda(
+};
+// las galerías altas con columnas, a los dos lados de la torre
+const galeriasDelGobierno = (taller, gob) => {
+  const { altoBajo, frenteZ } = gob;
+  for (const lado of [-1, 1]) {
+    const desdeX = lado > 0 ? 2.5 : -8,
+      hastaX = lado > 0 ? 8 : -2.5,
+      centro = (desdeX + hastaX) / 2;
+    for (const x of fila(3, centro - 1.85, centro + 1.85, x => x)) {
+      taller.en(0, 0, frenteZ, 0, () => {
+        taller.cristal(x, 4.75, 1.1, 2.5, 0.03, { arco: 'medio', tipo: 2 });
+        if (taller.d)
+          taller.banda(
             'liso',
             contorno(1.4, 2.65, 'medio').map(p => [p[0] + x, p[1] + 4.75]),
             contorno(1.1, 2.5, 'medio').map(p => [p[0] + x, p[1] + 4.75]),
             0,
             0.1,
-            { col: BL, fuera: 1 }
+            { col: BLANCO_GOB, fuera: 1 }
           );
       });
     } // galería alta con columnas
-    t.caja('hormigon', m, h1, z0 + 0.55, x1 - x0, 0.22, 1.3, { col: BL, piso: 1, fijo: 1 });
-    t.en(0, h1 + 0.22, z0 + 1.05, 0, () => balaustrada(t, x0 + 0.1, x1 - 0.1, 0, 0, { col: BL, paso: 0.34, pilares: 0 }));
-    for (let i = 0; i <= 3; i++) columna(t, x0 + 0.25 + ((x1 - x0 - 0.5) * i) / 3, h1 + 0.2, z0 + 0.98, 0.16, 3.15, { col: BL, n: 9 });
-    t.caja('revoque', m, 7.55, z0 + 0.55, x1 - x0, 0.95, 1.1, { col: RO, piso: 1, fijo: 1 });
-    for (let i = 0; i <= 3 && t.d; i++) t.caja('hormigon', x0 + 0.25 + ((x1 - x0 - 0.5) * i) / 3, 0, z0 + 1, 0.5, h1, 0.4, { col: RC });
+    taller.caja('hormigon', centro, altoBajo, frenteZ + 0.55, hastaX - desdeX, 0.22, 1.3, { col: BLANCO_GOB, piso: 1, fijo: 1 });
+    taller.en(0, altoBajo + 0.22, frenteZ + 1.05, 0, () =>
+      balaustrada(taller, desdeX + 0.1, hastaX - 0.1, 0, 0, { col: BLANCO_GOB, paso: 0.34, pilares: 0 })
+    );
+    for (let i = 0; i <= 3; i++)
+      columna(taller, desdeX + 0.25 + ((hastaX - desdeX - 0.5) * i) / 3, altoBajo + 0.2, frenteZ + 0.98, 0.16, 3.15, {
+        col: BLANCO_GOB,
+        n: 9
+      });
+    taller.caja('revoque', centro, 7.55, frenteZ + 0.55, hastaX - desdeX, 0.95, 1.1, { col: ROSADO, piso: 1, fijo: 1 });
+    for (let i = 0; i <= 3 && taller.d; i++)
+      taller.caja('hormigon', desdeX + 0.25 + ((hastaX - desdeX - 0.5) * i) / 3, 0, frenteZ + 1, 0.5, altoBajo, 0.4, {
+        col: ROSADO_OSCURO
+      });
   }
-  t.cornisa(
-    w,
-    d - 1.4,
-    H - 0.1,
+};
+const cornisasYAzoteaDelGobierno = (taller, gob) => {
+  const { ancho, fondo, altoBajo, alto, frenteZ } = gob;
+  taller.cornisa(
+    ancho,
+    fondo - 1.4,
+    alto - 0.1,
     [
       [0, 0],
       [0.12, 0.06],
@@ -3880,195 +4481,204 @@ TIPO.gob = (t, b) => {
       [0.42, 0.62],
       [0, 0.7]
     ],
-    { z: -0.7, col: BL }
+    { z: -0.7, col: BLANCO_GOB }
   );
-  t.cornisa(
-    w,
-    d - 1.4,
-    h1 - 0.15,
+  taller.cornisa(
+    ancho,
+    fondo - 1.4,
+    altoBajo - 0.15,
     [
       [0, 0],
       [0.12, 0.06],
       [0.12, 0.2],
       [0, 0.28]
     ],
-    { z: -0.7, col: BL }
+    { z: -0.7, col: BLANCO_GOB }
   );
-  t.poli(
+  taller.poli(
     'losa',
     [
-      [-w / 2, H + 0.3, z0],
-      [w / 2, H + 0.3, z0],
-      [w / 2, H + 0.3, -d / 2],
-      [-w / 2, H + 0.3, -d / 2]
+      [-ancho / 2, alto + 0.3, frenteZ],
+      [ancho / 2, alto + 0.3, frenteZ],
+      [ancho / 2, alto + 0.3, -fondo / 2],
+      [-ancho / 2, alto + 0.3, -fondo / 2]
     ],
     { col: '#a08f80' }
   );
-  for (const [k, a, z] of [
-    ['s', w, -0.7],
-    ['n', w, -0.7],
-    ['e', d - 1.4, -0.7],
-    ['o', d - 1.4, -0.7]
+  for (const [cara, largo, z] of [
+    ['s', ancho, -0.7],
+    ['n', ancho, -0.7],
+    ['e', fondo - 1.4, -0.7],
+    ['o', fondo - 1.4, -0.7]
   ])
-    t.lado(
-      k,
-      w,
-      d - 1.4,
+    taller.lado(
+      cara,
+      ancho,
+      fondo - 1.4,
       () =>
-        k === 'n'
-          ? t.caja('liso', 0, 0, -0.1, a, 0.85, 0.24, { col: BL, fijo: 1 })
-          : balaustrada(t, -a / 2, a / 2, 0, -0.1, { col: BL, paso: 0.8, h: 0.85 }),
-      H + 0.6,
+        cara === 'n'
+          ? taller.caja('liso', 0, 0, -0.1, largo, 0.85, 0.24, { col: BLANCO_GOB, fijo: 1 })
+          : balaustrada(taller, -largo / 2, largo / 2, 0, -0.1, { col: BLANCO_GOB, paso: 0.8, h: 0.85 }),
+      alto + 0.6,
       0,
       z
     );
-  for (const s of [-1, 1]) {
-    const x = s * (w / 2 - 1.75),
-      P = 3.7,
-      pd = 3.6,
-      z = d / 2 - pd / 2 + 0.3;
-    cuerpo(t, {
-      w: P,
-      d: pd,
+};
+const pabellonesDelGobierno = (taller, gob) => {
+  const { ancho, fondo, altoBajo, alto, ventanaArco, ventanaRecta, zocalo } = gob;
+  for (const lado of [-1, 1]) {
+    const x = lado * (ancho / 2 - 1.75),
+      anchoPab = 3.7,
+      fondoPab = 3.6,
+      z = fondo / 2 - fondoPab / 2 + 0.3;
+    cuerpo(taller, {
+      w: anchoPab,
+      d: fondoPab,
       x,
       z,
-      h: H + 0.5,
-      col: RO,
-      zoc,
+      h: alto + 0.5,
+      col: ROSADO,
+      zoc: zocalo,
       tope: 0.7,
       s: [
-        V(0, 0.9, 1.4, 2.7, { arco: 'medio', guarda: BL, tipo: 2, clave: 1 }),
-        D(0, 1.3, 2.7, { y: 4.7, tipo: 'vidrio', piso: 2, marco: BL, arco: 'medio' })
+        datosVentana(0, 0.9, 1.4, 2.7, { arco: 'medio', guarda: BLANCO_GOB, tipo: 2, clave: 1 }),
+        datosPuerta(0, 1.3, 2.7, { y: 4.7, tipo: 'vidrio', piso: 2, marco: BLANCO_GOB, arco: 'medio' })
       ],
-      [s > 0 ? 'e' : 'o']: [va(0), vr(0)]
+      [lado > 0 ? 'e' : 'o']: [ventanaArco(0), ventanaRecta(0)]
     });
-    t.lado(
+    taller.lado(
       's',
-      P,
-      pd,
+      anchoPab,
+      fondoPab,
       () => {
-        for (const u of [-1.6, 1.6]) t.caja('liso', u, h1, 0.05, 0.4, 4.2, 0.14, { col: BL, sin: 'nt' });
-        fronton(t, -1, 1, 7.6, 0.06, 0.5, 0.1, { col: BL });
-        t.caja('liso', 0, 4.52, 0.4, 2, 0.16, 0.9, { col: BL, piso: 1 });
-        t.en(0, 4.68, 0.72, 0, () => balaustrada(t, -0.95, 0.95, 0, 0, { col: BL, h: 0.75, paso: 0.3 }));
+        for (const corrido of [-1.6, 1.6]) taller.caja('liso', corrido, altoBajo, 0.05, 0.4, 4.2, 0.14, { col: BLANCO_GOB, sin: 'nt' });
+        fronton(taller, -1, 1, 7.6, 0.06, 0.5, 0.1, { col: BLANCO_GOB });
+        taller.caja('liso', 0, 4.52, 0.4, 2, 0.16, 0.9, { col: BLANCO_GOB, piso: 1 });
+        taller.en(0, 4.68, 0.72, 0, () => balaustrada(taller, -0.95, 0.95, 0, 0, { col: BLANCO_GOB, h: 0.75, paso: 0.3 }));
       },
       0,
       x,
       z
     );
-    t.cornisa(
-      P,
-      pd,
-      h1 - 0.15,
+    taller.cornisa(
+      anchoPab,
+      fondoPab,
+      altoBajo - 0.15,
       [
         [0, 0],
         [0.12, 0.06],
         [0.12, 0.2],
         [0, 0.28]
       ],
-      { x, z, col: BL }
+      { x, z, col: BLANCO_GOB }
     );
-    mansarda(t, x, H + 0.5, z, P, pd, 2.6, { col: BL });
+    mansarda(taller, x, alto + 0.5, z, anchoPab, fondoPab, 2.6, { col: BLANCO_GOB });
   }
-  {
-    const P = 5,
-      z = d / 2 - 1.6 + 0.5,
-      T = 10.6;
-    cuerpo(t, {
-      w: P,
-      d: 3.2,
-      z,
-      h: T,
-      col: RO,
-      zoc: { h: h1 - 0.2, mat: 'hormigon', col: RC },
-      tope: 0.75,
-      n: [],
-      s: [
-        {
-          k: 'hoja',
-          x: 0,
-          y: 0,
-          w: 2.9,
-          h: 6.7,
-          arco: 'medio',
-          prof: 1.1,
-          tipo: 'vidrio',
-          piso: 2,
-          hojas: 4,
-          marco: '#4a332a',
-          gp: 0.12,
-          n: 14
-        },
-        ...fila(3, -1.2, 1.2, x => V(x, 7.6, 0.8, 1.9, { arco: 'medio', guarda: BL, tipo: 2 }))
-      ],
-      e: [V(0, 7.6, 0.8, 1.9, { arco: 'medio', guarda: BL, tipo: 2 })],
-      o: [V(0, 7.6, 0.8, 1.9, { arco: 'medio', guarda: BL, tipo: 2 })]
-    });
-    t.lado(
-      's',
-      P,
-      3.2,
-      () => {
-        if (t.d) {
-          t.banda('liso', contorno(3.7, 7.1, 'medio', 14), contorno(2.9, 6.7, 'medio', 14), 0, 0.14, { col: BL, fuera: 1 });
-          t.caja('liso', 0, 6.55, 0.1, 0.5, 0.95, 0.3, { col: BL, sin: 'n' });
-        }
-        for (const u of [-2.2, 2.2]) t.caja('liso', u, 0, 0.05, 0.5, T, 0.18, { col: BL, sin: 'nt', fijo: 1 });
-        t.caja('liso', 0, 7.28, 0.35, P - 0.2, 0.16, 0.8, { col: BL, piso: 1 });
-        t.en(0, 7.44, 0.65, 0, () => balaustrada(t, -2.3, 2.3, 0, 0, { col: BL, h: 0.75 }));
+};
+const torreDelGobierno = (taller, gob) => {
+  const { fondo, altoBajo } = gob;
+  const anchoTorre = 5,
+    z = fondo / 2 - 1.6 + 0.5,
+    altoTorre = 10.6;
+  cuerpo(taller, {
+    w: anchoTorre,
+    d: 3.2,
+    z,
+    h: altoTorre,
+    col: ROSADO,
+    zoc: { h: altoBajo - 0.2, mat: 'hormigon', col: ROSADO_OSCURO },
+    tope: 0.75,
+    n: [],
+    s: [
+      {
+        k: 'hoja',
+        x: 0,
+        y: 0,
+        w: 2.9,
+        h: 6.7,
+        arco: 'medio',
+        prof: 1.1,
+        tipo: 'vidrio',
+        piso: 2,
+        hojas: 4,
+        marco: '#4a332a',
+        gp: 0.12,
+        n: 14
       },
-      0,
-      0,
-      z
+      ...fila(3, -1.2, 1.2, x => datosVentana(x, 7.6, 0.8, 1.9, { arco: 'medio', guarda: BLANCO_GOB, tipo: 2 }))
+    ],
+    e: [datosVentana(0, 7.6, 0.8, 1.9, { arco: 'medio', guarda: BLANCO_GOB, tipo: 2 })],
+    o: [datosVentana(0, 7.6, 0.8, 1.9, { arco: 'medio', guarda: BLANCO_GOB, tipo: 2 })]
+  });
+  taller.lado(
+    's',
+    anchoTorre,
+    3.2,
+    () => {
+      if (taller.d) {
+        taller.banda('liso', contorno(3.7, 7.1, 'medio', 14), contorno(2.9, 6.7, 'medio', 14), 0, 0.14, { col: BLANCO_GOB, fuera: 1 });
+        taller.caja('liso', 0, 6.55, 0.1, 0.5, 0.95, 0.3, { col: BLANCO_GOB, sin: 'n' });
+      }
+      for (const corrido of [-2.2, 2.2])
+        taller.caja('liso', corrido, 0, 0.05, 0.5, altoTorre, 0.18, { col: BLANCO_GOB, sin: 'nt', fijo: 1 });
+      taller.caja('liso', 0, 7.28, 0.35, anchoTorre - 0.2, 0.16, 0.8, { col: BLANCO_GOB, piso: 1 });
+      taller.en(0, 7.44, 0.65, 0, () => balaustrada(taller, -2.3, 2.3, 0, 0, { col: BLANCO_GOB, h: 0.75 }));
+    },
+    0,
+    0,
+    z
+  );
+  taller.cornisa(
+    anchoTorre,
+    3.2,
+    altoTorre - 0.1,
+    [
+      [0, 0],
+      [0.12, 0.06],
+      [0.35, 0.36],
+      [0.42, 0.5],
+      [0.42, 0.62],
+      [0, 0.7]
+    ],
+    { z, col: BLANCO_GOB }
+  );
+  taller.en(0, altoTorre + 0.55, z + 1.6, 0, () => {
+    fronton(taller, -2.6, 2.6, 0, 0.05, 1.5, 3.2, { col: BLANCO_GOB, timpano: ROSADO, techo: '#6d757c' });
+    taller.banda(
+      'metal',
+      circulo(0.42, taller.d ? 16 : 8).map(p => [p[0], p[1] + 0.55]),
+      circulo(0.3, taller.d ? 16 : 8).map(p => [p[0], p[1] + 0.55]),
+      0.06,
+      0.14,
+      { col: BRONCE, fuera: 1 }
     );
-    t.cornisa(
-      P,
-      3.2,
-      T - 0.1,
-      [
-        [0, 0],
-        [0.12, 0.06],
-        [0.35, 0.36],
-        [0.42, 0.5],
-        [0.42, 0.62],
-        [0, 0.7]
-      ],
-      { z, col: BL }
-    );
-    t.en(0, T + 0.55, z + 1.6, 0, () => {
-      fronton(t, -2.6, 2.6, 0, 0.05, 1.5, 3.2, { col: BL, timpano: RO, techo: '#6d757c' });
-      t.banda(
-        'metal',
-        circulo(0.42, t.d ? 16 : 8).map(p => [p[0], p[1] + 0.55]),
-        circulo(0.3, t.d ? 16 : 8).map(p => [p[0], p[1] + 0.55]),
-        0.06,
-        0.14,
-        { col: BRONCE, fuera: 1 }
-      );
-    });
-    bandera(t, 0, T + 2, z, 4.6, 1.2);
-    escalones(t, 0, d / 2 + 1.0, 4.4, 3, 0.13, 0.36, { col: '#cbbfae' });
-  }
+  });
+  bandera(taller, 0, altoTorre + 2, z, 4.6, 1.2);
+  escalones(taller, 0, fondo / 2 + 1.0, 4.4, 3, 0.13, 0.36, { col: '#cbbfae' });
+};
+// los patios con palmeras sobre la azotea y el lucernario del medio
+const patiosDelGobierno = (taller, gob) => {
+  const { alto } = gob;
   for (const x of [-4.6, 4.6]) {
-    t.caja('revoque', x, H + 0.3, -1.7, 4, 0.55, 3.2, { col: BL, fijo: 1 });
-    t.poli(
+    taller.caja('revoque', x, alto + 0.3, -1.7, 4, 0.55, 3.2, { col: BLANCO_GOB, fijo: 1 });
+    taller.poli(
       'pasto',
       [
-        [x - 1.75, H + 0.87, -0.35],
-        [x + 1.75, H + 0.87, -0.35],
-        [x + 1.75, H + 0.87, -3.05],
-        [x - 1.75, H + 0.87, -3.05]
+        [x - 1.75, alto + 0.87, -0.35],
+        [x + 1.75, alto + 0.87, -0.35],
+        [x + 1.75, alto + 0.87, -3.05],
+        [x - 1.75, alto + 0.87, -3.05]
       ],
       { col: '#c9cfae' }
     );
-    palmera(t, x - 0.7, H + 0.5, -1.5, 2.2, 0.9);
-    palmera(t, x + 0.8, H + 0.5, -2.1, 1.7, 0.8);
+    palmera(taller, x - 0.7, alto + 0.5, -1.5, 2.2, 0.9);
+    palmera(taller, x + 0.8, alto + 0.5, -2.1, 1.7, 0.8);
   }
   {
-    t.caja('revoque', 0, H + 0.3, -1.8, 2.8, 0.7, 2.6, { col: BL, fijo: 1 });
-    for (const s of [0, PI])
-      t.en(0, H + 1, -1.8, s, () => {
-        t.poli(
+    taller.caja('revoque', 0, alto + 0.3, -1.8, 2.8, 0.7, 2.6, { col: BLANCO_GOB, fijo: 1 });
+    for (const giro of [0, PI])
+      taller.en(0, alto + 1, -1.8, giro, () => {
+        taller.poli(
           'vidrio',
           [
             [-1.3, 0, 1.2],
@@ -4089,56 +4699,62 @@ TIPO.gob = (t, b) => {
         );
       });
   }
-  if (t.d) {
-    for (const x of [-9.6, -6.6, -4.2, 4.2, 6.6, 9.6]) t.mata(x, 0, d / 2 + 0.6, 0.55, 0.8, '#4f7040', 8);
-    for (const x of [-3, 3]) globo(t, x, 0, d / 2 + 0.8, 2.9);
-  }
+};
+const jardinDelGobierno = (taller, fondo) => {
+  for (const x of [-9.6, -6.6, -4.2, 4.2, 6.6, 9.6]) taller.mata(x, 0, fondo / 2 + 0.6, 0.55, 0.8, '#4f7040', 8);
+  for (const x of [-3, 3]) globo(taller, x, 0, fondo / 2 + 0.8, 2.9);
+};
+TIPO.gob = (taller, lote) => {
+  // de revoque rosado, con arco central, galerías, pabellones con mansarda y dos patios
+  const gob = medidasDelGobierno(lote),
+    { ancho, fondo } = gob;
+  pisoVereda(taller, ancho + 1, fondo + 1.6);
+  taller.puerta = [0, fondo / 2 + 0.9];
+  cuerpoDelGobierno(taller, gob);
+  galeriasDelGobierno(taller, gob);
+  cornisasYAzoteaDelGobierno(taller, gob);
+  pabellonesDelGobierno(taller, gob);
+  torreDelGobierno(taller, gob);
+  patiosDelGobierno(taller, gob);
+  if (taller.d) jardinDelGobierno(taller, fondo);
 };
 
-TIPO.cong = (t, b) => {
-  // escalinata, pórtico con frontón, alas simétricas y gran cúpula de cobre
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    ST = '#cfc6b3',
-    TR = '#e2dac8',
-    BA = '#b5ab98',
-    CO = '#6f9a8d',
-    H = 8.6,
-    z0 = d / 2 - 1.5,
-    D0 = d - 1.5;
-  pisoVereda(t, w + 0.8, d + 1.2);
-  t.puerta = [0, d / 2 + 2.2];
-  const zoc = { h: 2.6, col: BA, mat: 'piedra' },
-    va = x => V(x, 3.7, 1.05, 2.5, { arco: 'medio', guarda: TR, tipo: 2, clave: 1 }),
-    vb = x => V(x, 0.9, 0.95, 1.3, { tipo: 2, guarda: TR }),
-    vc = x => V(x, 6.75, 0.85, 0.95, { tipo: 2, guarda: TR }),
-    tres = x => [va(x), vb(x), vc(x)];
-  cuerpo(t, {
-    w,
-    d: D0,
+// ───── congreso ─────
+const PIEDRA_CONG = '#cfc6b3',
+  MOLDURA = '#e2dac8',
+  BASAMENTO = '#b5ab98',
+  COBRE = '#6f9a8d';
+const CORNISA_CONG = [
+  [0, 0],
+  [0.12, 0.06],
+  [0.12, 0.2],
+  [0.36, 0.36],
+  [0.44, 0.5],
+  [0.44, 0.62],
+  [0, 0.7]
+];
+const ventanaAltaDelCongreso = x => datosVentana(x, 3.7, 1.05, 2.5, { arco: 'medio', guarda: MOLDURA, tipo: 2, clave: 1 });
+const ventanaBajaDelCongreso = x => datosVentana(x, 0.9, 0.95, 1.3, { tipo: 2, guarda: MOLDURA });
+const ventanaChicaDelCongreso = x => datosVentana(x, 6.75, 0.85, 0.95, { tipo: 2, guarda: MOLDURA });
+const tresVentanasDelCongreso = x => [ventanaAltaDelCongreso(x), ventanaBajaDelCongreso(x), ventanaChicaDelCongreso(x)];
+const cuerpoDelCongreso = (taller, { ancho, fondo, alto, frenteZ, fondoAlas, zocalo }) => {
+  cuerpo(taller, {
+    w: ancho,
+    d: fondoAlas,
     z: -0.75,
-    h: H,
+    h: alto,
     mat: 'piedra',
-    col: ST,
-    zoc,
-    s: [...fila(2, -7, -5, tres), ...fila(2, 5, 7, tres)],
-    e: fila(4, -3.3, 3.3, tres),
-    o: fila(4, -3.3, 3.3, tres),
-    n: fila(6, -8.6, 8.6, tres)
+    col: PIEDRA_CONG,
+    zoc: zocalo,
+    s: [...fila(2, -7, -5, tresVentanasDelCongreso), ...fila(2, 5, 7, tresVentanasDelCongreso)],
+    e: fila(4, -3.3, 3.3, tresVentanasDelCongreso),
+    o: fila(4, -3.3, 3.3, tresVentanasDelCongreso),
+    n: fila(6, -8.6, 8.6, tresVentanasDelCongreso)
   });
-  const COR = [
-    [0, 0],
-    [0.12, 0.06],
-    [0.12, 0.2],
-    [0.36, 0.36],
-    [0.44, 0.5],
-    [0.44, 0.62],
-    [0, 0.7]
-  ];
-  t.cornisa(w, D0, H - 0.1, COR, { z: -0.75, col: TR });
-  t.cornisa(
-    w,
-    D0,
+  taller.cornisa(ancho, fondoAlas, alto - 0.1, CORNISA_CONG, { z: -0.75, col: MOLDURA });
+  taller.cornisa(
+    ancho,
+    fondoAlas,
     2.5,
     [
       [0, 0],
@@ -4146,82 +4762,89 @@ TIPO.cong = (t, b) => {
       [0.12, 0.2],
       [0, 0.28]
     ],
-    { z: -0.75, col: TR }
+    { z: -0.75, col: MOLDURA }
   );
-  t.poli(
+  taller.poli(
     'losa',
     [
-      [-w / 2, H + 0.4, z0],
-      [w / 2, H + 0.4, z0],
-      [w / 2, H + 0.4, -d / 2],
-      [-w / 2, H + 0.4, -d / 2]
+      [-ancho / 2, alto + 0.4, frenteZ],
+      [ancho / 2, alto + 0.4, frenteZ],
+      [ancho / 2, alto + 0.4, -fondo / 2],
+      [-ancho / 2, alto + 0.4, -fondo / 2]
     ],
     { col: '#aaa191' }
   );
-  for (const [k, a] of [
-    ['s', w],
-    ['n', w],
-    ['e', D0],
-    ['o', D0]
+  for (const [cara, largo] of [
+    ['s', ancho],
+    ['n', ancho],
+    ['e', fondoAlas],
+    ['o', fondoAlas]
   ])
-    t.lado(
-      k,
-      w,
-      D0,
+    taller.lado(
+      cara,
+      ancho,
+      fondoAlas,
       () =>
-        k === 'n'
-          ? t.caja('liso', 0, 0, -0.1, a, 0.85, 0.24, { col: TR, fijo: 1 })
-          : balaustrada(t, -a / 2, a / 2, 0, -0.1, { col: TR, paso: 0.8, h: 0.85 }),
-      H + 0.6,
+        cara === 'n'
+          ? taller.caja('liso', 0, 0, -0.1, largo, 0.85, 0.24, { col: MOLDURA, fijo: 1 })
+          : balaustrada(taller, -largo / 2, largo / 2, 0, -0.1, { col: MOLDURA, paso: 0.8, h: 0.85 }),
+      alto + 0.6,
       0,
       -0.75
     );
-  if (t.d)
-    for (const [k, L] of [
-      ['s', [-8, -6, -4, 4, 6, 8]],
-      ['e', [-4.3, -2.2, 0, 2.2, 4.3]],
-      ['o', [-4.3, -2.2, 0, 2.2, 4.3]]
-    ])
-      t.lado(
-        k,
-        w,
-        D0,
-        () => {
-          for (const x of L) t.caja('liso', x, 2.8, 0.04, 0.42, 5.7, 0.12, { col: TR, sin: 'nt' });
-        },
-        0,
-        0,
-        -0.75
-      );
-  for (const s of [-1, 1]) {
-    const x = s * (w / 2 - 1.5),
-      P = 3.3,
-      z = d / 2 - 1.6;
-    cuerpo(t, {
-      w: P,
+};
+const pilastrasDelCongreso = (taller, ancho, fondoAlas) => {
+  for (const [cara, puestos] of [
+    ['s', [-8, -6, -4, 4, 6, 8]],
+    ['e', [-4.3, -2.2, 0, 2.2, 4.3]],
+    ['o', [-4.3, -2.2, 0, 2.2, 4.3]]
+  ])
+    taller.lado(
+      cara,
+      ancho,
+      fondoAlas,
+      () => {
+        for (const x of puestos) taller.caja('liso', x, 2.8, 0.04, 0.42, 5.7, 0.12, { col: MOLDURA, sin: 'nt' });
+      },
+      0,
+      0,
+      -0.75
+    );
+};
+const torresDelCongreso = (taller, { ancho, fondo, alto, zocalo }) => {
+  for (const lado of [-1, 1]) {
+    const x = lado * (ancho / 2 - 1.5),
+      anchoTorre = 3.3,
+      z = fondo / 2 - 1.6;
+    cuerpo(taller, {
+      w: anchoTorre,
       d: 3.2,
       x,
       z,
-      h: H + 0.8,
+      h: alto + 0.8,
       mat: 'piedra',
-      col: ST,
-      zoc,
-      s: [V(0, 3.7, 1.35, 2.9, { arco: 'medio', guarda: TR, tipo: 2, clave: 1 }), vb(0), V(0, 7.3, 1, 1, { tipo: 2, guarda: TR })],
-      [s > 0 ? 'e' : 'o']: tres(0)
+      col: PIEDRA_CONG,
+      zoc: zocalo,
+      s: [
+        datosVentana(0, 3.7, 1.35, 2.9, { arco: 'medio', guarda: MOLDURA, tipo: 2, clave: 1 }),
+        ventanaBajaDelCongreso(0),
+        datosVentana(0, 7.3, 1, 1, { tipo: 2, guarda: MOLDURA })
+      ],
+      [lado > 0 ? 'e' : 'o']: tresVentanasDelCongreso(0)
     });
-    t.lado(
+    taller.lado(
       's',
-      P,
+      anchoTorre,
       3.2,
       () => {
-        for (const u of [-1.35, 1.35]) t.caja('liso', u, 2.8, 0.04, 0.45, 6.3, 0.16, { col: TR, sin: 'nt' });
+        for (const corrido of [-1.35, 1.35]) taller.caja('liso', corrido, 2.8, 0.04, 0.45, 6.3, 0.16, { col: MOLDURA, sin: 'nt' });
       },
       0,
       x,
       z
     );
-    t.cornisa(
-      P,
+    taller.cornisa(
+      anchoTorre,
       3.2,
       2.5,
       [
@@ -4230,16 +4853,16 @@ TIPO.cong = (t, b) => {
         [0.12, 0.2],
         [0, 0.28]
       ],
-      { x, z, col: TR }
+      { x, z, col: MOLDURA }
     );
-    t.cornisa(P, 3.2, H + 0.7, COR, { x, z, col: TR });
-    t.caja('piedra', x, H + 1.3, z, P - 0.4, 0.8, 2.8, { col: ST, fijo: 1 });
-    if (t.d)
-      for (const u of [-1.2, 1.2])
-        t.torno(
+    taller.cornisa(anchoTorre, 3.2, alto + 0.7, CORNISA_CONG, { x, z, col: MOLDURA });
+    taller.caja('piedra', x, alto + 1.3, z, anchoTorre - 0.4, 0.8, 2.8, { col: PIEDRA_CONG, fijo: 1 });
+    if (taller.d)
+      for (const corrido of [-1.2, 1.2])
+        taller.torno(
           'metal',
-          x + u,
-          H + 1.3,
+          x + corrido,
+          alto + 1.3,
           z + 1.4,
           [
             [0.24, 0],
@@ -4255,335 +4878,337 @@ TIPO.cong = (t, b) => {
           { col: '#5d7f76', suave: 1 }
         );
   }
-  {
-    const P = 9.4,
-      z = d / 2 - 1.9,
-      T = 9.8,
-      yp = 2.4,
-      hc = 5.9,
-      zf = d / 2 + 0.1;
-    cuerpo(t, {
-      w: P,
-      d: 3.8,
-      z: z + 0.1,
-      h: T,
-      mat: 'piedra',
-      col: ST,
-      zoc,
-      s: fila(5, -3.2, 3.2, (x, i) => [
-        i % 2
-          ? V(x, yp + 0.6, 1.05, 3, { arco: 'medio', guarda: TR, tipo: 2 })
-          : D(x, 1.3, 3.7, { y: yp, arco: 'medio', hojas: 2, col: '#5a4030', marco: TR }),
-        V(x, 6.7, 0.8, 0.8, { tipo: 2, guarda: TR })
-      ])
-    });
-    t.cornisa(P, 3.8, T - 0.1, COR, { z: z + 0.1, col: TR });
-    t.caja('piedra', 0, T + 0.5, z, 4.4, 1, 2.6, { col: ST, fijo: 1 });
-    t.caja('piedra', 0, 0, zf + 0.7, P, yp, 1.6, { col: BA, fijo: 1 });
-    const zc = zf + 1.15;
-    for (let i = 0; i < 6; i++) columna(t, -4.1 + (8.2 * i) / 5, yp, zc, 0.36, hc, { col: TR, n: 14 });
-    t.caja('liso', 0, yp + hc, zf + 0.6, P, 0.95, 1.8, { col: TR, piso: 1, fijo: 1 });
-    if (t.d) {
-      t.en(0, yp + hc + 0.28, zf + 1.505, 0, () => {
-        t.letras('CONGRESO', 0, 0, 0.01, 0.5, '#6b5a3c');
-      });
-    }
-    t.en(0, yp + hc + 0.95, zf + 1.5, 0, () => {
-      t.caja('liso', 0, 0, -0.6, P + 0.5, 0.16, 2, { col: TR, piso: 1, fijo: 1 });
-      fronton(t, -P / 2 - 0.1, P / 2 + 0.1, 0.18, 0.05, 1.9, 3.6, { col: TR, timpano: '#bfb49c', techo: '#8f9893' });
-      if (t.d)
-        for (let i = -4; i <= 4; i++) {
-          const q = 1 - abs(i) / 5.6;
-          t.torno(
-            'liso',
-            i * 0.62,
-            0.2,
-            0.12,
-            [
-              [0.17, 0],
-              [0.13, q * 0.6],
-              [0.17, q * 0.85],
-              [0.07, q * 1.0],
-              [0.1, q * 1.12],
-              [0, q * 1.28]
-            ],
-            6,
-            { col: TR, suave: 1 }
-          );
-        }
-    });
-    const zs = zf + 1.5;
-    for (let i = 0; i < 9; i++)
-      t.caja('piedra', 0, (i * yp) / 9, zs + ((9 - i) * 0.28) / 2, P - 1.2, yp / 9, (9 - i) * 0.28, {
-        col: i % 2 ? '#c5bcaa' : '#cdc4b2',
-        fijo: i === 0 || i === 4 || i === 8,
-        sin: 'n'
-      });
-    if (!t.d)
-      t.poli(
-        'piedra',
-        [
-          [-4.1, 0, zs + 2.5],
-          [4.1, 0, zs + 2.5],
-          [4.1, yp, zs],
-          [-4.1, yp, zs]
-        ],
-        { col: '#c5bcaa' }
-      );
-    for (const s of [-1, 1]) {
-      t.caja('piedra', s * (P / 2 - 0.3), 0, zs + 1, 0.7, 1.7, 2.1, { col: BA, fijo: 1 });
-      globo(t, s * (P / 2 - 0.3), 1.7, zs + 1.5, 2.2);
-    }
-    bandera(t, 0, yp + hc + 2.9, zf + 0.5, 3.4, 1.1);
-  }
-  {
-    const z = -0.9,
-      y = H + 0.4;
-    t.caja('piedra', 0, y, z, 7.6, 1.9, 7.6, { col: ST, fijo: 1 });
-    t.cornisa(
-      7.6,
-      7.6,
-      y + 1.7,
-      [
-        [0, 0],
-        [0.14, 0.05],
-        [0.3, 0.22],
-        [0.3, 0.36],
-        [0, 0.42]
-      ],
-      { z, col: TR }
-    );
-    if (t.d)
-      for (const a of [-1, 1])
-        for (const c of [-1, 1]) {
-          t.cil('piedra', a * 3.2, y + 2.1, z + c * 3.2, 0.55, 0.9, 10, { col: ST });
-          t.torno(
-            'metal',
-            a * 3.2,
-            y + 3,
-            z + c * 3.2,
-            [
-              [0.68, 0],
-              [0.66, 0.3],
-              [0.5, 0.65],
-              [0.2, 0.9],
-              [0.06, 1],
-              [0.04, 1.4],
-              [0, 1.5]
-            ],
-            10,
-            { col: CO, suave: 1 }
-          );
-        }
-    const y1 = y + 2.1,
-      n = t.d ? 24 : 12,
-      r = 2.75;
-    t.torno(
-      'piedra',
-      0,
-      y1,
-      z,
-      [
-        [r + 0.75, 0],
-        [r + 0.75, 0.5],
-        [r + 0.05, 0.5],
-        [r + 0.05, 3.6]
-      ],
-      n,
-      { col: ST, fijo: 1 }
-    );
-    const nc = t.d ? 16 : 0;
-    for (let i = 0; i < 16; i++)
-      t.en(0, y1 + 0.5, z, (i * PI) / 8 + PI / 16, () => {
-        if (t.d) {
-          t.cristal(0, 0.5, 0.62, 2.1, r + 0.09, { arco: 'medio', tipo: 2, n: 6 });
-          t.banda(
-            'liso',
-            contorno(0.86, 2.22, 'medio', 6).map(p => [p[0], p[1] + 0.5]),
-            contorno(0.62, 2.1, 'medio', 6).map(p => [p[0], p[1] + 0.5]),
-            r,
-            r + 0.14,
-            { col: TR }
-          );
-        } else if (i % 2) t.cristal(0, 0.5, 0.9, 2.1, r + 0.12, { tipo: 2 });
-      });
-    for (let i = 0; i < nc; i++) {
-      const a = (i * PI) / 8;
-      t.torno(
-        'liso',
-        sin(a) * (r + 0.5),
-        y1 + 0.5,
-        z + cos(a) * (r + 0.5),
-        [
-          [0.22, 0],
-          [0.15, 0.16],
-          [0.13, 2.8],
-          [0.23, 3.1]
-        ],
-        7,
-        { col: TR }
-      );
-    }
-    t.torno(
-      'liso',
-      0,
-      y1 + 3.6,
-      z,
-      [
-        [r, 0],
-        [r + 0.72, 0],
-        [r + 0.72, 0.18],
-        [r + 0.88, 0.34],
-        [r + 0.88, 0.5],
-        [r + 0.1, 0.55]
-      ],
-      n,
-      { col: TR, fijo: 1 }
-    );
-    t.torno(
-      'piedra',
-      0,
-      y1 + 4.1,
-      z,
-      [
-        [r + 0.1, 0],
-        [r + 0.1, 0.95],
-        [r + 0.3, 1.05],
-        [r + 0.3, 1.2],
-        [r, 1.25]
-      ],
-      n,
-      { col: ST }
-    );
-    const y2 = y1 + 5.3,
-      hd = 4.3,
-      per = Array.from({ length: 11 }, (_, i) => {
-        const s = (i / 10) * 1.4;
-        return [(r + 0.02) * cos(s) ** 0.92, (hd * sin(s)) / sin(1.4)];
-      });
-    t.torno('metal', 0, y2, z, per, n, { col: CO, suave: 1, fijo: 1 });
-    if (t.d) {
-      for (let i = 0; i < 16; i++) {
-        const a = (i * PI) / 8;
-        for (let j = 0; j < 10; j += 2) {
-          const [p, q] = per[j],
-            [e, g] = per[j + 2] || per[10];
-          t.viga('metal', [sin(a) * p, y2 + q, z + cos(a) * p], [sin(a) * e, y2 + g, z + cos(a) * e], 0.11, 0.1, { col: tono(CO, 1.25) });
-        }
-      }
-      for (let i = 0; i < 8; i++)
-        t.en(0, y2 + 1.15, z, (i * PI) / 4 + PI / 8, () => {
-          t.caja('liso', 0, -0.1, r - 0.3, 0.62, 0.85, 0.5, { col: TR });
-          t.cristal(0, 0.02, 0.36, 0.6, r - 0.03, { arco: 'medio', tipo: 2, n: 6 });
-        });
-    }
-    const y3 = y2 + hd;
-    t.torno(
-      'liso',
-      0,
-      y3 - 0.05,
-      z,
-      [
-        [0.95, 0],
-        [0.95, 0.3],
-        [0.6, 0.34],
-        [0.6, 0.5]
-      ],
-      14,
-      { col: TR, fijo: 1 }
-    );
-    t.torno(
-      'lampara',
-      0,
-      y3 + 0.4,
-      z,
-      [
-        [0.42, 0],
-        [0.42, 1.5]
-      ],
-      10,
-      { col: '#c9c4ae', fijo: 1 }
-    );
-    for (let i = 0; i < 8 && t.d; i++)
-      t.cil('liso', sin((i * PI) / 4) * 0.6, y3 + 0.4, z + cos((i * PI) / 4) * 0.6, 0.07, 1.5, 5, { col: TR });
-    t.torno(
-      'metal',
-      0,
-      y3 + 1.9,
-      z,
-      [
-        [0.82, 0],
-        [0.82, 0.16],
-        [0.66, 0.22],
-        [0.6, 0.5],
-        [0.35, 0.85],
-        [0.12, 1.05],
-        [0.07, 1.3],
-        [0.13, 1.42],
-        [0.05, 1.55],
-        [0.025, 2.9],
-        [0, 2.95]
-      ],
-      12,
-      { col: CO, fijo: 1, suave: 1 }
-    );
-  }
 };
-
-TIPO.bc = (t, b) => {
-  // templo de la moneda: gran columnata, bloque ático y cúpula rebajada
-  const w = b.w * METROS,
-    d = b.d * METROS - 1.6,
-    ST = '#d2c8b2',
-    TR = '#e3dbc8',
-    H = 8.6;
-  pisoVereda(t, w + 1, d + 3, '#c5bdac', 0.08);
-  t.caja('piedra', 0, 0, 0, w + 0.5, 0.7, d + 0.3, { col: '#b3a993', fijo: 1 });
-  t.puerta = [0, d / 2 + 2.6];
-  cuerpo(t, {
-    w: w - 0.4,
-    d,
-    y: 0.7,
-    z: -0.4,
-    h: H,
+const porticoDelCongreso = (taller, { fondo, zocalo }) => {
+  const anchoPortico = 9.4,
+    z = fondo / 2 - 1.9,
+    altoPortico = 9.8,
+    altoPodio = 2.4,
+    altoColumna = 5.9,
+    frenteZ = fondo / 2 + 0.1;
+  cuerpo(taller, {
+    w: anchoPortico,
+    d: 3.8,
+    z: z + 0.1,
+    h: altoPortico,
     mat: 'piedra',
-    col: ST,
-    s: [
-      D(0, 2.2, 4.6, { hojas: 2, filas: 4, col: BRONCE, mat: 'metal', marco: TR }),
-      ...[-3.9, -2.4, 2.4, 3.9].map(x => V(x, 1.3, 0.9, 3.6, { tipo: 2, marco: BRONCE, trav: [0.33, 0.66] }))
-    ],
-    e: fila(3, -3.1, 3.1, x => V(x, 1.4, 1.5, 4.6, { tipo: 2, marco: BRONCE, guarda: TR, trav: [0.25, 0.5, 0.75], reja: HIERRO })),
-    o: fila(3, -3.1, 3.1, x => V(x, 1.4, 1.5, 4.6, { tipo: 2, marco: BRONCE, guarda: TR, trav: [0.25, 0.5, 0.75] })),
-    n: fila(3, -3.5, 3.5, x => V(x, 2.4, 1.1, 2.6, { tipo: 2, guarda: TR, reja: HIERRO }))
+    col: PIEDRA_CONG,
+    zoc: zocalo,
+    s: fila(5, -3.2, 3.2, (x, i) => [
+      i % 2
+        ? datosVentana(x, altoPodio + 0.6, 1.05, 3, { arco: 'medio', guarda: MOLDURA, tipo: 2 })
+        : datosPuerta(x, 1.3, 3.7, { y: altoPodio, arco: 'medio', hojas: 2, col: '#5a4030', marco: MOLDURA }),
+      datosVentana(x, 6.7, 0.8, 0.8, { tipo: 2, guarda: MOLDURA })
+    ])
   });
-  const zc = d / 2 + 0.75;
-  t.caja('piedra', 0, 0, d / 2 + 0.6, w + 0.5, 0.7, 2, { col: '#b3a993', fijo: 1 });
-  for (let i = 0; i < 6; i++) columna(t, -w / 2 + 0.75 + ((w - 1.5) * i) / 5, 0.7, zc, 0.46, 6.7, { col: TR, n: 16 });
-  t.caja('liso', 0, 7.4, d / 2 + 0.25, w + 0.1, 1.9, 2.1, { col: TR, piso: 1, fijo: 1 });
-  t.letras('BANCO CENTRAL', 0, 7.85, d / 2 + 1.33, 0.85, '#5c4c32', { w: 6.4 });
-  t.cornisa(
-    w + 0.1,
-    d + 1.4,
-    9.2,
+  taller.cornisa(anchoPortico, 3.8, altoPortico - 0.1, CORNISA_CONG, { z: z + 0.1, col: MOLDURA });
+  taller.caja('piedra', 0, altoPortico + 0.5, z, 4.4, 1, 2.6, { col: PIEDRA_CONG, fijo: 1 });
+  taller.caja('piedra', 0, 0, frenteZ + 0.7, anchoPortico, altoPodio, 1.6, { col: BASAMENTO, fijo: 1 });
+  const columnasZ = frenteZ + 1.15;
+  for (let i = 0; i < 6; i++) columna(taller, -4.1 + (8.2 * i) / 5, altoPodio, columnasZ, 0.36, altoColumna, { col: MOLDURA, n: 14 });
+  taller.caja('liso', 0, altoPodio + altoColumna, frenteZ + 0.6, anchoPortico, 0.95, 1.8, { col: MOLDURA, piso: 1, fijo: 1 });
+  if (taller.d) {
+    taller.en(0, altoPodio + altoColumna + 0.28, frenteZ + 1.505, 0, () => {
+      taller.letras('CONGRESO', 0, 0, 0.01, 0.5, '#6b5a3c');
+    });
+  }
+  taller.en(0, altoPodio + altoColumna + 0.95, frenteZ + 1.5, 0, () => {
+    taller.caja('liso', 0, 0, -0.6, anchoPortico + 0.5, 0.16, 2, { col: MOLDURA, piso: 1, fijo: 1 });
+    fronton(taller, -anchoPortico / 2 - 0.1, anchoPortico / 2 + 0.1, 0.18, 0.05, 1.9, 3.6, {
+      col: MOLDURA,
+      timpano: '#bfb49c',
+      techo: '#8f9893'
+    });
+    if (taller.d)
+      for (let i = -4; i <= 4; i++) {
+        const caida = 1 - abs(i) / 5.6;
+        taller.torno(
+          'liso',
+          i * 0.62,
+          0.2,
+          0.12,
+          [
+            [0.17, 0],
+            [0.13, caida * 0.6],
+            [0.17, caida * 0.85],
+            [0.07, caida * 1.0],
+            [0.1, caida * 1.12],
+            [0, caida * 1.28]
+          ],
+          6,
+          { col: MOLDURA, suave: 1 }
+        );
+      }
+  });
+};
+const escalinataDelCongreso = (taller, { fondo }) => {
+  const anchoPortico = 9.4,
+    altoPodio = 2.4,
+    altoColumna = 5.9,
+    frenteZ = fondo / 2 + 0.1;
+  const escaleraZ = frenteZ + 1.5;
+  for (let i = 0; i < 9; i++)
+    taller.caja('piedra', 0, (i * altoPodio) / 9, escaleraZ + ((9 - i) * 0.28) / 2, anchoPortico - 1.2, altoPodio / 9, (9 - i) * 0.28, {
+      col: i % 2 ? '#c5bcaa' : '#cdc4b2',
+      fijo: i === 0 || i === 4 || i === 8,
+      sin: 'n'
+    });
+  if (!taller.d)
+    taller.poli(
+      'piedra',
+      [
+        [-4.1, 0, escaleraZ + 2.5],
+        [4.1, 0, escaleraZ + 2.5],
+        [4.1, altoPodio, escaleraZ],
+        [-4.1, altoPodio, escaleraZ]
+      ],
+      { col: '#c5bcaa' }
+    );
+  for (const lado of [-1, 1]) {
+    taller.caja('piedra', lado * (anchoPortico / 2 - 0.3), 0, escaleraZ + 1, 0.7, 1.7, 2.1, { col: BASAMENTO, fijo: 1 });
+    globo(taller, lado * (anchoPortico / 2 - 0.3), 1.7, escaleraZ + 1.5, 2.2);
+  }
+  bandera(taller, 0, altoPodio + altoColumna + 2.9, frenteZ + 0.5, 3.4, 1.1);
+};
+// el bloque sobre el que se apoya la cúpula, con sus cuatro torrecitas
+const basamentoDeLaCupula = (taller, y, z) => {
+  taller.caja('piedra', 0, y, z, 7.6, 1.9, 7.6, { col: PIEDRA_CONG, fijo: 1 });
+  taller.cornisa(
+    7.6,
+    7.6,
+    y + 1.7,
     [
       [0, 0],
-      [0.12, 0.05],
-      [0.2, 0.25],
-      [0.5, 0.42],
-      [0.58, 0.6],
-      [0.58, 0.74],
-      [0, 0.85]
+      [0.14, 0.05],
+      [0.3, 0.22],
+      [0.3, 0.36],
+      [0, 0.42]
     ],
-    { z: 0.3 - 0.05 + 0.0, col: TR }
+    { z, col: MOLDURA }
   );
-  if (t.d) {
-    const n = 26;
-    for (let i = 0; i < n; i++) t.caja('liso', -w / 2 + ((i + 0.5) * w) / n, 9.32, d / 2 + 1.42, 0.2, 0.16, 0.26, { col: TR, piso: 1 });
+  if (taller.d)
+    for (const ladoX of [-1, 1])
+      for (const ladoZ of [-1, 1]) {
+        taller.cil('piedra', ladoX * 3.2, y + 2.1, z + ladoZ * 3.2, 0.55, 0.9, 10, { col: PIEDRA_CONG });
+        taller.torno(
+          'metal',
+          ladoX * 3.2,
+          y + 3,
+          z + ladoZ * 3.2,
+          [
+            [0.68, 0],
+            [0.66, 0.3],
+            [0.5, 0.65],
+            [0.2, 0.9],
+            [0.06, 1],
+            [0.04, 1.4],
+            [0, 1.5]
+          ],
+          10,
+          { col: COBRE, suave: 1 }
+        );
+      }
+};
+const tamborDeLaCupula = (taller, z, yTambor, radio, gajos) => {
+  taller.torno(
+    'piedra',
+    0,
+    yTambor,
+    z,
+    [
+      [radio + 0.75, 0],
+      [radio + 0.75, 0.5],
+      [radio + 0.05, 0.5],
+      [radio + 0.05, 3.6]
+    ],
+    gajos,
+    { col: PIEDRA_CONG, fijo: 1 }
+  );
+  const columnitas = taller.d ? 16 : 0;
+  for (let i = 0; i < 16; i++)
+    taller.en(0, yTambor + 0.5, z, (i * PI) / 8 + PI / 16, () => {
+      if (taller.d) {
+        taller.cristal(0, 0.5, 0.62, 2.1, radio + 0.09, { arco: 'medio', tipo: 2, n: 6 });
+        taller.banda(
+          'liso',
+          contorno(0.86, 2.22, 'medio', 6).map(p => [p[0], p[1] + 0.5]),
+          contorno(0.62, 2.1, 'medio', 6).map(p => [p[0], p[1] + 0.5]),
+          radio,
+          radio + 0.14,
+          { col: MOLDURA }
+        );
+      } else if (i % 2) taller.cristal(0, 0.5, 0.9, 2.1, radio + 0.12, { tipo: 2 });
+    });
+  for (let i = 0; i < columnitas; i++) {
+    const angulo = (i * PI) / 8;
+    taller.torno(
+      'liso',
+      seno(angulo) * (radio + 0.5),
+      yTambor + 0.5,
+      z + coseno(angulo) * (radio + 0.5),
+      [
+        [0.22, 0],
+        [0.15, 0.16],
+        [0.13, 2.8],
+        [0.23, 3.1]
+      ],
+      7,
+      { col: MOLDURA }
+    );
   }
-  t.caja('piedra', 0, 10, -0.1, w - 0.8, 1.3, d - 0.2, { col: ST, fijo: 1 });
-  t.cornisa(
-    w - 0.8,
-    d - 0.2,
+  taller.torno(
+    'liso',
+    0,
+    yTambor + 3.6,
+    z,
+    [
+      [radio, 0],
+      [radio + 0.72, 0],
+      [radio + 0.72, 0.18],
+      [radio + 0.88, 0.34],
+      [radio + 0.88, 0.5],
+      [radio + 0.1, 0.55]
+    ],
+    gajos,
+    { col: MOLDURA, fijo: 1 }
+  );
+  taller.torno(
+    'piedra',
+    0,
+    yTambor + 4.1,
+    z,
+    [
+      [radio + 0.1, 0],
+      [radio + 0.1, 0.95],
+      [radio + 0.3, 1.05],
+      [radio + 0.3, 1.2],
+      [radio, 1.25]
+    ],
+    gajos,
+    { col: PIEDRA_CONG }
+  );
+};
+const cobreDeLaCupula = (taller, z, yCupula, altoCupula, radio, gajos) => {
+  const perfil = Array.from({ length: 11 }, (_, i) => {
+    const angulo = (i / 10) * 1.4;
+    return [(radio + 0.02) * coseno(angulo) ** 0.92, (altoCupula * seno(angulo)) / seno(1.4)];
+  });
+  taller.torno('metal', 0, yCupula, z, perfil, gajos, { col: COBRE, suave: 1, fijo: 1 });
+  if (taller.d) {
+    for (let i = 0; i < 16; i++) {
+      const angulo = (i * PI) / 8;
+      for (let j = 0; j < 10; j += 2) {
+        const [radio0, altura0] = perfil[j],
+          [radio1, altura1] = perfil[j + 2] || perfil[10];
+        taller.viga(
+          'metal',
+          [seno(angulo) * radio0, yCupula + altura0, z + coseno(angulo) * radio0],
+          [seno(angulo) * radio1, yCupula + altura1, z + coseno(angulo) * radio1],
+          0.11,
+          0.1,
+          { col: tono(COBRE, 1.25) }
+        );
+      }
+    }
+    for (let i = 0; i < 8; i++)
+      taller.en(0, yCupula + 1.15, z, (i * PI) / 4 + PI / 8, () => {
+        taller.caja('liso', 0, -0.1, radio - 0.3, 0.62, 0.85, 0.5, { col: MOLDURA });
+        taller.cristal(0, 0.02, 0.36, 0.6, radio - 0.03, { arco: 'medio', tipo: 2, n: 6 });
+      });
+  }
+};
+const linternaDeLaCupula = (taller, z, yLinterna) => {
+  taller.torno(
+    'liso',
+    0,
+    yLinterna - 0.05,
+    z,
+    [
+      [0.95, 0],
+      [0.95, 0.3],
+      [0.6, 0.34],
+      [0.6, 0.5]
+    ],
+    14,
+    { col: MOLDURA, fijo: 1 }
+  );
+  taller.torno(
+    'lampara',
+    0,
+    yLinterna + 0.4,
+    z,
+    [
+      [0.42, 0],
+      [0.42, 1.5]
+    ],
+    10,
+    { col: '#c9c4ae', fijo: 1 }
+  );
+  for (let i = 0; i < 8 && taller.d; i++)
+    taller.cil('liso', seno((i * PI) / 4) * 0.6, yLinterna + 0.4, z + coseno((i * PI) / 4) * 0.6, 0.07, 1.5, 5, { col: MOLDURA });
+  taller.torno(
+    'metal',
+    0,
+    yLinterna + 1.9,
+    z,
+    [
+      [0.82, 0],
+      [0.82, 0.16],
+      [0.66, 0.22],
+      [0.6, 0.5],
+      [0.35, 0.85],
+      [0.12, 1.05],
+      [0.07, 1.3],
+      [0.13, 1.42],
+      [0.05, 1.55],
+      [0.025, 2.9],
+      [0, 2.95]
+    ],
+    12,
+    { col: COBRE, fijo: 1, suave: 1 }
+  );
+};
+const cupulaDelCongreso = (taller, alto) => {
+  const z = -0.9,
+    y = alto + 0.4,
+    yTambor = y + 2.1,
+    gajos = taller.d ? 24 : 12,
+    radio = 2.75,
+    yCupula = yTambor + 5.3,
+    altoCupula = 4.3;
+  basamentoDeLaCupula(taller, y, z);
+  tamborDeLaCupula(taller, z, yTambor, radio, gajos);
+  cobreDeLaCupula(taller, z, yCupula, altoCupula, radio, gajos);
+  linternaDeLaCupula(taller, z, yCupula + altoCupula);
+};
+TIPO.cong = (taller, lote) => {
+  // escalinata, pórtico con frontón, alas simétricas y gran cúpula de cobre
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    alto = 8.6,
+    frenteZ = fondo / 2 - 1.5,
+    fondoAlas = fondo - 1.5;
+  pisoVereda(taller, ancho + 0.8, fondo + 1.2);
+  taller.puerta = [0, fondo / 2 + 2.2];
+  const zocalo = { h: 2.6, col: BASAMENTO, mat: 'piedra' },
+    congreso = { ancho, fondo, alto, frenteZ, fondoAlas, zocalo };
+  cuerpoDelCongreso(taller, congreso);
+  if (taller.d) pilastrasDelCongreso(taller, ancho, fondoAlas);
+  torresDelCongreso(taller, congreso);
+  porticoDelCongreso(taller, congreso);
+  escalinataDelCongreso(taller, congreso);
+  cupulaDelCongreso(taller, alto);
+};
+
+// ───── banco central ─────
+const PIEDRA_BC = '#d2c8b2',
+  MOLDURA_BC = '#e3dbc8';
+// el bloque ático con la cúpula rebajada
+const cupulaDelBancoCentral = (taller, ancho, fondo) => {
+  taller.caja('piedra', 0, 10, -0.1, ancho - 0.8, 1.3, fondo - 0.2, { col: PIEDRA_BC, fijo: 1 });
+  taller.cornisa(
+    ancho - 0.8,
+    fondo - 0.2,
     11.2,
     [
       [0, 0],
@@ -4591,9 +5216,9 @@ TIPO.bc = (t, b) => {
       [0.18, 0.2],
       [0, 0.26]
     ],
-    { z: -0.1, col: TR }
+    { z: -0.1, col: MOLDURA_BC }
   );
-  t.torno(
+  taller.torno(
     'piedra',
     0,
     11.35,
@@ -4606,18 +5231,18 @@ TIPO.bc = (t, b) => {
       [3.3, 1.2]
     ],
     28,
-    { col: ST, fijo: 1 }
+    { col: PIEDRA_BC, fijo: 1 }
   );
-  t.torno(
+  taller.torno(
     'metal',
     0,
     12.5,
     -0.1,
-    Array.from({ length: 8 }, (_, i) => [3.3 * cos((((i / 7) * PI) / 2) * 0.97), 1.7 * sin(((i / 7) * PI) / 2)]),
+    Array.from({ length: 8 }, (_, i) => [3.3 * coseno((((i / 7) * PI) / 2) * 0.97), 1.7 * seno(((i / 7) * PI) / 2)]),
     28,
     { col: '#a88a4e', suave: 1, fijo: 1 }
   );
-  t.torno(
+  taller.torno(
     'lampara',
     0,
     14.15,
@@ -4630,165 +5255,249 @@ TIPO.bc = (t, b) => {
     10,
     { col: '#cdbd92' }
   );
-  for (let i = 0; i < 4; i++)
-    t.caja('piedra', 0, i * 0.17, d / 2 + 1.6 + (4 - i) * 0.17, w - 2, 0.17, (4 - i) * 0.34, { col: '#c5bcaa', fijo: !i, sin: 'n' });
-  for (const s of [-1, 1]) globo(t, s * (w / 2 - 0.5), 0.7, d / 2 + 1.5, 2.4);
-  if (t.d) for (const s of [-1, 1]) cantero(t, s * (w / 2 - 0.1), 0, d / 2 + 2.3, 1.6, 0.8, '#b3a993', ['#4f7040']);
 };
-TIPO.banco = (t, b) => {
-  // sucursal moderna: norte, vidrio y panel azulado; sur, piedra rojiza y parasoles
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    norte = b.s === '#1c6b74',
-    cs = norte ? '#2b5d66' : '#8a4636',
-    H = 9.6,
-    mt = norte ? 'liso' : 'piedra',
-    col = norte ? '#b9c4c6' : '#c9ad97',
-    mc = { marco: norte ? '#c3c8c8' : '#4a4240', mmat: 'metal' };
-  pisoVereda(t, w + 0.8, d + 1.6);
-  t.puerta = [w * 0.27, d / 2 + 0.4];
-  const tx = norte ? 'BANCO NORTE' : 'BANCO SUR';
-  const alt = y => ({
-    s: V(0, y, w - 1.1, 1.75, { ...mc, tipo: 2, hojas: 6, alf: 0 }),
-    l: V(0, y, d - 1.5, 1.75, { ...mc, tipo: 2, hojas: 6, alf: 0 })
+const columnataDelBancoCentral = (taller, { ancho, fondo }) => {
+  const columnasZ = fondo / 2 + 0.75;
+  taller.caja('piedra', 0, 0, fondo / 2 + 0.6, ancho + 0.5, 0.7, 2, { col: '#b3a993', fijo: 1 });
+  for (let i = 0; i < 6; i++)
+    columna(taller, -ancho / 2 + 0.75 + ((ancho - 1.5) * i) / 5, 0.7, columnasZ, 0.46, 6.7, { col: MOLDURA_BC, n: 16 });
+  taller.caja('liso', 0, 7.4, fondo / 2 + 0.25, ancho + 0.1, 1.9, 2.1, { col: MOLDURA_BC, piso: 1, fijo: 1 });
+  taller.letras('BANCO CENTRAL', 0, 7.85, fondo / 2 + 1.33, 0.85, '#5c4c32', { w: 6.4 });
+  taller.cornisa(
+    ancho + 0.1,
+    fondo + 1.4,
+    9.2,
+    [
+      [0, 0],
+      [0.12, 0.05],
+      [0.2, 0.25],
+      [0.5, 0.42],
+      [0.58, 0.6],
+      [0.58, 0.74],
+      [0, 0.85]
+    ],
+    { z: 0.3 - 0.05 + 0.0, col: MOLDURA_BC }
+  );
+  if (taller.d) {
+    const cantidad = 26;
+    for (let i = 0; i < cantidad; i++)
+      taller.caja('liso', -ancho / 2 + ((i + 0.5) * ancho) / cantidad, 9.32, fondo / 2 + 1.42, 0.2, 0.16, 0.26, {
+        col: MOLDURA_BC,
+        piso: 1
+      });
+  }
+};
+
+TIPO.bc = (taller, lote) => {
+  // templo de la moneda: gran columnata, bloque ático y cúpula rebajada
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS - 1.6,
+    alto = 8.6;
+  pisoVereda(taller, ancho + 1, fondo + 3, '#c5bdac', 0.08);
+  taller.caja('piedra', 0, 0, 0, ancho + 0.5, 0.7, fondo + 0.3, { col: '#b3a993', fijo: 1 });
+  taller.puerta = [0, fondo / 2 + 2.6];
+  cuerpo(taller, {
+    w: ancho - 0.4,
+    d: fondo,
+    y: 0.7,
+    z: -0.4,
+    h: alto,
+    mat: 'piedra',
+    col: PIEDRA_BC,
+    s: [
+      datosPuerta(0, 2.2, 4.6, { hojas: 2, filas: 4, col: BRONCE, mat: 'metal', marco: MOLDURA_BC }),
+      ...[-3.9, -2.4, 2.4, 3.9].map(x => datosVentana(x, 1.3, 0.9, 3.6, { tipo: 2, marco: BRONCE, trav: [0.33, 0.66] }))
+    ],
+    e: fila(3, -3.1, 3.1, x =>
+      datosVentana(x, 1.4, 1.5, 4.6, { tipo: 2, marco: BRONCE, guarda: MOLDURA_BC, trav: [0.25, 0.5, 0.75], reja: HIERRO })
+    ),
+    o: fila(3, -3.1, 3.1, x => datosVentana(x, 1.4, 1.5, 4.6, { tipo: 2, marco: BRONCE, guarda: MOLDURA_BC, trav: [0.25, 0.5, 0.75] })),
+    n: fila(3, -3.5, 3.5, x => datosVentana(x, 2.4, 1.1, 2.6, { tipo: 2, guarda: MOLDURA_BC, reja: HIERRO }))
   });
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    mat: mt,
-    col,
+  columnataDelBancoCentral(taller, { ancho, fondo });
+  cupulaDelBancoCentral(taller, ancho, fondo);
+  for (let i = 0; i < 4; i++)
+    taller.caja('piedra', 0, i * 0.17, fondo / 2 + 1.6 + (4 - i) * 0.17, ancho - 2, 0.17, (4 - i) * 0.34, {
+      col: '#c5bcaa',
+      fijo: !i,
+      sin: 'n'
+    });
+  for (const lado of [-1, 1]) globo(taller, lado * (ancho / 2 - 0.5), 0.7, fondo / 2 + 1.5, 2.4);
+  if (taller.d) for (const lado of [-1, 1]) cantero(taller, lado * (ancho / 2 - 0.1), 0, fondo / 2 + 2.3, 1.6, 0.8, '#b3a993', ['#4f7040']);
+};
+
+// sur: aleros y parasoles; norte: parantes y franja de vidrio
+const fachadaDeSucursal = (taller, ancho, fondo, norte, colorFirma) => {
+  if (!norte) {
+    for (const y of [6.45, 9.05])
+      for (const cara of ['s', 'e'])
+        taller.lado(cara, ancho, fondo, () =>
+          taller.caja('hormigon', 0, y, 0.4, ancho - 0.4, 0.1, 0.8, { col: '#bfa593', piso: 1, fijo: 1 })
+        );
+    if (taller.d)
+      for (let i = 0; i < 7; i++)
+        taller.lado('s', ancho, fondo, () =>
+          taller.caja('liso', -ancho / 2 + 0.55 + (i * (ancho - 1.1)) / 6, 4.5, 0.35, 0.08, 4.6, 0.6, { col: '#8a4636' })
+        );
+  } else if (taller.d) {
+    for (const cara of ['s', 'e', 'o'])
+      taller.lado(cara, ancho, fondo, () => {
+        for (const x of [-ancho / 2 + 0.1, ancho / 2 - 0.1])
+          taller.caja('metal', x, 4.3, 0.03, 0.3, 5.3, 0.08, { col: colorFirma, sin: 'n' });
+        taller.caja('metal', 0, 6.62, 0.03, ancho - 0.6, 0.3, 0.06, { col: '#8fa3a6', sin: 'n' });
+      });
+  }
+};
+const azoteaDeSucursal = (taller, ancho, fondo, alto, matMuro, color, colorFirma) => {
+  azotea(taller, ancho, fondo, alto, { p: 0.7, mat: matMuro, col: color, cop: colorFirma, piso: 'hormigon', cpiso: '#a9a69e' });
+  taller.caja('liso', -1.2, alto, -0.8, 3.1, 2.2, 2.8, { col: colorFirma, fijo: 1 });
+  taller.caja('metal', -1.2, alto + 2.2, -0.8, 3.3, 0.1, 3, { col: '#8d9392', piso: 1 });
+  equipo(taller, 2.2, alto + 0.05, -1.6, 1.5, 1, 1.1);
+  equipo(taller, 2.2, alto + 0.05, 0.6, 1.5, 1, 1.1);
+};
+TIPO.banco = (taller, lote) => {
+  // sucursal moderna: norte, vidrio y panel azulado; sur, piedra rojiza y parasoles
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    norte = lote.s === '#1c6b74',
+    colorFirma = norte ? '#2b5d66' : '#8a4636',
+    alto = 9.6,
+    matMuro = norte ? 'liso' : 'piedra',
+    color = norte ? '#b9c4c6' : '#c9ad97',
+    marcos = { marco: norte ? '#c3c8c8' : '#4a4240', mmat: 'metal' };
+  pisoVereda(taller, ancho + 0.8, fondo + 1.6);
+  taller.puerta = [ancho * 0.27, fondo / 2 + 0.4];
+  const nombre = norte ? 'BANCO NORTE' : 'BANCO SUR';
+  const ventanasCorridas = y => ({
+    s: datosVentana(0, y, ancho - 1.1, 1.75, { ...marcos, tipo: 2, hojas: 6, alf: 0 }),
+    l: datosVentana(0, y, fondo - 1.5, 1.75, { ...marcos, tipo: 2, hojas: 6, alf: 0 })
+  });
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    mat: matMuro,
+    col: color,
     tope: 1,
     zoc: { h: 0.5, mat: 'piedra', col: '#6d6a66' },
     s: [
-      V(-w * 0.17, 0.5, w * 0.52, 2.7, { ...mc, tipo: 2, hojas: 3, alf: 0 }),
-      D(w * 0.27, 2, 3.1, { tipo: 'vidrio', piso: 2, marco: '#4a5254' }),
-      alt(4.6).s,
-      alt(7.2).s
+      datosVentana(-ancho * 0.17, 0.5, ancho * 0.52, 2.7, { ...marcos, tipo: 2, hojas: 3, alf: 0 }),
+      datosPuerta(ancho * 0.27, 2, 3.1, { tipo: 'vidrio', piso: 2, marco: '#4a5254' }),
+      ventanasCorridas(4.6).s,
+      ventanasCorridas(7.2).s
     ],
-    e: [V(-1, 0.5, 4.4, 2.7, { ...mc, tipo: 2, hojas: 3, alf: 0 }), alt(4.6).l, alt(7.2).l],
-    o: [alt(4.6).l, alt(7.2).l],
-    n: [D(1.5, 1, 2.2, { col: '#5a6164', mat: 'liso' }), alt(4.6).s, alt(7.2).s]
+    e: [datosVentana(-1, 0.5, 4.4, 2.7, { ...marcos, tipo: 2, hojas: 3, alf: 0 }), ventanasCorridas(4.6).l, ventanasCorridas(7.2).l],
+    o: [ventanasCorridas(4.6).l, ventanasCorridas(7.2).l],
+    n: [datosPuerta(1.5, 1, 2.2, { col: '#5a6164', mat: 'liso' }), ventanasCorridas(4.6).s, ventanasCorridas(7.2).s]
   });
-  t.caja('metal', 0, 3.45, 0.1, w + 0.5, 0.85, d + 0.6, { col: cs, piso: 1, fijo: 1 });
-  t.letras(tx, -0.0, 3.6, d / 2 + 0.41, 0.55, '#f0ede2', { w: 3.6 });
-  t.lado('e', w, d, () => t.letras(tx, 0, 3.6, 0.27, 0.55, '#f0ede2', { w: 3.6 }));
-  if (!norte) {
-    for (const y of [6.45, 9.05])
-      for (const k of ['s', 'e'])
-        t.lado(k, w, d, () => t.caja('hormigon', 0, y, 0.4, w - 0.4, 0.1, 0.8, { col: '#bfa593', piso: 1, fijo: 1 }));
-    if (t.d)
-      for (let i = 0; i < 7; i++)
-        t.lado('s', w, d, () => t.caja('liso', -w / 2 + 0.55 + (i * (w - 1.1)) / 6, 4.5, 0.35, 0.08, 4.6, 0.6, { col: '#8a4636' }));
-  } else if (t.d) {
-    for (const k of ['s', 'e', 'o'])
-      t.lado(k, w, d, () => {
-        for (const x of [-w / 2 + 0.1, w / 2 - 0.1]) t.caja('metal', x, 4.3, 0.03, 0.3, 5.3, 0.08, { col: cs, sin: 'n' });
-        t.caja('metal', 0, 6.62, 0.03, w - 0.6, 0.3, 0.06, { col: '#8fa3a6', sin: 'n' });
-      });
-  }
-  azotea(t, w, d, H, { p: 0.7, mat: mt, col, cop: cs, piso: 'hormigon', cpiso: '#a9a69e' });
-  t.caja('liso', -1.2, H, -0.8, 3.1, 2.2, 2.8, { col: cs, fijo: 1 });
-  t.caja('metal', -1.2, H + 2.2, -0.8, 3.3, 0.1, 3, { col: '#8d9392', piso: 1 });
-  equipo(t, 2.2, H + 0.05, -1.6, 1.5, 1, 1.1);
-  equipo(t, 2.2, H + 0.05, 0.6, 1.5, 1, 1.1);
-  if (t.d) {
-    t.caja('metal', -w * 0.43, 1.1, d / 2 + 0.05, 0.75, 1.1, 0.22, { col: '#3c4345' });
-    t.caja('lampara', -w * 0.43, 1.65, d / 2 + 0.17, 0.5, 0.36, 0.01, { col: '#7fa3ad' });
-    for (const x of [-3, -1.6, -0.2]) t.cil('metal', x, 0.06, d / 2 + 0.7, 0.06, 0.85, 8, { col: '#b9bdbb' });
-    maceta(t, w * 0.43, 0.06, d / 2 + 0.5, 0.3, '#5b6062');
+  taller.caja('metal', 0, 3.45, 0.1, ancho + 0.5, 0.85, fondo + 0.6, { col: colorFirma, piso: 1, fijo: 1 });
+  taller.letras(nombre, -0.0, 3.6, fondo / 2 + 0.41, 0.55, '#f0ede2', { w: 3.6 });
+  taller.lado('e', ancho, fondo, () => taller.letras(nombre, 0, 3.6, 0.27, 0.55, '#f0ede2', { w: 3.6 }));
+  fachadaDeSucursal(taller, ancho, fondo, norte, colorFirma);
+  azoteaDeSucursal(taller, ancho, fondo, alto, matMuro, color, colorFirma);
+  if (taller.d) {
+    taller.caja('metal', -ancho * 0.43, 1.1, fondo / 2 + 0.05, 0.75, 1.1, 0.22, { col: '#3c4345' });
+    taller.caja('lampara', -ancho * 0.43, 1.65, fondo / 2 + 0.17, 0.5, 0.36, 0.01, { col: '#7fa3ad' });
+    for (const x of [-3, -1.6, -0.2]) taller.cil('metal', x, 0.06, fondo / 2 + 0.7, 0.06, 0.85, 8, { col: '#b9bdbb' });
+    maceta(taller, ancho * 0.43, 0.06, fondo / 2 + 0.5, 0.3, '#5b6062');
   }
 };
-TIPO.bolsa = (t, b) => {
-  // esquina con ochava, tres plantas y cúpula sobre el ángulo
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    ST = '#d6cab0',
-    TR = '#e6dec9',
-    H = 11.2,
-    zoc = { h: 0.9, mat: 'piedra', col: '#a89d86' };
-  pisoVereda(t, w + 0.8, d + 1.2);
-  t.puerta = [w / 2 - 0.5, d / 2 - 0.1];
-  const oc = 1.9,
-    A = w / 2,
-    E = d / 2,
-    mu = { mat: 'piedra', col: ST, zoc },
-    ar = x => V(x, 0.9, 1.35, 3, { arco: 'medio', guarda: TR, tipo: 2, clave: 1, marco: '#4a3a2c' }),
-    al = (x, y) => [V(x, y, 1.05, 2.1, { guarda: TR, dintel: TR, tipo: 2, marco: '#4a3a2c' })];
-  const cara = (L, x, z, ry, H0) =>
-    t.en(x, 0, z, ry, () => {
-      t.muro(L, H, H0, mu);
-      for (const q of H0) t[q.k](q);
-      if (t.d)
-        for (const y of [5, 8.2])
-          for (const q of H0)
-            if (q.y > 4.9 && abs(q.y - y - 0.0) < 0.9) {
-              t.caja('liso', q.x, y - 0.02, 0.3, 1.7, 0.12, 0.6, { col: TR, piso: 1 });
-              t.en(q.x, y + 0.1, 0.55, 0, () => baranda(t, -0.8, 0.8, 0, 0, { h: 0.75, paso: 0.2 }));
-            }
-    });
-  cara(w - oc, -oc / 2, E, 0, [...[-2.1, 0, 2.1].map(x => ar(x)), ...[-2.1, 0, 2.1].flatMap(x => [...al(x, 5), ...al(x, 8.2)])]);
-  cara(d - oc, A, -oc / 2, PI / 2, [
-    ...[-3.1, -1, 1.1, 3.2].map(x => ar(-x)),
-    ...[-3.1, -1, 1.1, 3.2].flatMap(x => [...al(-x, 5), ...al(-x, 8.2)])
+
+// ───── bolsa de comercio ─────
+const PIEDRA_BOLSA = '#d6cab0',
+  MOLDURA_BOLSA = '#e6dec9';
+// una pared con sus aberturas y los balconcitos de las plantas altas
+const paredDeLaBolsa = (taller, alto, datosMuro, largo, x, z, giro, huecos) =>
+  taller.en(x, 0, z, giro, () => {
+    taller.muro(largo, alto, huecos, datosMuro);
+    for (const hueco of huecos) taller[hueco.k](hueco);
+    if (taller.d)
+      for (const y of [5, 8.2])
+        for (const hueco of huecos)
+          if (hueco.y > 4.9 && abs(hueco.y - y - 0.0) < 0.9) {
+            taller.caja('liso', hueco.x, y - 0.02, 0.3, 1.7, 0.12, 0.6, { col: MOLDURA_BOLSA, piso: 1 });
+            taller.en(hueco.x, y + 0.1, 0.55, 0, () => baranda(taller, -0.8, 0.8, 0, 0, { h: 0.75, paso: 0.2 }));
+          }
+  });
+const carasDeLaBolsa = (taller, { ancho, fondo, alto, zocalo, ochava, medioAncho, medioFondo }) => {
+  const datosMuro = { mat: 'piedra', col: PIEDRA_BOLSA, zoc: zocalo },
+    ventanaArco = x => datosVentana(x, 0.9, 1.35, 3, { arco: 'medio', guarda: MOLDURA_BOLSA, tipo: 2, clave: 1, marco: '#4a3a2c' }),
+    ventanasPiso = (x, y) => [datosVentana(x, y, 1.05, 2.1, { guarda: MOLDURA_BOLSA, dintel: MOLDURA_BOLSA, tipo: 2, marco: '#4a3a2c' })];
+  const paredBolsa = (largo, x, z, giro, huecos) => paredDeLaBolsa(taller, alto, datosMuro, largo, x, z, giro, huecos);
+  paredBolsa(ancho - ochava, -ochava / 2, medioFondo, 0, [
+    ...[-2.1, 0, 2.1].map(x => ventanaArco(x)),
+    ...[-2.1, 0, 2.1].flatMap(x => [...ventanasPiso(x, 5), ...ventanasPiso(x, 8.2)])
   ]);
-  cara(
-    w,
+  paredBolsa(fondo - ochava, medioAncho, -ochava / 2, PI / 2, [
+    ...[-3.1, -1, 1.1, 3.2].map(x => ventanaArco(-x)),
+    ...[-3.1, -1, 1.1, 3.2].flatMap(x => [...ventanasPiso(-x, 5), ...ventanasPiso(-x, 8.2)])
+  ]);
+  paredBolsa(
+    ancho,
     0,
-    -E,
+    -medioFondo,
     PI,
-    fila(3, -2.6, 2.6, x => [ar(x), ...al(x, 5), ...al(x, 8.2)])
+    fila(3, -2.6, 2.6, x => [ventanaArco(x), ...ventanasPiso(x, 5), ...ventanasPiso(x, 8.2)])
   );
-  cara(
-    d,
-    -A,
+  paredBolsa(
+    fondo,
+    -medioAncho,
     0,
     -PI / 2,
-    fila(4, -3.8, 3.8, x => [ar(x), ...al(x, 5), ...al(x, 8.2)])
+    fila(4, -3.8, 3.8, x => [ventanaArco(x), ...ventanasPiso(x, 5), ...ventanasPiso(x, 8.2)])
   );
-  cara(oc * 1.414, A - oc / 2, E - oc / 2, PI / 4, [
-    D(0, 1.7, 3.9, { arco: 'medio', hojas: 2, col: '#4f3626', marco: TR }),
-    ...al(0, 5),
-    ...al(0, 8.2)
+  paredBolsa(ochava * 1.414, medioAncho - ochava / 2, medioFondo - ochava / 2, PI / 4, [
+    datosPuerta(0, 1.7, 3.9, { arco: 'medio', hojas: 2, col: '#4f3626', marco: MOLDURA_BOLSA }),
+    ...ventanasPiso(0, 5),
+    ...ventanasPiso(0, 8.2)
   ]);
-  const anillo = (y, P, col = TR) => {
-    const R = [
-        [-A, E],
-        [A - oc, E],
-        [A, E - oc],
-        [A, -E],
-        [-A, -E]
-      ],
-      n = R.length,
-      N = R.map((p, i) => {
-        const a = R[(i + n - 1) % n],
-          c = R[(i + 1) % n],
-          u = [p[0] - a[0], p[1] - a[1]],
-          v = [c[0] - p[0], c[1] - p[1]],
-          lu = hypot(...u),
-          lv = hypot(...v),
-          n1 = [-u[1] / lu, u[0] / lu],
-          n2 = [-v[1] / lv, v[0] / lv],
-          k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
-        return [(n1[0] + n2[0]) / k, (n1[1] + n2[1]) / k];
-      });
-    const Q = t.d
-      ? P
-      : [
-          [P.reduce((m, p) => max(m, p[0]), 0), P[0][1]],
-          [P.reduce((m, p) => max(m, p[0]), 0), P[P.length - 1][1]],
-          [0, P[P.length - 1][1]]
+};
+// una moldura que da la vuelta a la manzana, siguiendo la ochava
+const anilloDeLaBolsa = (taller, { ochava, medioAncho, medioFondo }, y, perfil, color = MOLDURA_BOLSA) => {
+  const esquinas = [
+      [-medioAncho, medioFondo],
+      [medioAncho - ochava, medioFondo],
+      [medioAncho, medioFondo - ochava],
+      [medioAncho, -medioFondo],
+      [-medioAncho, -medioFondo]
+    ],
+    cantidad = esquinas.length,
+    bisectrices = esquinas.map((esquina, i) => {
+      const anterior = esquinas[(i + cantidad - 1) % cantidad],
+        siguiente = esquinas[(i + 1) % cantidad],
+        llega = [esquina[0] - anterior[0], esquina[1] - anterior[1]],
+        sale = [siguiente[0] - esquina[0], siguiente[1] - esquina[1]],
+        largoLlega = hypot(...llega),
+        largoSale = hypot(...sale),
+        normalLlega = [-llega[1] / largoLlega, llega[0] / largoLlega],
+        normalSale = [-sale[1] / largoSale, sale[0] / largoSale],
+        divisor = 1 + normalLlega[0] * normalSale[0] + normalLlega[1] * normalSale[1];
+      return [(normalLlega[0] + normalSale[0]) / divisor, (normalLlega[1] + normalSale[1]) / divisor];
+    });
+  const puntos = taller.d
+    ? perfil
+    : [
+        [perfil.reduce((m, p) => max(m, p[0]), 0), perfil[0][1]],
+        [perfil.reduce((m, p) => max(m, p[0]), 0), perfil[perfil.length - 1][1]],
+        [0, perfil[perfil.length - 1][1]]
+      ];
+  for (let j = 0; j + 1 < puntos.length; j++)
+    for (let i = 0; i < cantidad; i++) {
+      const proxima = (i + 1) % cantidad,
+        puntoEn = (esquina, paso) => [
+          esquinas[esquina][0] + bisectrices[esquina][0] * puntos[paso][0],
+          y + puntos[paso][1],
+          esquinas[esquina][1] + bisectrices[esquina][1] * puntos[paso][0]
         ];
-    for (let j = 0; j + 1 < Q.length; j++)
-      for (let i = 0; i < n; i++) {
-        const k = (i + 1) % n,
-          f = (q, s) => [R[q][0] + N[q][0] * Q[s][0], y + Q[s][1], R[q][1] + N[q][1] * Q[s][0]];
-        t.poli('liso', [f(i, j), f(k, j), f(k, j + 1), f(i, j + 1)], {
-          col,
-          f: Q[j + 1][0] > Q[j][0] && Q[j + 1][1] - Q[j][1] < 0.03 ? 0.6 : 1
-        });
-      }
-  };
+      taller.poli('liso', [puntoEn(i, j), puntoEn(proxima, j), puntoEn(proxima, j + 1), puntoEn(i, j + 1)], {
+        col: color,
+        f: puntos[j + 1][0] > puntos[j][0] && puntos[j + 1][1] - puntos[j][1] < 0.03 ? 0.6 : 1
+      });
+    }
+};
+const moldurasDeLaBolsa = (taller, bolsa) => {
+  const { alto } = bolsa,
+    anillo = (y, perfil) => anilloDeLaBolsa(taller, bolsa, y, perfil);
   anillo(4.35, [
     [0, 0],
     [0.1, 0.05],
@@ -4802,7 +5511,7 @@ TIPO.bolsa = (t, b) => {
     [0.1, 0.16],
     [0, 0.2]
   ]);
-  anillo(H - 0.35, [
+  anillo(alto - 0.35, [
     [0, 0],
     [0.12, 0.05],
     [0.18, 0.3],
@@ -4811,34 +5520,38 @@ TIPO.bolsa = (t, b) => {
     [0.62, 0.85],
     [0, 0.95]
   ]);
-  t.poli(
+};
+const azoteaDeLaBolsa = (taller, { ancho, fondo, alto, ochava, medioAncho, medioFondo }) => {
+  taller.poli(
     'losa',
     [
-      [-A, H + 0.5, E],
-      [A - oc, H + 0.5, E],
-      [A, H + 0.5, E - oc],
-      [A, H + 0.5, -E],
-      [-A, H + 0.5, -E]
+      [-medioAncho, alto + 0.5, medioFondo],
+      [medioAncho - ochava, alto + 0.5, medioFondo],
+      [medioAncho, alto + 0.5, medioFondo - ochava],
+      [medioAncho, alto + 0.5, -medioFondo],
+      [-medioAncho, alto + 0.5, -medioFondo]
     ],
     { col: '#a89d8c' }
   );
-  for (const [L, x, z, ry] of [
-    [w - oc, -oc / 2, E, 0],
-    [d - oc, A, -oc / 2, PI / 2],
-    [w, 0, -E, PI],
-    [d, -A, 0, -PI / 2]
+  for (const [largo, x, z, giro] of [
+    [ancho - ochava, -ochava / 2, medioFondo, 0],
+    [fondo - ochava, medioAncho, -ochava / 2, PI / 2],
+    [ancho, 0, -medioFondo, PI],
+    [fondo, -medioAncho, 0, -PI / 2]
   ])
-    t.en(x, H + 0.6, z, ry, () => balaustrada(t, -L / 2, L / 2, 0, -0.1, { col: TR, paso: 0.8 }));
-  t.en(A - oc / 2, 4.0, E - oc / 2, PI / 4, () => {
-    t.letras('BOLSA DE COMERCIO', 0, 0.04, 0.05, 0.28, '#5c4c32', { w: 2.4 });
+    taller.en(x, alto + 0.6, z, giro, () => balaustrada(taller, -largo / 2, largo / 2, 0, -0.1, { col: MOLDURA_BOLSA, paso: 0.8 }));
+  taller.en(medioAncho - ochava / 2, 4.0, medioFondo - ochava / 2, PI / 4, () => {
+    taller.letras('BOLSA DE COMERCIO', 0, 0.04, 0.05, 0.28, '#5c4c32', { w: 2.4 });
   });
-  const cx = A - 2,
-    cz = E - 2;
-  t.torno(
+};
+const cupulaDeLaBolsa = (taller, { alto, medioAncho, medioFondo }) => {
+  const domoX = medioAncho - 2,
+    domoZ = medioFondo - 2;
+  taller.torno(
     'piedra',
-    cx,
-    H + 0.5,
-    cz,
+    domoX,
+    alto + 0.5,
+    domoZ,
     [
       [2, 0],
       [2, 2.6],
@@ -4847,44 +5560,44 @@ TIPO.bolsa = (t, b) => {
       [1.95, 3.05]
     ],
     16,
-    { col: ST, fijo: 1 }
+    { col: PIEDRA_BOLSA, fijo: 1 }
   );
   for (let i = 0; i < 8; i++)
-    t.en(cx, H + 0.5, cz, (i * PI) / 4, () => {
-      t.cristal(0, 0.7, 0.8, 1.6, 2.04, { arco: 'medio', tipo: 2, n: 6 });
-      if (t.d)
-        t.banda(
+    taller.en(domoX, alto + 0.5, domoZ, (i * PI) / 4, () => {
+      taller.cristal(0, 0.7, 0.8, 1.6, 2.04, { arco: 'medio', tipo: 2, n: 6 });
+      if (taller.d)
+        taller.banda(
           'liso',
           contorno(1.06, 1.72, 'medio', 6).map(p => [p[0], p[1] + 0.7]),
           contorno(0.8, 1.6, 'medio', 6).map(p => [p[0], p[1] + 0.7]),
           1.95,
           2.1,
-          { col: TR }
+          { col: MOLDURA_BOLSA }
         );
     });
-  const P = Array.from({ length: 9 }, (_, i) => {
-    const s = (i / 8) * 1.42;
-    return [2.0 * cos(s) ** 0.85, 2.9 * sin(s)];
+  const perfil = Array.from({ length: 9 }, (_, i) => {
+    const angulo = (i / 8) * 1.42;
+    return [2.0 * coseno(angulo) ** 0.85, 2.9 * seno(angulo)];
   });
-  t.torno('metal', cx, H + 3.5, cz, P, 16, { col: '#5f8a80', suave: 1, fijo: 1 });
-  if (t.d)
+  taller.torno('metal', domoX, alto + 3.5, domoZ, perfil, 16, { col: '#5f8a80', suave: 1, fijo: 1 });
+  if (taller.d)
     for (let i = 0; i < 8; i++)
       for (let j = 0; j < 7; j++) {
-        const a = (i * PI) / 4 + PI / 8;
-        t.viga(
+        const angulo = (i * PI) / 4 + PI / 8;
+        taller.viga(
           'metal',
-          [cx + sin(a) * P[j][0], H + 3.5 + P[j][1], cz + cos(a) * P[j][0]],
-          [cx + sin(a) * P[j + 1][0], H + 3.5 + P[j + 1][1], cz + cos(a) * P[j + 1][0]],
+          [domoX + seno(angulo) * perfil[j][0], alto + 3.5 + perfil[j][1], domoZ + coseno(angulo) * perfil[j][0]],
+          [domoX + seno(angulo) * perfil[j + 1][0], alto + 3.5 + perfil[j + 1][1], domoZ + coseno(angulo) * perfil[j + 1][0]],
           0.1,
           0.1,
           { col: '#7ea59b' }
         );
       }
-  t.torno(
+  taller.torno(
     'metal',
-    cx,
-    H + 6.3,
-    cz,
+    domoX,
+    alto + 6.3,
+    domoZ,
     [
       [0.4, 0],
       [0.4, 0.2],
@@ -4899,737 +5612,883 @@ TIPO.bolsa = (t, b) => {
     8,
     { col: BRONCE }
   );
-  equipo(t, -1.8, H + 0.55, -2.5, 1.5, 1, 1.1);
+  equipo(taller, -1.8, alto + 0.55, -2.5, 1.5, 1, 1.1);
+};
+TIPO.bolsa = (taller, lote) => {
+  // esquina con ochava, tres plantas y cúpula sobre el ángulo
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    alto = 11.2,
+    zocalo = { h: 0.9, mat: 'piedra', col: '#a89d86' };
+  pisoVereda(taller, ancho + 0.8, fondo + 1.2);
+  taller.puerta = [ancho / 2 - 0.5, fondo / 2 - 0.1];
+  const bolsa = { ancho, fondo, alto, zocalo, ochava: 1.9, medioAncho: ancho / 2, medioFondo: fondo / 2 };
+  carasDeLaBolsa(taller, bolsa);
+  moldurasDeLaBolsa(taller, bolsa);
+  azoteaDeLaBolsa(taller, bolsa);
+  cupulaDeLaBolsa(taller, bolsa);
 };
 
-TIPO.igl = (t, b) => {
-  // de piedra: torre única al frente con arcada, rosetón, campanario, reloj y aguja; nave alta con arbotantes, naves laterales y crucero. El frente mira al este (+x)
-  const k = b.esc || 1,
-    L = (b.w * METROS) / k,
-    A = (b.d * METROS) / k,
-    ST = '#d6cab2',
-    TR = '#e3d9c4',
-    SL = '#8b949b',
-    AG = '#b4bec3',
-    z1 = L / 2,
-    nw = 6.2,
-    nh = 9.2,
-    nr = 4.6,
-    ah = 4.4,
-    aw = (A - nw) / 2,
-    xa = nw / 2 + aw,
-    zc = -L / 2 + 5.2,
-    tz = z1 - 1.75,
-    ts = 3.9,
-    lan = (x, y, w, h, o = {}) =>
-      V(x, y, w, h, {
-        arco: 'ojiva',
-        mat: 'vitral',
-        marco: TR,
-        guarda: TR,
-        eg: 0.16,
-        hojas: w > 0.9 ? 2 : 1,
-        prof: 0.3,
-        alf: TR,
-        amat: 'liso',
-        n: 8,
-        ...o
-      });
-  t.puerta = [(L / 2 + 1.6) * k, 0];
-  t.M = t.M.map((v, i) => (i % 4 === 3 ? v : v * k)); /* b.esc: el templo entero, más grande, con las mismas proporciones */
-  const cruz = (x, y, z, s, col = '#8a6238') => {
-      t.caja('metal', x, y, z, s * 0.1, s, s * 0.1, { col, fijo: 1 });
-      t.caja('metal', x, y + s * 0.6, z, s * 0.62, s * 0.1, s * 0.1, { col, fijo: 1, piso: 1 });
-    },
-    techoG = (w, y, h, za, zb, al = 0.3) => {
-      const m = h / (w / 2),
-        E = w / 2 + al,
-        ye = y - m * al;
-      for (const s of [-1, 1]) {
-        const P = [
-          [s * E, ye + 0.15, za],
-          [s * E, ye + 0.15, zb],
-          [0, y + h + 0.15, zb],
-          [0, y + h + 0.15, za]
-        ];
-        t.poli('pizarra', s > 0 ? P : P.reverse(), { col: SL });
-        if (t.d)
-          t.poli(
-            'liso',
-            s > 0
-              ? [
-                  [E, ye, za],
-                  [E, ye, zb],
-                  [E, ye + 0.15, zb],
-                  [E, ye + 0.15, za]
-                ]
-              : [
-                  [-E, ye, zb],
-                  [-E, ye, za],
-                  [-E, ye + 0.15, za],
-                  [-E, ye + 0.15, zb]
-                ],
-            { col: '#7a8186' }
-          );
-      }
-      if (t.d) {
-        t.tubo(
-          'metal',
-          [
-            [0, y + h + 0.16, za],
-            [0, y + h + 0.16, zb]
-          ],
-          0.09,
-          6,
-          { col: '#767e84' }
-        );
-        for (let z = zb + 0.5; z < za; z += 0.55)
-          t.torno(
-            'metal',
-            0,
-            y + h + 0.2,
-            z,
-            [
-              [0.05, 0],
-              [0.09, 0.12],
-              [0, 0.32]
-            ],
-            4,
-            { col: '#767e84' }
-          );
-      }
-    },
-    copete = (w, y, h, z, o = {}) => {
-      for (const s of [-1, 1]) t.viga('piedra', [s * (w / 2 + 0.15), y - 0.25, z], [0, y + h + 0.25, z], 0.5, 0.32, { col: TR, fijo: 1 });
-      if (t.d && !o.liso)
-        for (const s of [-1, 1])
-          for (let i = 1; i < 6; i++) {
-            const f = i / 6;
-            t.torno(
-              'liso',
-              s * (w / 2 + 0.1) * (1 - f),
-              y + (h + 0.3) * f + 0.1,
-              z,
-              [
-                [0.1, 0],
-                [0.17, 0.12],
-                [0.06, 0.24],
-                [0, 0.3]
-              ],
-              5,
-              { col: TR }
-            );
-          }
-    };
-  t.en(0, 0, 0, PI / 2, () => {
-    pisoVereda(t, A + 0.8, L + 1.6, '#c9bfab', 0.08);
-    t.caja('piedra', 0, 0, 0, A + 0.3, 0.45, L + 0.2, { col: '#b5a98f', fijo: 1 });
-    // nave central
-    const zn = tz,
-      zf = -L / 2 + 0.2,
-      cn = (zn + zf) / 2,
-      ln = zn - zf,
-      vz = fila(6, zc + 4.2, tz - 3.1, z => z);
-    for (const s of [1, -1])
-      t.lado(
-        s > 0 ? 'e' : 'o',
-        nw,
-        ln,
-        () => {
-          const H = vz.flatMap(z => {
-            const u = s > 0 ? -(z - cn) : z - cn;
-            return [lan(u - 0.42, 6.2, 0.62, 2.3, { eg: 0.1 }), lan(u + 0.42, 6.2, 0.62, 2.3, { eg: 0.1 })];
-          });
-          t.muro(ln, nh, H, { mat: 'piedra', col: ST });
-          for (const q of H) t.ventana(q);
-        },
-        0,
-        0,
-        cn
-      );
-    t.lado(
-      'n',
-      nw,
-      ln,
-      () => {
-        const H = [lan(0, 3.4, 2.4, 5.2, { hojas: 3 })];
-        t.muro(nw, nh, H, { mat: 'piedra', col: ST });
-        t.ventana(H[0]);
-        t.poli(
-          'piedra',
-          [
-            [-nw / 2, nh, 0],
-            [nw / 2, nh, 0],
-            [0, nh + nr, 0]
-          ],
-          { col: ST }
-        );
-      },
-      0,
-      0,
-      cn
-    );
-    t.lado(
-      's',
-      nw,
-      ln,
-      () =>
-        t.poli(
-          'piedra',
-          [
-            [-nw / 2, 0, 0],
-            [nw / 2, 0, 0],
-            [nw / 2, nh, 0],
-            [0, nh + nr, 0],
-            [-nw / 2, nh, 0]
-          ],
-          { col: ST }
-        ),
-      0,
-      0,
-      cn
-    );
-    techoG(nw, nh, nr, zn, zf - 0.1);
-    t.en(0, 0, zn + 0.1, 0, () => copete(nw, nh, nr, 0));
-    t.en(0, 0, zf - 0.1, 0, () => copete(nw, nh, nr, 0));
-    // naves laterales con contrafuertes y arbotantes
-    const za = zc + 2.6,
-      zb = tz + 0.3,
-      ca = (za + zb) / 2,
-      la = zb - za;
-    for (const s of [1, -1]) {
-      t.lado(
-        s > 0 ? 'e' : 'o',
-        2 * xa,
-        la,
-        () => {
-          const H = vz.filter(z => z < zb - 1).map(z => lan(s > 0 ? -(z - ca) : z - ca, 1.3, 1.05, 2.6));
-          t.muro(la, ah, H, { mat: 'piedra', col: ST });
-          for (const q of H) t.ventana(q);
-          t.caja('piedra', 0, ah - 0.2, 0.1, la, 0.3, 0.3, { col: TR, sin: 'n', piso: 1, fijo: 1 });
-        },
-        0,
-        0,
-        ca
-      );
-      const y1 = ah + 0.1,
-        y2 = ah + 1.75,
-        P = [
-          [s * (xa + 0.2), y1, za],
-          [s * (xa + 0.2), y1, zb],
-          [(s * nw) / 2, y2, zb],
-          [(s * nw) / 2, y2, za]
-        ];
-      t.poli('pizarra', s < 0 ? P : P.reverse(), { col: SL });
-      t.en(s * (nw / 2 + aw / 2), 0, zb, 0, () => {
-        const q = { k: 'hoja', x: 0, y: 0.45, w: 1.35, h: 2.7, arco: 'ojiva', hojas: 2, col: '#5d4330', marco: TR, prof: 0.35 };
-        t.muro(aw, ah, [q], { mat: 'piedra', col: ST });
-        t.hoja(q);
-        t.banda(
-          'liso',
-          contorno(1.9, 3.05, 'ojiva').map(p => [p[0], p[1] + 0.45]),
-          contorno(1.35, 2.7, 'ojiva').map(p => [p[0], p[1] + 0.45]),
-          0,
-          0.16,
-          { col: TR, fuera: 1 }
-        );
-        const e = (s * aw) / 2;
-        t.poli(
-          'piedra',
-          s > 0
-            ? [
-                [-e, ah, 0],
-                [e, ah, 0],
-                [-e, y2, 0]
-              ]
-            : [
-                [e, ah, 0],
-                [-e, ah, 0],
-                [-e, y2, 0]
-              ],
-          { col: ST }
-        );
-        roseton(t, -s * 0.25, 4.15, 0.02, 0.42, { col: TR });
-        t.viga('piedra', [e + s * 0.15, ah + 0.05, 0.1], [-e, y2 + 0.25, 0.1], 0.45, 0.26, { col: TR, fijo: 1 });
-      });
-      for (const z of [za + 0.3, ...vz.slice(1).map((v, i) => (v + vz[i]) / 2), zb - 0.35]) {
-        t.caja('piedra', s * (xa + 0.35), 0, z, 0.95, 3.3, 0.7, { col: ST, fijo: 1 });
-        t.caja('piedra', s * (xa + 0.2), 3.3, z, 0.65, 2.6, 0.62, { col: ST, fijo: 1 });
-        if (t.d) {
-          t.poli(
-            'piedra',
-            s > 0
-              ? [
-                  [xa + 0.82, 3.3, z + 0.35],
-                  [xa + 0.82, 3.3, z - 0.35],
-                  [xa + 0.4, 3.95, z - 0.35],
-                  [xa + 0.4, 3.95, z + 0.35]
-                ]
-              : [
-                  [-xa - 0.82, 3.3, z - 0.35],
-                  [-xa - 0.82, 3.3, z + 0.35],
-                  [-xa - 0.4, 3.95, z + 0.35],
-                  [-xa - 0.4, 3.95, z - 0.35]
-                ],
-            { col: TR }
-          );
-        }
-        piramide(t, 'piedra', s * (xa + 0.2), 5.9, z, 0.38, 1.5, TR);
-        if (t.d) {
-          t.torno(
-            'liso',
-            s * (xa + 0.2),
-            7.3,
-            z,
-            [
-              [0.05, 0],
-              [0.13, 0.12],
-              [0.05, 0.22],
-              [0, 0.34]
-            ],
-            5,
-            { col: TR }
-          );
-          let p = [s * xa, 5.35, z];
-          for (let i = 1; i <= 4; i++) {
-            const f = i / 4,
-              q = [s * (xa - (xa - nw / 2) * f), 5.35 + 2.75 * sin((f * PI) / 2) ** 0.9, z];
-            t.viga('piedra', p, q, 0.34, 0.46, { col: TR });
-            p = q;
-          }
-        } else t.viga('piedra', [s * xa, 5.4, z], [(s * nw) / 2, 8, z], 0.34, 0.46, { col: TR, fijo: 1 });
-      }
-    }
-    // crucero con sus dos rosetones
-    const cw = 5.4,
-      W = A + 0.9;
-    for (const s of [1, -1]) {
-      t.lado(
-        s > 0 ? 'e' : 'o',
-        W,
-        cw,
-        () => {
-          const H = [...[-1.4, 0, 1.4].map(x => lan(x, 1.4, 0.85, 2.9))];
-          t.muro(cw, nh, H, { mat: 'piedra', col: ST });
-          for (const q of H) t.ventana(q);
-          t.poli(
-            'piedra',
-            [
-              [-cw / 2, nh, 0],
-              [cw / 2, nh, 0],
-              [0, nh + 3.9, 0]
-            ],
-            { col: ST }
-          );
-          roseton(t, 0, 7.4, 0.02, 1.35, { col: TR });
-          t.caja('piedra', 0, 5, 0.08, cw, 0.22, 0.2, { col: TR, sin: 'n', piso: 1 });
-          copete(cw, nh, 3.9, 0.05);
-          for (const u of [-1, 1]) {
-            t.caja('piedra', u * (cw / 2 - 0.1), 0, 0.3, 0.75, nh - 0.6, 0.8, { col: ST, fijo: 1 });
-            piramide(t, 'piedra', u * (cw / 2 - 0.1), nh - 0.6, 0.3, 0.42, 2.1, TR);
-          }
-        },
-        0,
-        0,
-        zc
-      );
-    }
-    for (const [k, z] of [
-      ['n', zc - cw / 2],
-      ['s', zc + cw / 2]
-    ])
-      t.en(0, 0, z, k === 's' ? 0 : PI, () => {
-        for (const s of [-1, 1])
-          t.poli(
-            'piedra',
-            [
-              [s > 0 ? nw / 2 : -W / 2, 0, 0],
-              [s > 0 ? W / 2 : -nw / 2, 0, 0],
-              [s > 0 ? W / 2 : -nw / 2, nh, 0],
-              [s > 0 ? nw / 2 : -W / 2, nh, 0]
-            ],
-            { col: ST }
-          );
-      });
-    t.en(0, 0, zc, PI / 2, () => techoG(cw, nh, 3.9, W / 2, -W / 2));
-    t.caja('metal', 0, nh + nr - 0.3, zc, 0.9, 1.2, 0.9, { col: AG, fijo: 1 });
-    piramide(t, 'metal', 0, nh + nr + 0.9, zc, 0.6, 4.2, AG, 8);
-    t.en(0, 0, zc, 0, () => cruz(0, nh + nr + 5, 0, 0.9));
-    // torre
-    const T1 = 17,
-      arc = y =>
-        fila(4, -1.05, 1.05, x => ({
-          k: 'ventana',
-          x,
-          y,
-          w: 0.44,
-          h: 1.5,
-          arco: 'ojiva',
-          prof: 0.35,
-          marco: '#3a3029',
-          guarda: TR,
-          eg: 0.07,
-          alf: 0,
-          hojas: 1,
-          tipo: 3,
-          luz: 1
-        })),
-      cam = [-0.78, 0.78].map(x => ({ k: 'louver', x, y: 11.2, w: 1.0, h: 4.3, arco: 'ojiva', prof: 0.45, n: 8 }));
-    t.louver = q => {
-      t.poli(
+// ───── iglesia ─────
+const PIEDRA_IGL = '#d6cab2',
+  TALLADO = '#e3d9c4',
+  PIZARRA_IGL = '#8b949b',
+  AGUJA = '#b4bec3';
+const ventanaGotica = (x, y, ancho, alto, opciones = {}) =>
+  datosVentana(x, y, ancho, alto, {
+    arco: 'ojiva',
+    mat: 'vitral',
+    marco: TALLADO,
+    guarda: TALLADO,
+    eg: 0.16,
+    hojas: ancho > 0.9 ? 2 : 1,
+    prof: 0.3,
+    alf: TALLADO,
+    amat: 'liso',
+    n: 8,
+    ...opciones
+  });
+const medidasDeLaIglesia = (lote, escala) => {
+  const largo = (lote.w * METROS) / escala,
+    anchoTotal = (lote.d * METROS) / escala,
+    frenteZ = largo / 2,
+    anchoNave = 6.2,
+    altoNave = 9.2,
+    altoTecho = 4.6,
+    altoLateral = 4.4,
+    anchoLateral = (anchoTotal - anchoNave) / 2,
+    bordeX = anchoNave / 2 + anchoLateral,
+    cruceroZ = -largo / 2 + 5.2,
+    torreZ = frenteZ - 1.75,
+    ladoTorre = 3.9;
+  return { largo, anchoTotal, frenteZ, anchoNave, altoNave, altoTecho, altoLateral, anchoLateral, bordeX, cruceroZ, torreZ, ladoTorre };
+};
+const ponCruzDeIglesia = (taller, x, y, z, tamaño, col = '#8a6238') => {
+  taller.caja('metal', x, y, z, tamaño * 0.1, tamaño, tamaño * 0.1, { col, fijo: 1 });
+  taller.caja('metal', x, y + tamaño * 0.6, z, tamaño * 0.62, tamaño * 0.1, tamaño * 0.1, { col, fijo: 1, piso: 1 });
+};
+const techoDeDosAguasDeIglesia = (taller, ancho, y, alto, desdeZ, hastaZ, alero = 0.3) => {
+  const pendiente = alto / (ancho / 2),
+    bordeX = ancho / 2 + alero,
+    yAlero = y - pendiente * alero;
+  for (const lado of [-1, 1]) {
+    const puntos = [
+      [lado * bordeX, yAlero + 0.15, desdeZ],
+      [lado * bordeX, yAlero + 0.15, hastaZ],
+      [0, y + alto + 0.15, hastaZ],
+      [0, y + alto + 0.15, desdeZ]
+    ];
+    taller.poli('pizarra', lado > 0 ? puntos : puntos.reverse(), { col: PIZARRA_IGL });
+    if (taller.d)
+      taller.poli(
         'liso',
-        contorno(q.w, q.h, 'ojiva', t.d ? 8 : 4)
-          .reverse()
-          .map(p => [p[0] + q.x, p[1] + q.y, t.d ? -0.42 : 0.03]),
-        { col: '#2a2521' }
+        lado > 0
+          ? [
+              [bordeX, yAlero, desdeZ],
+              [bordeX, yAlero, hastaZ],
+              [bordeX, yAlero + 0.15, hastaZ],
+              [bordeX, yAlero + 0.15, desdeZ]
+            ]
+          : [
+              [-bordeX, yAlero, hastaZ],
+              [-bordeX, yAlero, desdeZ],
+              [-bordeX, yAlero + 0.15, desdeZ],
+              [-bordeX, yAlero + 0.15, hastaZ]
+            ],
+        { col: '#7a8186' }
       );
-      if (!t.d) return;
-      for (let i = 0; i < 9; i++)
-        t.caja('madera', q.x, q.y + 0.15 + i * 0.42, -0.26, q.w - 0.02, 0.05, 0.3, { col: '#6f6457', piso: 1, sin: 'neo' });
-      t.banda(
-        'liso',
-        contorno(q.w + 0.3, q.h + 0.2, 'ojiva', 8).map(p => [p[0] + q.x, p[1] + q.y]),
-        contorno(q.w, q.h, 'ojiva', 8).map(p => [p[0] + q.x, p[1] + q.y]),
-        0,
-        0.12,
-        { col: TR, fuera: 1 }
-      );
-    };
-    const prt = {
-      k: 'hoja',
-      x: 0,
-      y: 0.45,
-      w: 1.9,
-      h: 3.9,
-      arco: 'ojiva',
-      hojas: 2,
-      filas: 4,
-      col: '#5d4330',
-      marco: '#4a3527',
-      prof: 0.75,
-      n: 8
-    };
-    cuerpo(t, {
-      w: ts,
-      d: ts,
-      z: tz,
-      h: T1,
-      mat: 'piedra',
-      col: ST,
-      tope: 1,
-      sin: 'n',
-      s: [prt, ...arc(5.3), ...cam],
-      e: [...arc(5.3), ...cam],
-      o: [...arc(5.3), ...cam]
-    });
-    t.lado(
-      'n',
-      ts,
-      ts,
-      () => {
-        t.muro(ts, T1 - 9, cam, { mat: 'piedra', col: ST, y0: 9, tope: 1, pie: 1 });
-        for (const q of cam) t.louver(q);
-      },
-      0,
-      0,
-      tz
+  }
+  if (taller.d) {
+    taller.tubo(
+      'metal',
+      [
+        [0, y + alto + 0.16, desdeZ],
+        [0, y + alto + 0.16, hastaZ]
+      ],
+      0.09,
+      6,
+      { col: '#767e84' }
     );
-    t.lado(
-      's',
-      ts,
-      ts,
-      () => {
-        for (let i = 0; i < (t.d ? 3 : 0); i++)
-          t.banda(
-            'liso',
-            contorno(2.5 + i * 0.42, 4.25 + i * 0.32, 'ojiva', 8).map(p => [p[0], p[1] + 0.45]),
-            contorno(2.05 + i * 0.42, 3.95 + i * 0.32, 'ojiva', 8).map(p => [p[0], p[1] + 0.45]),
-            0,
-            0.34 - i * 0.1,
-            { col: i % 2 ? '#c4b698' : TR, fuera: 1 }
-          );
-        if (t.d) {
-          for (const s of [-1, 1]) {
-            t.viga('liso', [s * 1.85, 3.7, 0.2], [0, 6.0 - 0.55, 0.2], 0.3, 0.18, { col: TR });
-            for (const u of [1.15, 1.42])
-              t.tubo(
-                'liso',
-                [
-                  [s * u, 0.45, 0.16],
-                  [s * u, 2.7, 0.16]
-                ],
-                0.07,
-                6,
-                { col: TR }
-              );
-          }
-          cruz(0, 5.3, 0.22, 0.55, TR);
-        }
-      },
-      0,
-      0,
-      tz
-    );
-    for (const k of ['s', 'e', 'o', 'n'])
-      t.lado(
-        k,
-        ts,
-        ts,
-        () => {
-          if (k !== 'n') roseton(t, 0, 8.9, 0.02, 0.92, { col: TR });
-          t.en(0, 18.55, 0.03, 0, () => {
-            t.poli(
-              'liso',
-              [
-                [-1.2, -1.05, 0.02],
-                [1.2, -1.05, 0.02],
-                [1.35, 0.2, 0.02],
-                [0, 2.9, 0.02],
-                [-1.35, 0.2, 0.02]
-              ],
-              { col: TR }
-            );
-            if (t.d) {
-              t.poli(
-                'liso',
-                [
-                  [1.35, 0.2, 0.02],
-                  [1.35, 0.2, -0.9],
-                  [0, 2.9, -0.9],
-                  [0, 2.9, 0.02]
-                ],
-                { col: TR }
-              );
-              t.poli(
-                'liso',
-                [
-                  [-1.35, 0.2, -0.9],
-                  [-1.35, 0.2, 0.02],
-                  [0, 2.9, 0.02],
-                  [0, 2.9, -0.9]
-                ],
-                { col: TR }
-              );
-              t.torno(
-                'liso',
-                0,
-                2.85,
-                -0.1,
-                [
-                  [0.06, 0],
-                  [0.16, 0.14],
-                  [0.05, 0.3],
-                  [0, 0.46]
-                ],
-                5,
-                { col: TR }
-              );
-            }
-            const C = circulo(1.02, t.d ? 24 : 8),
-              c = circulo(0.86, t.d ? 24 : 8);
-            if (t.d)
-              t.banda(
-                'liso',
-                C.map(p => [p[0], p[1] + 0.2]),
-                c.map(p => [p[0], p[1] + 0.2]),
-                0.02,
-                0.16,
-                { col: '#5d676d', fuera: 1 }
-              );
-            t.dibujo('reloj', 0, 0.2, t.d ? 0.07 : 0.05, 1.78);
-          });
-        },
+    for (let z = hastaZ + 0.5; z < desdeZ; z += 0.55)
+      taller.torno(
+        'metal',
         0,
-        0,
-        tz
-      );
-    for (const y of [4.95 + 0.0, 7.35, 10.45])
-      t.cornisa(
-        ts,
-        ts,
-        y,
+        y + alto + 0.2,
+        z,
         [
-          [0, 0],
-          [0.1, 0.05],
-          [0.16, 0.14],
-          [0.1, 0.24],
-          [0, 0.3]
+          [0.05, 0],
+          [0.09, 0.12],
+          [0, 0.32]
         ],
-        { z: tz, mat: 'liso', col: TR }
+        4,
+        { col: '#767e84' }
       );
-    t.cornisa(
-      ts,
-      ts,
-      T1 - 0.15,
+  }
+};
+// las vigas de piedra que rematan cada frente triangular, con sus ganchos
+const copeteDelHastial = (taller, ancho, y, alto, z, opciones = {}) => {
+  for (const lado of [-1, 1])
+    taller.viga('piedra', [lado * (ancho / 2 + 0.15), y - 0.25, z], [0, y + alto + 0.25, z], 0.5, 0.32, { col: TALLADO, fijo: 1 });
+  if (taller.d && !opciones.liso)
+    for (const lado of [-1, 1])
+      for (let i = 1; i < 6; i++) {
+        const parte = i / 6;
+        taller.torno(
+          'liso',
+          lado * (ancho / 2 + 0.1) * (1 - parte),
+          y + (alto + 0.3) * parte + 0.1,
+          z,
+          [
+            [0.1, 0],
+            [0.17, 0.12],
+            [0.06, 0.24],
+            [0, 0.3]
+          ],
+          5,
+          { col: TALLADO }
+        );
+      }
+};
+const naveDeLaIglesia = (taller, { largo, anchoNave, altoNave, altoTecho, torreZ }, ventanasZ) => {
+  const naveZ = torreZ,
+    fondoZ = -largo / 2 + 0.2,
+    centroNave = (naveZ + fondoZ) / 2,
+    largoNave = naveZ - fondoZ;
+  for (const lado of [1, -1])
+    taller.lado(
+      lado > 0 ? 'e' : 'o',
+      anchoNave,
+      largoNave,
+      () => {
+        const huecos = ventanasZ.flatMap(z => {
+          const corrido = lado > 0 ? -(z - centroNave) : z - centroNave;
+          return [ventanaGotica(corrido - 0.42, 6.2, 0.62, 2.3, { eg: 0.1 }), ventanaGotica(corrido + 0.42, 6.2, 0.62, 2.3, { eg: 0.1 })];
+        });
+        taller.muro(largoNave, altoNave, huecos, { mat: 'piedra', col: PIEDRA_IGL });
+        for (const hueco of huecos) taller.ventana(hueco);
+      },
+      0,
+      0,
+      centroNave
+    );
+  taller.lado(
+    'n',
+    anchoNave,
+    largoNave,
+    () => {
+      const huecos = [ventanaGotica(0, 3.4, 2.4, 5.2, { hojas: 3 })];
+      taller.muro(anchoNave, altoNave, huecos, { mat: 'piedra', col: PIEDRA_IGL });
+      taller.ventana(huecos[0]);
+      taller.poli(
+        'piedra',
+        [
+          [-anchoNave / 2, altoNave, 0],
+          [anchoNave / 2, altoNave, 0],
+          [0, altoNave + altoTecho, 0]
+        ],
+        { col: PIEDRA_IGL }
+      );
+    },
+    0,
+    0,
+    centroNave
+  );
+  taller.lado(
+    's',
+    anchoNave,
+    largoNave,
+    () =>
+      taller.poli(
+        'piedra',
+        [
+          [-anchoNave / 2, 0, 0],
+          [anchoNave / 2, 0, 0],
+          [anchoNave / 2, altoNave, 0],
+          [0, altoNave + altoTecho, 0],
+          [-anchoNave / 2, altoNave, 0]
+        ],
+        { col: PIEDRA_IGL }
+      ),
+    0,
+    0,
+    centroNave
+  );
+  techoDeLaNave(taller, anchoNave, altoNave, altoTecho, naveZ, fondoZ);
+};
+const techoDeLaNave = (taller, anchoNave, altoNave, altoTecho, naveZ, fondoZ) => {
+  techoDeDosAguasDeIglesia(taller, anchoNave, altoNave, altoTecho, naveZ, fondoZ - 0.1);
+  taller.en(0, 0, naveZ + 0.1, 0, () => copeteDelHastial(taller, anchoNave, altoNave, altoTecho, 0));
+  taller.en(0, 0, fondoZ - 0.1, 0, () => copeteDelHastial(taller, anchoNave, altoNave, altoTecho, 0));
+};
+const portadaLateral = (taller, { anchoNave, altoLateral, anchoLateral }, lado, yAlto, hastaZ) => {
+  taller.en(lado * (anchoNave / 2 + anchoLateral / 2), 0, hastaZ, 0, () => {
+    const puerta = { k: 'hoja', x: 0, y: 0.45, w: 1.35, h: 2.7, arco: 'ojiva', hojas: 2, col: '#5d4330', marco: TALLADO, prof: 0.35 };
+    taller.muro(anchoLateral, altoLateral, [puerta], { mat: 'piedra', col: PIEDRA_IGL });
+    taller.hoja(puerta);
+    taller.banda(
+      'liso',
+      contorno(1.9, 3.05, 'ojiva').map(p => [p[0], p[1] + 0.45]),
+      contorno(1.35, 2.7, 'ojiva').map(p => [p[0], p[1] + 0.45]),
+      0,
+      0.16,
+      { col: TALLADO, fuera: 1 }
+    );
+    const borde = (lado * anchoLateral) / 2;
+    taller.poli(
+      'piedra',
+      lado > 0
+        ? [
+            [-borde, altoLateral, 0],
+            [borde, altoLateral, 0],
+            [-borde, yAlto, 0]
+          ]
+        : [
+            [borde, altoLateral, 0],
+            [-borde, altoLateral, 0],
+            [-borde, yAlto, 0]
+          ],
+      { col: PIEDRA_IGL }
+    );
+    roseton(taller, -lado * 0.25, 4.15, 0.02, 0.42, { col: TALLADO });
+    taller.viga('piedra', [borde + lado * 0.15, altoLateral + 0.05, 0.1], [-borde, yAlto + 0.25, 0.1], 0.45, 0.26, {
+      col: TALLADO,
+      fijo: 1
+    });
+  });
+};
+const contrafuertesDeLaNave = (taller, { anchoNave, bordeX }, lado, ventanasZ, desdeZ, hastaZ) => {
+  for (const z of [desdeZ + 0.3, ...ventanasZ.slice(1).map((v, i) => (v + ventanasZ[i]) / 2), hastaZ - 0.35]) {
+    taller.caja('piedra', lado * (bordeX + 0.35), 0, z, 0.95, 3.3, 0.7, { col: PIEDRA_IGL, fijo: 1 });
+    taller.caja('piedra', lado * (bordeX + 0.2), 3.3, z, 0.65, 2.6, 0.62, { col: PIEDRA_IGL, fijo: 1 });
+    if (taller.d) {
+      taller.poli(
+        'piedra',
+        lado > 0
+          ? [
+              [bordeX + 0.82, 3.3, z + 0.35],
+              [bordeX + 0.82, 3.3, z - 0.35],
+              [bordeX + 0.4, 3.95, z - 0.35],
+              [bordeX + 0.4, 3.95, z + 0.35]
+            ]
+          : [
+              [-bordeX - 0.82, 3.3, z - 0.35],
+              [-bordeX - 0.82, 3.3, z + 0.35],
+              [-bordeX - 0.4, 3.95, z + 0.35],
+              [-bordeX - 0.4, 3.95, z - 0.35]
+            ],
+        { col: TALLADO }
+      );
+    }
+    piramide(taller, 'piedra', lado * (bordeX + 0.2), 5.9, z, 0.38, 1.5, TALLADO);
+    if (taller.d) {
+      taller.torno(
+        'liso',
+        lado * (bordeX + 0.2),
+        7.3,
+        z,
+        [
+          [0.05, 0],
+          [0.13, 0.12],
+          [0.05, 0.22],
+          [0, 0.34]
+        ],
+        5,
+        { col: TALLADO }
+      );
+      let previo = [lado * bordeX, 5.35, z];
+      for (let i = 1; i <= 4; i++) {
+        const parte = i / 4,
+          proximo = [lado * (bordeX - (bordeX - anchoNave / 2) * parte), 5.35 + 2.75 * seno((parte * PI) / 2) ** 0.9, z];
+        taller.viga('piedra', previo, proximo, 0.34, 0.46, { col: TALLADO });
+        previo = proximo;
+      }
+    } else taller.viga('piedra', [lado * bordeX, 5.4, z], [(lado * anchoNave) / 2, 8, z], 0.34, 0.46, { col: TALLADO, fijo: 1 });
+  }
+};
+const navesLateralesDeLaIglesia = (taller, iglesia, ventanasZ) => {
+  const { anchoNave, altoLateral, anchoLateral, bordeX, cruceroZ, torreZ } = iglesia;
+  // naves laterales con contrafuertes y arbotantes
+  const desdeZ = cruceroZ + 2.6,
+    hastaZ = torreZ + 0.3,
+    centroZ = (desdeZ + hastaZ) / 2,
+    largoLateral = hastaZ - desdeZ;
+  for (const lado of [1, -1]) {
+    taller.lado(
+      lado > 0 ? 'e' : 'o',
+      2 * bordeX,
+      largoLateral,
+      () => {
+        const huecos = ventanasZ
+          .filter(z => z < hastaZ - 1)
+          .map(z => ventanaGotica(lado > 0 ? -(z - centroZ) : z - centroZ, 1.3, 1.05, 2.6));
+        taller.muro(largoLateral, altoLateral, huecos, { mat: 'piedra', col: PIEDRA_IGL });
+        for (const hueco of huecos) taller.ventana(hueco);
+        taller.caja('piedra', 0, altoLateral - 0.2, 0.1, largoLateral, 0.3, 0.3, { col: TALLADO, sin: 'n', piso: 1, fijo: 1 });
+      },
+      0,
+      0,
+      centroZ
+    );
+    const yBajo = altoLateral + 0.1,
+      yAlto = altoLateral + 1.75,
+      puntos = [
+        [lado * (bordeX + 0.2), yBajo, desdeZ],
+        [lado * (bordeX + 0.2), yBajo, hastaZ],
+        [(lado * anchoNave) / 2, yAlto, hastaZ],
+        [(lado * anchoNave) / 2, yAlto, desdeZ]
+      ];
+    taller.poli('pizarra', lado < 0 ? puntos : puntos.reverse(), { col: PIZARRA_IGL });
+    portadaLateral(taller, iglesia, lado, yAlto, hastaZ);
+    contrafuertesDeLaNave(taller, iglesia, lado, ventanasZ, desdeZ, hastaZ);
+  }
+};
+// crucero con sus dos rosetones y la aguja chica sobre el cruce
+const cruceroDeLaIglesia = (taller, { anchoTotal, anchoNave, altoNave, altoTecho, cruceroZ }) => {
+  const anchoCrucero = 5.4,
+    anchoBrazos = anchoTotal + 0.9;
+  for (const lado of [1, -1]) {
+    taller.lado(
+      lado > 0 ? 'e' : 'o',
+      anchoBrazos,
+      anchoCrucero,
+      () => {
+        const huecos = [...[-1.4, 0, 1.4].map(x => ventanaGotica(x, 1.4, 0.85, 2.9))];
+        taller.muro(anchoCrucero, altoNave, huecos, { mat: 'piedra', col: PIEDRA_IGL });
+        for (const hueco of huecos) taller.ventana(hueco);
+        taller.poli(
+          'piedra',
+          [
+            [-anchoCrucero / 2, altoNave, 0],
+            [anchoCrucero / 2, altoNave, 0],
+            [0, altoNave + 3.9, 0]
+          ],
+          { col: PIEDRA_IGL }
+        );
+        roseton(taller, 0, 7.4, 0.02, 1.35, { col: TALLADO });
+        taller.caja('piedra', 0, 5, 0.08, anchoCrucero, 0.22, 0.2, { col: TALLADO, sin: 'n', piso: 1 });
+        copeteDelHastial(taller, anchoCrucero, altoNave, 3.9, 0.05);
+        for (const esquina of [-1, 1]) {
+          taller.caja('piedra', esquina * (anchoCrucero / 2 - 0.1), 0, 0.3, 0.75, altoNave - 0.6, 0.8, { col: PIEDRA_IGL, fijo: 1 });
+          piramide(taller, 'piedra', esquina * (anchoCrucero / 2 - 0.1), altoNave - 0.6, 0.3, 0.42, 2.1, TALLADO);
+        }
+      },
+      0,
+      0,
+      cruceroZ
+    );
+  }
+  for (const [cara, z] of [
+    ['n', cruceroZ - anchoCrucero / 2],
+    ['s', cruceroZ + anchoCrucero / 2]
+  ])
+    taller.en(0, 0, z, cara === 's' ? 0 : PI, () => {
+      for (const lado of [-1, 1])
+        taller.poli(
+          'piedra',
+          [
+            [lado > 0 ? anchoNave / 2 : -anchoBrazos / 2, 0, 0],
+            [lado > 0 ? anchoBrazos / 2 : -anchoNave / 2, 0, 0],
+            [lado > 0 ? anchoBrazos / 2 : -anchoNave / 2, altoNave, 0],
+            [lado > 0 ? anchoNave / 2 : -anchoBrazos / 2, altoNave, 0]
+          ],
+          { col: PIEDRA_IGL }
+        );
+    });
+  taller.en(0, 0, cruceroZ, PI / 2, () => techoDeDosAguasDeIglesia(taller, anchoCrucero, altoNave, 3.9, anchoBrazos / 2, -anchoBrazos / 2));
+  taller.caja('metal', 0, altoNave + altoTecho - 0.3, cruceroZ, 0.9, 1.2, 0.9, { col: AGUJA, fijo: 1 });
+  piramide(taller, 'metal', 0, altoNave + altoTecho + 0.9, cruceroZ, 0.6, 4.2, AGUJA, 8);
+  taller.en(0, 0, cruceroZ, 0, () => ponCruzDeIglesia(taller, 0, altoNave + altoTecho + 5, 0, 0.9));
+};
+// el hueco oscuro del campanario, con sus tablas inclinadas y su moldura
+const persianaDelCampanario = (taller, hueco) => {
+  taller.poli(
+    'liso',
+    contorno(hueco.w, hueco.h, 'ojiva', taller.d ? 8 : 4)
+      .reverse()
+      .map(p => [p[0] + hueco.x, p[1] + hueco.y, taller.d ? -0.42 : 0.03]),
+    { col: '#2a2521' }
+  );
+  if (!taller.d) return;
+  for (let i = 0; i < 9; i++)
+    taller.caja('madera', hueco.x, hueco.y + 0.15 + i * 0.42, -0.26, hueco.w - 0.02, 0.05, 0.3, { col: '#6f6457', piso: 1, sin: 'neo' });
+  taller.banda(
+    'liso',
+    contorno(hueco.w + 0.3, hueco.h + 0.2, 'ojiva', 8).map(p => [p[0] + hueco.x, p[1] + hueco.y]),
+    contorno(hueco.w, hueco.h, 'ojiva', 8).map(p => [p[0] + hueco.x, p[1] + hueco.y]),
+    0,
+    0.12,
+    { col: TALLADO, fuera: 1 }
+  );
+};
+const cuerpoDeLaTorre = (taller, { torreZ, ladoTorre }, altoTorre) => {
+  const arquitos = y =>
+      fila(4, -1.05, 1.05, x => ({
+        k: 'ventana',
+        x,
+        y,
+        w: 0.44,
+        h: 1.5,
+        arco: 'ojiva',
+        prof: 0.35,
+        marco: '#3a3029',
+        guarda: TALLADO,
+        eg: 0.07,
+        alf: 0,
+        hojas: 1,
+        tipo: 3,
+        luz: 1
+      })),
+    campanario = [-0.78, 0.78].map(x => ({ k: 'louver', x, y: 11.2, w: 1.0, h: 4.3, arco: 'ojiva', prof: 0.45, n: 8 }));
+  taller.louver = hueco => persianaDelCampanario(taller, hueco);
+  const portada = {
+    k: 'hoja',
+    x: 0,
+    y: 0.45,
+    w: 1.9,
+    h: 3.9,
+    arco: 'ojiva',
+    hojas: 2,
+    filas: 4,
+    col: '#5d4330',
+    marco: '#4a3527',
+    prof: 0.75,
+    n: 8
+  };
+  cuerpo(taller, {
+    w: ladoTorre,
+    d: ladoTorre,
+    z: torreZ,
+    h: altoTorre,
+    mat: 'piedra',
+    col: PIEDRA_IGL,
+    tope: 1,
+    sin: 'n',
+    s: [portada, ...arquitos(5.3), ...campanario],
+    e: [...arquitos(5.3), ...campanario],
+    o: [...arquitos(5.3), ...campanario]
+  });
+  taller.lado(
+    'n',
+    ladoTorre,
+    ladoTorre,
+    () => {
+      taller.muro(ladoTorre, altoTorre - 9, campanario, { mat: 'piedra', col: PIEDRA_IGL, y0: 9, tope: 1, pie: 1 });
+      for (const hueco of campanario) taller.louver(hueco);
+    },
+    0,
+    0,
+    torreZ
+  );
+};
+const portadaDeLaTorre = (taller, { torreZ, ladoTorre }) => {
+  taller.lado(
+    's',
+    ladoTorre,
+    ladoTorre,
+    () => {
+      for (let i = 0; i < (taller.d ? 3 : 0); i++)
+        taller.banda(
+          'liso',
+          contorno(2.5 + i * 0.42, 4.25 + i * 0.32, 'ojiva', 8).map(p => [p[0], p[1] + 0.45]),
+          contorno(2.05 + i * 0.42, 3.95 + i * 0.32, 'ojiva', 8).map(p => [p[0], p[1] + 0.45]),
+          0,
+          0.34 - i * 0.1,
+          { col: i % 2 ? '#c4b698' : TALLADO, fuera: 1 }
+        );
+      if (taller.d) {
+        for (const lado of [-1, 1]) {
+          taller.viga('liso', [lado * 1.85, 3.7, 0.2], [0, 6.0 - 0.55, 0.2], 0.3, 0.18, { col: TALLADO });
+          for (const corrido of [1.15, 1.42])
+            taller.tubo(
+              'liso',
+              [
+                [lado * corrido, 0.45, 0.16],
+                [lado * corrido, 2.7, 0.16]
+              ],
+              0.07,
+              6,
+              { col: TALLADO }
+            );
+        }
+        ponCruzDeIglesia(taller, 0, 5.3, 0.22, 0.55, TALLADO);
+      }
+    },
+    0,
+    0,
+    torreZ
+  );
+};
+// el remate triangular de cada cara de la torre, con su reloj
+const gableteConReloj = taller => {
+  taller.poli(
+    'liso',
+    [
+      [-1.2, -1.05, 0.02],
+      [1.2, -1.05, 0.02],
+      [1.35, 0.2, 0.02],
+      [0, 2.9, 0.02],
+      [-1.35, 0.2, 0.02]
+    ],
+    { col: TALLADO }
+  );
+  if (taller.d) {
+    taller.poli(
+      'liso',
+      [
+        [1.35, 0.2, 0.02],
+        [1.35, 0.2, -0.9],
+        [0, 2.9, -0.9],
+        [0, 2.9, 0.02]
+      ],
+      { col: TALLADO }
+    );
+    taller.poli(
+      'liso',
+      [
+        [-1.35, 0.2, -0.9],
+        [-1.35, 0.2, 0.02],
+        [0, 2.9, 0.02],
+        [0, 2.9, -0.9]
+      ],
+      { col: TALLADO }
+    );
+    taller.torno(
+      'liso',
+      0,
+      2.85,
+      -0.1,
+      [
+        [0.06, 0],
+        [0.16, 0.14],
+        [0.05, 0.3],
+        [0, 0.46]
+      ],
+      5,
+      { col: TALLADO }
+    );
+  }
+  const aroDeAfuera = circulo(1.02, taller.d ? 24 : 8),
+    aroDeAdentro = circulo(0.86, taller.d ? 24 : 8);
+  if (taller.d)
+    taller.banda(
+      'liso',
+      aroDeAfuera.map(p => [p[0], p[1] + 0.2]),
+      aroDeAdentro.map(p => [p[0], p[1] + 0.2]),
+      0.02,
+      0.16,
+      { col: '#5d676d', fuera: 1 }
+    );
+  taller.dibujo('reloj', 0, 0.2, taller.d ? 0.07 : 0.05, 1.78);
+};
+const relojesDeLaTorre = (taller, { torreZ, ladoTorre }) => {
+  for (const cara of ['s', 'e', 'o', 'n'])
+    taller.lado(
+      cara,
+      ladoTorre,
+      ladoTorre,
+      () => {
+        if (cara !== 'n') roseton(taller, 0, 8.9, 0.02, 0.92, { col: TALLADO });
+        taller.en(0, 18.55, 0.03, 0, () => gableteConReloj(taller));
+      },
+      0,
+      0,
+      torreZ
+    );
+};
+const cornisasDeLaTorre = (taller, { torreZ, ladoTorre }, altoTorre) => {
+  for (const y of [4.95 + 0.0, 7.35, 10.45])
+    taller.cornisa(
+      ladoTorre,
+      ladoTorre,
+      y,
       [
         [0, 0],
-        [0.16, 0.08],
-        [0.4, 0.3],
-        [0.4, 0.5],
-        [0.1, 0.6],
-        [0, 0.62]
+        [0.1, 0.05],
+        [0.16, 0.14],
+        [0.1, 0.24],
+        [0, 0.3]
       ],
-      { z: tz, col: TR }
+      { z: torreZ, mat: 'liso', col: TALLADO }
     );
-    t.caja('piedra', 0, T1, tz, ts - 0.1, 1.75, ts - 0.1, { col: ST, fijo: 1 });
-    for (const a of [-1, 1])
-      for (const c of [-1, 1]) {
-        const x = a * (ts / 2 - 0.08),
-          z = tz + c * (ts / 2 - 0.08);
-        t.caja('piedra', x, 0, z, 0.92, 10.4, 0.92, { col: ST, fijo: 1 });
-        t.caja('piedra', x, 10.4, z, 0.72, 6.5, 0.72, { col: ST, fijo: 1 });
-        t.caja('piedra', x, T1 + 0.4, z, 0.74, 1.9, 0.74, { col: TR, fijo: 1 });
-        piramide(t, 'piedra', x, T1 + 2.3, z, 0.42, 2.5, AG, t.d ? 8 : 4);
-        if (t.d) {
-          t.torno(
+  taller.cornisa(
+    ladoTorre,
+    ladoTorre,
+    altoTorre - 0.15,
+    [
+      [0, 0],
+      [0.16, 0.08],
+      [0.4, 0.3],
+      [0.4, 0.5],
+      [0.1, 0.6],
+      [0, 0.62]
+    ],
+    { z: torreZ, col: TALLADO }
+  );
+};
+const pinaculosDeLaTorre = (taller, { torreZ, ladoTorre }, altoTorre) => {
+  taller.caja('piedra', 0, altoTorre, torreZ, ladoTorre - 0.1, 1.75, ladoTorre - 0.1, { col: PIEDRA_IGL, fijo: 1 });
+  for (const ladoX of [-1, 1])
+    for (const ladoZ of [-1, 1]) {
+      const x = ladoX * (ladoTorre / 2 - 0.08),
+        z = torreZ + ladoZ * (ladoTorre / 2 - 0.08);
+      taller.caja('piedra', x, 0, z, 0.92, 10.4, 0.92, { col: PIEDRA_IGL, fijo: 1 });
+      taller.caja('piedra', x, 10.4, z, 0.72, 6.5, 0.72, { col: PIEDRA_IGL, fijo: 1 });
+      taller.caja('piedra', x, altoTorre + 0.4, z, 0.74, 1.9, 0.74, { col: TALLADO, fijo: 1 });
+      piramide(taller, 'piedra', x, altoTorre + 2.3, z, 0.42, 2.5, AGUJA, taller.d ? 8 : 4);
+      if (taller.d) {
+        taller.torno(
+          'liso',
+          x,
+          altoTorre + 4.65,
+          z,
+          [
+            [0.05, 0],
+            [0.14, 0.12],
+            [0.05, 0.26],
+            [0, 0.42]
+          ],
+          5,
+          { col: AGUJA }
+        );
+        for (const [correX, correZ] of [
+          [0, 0.38],
+          [0.38, 0],
+          [0, -0.38],
+          [-0.38, 0]
+        ])
+          taller.poli(
             'liso',
-            x,
-            T1 + 4.65,
-            z,
             [
-              [0.05, 0],
-              [0.14, 0.12],
-              [0.05, 0.26],
-              [0, 0.42]
-            ],
-            5,
-            { col: AG }
+              [-0.34, 0],
+              [0.34, 0],
+              [0, 0.75]
+            ].map(punto =>
+              correX
+                ? [x + correX, altoTorre + 2.0 + punto[1], z - punto[0] * Math.sign(correX)]
+                : [x + punto[0] * Math.sign(correZ), altoTorre + 2.0 + punto[1], z + correZ]
+            ),
+            { col: TALLADO }
           );
-          for (const [u, v] of [
-            [0, 0.38],
-            [0.38, 0],
-            [0, -0.38],
-            [-0.38, 0]
-          ])
-            t.poli(
-              'liso',
-              [
-                [-0.34, 0],
-                [0.34, 0],
-                [0, 0.75]
-              ].map(p => (u ? [x + u, T1 + 2.0 + p[1], z - p[0] * Math.sign(u)] : [x + p[0] * Math.sign(v), T1 + 2.0 + p[1], z + v])),
-              { col: TR }
-            );
-        }
       }
-    const ys = T1 + 1.6,
-      hs = 9.2,
-      rs = 1.62;
-    piramide(t, 'pizarra', 0, ys, tz, rs, hs, AG, t.d ? 8 : 4);
-    if (t.d)
-      for (let i = 0; i < 8; i++) {
-        const a = PI / 8 + (i * PI) / 4,
-          R0 = rs / cos(PI / 8);
-        t.viga('liso', [sin(a) * R0, ys, tz + cos(a) * R0], [0, ys + hs, tz], 0.1, 0.1, { col: '#ccd3d5' });
-        for (let j = 1; j < 9; j++) {
-          const f = j / 10,
-            r = R0 * (1 - f) + 0.06;
-          t.torno(
-            'liso',
-            sin(a) * r,
-            ys + hs * f,
-            tz + cos(a) * r,
-            [
-              [0.03, -0.08],
-              [0.13, 0.06],
-              [0, 0.2]
-            ],
-            3,
-            { col: '#ccd3d5' }
-          );
-        }
-      }
-    t.torno(
-      'metal',
-      0,
-      ys + hs - 0.35,
-      tz,
-      [
-        [0.1, 0],
-        [0.2, 0.15],
-        [0.1, 0.32],
-        [0.06, 0.4],
-        [0, 0.42]
-      ],
-      8,
-      { col: BRONCE }
-    );
-    t.en(0, 0, tz, 0, () => cruz(0, ys + hs, 0, 1.3));
-    for (let i = 0; i < 3; i++)
-      t.caja('piedra', 0, i * 0.15, z1 + 0.2 + (3 - i) * 0.19 + 0.0, 5.4 - i * 0.3, 0.15, (3 - i) * 0.38, {
-        col: i % 2 ? '#c4b99f' : '#cdc2aa',
-        fijo: !i
-      });
-    for (const s of [-1, 1]) {
-      farol(t, s * 1.45, 3.1, z1 + 0.42);
-      for (let i = 0; i < 2; i++)
-        t.caja('piedra', s * (nw / 2 + aw / 2), i * 0.22, zb + 0.5 - i * 0.15, 2.2, 0.22, 0.9 - i * 0.3, { col: '#c4b99f' });
     }
+};
+const agujaDeLaIglesia = (taller, { torreZ }, altoTorre) => {
+  const yAguja = altoTorre + 1.6,
+    altoAguja = 9.2,
+    radioAguja = 1.62;
+  piramide(taller, 'pizarra', 0, yAguja, torreZ, radioAguja, altoAguja, AGUJA, taller.d ? 8 : 4);
+  if (taller.d)
+    for (let i = 0; i < 8; i++) {
+      const angulo = PI / 8 + (i * PI) / 4,
+        radioEsquina = radioAguja / coseno(PI / 8);
+      taller.viga(
+        'liso',
+        [seno(angulo) * radioEsquina, yAguja, torreZ + coseno(angulo) * radioEsquina],
+        [0, yAguja + altoAguja, torreZ],
+        0.1,
+        0.1,
+        { col: '#ccd3d5' }
+      );
+      for (let j = 1; j < 9; j++) {
+        const parte = j / 10,
+          radio = radioEsquina * (1 - parte) + 0.06;
+        taller.torno(
+          'liso',
+          seno(angulo) * radio,
+          yAguja + altoAguja * parte,
+          torreZ + coseno(angulo) * radio,
+          [
+            [0.03, -0.08],
+            [0.13, 0.06],
+            [0, 0.2]
+          ],
+          3,
+          { col: '#ccd3d5' }
+        );
+      }
+    }
+  taller.torno(
+    'metal',
+    0,
+    yAguja + altoAguja - 0.35,
+    torreZ,
+    [
+      [0.1, 0],
+      [0.2, 0.15],
+      [0.1, 0.32],
+      [0.06, 0.4],
+      [0, 0.42]
+    ],
+    8,
+    { col: BRONCE }
+  );
+  taller.en(0, 0, torreZ, 0, () => ponCruzDeIglesia(taller, 0, yAguja + altoAguja, 0, 1.3));
+};
+const escalinataDeLaIglesia = (taller, { frenteZ, torreZ, anchoNave, anchoLateral }) => {
+  const hastaZ = torreZ + 0.3;
+  for (let i = 0; i < 3; i++)
+    taller.caja('piedra', 0, i * 0.15, frenteZ + 0.2 + (3 - i) * 0.19 + 0.0, 5.4 - i * 0.3, 0.15, (3 - i) * 0.38, {
+      col: i % 2 ? '#c4b99f' : '#cdc2aa',
+      fijo: !i
+    });
+  for (const lado of [-1, 1]) {
+    farol(taller, lado * 1.45, 3.1, frenteZ + 0.42);
+    for (let i = 0; i < 2; i++)
+      taller.caja('piedra', lado * (anchoNave / 2 + anchoLateral / 2), i * 0.22, hastaZ + 0.5 - i * 0.15, 2.2, 0.22, 0.9 - i * 0.3, {
+        col: '#c4b99f'
+      });
+  }
+};
+TIPO.igl = (taller, lote) => {
+  // de piedra: torre única al frente con arcada, rosetón, campanario, reloj y aguja; nave alta con arbotantes, naves laterales y crucero. El frente mira al este (+x)
+  const escala = lote.esc || 1,
+    iglesia = medidasDeLaIglesia(lote, escala),
+    { largo, anchoTotal, cruceroZ, torreZ } = iglesia;
+  taller.puerta = [(largo / 2 + 1.6) * escala, 0];
+  taller.M = taller.M.map((v, i) =>
+    i % 4 === 3 ? v : v * escala
+  ); /* lote.esc: el templo entero, más grande, con las mismas proporciones */
+  taller.en(0, 0, 0, PI / 2, () => {
+    pisoVereda(taller, anchoTotal + 0.8, largo + 1.6, '#c9bfab', 0.08);
+    taller.caja('piedra', 0, 0, 0, anchoTotal + 0.3, 0.45, largo + 0.2, { col: '#b5a98f', fijo: 1 });
+    const ventanasZ = fila(6, cruceroZ + 4.2, torreZ - 3.1, z => z),
+      altoTorre = 17;
+    naveDeLaIglesia(taller, iglesia, ventanasZ);
+    navesLateralesDeLaIglesia(taller, iglesia, ventanasZ);
+    cruceroDeLaIglesia(taller, iglesia);
+    cuerpoDeLaTorre(taller, iglesia, altoTorre);
+    portadaDeLaTorre(taller, iglesia);
+    relojesDeLaTorre(taller, iglesia);
+    cornisasDeLaTorre(taller, iglesia, altoTorre);
+    pinaculosDeLaTorre(taller, iglesia, altoTorre);
+    agujaDeLaIglesia(taller, iglesia, altoTorre);
+    escalinataDeLaIglesia(taller, iglesia);
   });
+};
+
+const paredesDelComercio = (
+  taller,
+  { rubro, ancho, fondo, dosPisos, altoBajo, alto, col, colorMarco, puertaX, anchoVidriera, vidrieraX }
+) => {
+  const frente = [
+    datosVentana(vidrieraX, rubro.antepecho || 0.45, anchoVidriera, 2.9 - (rubro.antepecho || 0.45), {
+      tipo: rubro.tv === undefined ? 1 : rubro.tv,
+      hojas: rubro.hojas || 3,
+      marco: colorMarco,
+      mmat: 'metal',
+      alf: '#8f8a80',
+      arco: rubro.arcoV
+    }),
+    datosPuerta(puertaX, 1.25, 2.75, {
+      tipo: rubro.puerta || 'vidrio',
+      piso: rubro.tv === undefined ? 1 : rubro.tv,
+      hojas: 1,
+      marco: colorMarco,
+      col: rubro.cp,
+      arco: rubro.arcoP
+    })
+  ];
+  if (dosPisos)
+    frente.push(
+      ...fila(rubro.altas || 3, -ancho * 0.32, ancho * 0.32, x =>
+        datosVentana(x, altoBajo + 1, rubro.wa || 1.35, rubro.ha || 1.65, { tipo: 2, guarda: rubro.guarda, marco: colorMarco, ...rubro.va })
+      )
+    );
+  const lat = dosPisos
+    ? [
+        datosVentana(-fondo * 0.22, altoBajo + 1, 1.2, 1.5, { tipo: 2, guarda: rubro.guarda, marco: colorMarco }),
+        datosVentana(fondo * 0.22, altoBajo + 1, 1.2, 1.5, { tipo: 2, guarda: rubro.guarda, marco: colorMarco })
+      ]
+    : [];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col,
+    mat: rubro.mat,
+    zoc: rubro.zoc || { h: 0.45, mat: 'piedra', col: '#8f887c' },
+    tope: 1,
+    s: frente,
+    e: [
+      datosVentana(-fondo * 0.1, 1.1, fondo * 0.42, 1.5, { tipo: rubro.tv === undefined ? 1 : rubro.tv, marco: colorMarco, hojas: 2 }),
+      ...lat
+    ],
+    o: lat,
+    n: [
+      datosPuerta(-ancho * 0.25, 1, 2.2, { col: '#6b7072', mat: 'liso' }),
+      datosVentana(ancho * 0.2, 1.7, 1.2, 0.8, { marco: colorMarco, reja: HIERRO }),
+      ...(dosPisos
+        ? [
+            datosVentana(-ancho * 0.2, altoBajo + 1.2, 1, 1.2, { marco: colorMarco }),
+            datosVentana(ancho * 0.2, altoBajo + 1.2, 1, 1.2, { marco: colorMarco })
+          ]
+        : [])
+    ]
+  });
+};
+
+const cartelDelComercio = (taller, { rubro, ancho, fondo, colorCartel }) => {
+  if (rubro.faja !== 0) {
+    taller.caja(rubro.mfaja || 'metal', 0, 3.12, fondo / 2 + 0.06, ancho * 0.96, 0.72, 0.14, {
+      col: colorCartel,
+      sin: 'n',
+      piso: 1,
+      fijo: 1
+    });
+    taller.letras(rubro.tx, rubro.lx || 0, 3.2, fondo / 2 + 0.14, 0.56, rubro.ct || '#efeadc', { w: rubro.lw || min(4.4, ancho * 0.6) });
+    if (taller.d)
+      for (const x of [-ancho * 0.3, ancho * 0.3]) {
+        taller.tubo(
+          'metal',
+          [
+            [x, 3.95, fondo / 2 + 0.05],
+            [x, 4.02, fondo / 2 + 0.5]
+          ],
+          0.015,
+          4,
+          { col: HIERRO }
+        );
+        taller.caja('lampara', x, 3.96, fondo / 2 + 0.5, 0.2, 0.05, 0.1, { col: '#f0e8d2', piso: 1 });
+      }
+  }
+};
+
+const equiposDelComercio = (taller, { ancho, fondo, alto }) => {
+  equipo(taller, ancho * 0.18, alto + 0.05, -fondo * 0.22, 1.3, 0.8, 0.9);
+  tanque(taller, -ancho * 0.3, alto + 0.05, -fondo * 0.28, 0.5, '#b9b3a4');
+  if (taller.d) {
+    taller.lado('o', ancho, fondo, () => {
+      aire(taller, -fondo * 0.2, 2.6);
+      taller.caja('metal', fondo * 0.3, 1, 0.06, 0.4, 0.55, 0.12, { col: '#9aa09f' });
+    });
+    taller.lado('n', ancho, fondo, () => aire(taller, ancho * 0.38, 2.4));
+    bajada(taller, ancho / 2 - 0.15, -fondo / 2 - 0.02 + 0.0, alto, -0.02 + 0.1);
+  }
 };
 
 // ───── comercios ─────
-const comercio = (t, b, q) => {
+const comercio = (taller, lote, rubro) => {
   // vidriera a la izquierda, puerta a la derecha; cambia el remate, el revestimiento y la seña del oficio
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    p2 = q.pisos === 2,
-    h1 = 4.1,
-    H = p2 ? 7.4 : h1 + 0.1,
-    col = lin(q.col),
-    sc = lin(q.sc),
-    mc = q.marco || OSCURO,
-    px = w * 0.31,
-    vw = w * 0.5,
-    vx = -w * 0.19;
-  t.puerta = [px, d / 2 + 0.3];
-  pisoVereda(t, w + 0.3, d + 1.2);
-  const S = [
-    V(vx, q.antepecho || 0.45, vw, 2.9 - (q.antepecho || 0.45), {
-      tipo: q.tv === undefined ? 1 : q.tv,
-      hojas: q.hojas || 3,
-      marco: mc,
-      mmat: 'metal',
-      alf: '#8f8a80',
-      arco: q.arcoV
-    }),
-    D(px, 1.25, 2.75, { tipo: q.puerta || 'vidrio', piso: q.tv === undefined ? 1 : q.tv, hojas: 1, marco: mc, col: q.cp, arco: q.arcoP })
-  ];
-  if (p2)
-    S.push(
-      ...fila(q.altas || 3, -w * 0.32, w * 0.32, x =>
-        V(x, h1 + 1, q.wa || 1.35, q.ha || 1.65, { tipo: 2, guarda: q.guarda, marco: mc, ...q.va })
-      )
-    );
-  const lat = p2
-    ? [
-        V(-d * 0.22, h1 + 1, 1.2, 1.5, { tipo: 2, guarda: q.guarda, marco: mc }),
-        V(d * 0.22, h1 + 1, 1.2, 1.5, { tipo: 2, guarda: q.guarda, marco: mc })
-      ]
-    : [];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col,
-    mat: q.mat,
-    zoc: q.zoc || { h: 0.45, mat: 'piedra', col: '#8f887c' },
-    tope: 1,
-    s: S,
-    e: [V(-d * 0.1, 1.1, d * 0.42, 1.5, { tipo: q.tv === undefined ? 1 : q.tv, marco: mc, hojas: 2 }), ...lat],
-    o: lat,
-    n: [
-      D(-w * 0.25, 1, 2.2, { col: '#6b7072', mat: 'liso' }),
-      V(w * 0.2, 1.7, 1.2, 0.8, { marco: mc, reja: HIERRO }),
-      ...(p2 ? [V(-w * 0.2, h1 + 1.2, 1, 1.2, { marco: mc }), V(w * 0.2, h1 + 1.2, 1, 1.2, { marco: mc })] : [])
-    ]
-  });
-  azotea(t, w, d, H, { p: q.p === undefined ? 0.75 : q.p, col, mat: q.mat, cop: q.cop || HUESO });
-  if (q.cornisa)
-    t.cornisa(
-      w,
-      d,
-      H + 0.1,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    dosPisos = rubro.pisos === 2,
+    altoBajo = 4.1,
+    alto = dosPisos ? 7.4 : altoBajo + 0.1,
+    col = aLineal(rubro.col),
+    colorCartel = aLineal(rubro.sc),
+    colorMarco = rubro.marco || OSCURO,
+    puertaX = ancho * 0.31,
+    anchoVidriera = ancho * 0.5,
+    vidrieraX = -ancho * 0.19;
+  taller.puerta = [puertaX, fondo / 2 + 0.3];
+  pisoVereda(taller, ancho + 0.3, fondo + 1.2);
+  paredesDelComercio(taller, { rubro, ancho, fondo, dosPisos, altoBajo, alto, col, colorMarco, puertaX, anchoVidriera, vidrieraX });
+  azotea(taller, ancho, fondo, alto, { p: rubro.p === undefined ? 0.75 : rubro.p, col, mat: rubro.mat, cop: rubro.cop || HUESO });
+  if (rubro.cornisa)
+    taller.cornisa(
+      ancho,
+      fondo,
+      alto + 0.1,
       [
         [0, 0],
         [0.08, 0.04],
@@ -5639,66 +6498,43 @@ const comercio = (t, b, q) => {
         [0.34, 0.48],
         [0, 0.52]
       ],
-      { col: q.cornisa }
+      { col: rubro.cornisa }
     );
-  if (q.faja !== 0) {
-    t.caja(q.mfaja || 'metal', 0, 3.12, d / 2 + 0.06, w * 0.96, 0.72, 0.14, { col: sc, sin: 'n', piso: 1, fijo: 1 });
-    t.letras(q.tx, q.lx || 0, 3.2, d / 2 + 0.14, 0.56, q.ct || '#efeadc', { w: q.lw || min(4.4, w * 0.6) });
-    if (t.d)
-      for (const x of [-w * 0.3, w * 0.3]) {
-        t.tubo(
-          'metal',
-          [
-            [x, 3.95, d / 2 + 0.05],
-            [x, 4.02, d / 2 + 0.5]
-          ],
-          0.015,
-          4,
-          { col: HIERRO }
-        );
-        t.caja('lampara', x, 3.96, d / 2 + 0.5, 0.2, 0.05, 0.1, { col: '#f0e8d2', piso: 1 });
-      }
-  }
-  if (q.toldo) t.lado('s', w, d, () => toldo(t, vx, 3.08, vw + 0.3, { col: sc, liso: q.toldo === 2, s: 1.2, c: 0.5 }));
-  if (p2 && q.franja !== 0)
-    t.cornisa(
-      w,
-      d,
-      h1 - 0.02,
+  cartelDelComercio(taller, { rubro, ancho, fondo, colorCartel });
+  if (rubro.toldo)
+    taller.lado('s', ancho, fondo, () =>
+      toldo(taller, vidrieraX, 3.08, anchoVidriera + 0.3, { col: colorCartel, liso: rubro.toldo === 2, s: 1.2, c: 0.5 })
+    );
+  if (dosPisos && rubro.franja !== 0)
+    taller.cornisa(
+      ancho,
+      fondo,
+      altoBajo - 0.02,
       [
         [0, 0],
         [0.08, 0.04],
         [0.08, 0.18],
         [0, 0.22]
       ],
-      { col: q.guarda || HUESO }
+      { col: rubro.guarda || HUESO }
     );
-  equipo(t, w * 0.18, H + 0.05, -d * 0.22, 1.3, 0.8, 0.9);
-  tanque(t, -w * 0.3, H + 0.05, -d * 0.28, 0.5, '#b9b3a4');
-  if (t.d) {
-    t.lado('o', w, d, () => {
-      aire(t, -d * 0.2, 2.6);
-      t.caja('metal', d * 0.3, 1, 0.06, 0.4, 0.55, 0.12, { col: '#9aa09f' });
-    });
-    t.lado('n', w, d, () => aire(t, w * 0.38, 2.4));
-    bajada(t, w / 2 - 0.15, -d / 2 - 0.02 + 0.0, H, -0.02 + 0.1);
-  }
+  equiposDelComercio(taller, { ancho, fondo, alto });
 };
 const LOCAL = {
-  pelu(t, b, w, d) {
-    comercio(t, b, { col: '#d9bcbc', sc: '#7d3a55', tx: 'PELUQUERÍA', toldo: 1, cornisa: HUESO, p: 0.5, marco: '#e6e2d8' });
-    if (t.d)
-      t.en(w / 2 - 0.3, 1.5, d / 2 + 0.28, 0, () => {
-        t.cil('metal', 0, -0.08, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
-        t.cil('metal', 0, 1.0, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
-        t.cil('liso', 0, 0, 0, 0.1, 1, 12, { col: '#ece8de', tapa: 0 });
-        const P = k => Array.from({ length: 13 }, (_, i) => [sin(i * 0.75 + k) * 0.1, i / 12, cos(i * 0.75 + k) * 0.1]);
-        t.tubo('liso', P(0), 0.022, 4, { col: '#a43a34' });
-        t.tubo('liso', P(PI), 0.022, 4, { col: '#33507e' });
+  pelu(taller, lote, ancho, fondo) {
+    comercio(taller, lote, { col: '#d9bcbc', sc: '#7d3a55', tx: 'PELUQUERÍA', toldo: 1, cornisa: HUESO, p: 0.5, marco: '#e6e2d8' });
+    if (taller.d)
+      taller.en(ancho / 2 - 0.3, 1.5, fondo / 2 + 0.28, 0, () => {
+        taller.cil('metal', 0, -0.08, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
+        taller.cil('metal', 0, 1.0, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
+        taller.cil('liso', 0, 0, 0, 0.1, 1, 12, { col: '#ece8de', tapa: 0 });
+        const helice = fase => Array.from({ length: 13 }, (_, i) => [seno(i * 0.75 + fase) * 0.1, i / 12, coseno(i * 0.75 + fase) * 0.1]);
+        taller.tubo('liso', helice(0), 0.022, 4, { col: '#a43a34' });
+        taller.tubo('liso', helice(PI), 0.022, 4, { col: '#33507e' });
       });
   },
-  estu(t, b, w, d) {
-    comercio(t, b, {
+  estu(taller, lote, ancho, fondo) {
+    comercio(taller, lote, {
       pisos: 2,
       mat: 'ladrillo',
       col: '#ffffff',
@@ -5714,16 +6550,16 @@ const LOCAL = {
       lw: 4.2,
       va: { dintel: HUESO }
     });
-    if (t.d) {
-      t.lado('s', w, d, () => {
-        t.caja('metal', w * 0.46, 1.4, 0.03, 0.42, 0.55, 0.04, { col: BRONCE });
-        farol(t, w * 0.19, 2.3);
+    if (taller.d) {
+      taller.lado('s', ancho, fondo, () => {
+        taller.caja('metal', ancho * 0.46, 1.4, 0.03, 0.42, 0.55, 0.04, { col: BRONCE });
+        farol(taller, ancho * 0.19, 2.3);
       });
-      maceta(t, w * 0.46, 0.06, d / 2 + 0.4, 0.25, '#5b6062', '#46653a');
+      maceta(taller, ancho * 0.46, 0.06, fondo / 2 + 0.4, 0.25, '#5b6062', '#46653a');
     }
   },
-  limp(t, b, w, d) {
-    comercio(t, b, {
+  limp(taller, lote, ancho, fondo) {
+    comercio(taller, lote, {
       col: '#c5d6d6',
       sc: '#2f6577',
       tx: 'LIMPIEZA',
@@ -5733,14 +6569,14 @@ const LOCAL = {
       marco: BLANCO,
       zoc: { h: 1, mat: 'losa', col: '#8fb0b8' }
     });
-    if (t.d)
+    if (taller.d)
       for (let i = 0; i < 4; i++) {
-        const K = ['#3f7f94', '#a8b84e', '#c9c4b4', '#b45a48'][i];
-        t.torno(
+        const colorBidon = ['#3f7f94', '#a8b84e', '#c9c4b4', '#b45a48'][i];
+        taller.torno(
           'liso',
-          -w * 0.42 + i * 0.42,
+          -ancho * 0.42 + i * 0.42,
           0.06,
-          d / 2 + 0.35,
+          fondo / 2 + 0.35,
           [
             [0.13, 0],
             [0.17, 0.3],
@@ -5748,12 +6584,12 @@ const LOCAL = {
             [0, 0.32]
           ],
           9,
-          { col: K }
+          { col: colorBidon }
         );
       }
   },
-  aseg(t, b, w, d) {
-    comercio(t, b, {
+  aseg(taller, lote, ancho, fondo) {
+    comercio(taller, lote, {
       pisos: 2,
       col: '#d2d6da',
       sc: '#2c4a72',
@@ -5761,7 +6597,7 @@ const LOCAL = {
       tv: 2,
       hojas: 4,
       altas: 1,
-      wa: w - 1,
+      wa: ancho - 1,
       ha: 1.9,
       va: { hojas: 6 },
       marco: '#3a4650',
@@ -5769,20 +6605,20 @@ const LOCAL = {
       cop: '#2c4a72',
       franja: 0
     });
-    t.lado('s', w, d, () => {
-      t.caja('metal', -w / 2 + 0.2, 0, 0.15, 0.4, 8.3, 0.7, { col: '#2c4a72', fijo: 1 });
-      t.caja('metal', w * 0.31, 2.95, 0.55, 1.9, 0.1, 1.1, { col: '#aeb5b9', piso: 1 });
+    taller.lado('s', ancho, fondo, () => {
+      taller.caja('metal', -ancho / 2 + 0.2, 0, 0.15, 0.4, 8.3, 0.7, { col: '#2c4a72', fijo: 1 });
+      taller.caja('metal', ancho * 0.31, 2.95, 0.55, 1.9, 0.1, 1.1, { col: '#aeb5b9', piso: 1 });
     });
   },
-  ropa(t, b, w, d) {
-    comercio(t, b, { col: '#dcc096', sc: '#96502f', tx: 'ROPA', toldo: 1, cornisa: '#e6dcc6', p: 0.3, hojas: 2, lw: 2.4 });
-    t.lado('s', w, d, () => {
-      t.caja('revoque', 0, 4.6, -0.1, w * 0.5, 1.05, 0.22, { col: '#dcc096', fijo: 1 });
-      t.caja('liso', 0, 5.65, -0.1, w * 0.55, 0.14, 0.34, { col: '#e6dcc6', piso: 1 });
-      for (const s of [-1, 1])
-        t.torno(
+  ropa(taller, lote, ancho, fondo) {
+    comercio(taller, lote, { col: '#dcc096', sc: '#96502f', tx: 'ROPA', toldo: 1, cornisa: '#e6dcc6', p: 0.3, hojas: 2, lw: 2.4 });
+    taller.lado('s', ancho, fondo, () => {
+      taller.caja('revoque', 0, 4.6, -0.1, ancho * 0.5, 1.05, 0.22, { col: '#dcc096', fijo: 1 });
+      taller.caja('liso', 0, 5.65, -0.1, ancho * 0.55, 0.14, 0.34, { col: '#e6dcc6', piso: 1 });
+      for (const lado of [-1, 1])
+        taller.torno(
           'liso',
-          s * w * 0.32,
+          lado * ancho * 0.32,
           4.72,
           -0.1,
           [
@@ -5796,28 +6632,28 @@ const LOCAL = {
           { col: '#e6dcc6' }
         );
     });
-    if (t.d) {
-      const x = w * 0.02;
-      t.tubo(
+    if (taller.d) {
+      const x = ancho * 0.02;
+      taller.tubo(
         'metal',
         [
-          [x - 0.5, 0.06, d / 2 + 0.75],
-          [x - 0.5, 1.5, d / 2 + 0.75],
-          [x + 0.5, 1.5, d / 2 + 0.75],
-          [x + 0.5, 0.06, d / 2 + 0.75]
+          [x - 0.5, 0.06, fondo / 2 + 0.75],
+          [x - 0.5, 1.5, fondo / 2 + 0.75],
+          [x + 0.5, 1.5, fondo / 2 + 0.75],
+          [x + 0.5, 0.06, fondo / 2 + 0.75]
         ],
         0.02,
         5,
         { col: '#8d9294' }
       );
       for (let i = 0; i < 6; i++)
-        t.caja('tela', x - 0.4 + i * 0.16, 0.72, d / 2 + 0.75, 0.05, 0.74, 0.42, {
+        taller.caja('tela', x - 0.4 + i * 0.16, 0.72, fondo / 2 + 0.75, 0.05, 0.74, 0.42, {
           col: ['#7f3f3a', '#d3c7ae', '#43596b', '#a9803f', '#5f6f52', '#8c6b7a'][i]
         });
     }
   },
-  comi(t, b, w, d) {
-    comercio(t, b, {
+  comi(taller, lote, ancho, fondo) {
+    comercio(taller, lote, {
       pisos: 2,
       col: '#cdd2d4',
       sc: '#2a3f66',
@@ -5833,39 +6669,39 @@ const LOCAL = {
       p: 0.8,
       cop: '#2a3f66'
     });
-    if (t.d) {
-      reticula(t, [w * 0.3, 7.4, -d * 0.3], [w * 0.3, 12.5, -d * 0.3], 0.25, 0.12, 7, '#a9afb0', 0.035);
-      vigia(t, w * 0.3, 12.5, -d * 0.3);
-      for (const s of [-1, 1]) {
-        t.caja('metal', w * 0.31 + s * 0.95, 2.2, d / 2 + 0.15, 0.22, 0.4, 0.22, { col: '#33507e' });
-        t.caja('lampara', w * 0.31 + s * 0.95, 2.25, d / 2 + 0.15, 0.24, 0.28, 0.24, { col: '#5f7fb4' });
+    if (taller.d) {
+      reticula(taller, [ancho * 0.3, 7.4, -fondo * 0.3], [ancho * 0.3, 12.5, -fondo * 0.3], 0.25, 0.12, 7, '#a9afb0', 0.035);
+      vigia(taller, ancho * 0.3, 12.5, -fondo * 0.3);
+      for (const lado of [-1, 1]) {
+        taller.caja('metal', ancho * 0.31 + lado * 0.95, 2.2, fondo / 2 + 0.15, 0.22, 0.4, 0.22, { col: '#33507e' });
+        taller.caja('lampara', ancho * 0.31 + lado * 0.95, 2.25, fondo / 2 + 0.15, 0.24, 0.28, 0.24, { col: '#5f7fb4' });
       }
-    } else t.viga('metal', [w * 0.3, 7.4, -d * 0.3], [w * 0.3, 12.5, -d * 0.3], 0.3, 0.3, { col: '#a9afb0', fijo: 1 });
-    bandera(t, -w * 0.44, 0.06, d / 2 + 0.7, 6.2, 0.9);
+    } else taller.viga('metal', [ancho * 0.3, 7.4, -fondo * 0.3], [ancho * 0.3, 12.5, -fondo * 0.3], 0.3, 0.3, { col: '#a9afb0', fijo: 1 });
+    bandera(taller, -ancho * 0.44, 0.06, fondo / 2 + 0.7, 6.2, 0.9);
   },
-  censo(t, b, w, d) {
-    const c = '#d9ccaa',
-      T = '#e6dfcc';
-    pisoVereda(t, w + 0.3, d + 1.2);
-    t.puerta = [0, d / 2 + 0.8];
-    cuerpo(t, {
-      w,
-      d,
+  censo(taller, lote, ancho, fondo) {
+    const color = '#d9ccaa',
+      claro = '#e6dfcc';
+    pisoVereda(taller, ancho + 0.3, fondo + 1.2);
+    taller.puerta = [0, fondo / 2 + 0.8];
+    cuerpo(taller, {
+      w: ancho,
+      d: fondo,
       h: 5,
-      col: c,
+      col: color,
       zoc: { h: 0.8, mat: 'piedra', col: '#a2977f' },
       s: [
-        V(-2.7, 1.2, 1.2, 2.6, { arco: 'medio', guarda: T, tipo: 2, clave: 1 }),
-        D(0, 1.5, 3.3, { y: 0.3, hojas: 2, col: '#54456b', marco: T }),
-        V(2.7, 1.2, 1.2, 2.6, { arco: 'medio', guarda: T, tipo: 2, clave: 1 })
+        datosVentana(-2.7, 1.2, 1.2, 2.6, { arco: 'medio', guarda: claro, tipo: 2, clave: 1 }),
+        datosPuerta(0, 1.5, 3.3, { y: 0.3, hojas: 2, col: '#54456b', marco: claro }),
+        datosVentana(2.7, 1.2, 1.2, 2.6, { arco: 'medio', guarda: claro, tipo: 2, clave: 1 })
       ],
-      e: fila(3, -1.9, 1.9, x => V(x, 1.2, 1, 2.4, { arco: 'medio', guarda: T, tipo: 2 })),
-      o: fila(3, -1.9, 1.9, x => V(x, 1.2, 1, 2.4, { arco: 'medio', guarda: T, tipo: 2 })),
-      n: fila(2, -2, 2, x => V(x, 1.6, 1, 1.6, { tipo: 2 }))
+      e: fila(3, -1.9, 1.9, x => datosVentana(x, 1.2, 1, 2.4, { arco: 'medio', guarda: claro, tipo: 2 })),
+      o: fila(3, -1.9, 1.9, x => datosVentana(x, 1.2, 1, 2.4, { arco: 'medio', guarda: claro, tipo: 2 })),
+      n: fila(2, -2, 2, x => datosVentana(x, 1.6, 1, 1.6, { tipo: 2 }))
     });
-    t.cornisa(
-      w,
-      d,
+    taller.cornisa(
+      ancho,
+      fondo,
       4.9,
       [
         [0, 0],
@@ -5876,22 +6712,22 @@ const LOCAL = {
         [0.42, 0.58],
         [0, 0.64]
       ],
-      { col: T }
+      { col: claro }
     );
-    azotea(t, w, d, 5.5, { p: 0.7, col: c, cop: T });
-    t.lado('s', w, d, () => {
-      for (const x of [-3.9, -1.35, 1.35, 3.9]) t.caja('liso', x, 0.8, 0.05, 0.42, 4.1, 0.13, { col: T, sin: 'n' });
-      t.caja('liso', 0, 6.15, -0.02, 3.4, 0.75, 0.3, { col: T, fijo: 1 });
-      t.letras('CENSO', 0, 6.27, 0.14, 0.5, '#54456b');
-      fronton(t, -1.9, 1.9, 6.9, 0.0, 0.8, 0.4, { col: T });
+    azotea(taller, ancho, fondo, 5.5, { p: 0.7, col: color, cop: claro });
+    taller.lado('s', ancho, fondo, () => {
+      for (const x of [-3.9, -1.35, 1.35, 3.9]) taller.caja('liso', x, 0.8, 0.05, 0.42, 4.1, 0.13, { col: claro, sin: 'n' });
+      taller.caja('liso', 0, 6.15, -0.02, 3.4, 0.75, 0.3, { col: claro, fijo: 1 });
+      taller.letras('CENSO', 0, 6.27, 0.14, 0.5, '#54456b');
+      fronton(taller, -1.9, 1.9, 6.9, 0.0, 0.8, 0.4, { col: claro });
     });
     for (let i = 0; i < 2; i++)
-      t.caja('piedra', 0, 0.06 + i * 0.13, d / 2 + 0.55 - i * 0.17, 2.6, 0.13, 0.7 - i * 0.34, { col: '#b5aa94' });
-    if (t.d)
-      for (const s of [-1, 1]) {
-        globo(t, s * 1.6, 0.06, d / 2 + 0.7, 2.2);
+      taller.caja('piedra', 0, 0.06 + i * 0.13, fondo / 2 + 0.55 - i * 0.17, 2.6, 0.13, 0.7 - i * 0.34, { col: '#b5aa94' });
+    if (taller.d)
+      for (const lado of [-1, 1]) {
+        globo(taller, lado * 1.6, 0.06, fondo / 2 + 0.7, 2.2);
       }
-    equipo(t, 2, 5.55, -1.2, 1.3, 0.8, 0.9);
+    equipo(taller, 2, 5.55, -1.2, 1.3, 0.8, 0.9);
   }
 };
 const DE_BARRIO = {
@@ -5904,35 +6740,35 @@ const DE_BARRIO = {
   esc: { col: '#ead9b0', sc: '#8a3f2c', tx: 'ESCUELA', tv: 2, antepecho: 0.9, hojas: 2, cornisa: HUESO, p: 0.5 },
   hosp: { col: '#eef0ee', sc: '#2f7d4f', tx: 'SALITA', tv: 2, antepecho: 0.9, puerta: 'tablero', cp: '#2f7d4f', marco: BLANCO }
 }; // la escuela y la salita del barrio son del Estado: no venden nada
-TIPO.local = (t, b, o = {}) => {
-  const k = o.rubro,
-    f = LOCAL[k || t.id];
-  if (o.cerrado) comercio(t, b, { col: natural('#bdb8ac', 0.5), sc: '#77736a', tx: 'CERRADO', tv: 2, p: 0.6 });
-  else if (f) f(t, b, b.w * METROS, b.d * METROS);
-  else if (k === 'farm') TIPO.farm(t, b);
-  else if (DE_BARRIO[k]) comercio(t, b, { ...DE_BARRIO[k], col: natural(DE_BARRIO[k].col, 0.6) });
+TIPO.local = (taller, lote, opciones = {}) => {
+  const oficio = opciones.rubro,
+    armaLocal = LOCAL[oficio || taller.id];
+  if (opciones.cerrado) comercio(taller, lote, { col: natural('#bdb8ac', 0.5), sc: '#77736a', tx: 'CERRADO', tv: 2, p: 0.6 });
+  else if (armaLocal) armaLocal(taller, lote, lote.w * METROS, lote.d * METROS);
+  else if (oficio === 'farm') TIPO.farm(taller, lote);
+  else if (DE_BARRIO[oficio]) comercio(taller, lote, { ...DE_BARRIO[oficio], col: natural(DE_BARRIO[oficio].col, 0.6) });
   else
-    comercio(t, b, {
-      col: natural(b.c || '#d9d3c2', 0.6),
-      sc: natural(b.s || '#3d5a3c', 0.7),
+    comercio(taller, lote, {
+      col: natural(lote.c || '#d9d3c2', 0.6),
+      sc: natural(lote.s || '#3d5a3c', 0.7),
       tx: 'ABIERTO',
       toldo: 1,
-      pisos: b.h > 1.25 ? 2 : 1
+      pisos: lote.h > 1.25 ? 2 : 1
     });
 };
-TIPO.farm = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  comercio(t, b, { col: '#dfe3d8', sc: '#2f6b48', tx: 'FARMACIA', toldo: 1, p: 0.9, cop: '#2f6b48', marco: '#d9dcd6' });
-  t.en(w / 2 - 0.3, 0, d / 2 + 0.1, 0, () => {
-    t.caja('metal', 0.0, 3.15, 0.35, 0.1, 0.1, 0.9, { col: HIERRO, piso: 1 });
-    for (const s of [1, -1])
-      t.en(0.0, 3.75, 0.75, (s * PI) / 2, () => {
-        t.caja('lampara', 0, -0.5, 0.02, 0.34, 1, 0.1, { col: '#3f9a62', fijo: 1 });
-        t.caja('lampara', 0, -0.17, 0.02, 1, 0.34, 0.1, { col: '#3f9a62', fijo: 1 });
+TIPO.farm = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  comercio(taller, lote, { col: '#dfe3d8', sc: '#2f6b48', tx: 'FARMACIA', toldo: 1, p: 0.9, cop: '#2f6b48', marco: '#d9dcd6' });
+  taller.en(ancho / 2 - 0.3, 0, fondo / 2 + 0.1, 0, () => {
+    taller.caja('metal', 0.0, 3.15, 0.35, 0.1, 0.1, 0.9, { col: HIERRO, piso: 1 });
+    for (const lado of [1, -1])
+      taller.en(0.0, 3.75, 0.75, (lado * PI) / 2, () => {
+        taller.caja('lampara', 0, -0.5, 0.02, 0.34, 1, 0.1, { col: '#3f9a62', fijo: 1 });
+        taller.caja('lampara', 0, -0.17, 0.02, 1, 0.34, 0.1, { col: '#3f9a62', fijo: 1 });
       });
   });
-  t.tubo(
+  taller.tubo(
     'metal',
     [
       [-1, 4.2, 0],
@@ -5942,13 +6778,13 @@ TIPO.farm = (t, b) => {
     6,
     { col: GRIS }
   );
-  t.caja('liso', -1, 6.2, 0, 1.9, 1.9, 0.28, { col: '#e8e6dc', fijo: 1, piso: 1 });
-  for (const s of [0, PI]) t.en(-1, 7.15, 0, s, () => t.dibujo('cruz', 0, 0, 0.15, 1.9, '#2f7d4f'));
+  taller.caja('liso', -1, 6.2, 0, 1.9, 1.9, 0.28, { col: '#e8e6dc', fijo: 1, piso: 1 });
+  for (const giro of [0, PI]) taller.en(-1, 7.15, 0, giro, () => taller.dibujo('cruz', 0, 0, 0.15, 1.9, '#2f7d4f'));
 };
-TIPO.inmo = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  comercio(t, b, {
+TIPO.inmo = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  comercio(taller, lote, {
     col: '#d0a857',
     sc: '#2f4a50',
     tx: 'INMOBILIARIA',
@@ -5959,21 +6795,21 @@ TIPO.inmo = (t, b) => {
     p: 0.2,
     marco: '#4a382a'
   });
-  t.en(0, 0, 0, 0, () =>
-    dosAguas(t, w - 0.1, d - 0.1, 4.4, 1.7, { mat: 'pizarra', col: '#6d5a50', muro: { col: '#d0a857' }, al: 0.45, av: 0.3 })
+  taller.en(0, 0, 0, 0, () =>
+    dosAguas(taller, ancho - 0.1, fondo - 0.1, 4.4, 1.7, { mat: 'pizarra', col: '#6d5a50', muro: { col: '#d0a857' }, al: 0.45, av: 0.3 })
   );
-  t.lado('s', w, d, () => {
-    if (t.d) for (const y of [1.1, 1.85]) t.letras('afiches', -w * 0.19, y, -0.13, 0.62, '#ffffff', { w: 3 });
-    t.caja('madera', w * 0.47, 0, 0.9, 0.1, 2.1, 0.1, { col: '#6e4d33' });
-    t.caja('madera', w * 0.47 - 0.5, 1.75, 0.9, 1.1, 0.08, 0.08, { col: '#6e4d33' });
-    t.caja('liso', w * 0.47 - 0.55, 1.1, 0.9, 0.85, 0.6, 0.04, { col: '#e8e4d8' });
-    t.letras('SE ALQUILA', w * 0.47 - 0.55, 1.3, 0.925, 0.2, '#8a3b2e');
+  taller.lado('s', ancho, fondo, () => {
+    if (taller.d) for (const y of [1.1, 1.85]) taller.letras('afiches', -ancho * 0.19, y, -0.13, 0.62, '#ffffff', { w: 3 });
+    taller.caja('madera', ancho * 0.47, 0, 0.9, 0.1, 2.1, 0.1, { col: '#6e4d33' });
+    taller.caja('madera', ancho * 0.47 - 0.5, 1.75, 0.9, 1.1, 0.08, 0.08, { col: '#6e4d33' });
+    taller.caja('liso', ancho * 0.47 - 0.55, 1.1, 0.9, 0.85, 0.6, 0.04, { col: '#e8e4d8' });
+    taller.letras('SE ALQUILA', ancho * 0.47 - 0.55, 1.3, 0.925, 0.2, '#8a3b2e');
   });
 };
-TIPO.tele = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  comercio(t, b, {
+TIPO.tele = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  comercio(taller, lote, {
     pisos: 2,
     col: '#d3cedb',
     sc: '#4d3f78',
@@ -5987,34 +6823,34 @@ TIPO.tele = (t, b) => {
     p: 0.6,
     cop: '#4d3f78'
   });
-  const x = -w * 0.05,
-    z = -d * 0.12;
-  reticula(t, [x, 7.5, z], [x, 21, z], 1.0, 0.28, 12, '#b9bdbd', 0.06);
-  if (t.d) {
-    for (const [y, a, r] of [
+  const x = -ancho * 0.05,
+    z = -fondo * 0.12;
+  reticula(taller, [x, 7.5, z], [x, 21, z], 1.0, 0.28, 12, '#b9bdbd', 0.06);
+  if (taller.d) {
+    for (const [y, angulo, radio] of [
       [15, 0.5, 0.75],
       [17.5, 2.6, 0.6],
       [13, 4.1, 0.6]
     ])
-      t.en(x + sin(a) * 0.7, y, z + cos(a) * 0.7, a, () =>
-        t.en(
+      taller.en(x + seno(angulo) * 0.7, y, z + coseno(angulo) * 0.7, angulo, () =>
+        taller.en(
           0,
           0,
           0,
           0,
           () =>
-            t.torno(
+            taller.torno(
               'liso',
               0,
               0,
               0,
               [
                 [0, 0],
-                [r * 0.5, 0.05],
-                [r * 0.85, 0.16],
-                [r, 0.3],
-                [r * 0.97, 0.3],
-                [r * 0.5, 0.1],
+                [radio * 0.5, 0.05],
+                [radio * 0.85, 0.16],
+                [radio, 0.3],
+                [radio * 0.97, 0.3],
+                [radio * 0.5, 0.1],
                 [0, 0.06]
               ],
               14,
@@ -6024,44 +6860,44 @@ TIPO.tele = (t, b) => {
         )
       );
     for (let i = 0; i < 3; i++)
-      t.en(x, 19.2, z, i * 2.09, () => {
-        t.caja('liso', 0, 0, 0.62, 0.28, 1.5, 0.12, { col: '#dcdcd6' });
-        t.viga('metal', [0, 0.7, 0.2], [0, 0.7, 0.6], 0.06, 0.06, { col: GRIS });
+      taller.en(x, 19.2, z, i * 2.09, () => {
+        taller.caja('liso', 0, 0, 0.62, 0.28, 1.5, 0.12, { col: '#dcdcd6' });
+        taller.viga('metal', [0, 0.7, 0.2], [0, 0.7, 0.6], 0.06, 0.06, { col: GRIS });
       });
-  } else t.caja('liso', x, 14.6, z + 0.7, 1.4, 1.4, 0.3, { col: '#dedfd9' });
-  vigia(t, x, 21, z);
+  } else taller.caja('liso', x, 14.6, z + 0.7, 1.4, 1.4, 0.3, { col: '#dedfd9' });
+  vigia(taller, x, 21, z);
 };
-TIPO.clin = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#cfdcd9',
-    v = '#2f6d66',
-    H = 10,
-    alt = (y, L) => V(0, y, L, 1.6, { tipo: 2, hojas: round(L / 1.1), marco: BLANCO, mmat: 'metal', alf: 0 });
-  pisoVereda(t, w + 0.5, d + 1.3);
-  t.puerta = [0, d / 2 + 0.4];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col: c,
+TIPO.clin = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#cfdcd9',
+    verde = '#2f6d66',
+    alto = 10,
+    alt = (y, largo) => datosVentana(0, y, largo, 1.6, { tipo: 2, hojas: round(largo / 1.1), marco: BLANCO, mmat: 'metal', alf: 0 });
+  pisoVereda(taller, ancho + 0.5, fondo + 1.3);
+  taller.puerta = [0, fondo / 2 + 0.4];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
     tope: 1,
     zoc: { h: 0.5, mat: 'piedra', col: '#7f8a88' },
     s: [
-      V(-2.7, 0.6, 2.3, 2.2, { tipo: 2, marco: BLANCO }),
-      D(0, 2, 2.8, { tipo: 'vidrio', piso: 2, marco: v }),
-      V(2.7, 0.6, 2.3, 2.2, { tipo: 2, marco: BLANCO }),
-      alt(4.4, w - 1),
-      alt(7.4, w - 1)
+      datosVentana(-2.7, 0.6, 2.3, 2.2, { tipo: 2, marco: BLANCO }),
+      datosPuerta(0, 2, 2.8, { tipo: 'vidrio', piso: 2, marco: verde }),
+      datosVentana(2.7, 0.6, 2.3, 2.2, { tipo: 2, marco: BLANCO }),
+      alt(4.4, ancho - 1),
+      alt(7.4, ancho - 1)
     ],
-    e: [alt(1.2, d - 2), alt(4.4, d - 1.2), alt(7.4, d - 1.2)],
-    o: [alt(4.4, d - 1.2), alt(7.4, d - 1.2)],
-    n: [D(2, 1, 2.2, { col: '#8a9492', mat: 'liso' }), alt(4.4, w - 2), alt(7.4, w - 2)]
+    e: [alt(1.2, fondo - 2), alt(4.4, fondo - 1.2), alt(7.4, fondo - 1.2)],
+    o: [alt(4.4, fondo - 1.2), alt(7.4, fondo - 1.2)],
+    n: [datosPuerta(2, 1, 2.2, { col: '#8a9492', mat: 'liso' }), alt(4.4, ancho - 2), alt(7.4, ancho - 2)]
   });
   for (const y of [3.45, 6.45, 9.4])
-    t.cornisa(
-      w,
-      d,
+    taller.cornisa(
+      ancho,
+      fondo,
       y,
       [
         [0, 0],
@@ -6069,65 +6905,104 @@ TIPO.clin = (t, b) => {
         [0.12, 0.5],
         [0, 0.5]
       ],
-      { col: y > 9 ? v : '#e3e8e4' }
+      { col: y > 9 ? verde : '#e3e8e4' }
     );
-  t.caja('metal', 0, 3.0, d / 2 + 0.8, 3.6, 0.22, 1.6, { col: v, piso: 1, fijo: 1 });
-  for (const s of [-1.6, 1.6])
-    t.tubo(
+  taller.caja('metal', 0, 3.0, fondo / 2 + 0.8, 3.6, 0.22, 1.6, { col: verde, piso: 1, fijo: 1 });
+  for (const lado of [-1.6, 1.6])
+    taller.tubo(
       'metal',
       [
-        [s, 0.06, d / 2 + 1.45],
-        [s, 3, d / 2 + 1.45]
+        [lado, 0.06, fondo / 2 + 1.45],
+        [lado, 3, fondo / 2 + 1.45]
       ],
       0.06,
       7,
       { col: '#d5d9d6' }
     );
-  t.lado('s', w, d, () => {
-    t.letras('CLÍNICA', -0.6, 3.48, 0.14, 0.44, v);
-    t.caja('liso', w / 2 - 0.85, 6.9, 0.2, 0.95, 2.6, 0.3, { col: v, fijo: 1 });
-    t.dibujo('cruz', w / 2 - 0.85, 8.6, 0.36, 0.9, '#eef0ea');
+  taller.lado('s', ancho, fondo, () => {
+    taller.letras('CLÍNICA', -0.6, 3.48, 0.14, 0.44, verde);
+    taller.caja('liso', ancho / 2 - 0.85, 6.9, 0.2, 0.95, 2.6, 0.3, { col: verde, fijo: 1 });
+    taller.dibujo('cruz', ancho / 2 - 0.85, 8.6, 0.36, 0.9, '#eef0ea');
   });
-  azotea(t, w, d, H, { p: 0.6, col: c, cop: '#e3e8e4', piso: 'hormigon', cpiso: '#b0aea6' });
-  equipo(t, -1.6, H + 0.05, -1.2, 2.2, 1.2, 1.3, 2);
-  t.caja('revoque', 2.2, H, -1.4, 2.4, 2, 2.4, { col: c, fijo: 1 });
-  if (t.d) {
-    maceta(t, -1.4, 0.06, d / 2 + 0.5, 0.25, '#6b7774');
-    maceta(t, 1.4, 0.06, d / 2 + 0.5, 0.25, '#6b7774');
-    banco(t, -2.9, 0.06, d / 2 + 0.5);
+  azotea(taller, ancho, fondo, alto, { p: 0.6, col: color, cop: '#e3e8e4', piso: 'hormigon', cpiso: '#b0aea6' });
+  equipo(taller, -1.6, alto + 0.05, -1.2, 2.2, 1.2, 1.3, 2);
+  taller.caja('revoque', 2.2, alto, -1.4, 2.4, 2, 2.4, { col: color, fijo: 1 });
+  if (taller.d) {
+    maceta(taller, -1.4, 0.06, fondo / 2 + 0.5, 0.25, '#6b7774');
+    maceta(taller, 1.4, 0.06, fondo / 2 + 0.5, 0.25, '#6b7774');
+    banco(taller, -2.9, 0.06, fondo / 2 + 0.5);
   }
 };
-TIPO.hosp = (t, b) => {
+const salaDeMaquinasDelHospital = (taller, { rojo, alto }) => {
+  taller.caja('revoque', -1.6, alto, -1.2, 4.2, 2.7, 3.4, { col: '#e8e8e2', fijo: 1 });
+  taller.caja('hormigon', -1.6, alto + 2.7, -1.2, 4.5, 0.14, 3.7, { col: '#c9c7bf', piso: 1 });
+  for (const cara of ['s', 'e', 'o']) taller.lado(cara, 4.2, 3.4, () => taller.dibujo('cruz', 0, 1.45, 0.02, 2.1, rojo), alto, -1.6, -1.2);
+  equipo(taller, 2.9, alto + 0.05, -2.2, 2, 1.3, 1.4, 2);
+  equipo(taller, 2.9, alto + 0.05, 0.6, 1.6, 1, 1.2);
+  eolico(taller, 4.4, alto + 0.05, 2.6);
+  tanque(taller, 4.2, alto + 0.05, -3.8, 0.6, '#dcdad2');
+};
+
+const ambulanciasDelHospital = (taller, { fondo }) => {
+  if (taller.d) {
+    taller.poli(
+      'cartel',
+      [
+        [-2.6, 0.075, fondo / 2 + 2.2],
+        [2.6, 0.075, fondo / 2 + 2.2],
+        [2.6, 0.075, fondo / 2 + 1.5],
+        [-2.6, 0.075, fondo / 2 + 1.5]
+      ],
+      {
+        col: '#cdb04e',
+        uv: (celda => [
+          [celda[0], celda[1]],
+          [celda[2], celda[1]],
+          [celda[2], celda[3]],
+          [celda[0], celda[3]]
+        ])(cartelUV('rayas'))
+      }
+    );
+    for (const lado of [-1, 1]) cantero(taller, lado * 4, 0.06, fondo / 2 + 0.7, 2, 0.7, '#c9c7bf');
+  }
+};
+
+TIPO.hosp = (taller, lote) => {
   // cuatro plantas, rampa con alero para la ambulancia, cruz y sala de máquinas
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#dcdfdb',
-    rj = '#a33a32',
-    H = 13.2,
-    vv = (n, a, y) => fila(n, -a, a, x => V(x, y, 1.45, 1.5, { tipo: 2, marco: '#e8e8e2', mmat: 'metal', alf: '#c5c9c6' }));
-  pisoVereda(t, w + 0.6, d + 2.6);
-  t.puerta = [0, d / 2 + 0.5];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col: c,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#dcdfdb',
+    rojo = '#a33a32',
+    alto = 13.2,
+    filaVentanas = (cantidad, medio, y) =>
+      fila(cantidad, -medio, medio, x => datosVentana(x, y, 1.45, 1.5, { tipo: 2, marco: '#e8e8e2', mmat: 'metal', alf: '#c5c9c6' }));
+  pisoVereda(taller, ancho + 0.6, fondo + 2.6);
+  taller.puerta = [0, fondo / 2 + 0.5];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
     tope: 1,
     zoc: { h: 3.4, mat: 'piedra', col: '#b9b6ad' },
     s: [
-      V(-3.6, 0.9, 2, 1.9, { tipo: 2, marco: '#e8e8e2' }),
-      D(0, 3.2, 2.9, { tipo: 'vidrio', piso: 2, hojas: 4, marco: '#5a6467' }),
-      V(3.6, 0.9, 2, 1.9, { tipo: 2, marco: '#e8e8e2' }),
-      ...[4.4, 7.6, 10.8].flatMap(y => vv(4, 3.9, y))
+      datosVentana(-3.6, 0.9, 2, 1.9, { tipo: 2, marco: '#e8e8e2' }),
+      datosPuerta(0, 3.2, 2.9, { tipo: 'vidrio', piso: 2, hojas: 4, marco: '#5a6467' }),
+      datosVentana(3.6, 0.9, 2, 1.9, { tipo: 2, marco: '#e8e8e2' }),
+      ...[4.4, 7.6, 10.8].flatMap(y => filaVentanas(4, 3.9, y))
     ],
-    e: [V(-2, 1.2, 1.45, 1.5, { tipo: 2 }), V(2, 1.2, 1.45, 1.5, { tipo: 2 }), ...[4.4, 7.6, 10.8].flatMap(y => vv(3, 3, y))],
-    o: [4.4, 7.6, 10.8].flatMap(y => vv(3, 3, y)),
-    n: [D(-3, 1.6, 2.4, { col: '#8a9492', mat: 'liso', hojas: 2 }), ...[4.4, 7.6, 10.8].flatMap(y => vv(4, 3.9, y))]
+    e: [
+      datosVentana(-2, 1.2, 1.45, 1.5, { tipo: 2 }),
+      datosVentana(2, 1.2, 1.45, 1.5, { tipo: 2 }),
+      ...[4.4, 7.6, 10.8].flatMap(y => filaVentanas(3, 3, y))
+    ],
+    o: [4.4, 7.6, 10.8].flatMap(y => filaVentanas(3, 3, y)),
+    n: [datosPuerta(-3, 1.6, 2.4, { col: '#8a9492', mat: 'liso', hojas: 2 }), ...[4.4, 7.6, 10.8].flatMap(y => filaVentanas(4, 3.9, y))]
   });
   for (const y of [3.4, 6.6, 9.8])
-    t.cornisa(
-      w,
-      d,
+    taller.cornisa(
+      ancho,
+      fondo,
       y,
       [
         [0, 0],
@@ -6137,218 +7012,146 @@ TIPO.hosp = (t, b) => {
       ],
       { col: '#eceae3' }
     );
-  azotea(t, w, d, H, { p: 0.8, col: c, cop: '#eceae3', piso: 'hormigon', cpiso: '#b3b1a9' });
-  t.caja('metal', 0, 3.1, d / 2 + 1.0, 5.6, 0.45, 2.0, { col: rj, piso: 1, fijo: 1 });
-  t.letras('GUARDIA', 0, 3.13, d / 2 + 2.01, 0.38, '#efeadf');
-  for (const s of [-2.6, 2.6]) t.cil('metal', s, 0.06, d / 2 + 1.75, 0.11, 3.05, 10, { col: '#d9dbd6' });
-  t.lado('s', w, d, () => {
-    t.letras('HOSPITAL', 0, 12.72, 0.02, 0.62, rj, { w: 3.6 });
+  azotea(taller, ancho, fondo, alto, { p: 0.8, col: color, cop: '#eceae3', piso: 'hormigon', cpiso: '#b3b1a9' });
+  taller.caja('metal', 0, 3.1, fondo / 2 + 1.0, 5.6, 0.45, 2.0, { col: rojo, piso: 1, fijo: 1 });
+  taller.letras('GUARDIA', 0, 3.13, fondo / 2 + 2.01, 0.38, '#efeadf');
+  for (const lado of [-2.6, 2.6]) taller.cil('metal', lado, 0.06, fondo / 2 + 1.75, 0.11, 3.05, 10, { col: '#d9dbd6' });
+  taller.lado('s', ancho, fondo, () => {
+    taller.letras('HOSPITAL', 0, 12.72, 0.02, 0.62, rojo, { w: 3.6 });
   });
-  t.caja('revoque', -1.6, H, -1.2, 4.2, 2.7, 3.4, { col: '#e8e8e2', fijo: 1 });
-  t.caja('hormigon', -1.6, H + 2.7, -1.2, 4.5, 0.14, 3.7, { col: '#c9c7bf', piso: 1 });
-  for (const k of ['s', 'e', 'o']) t.lado(k, 4.2, 3.4, () => t.dibujo('cruz', 0, 1.45, 0.02, 2.1, rj), H, -1.6, -1.2);
-  equipo(t, 2.9, H + 0.05, -2.2, 2, 1.3, 1.4, 2);
-  equipo(t, 2.9, H + 0.05, 0.6, 1.6, 1, 1.2);
-  eolico(t, 4.4, H + 0.05, 2.6);
-  tanque(t, 4.2, H + 0.05, -3.8, 0.6, '#dcdad2');
-  if (t.d) {
-    t.poli(
-      'cartel',
-      [
-        [-2.6, 0.075, d / 2 + 2.2],
-        [2.6, 0.075, d / 2 + 2.2],
-        [2.6, 0.075, d / 2 + 1.5],
-        [-2.6, 0.075, d / 2 + 1.5]
-      ],
-      {
-        col: '#cdb04e',
-        uv: (q => [
-          [q[0], q[1]],
-          [q[2], q[1]],
-          [q[2], q[3]],
-          [q[0], q[3]]
-        ])(cartelUV('rayas'))
-      }
-    );
-    for (const s of [-1, 1]) cantero(t, s * 4, 0.06, d / 2 + 0.7, 2, 0.7, '#c9c7bf');
-  }
+  salaDeMaquinasDelHospital(taller, { rojo, alto });
+  ambulanciasDelHospital(taller, { fondo });
 };
-TIPO.esc = (t, b) => {
-  // una planta larga con techo de tejas, cuerpo central con frontón y campana, y patio al frente
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#ddd3b8',
-    z = '#4f7a80',
-    T = '#e8e2d2',
-    va = x => V(x, 1.2, 1.5, 2.1, { marco: T, guarda: T, trav: [0.65], hojas: 2, tipo: 2 });
-  pisoVereda(t, w + 0.4, d + 1.2);
-  t.puerta = [0, d / 2 + 1];
-  cuerpo(t, {
-    w,
-    d: d - 0.8,
-    z: -0.4,
-    h: 4.2,
-    col: c,
-    zoc: { h: 1.0, col: z },
-    s: [...fila(3, -6.3, -2.9, va), ...fila(3, 2.9, 6.3, va)],
-    e: fila(2, -1.7, 1.7, va),
-    o: fila(2, -1.7, 1.7, va),
-    n: fila(6, -6.2, 6.2, va)
-  });
-  t.en(0, 0, -0.4, 0, () => cuatroAguas(t, w, d - 0.8, 4.2, 2.1, { col: '#96543e', al: 0.55 }));
-  const P = 3.9;
-  cuerpo(t, {
-    w: P,
-    d: d - 0.6,
-    h: 6,
-    col: c,
-    zoc: { h: 1.0, col: z },
-    sin: 'n',
-    s: [
-      D(0, 1.8, 3.1, { y: 0.25, arco: 'medio', hojas: 2, col: '#3f6268', marco: T }),
-      V(0, 4.3, 1.1, 1.2, { marco: T, guarda: T, tipo: 2 })
-    ]
-  });
-  t.en(0, 0, 0, PI / 2, () => dosAguas(t, d - 0.6, P, 6, 1.5, { col: '#96543e', muro: { col: c }, al: 0.3, av: 0.3, canaleta: 0, ojo: 0 }));
-  t.lado('s', P, d - 0.6, () => {
-    for (const x of [-1.7, 1.7]) t.caja('liso', x, 1, 0.05, 0.36, 5, 0.12, { col: T, sin: 'n' });
-    t.caja('liso', 0, 3.52, 0.08, 3.4, 0.6, 0.1, { col: T, sin: 'n', piso: 1 });
-    t.letras('ESCUELA', 0, 3.57, 0.14, 0.5, '#3f6268', { w: 2.3 });
-    if (t.d) t.dibujo('reloj', 0, 6.65, 0.05, 0.85);
-  });
-  {
-    const y = 7.55;
-    t.caja('liso', 0, y, d / 2 - 1.4, 1.1, 0.3, 1.1, { col: T, fijo: 1 });
-    for (const a of [-0.42, 0.42]) for (const e of [-0.42, 0.42]) t.caja('liso', a, y + 0.3, d / 2 - 1.4 + e, 0.16, 1, 0.16, { col: T });
-    piramide(t, 'pizarra', 0, y + 1.3, d / 2 - 1.4, 0.75, 0.95, '#7a6a62');
-    t.torno(
-      'metal',
-      0,
-      y + 0.5,
-      d / 2 - 1.4,
-      [
-        [0.3, 0],
-        [0.2, 0.18],
-        [0.16, 0.42],
-        [0, 0.5]
-      ],
-      10,
-      { col: BRONCE }
-    );
-  }
-  for (let i = 0; i < 2; i++) t.caja('hormigon', 0, 0.06 + i * 0.1, d / 2 + 0.3 - i * 0.1, 2.8, 0.1, 0.9 - i * 0.3, { col: '#c2bbac' });
-  bandera(t, -w / 2 + 0.9, 0.06, d / 2 + 0.7, 7, 1);
-  if (t.d) {
+const campanarioDeLaEscuela = (taller, { fondo, claro }) => {
+  const y = 7.55;
+  taller.caja('liso', 0, y, fondo / 2 - 1.4, 1.1, 0.3, 1.1, { col: claro, fijo: 1 });
+  for (const correX of [-0.42, 0.42])
+    for (const correZ of [-0.42, 0.42]) taller.caja('liso', correX, y + 0.3, fondo / 2 - 1.4 + correZ, 0.16, 1, 0.16, { col: claro });
+  piramide(taller, 'pizarra', 0, y + 1.3, fondo / 2 - 1.4, 0.75, 0.95, '#7a6a62');
+  taller.torno(
+    'metal',
+    0,
+    y + 0.5,
+    fondo / 2 - 1.4,
+    [
+      [0.3, 0],
+      [0.2, 0.18],
+      [0.16, 0.42],
+      [0, 0.5]
+    ],
+    10,
+    { col: BRONCE }
+  );
+};
+
+const patioDeLaEscuela = (taller, { ancho, fondo }) => {
+  for (let i = 0; i < 2; i++)
+    taller.caja('hormigon', 0, 0.06 + i * 0.1, fondo / 2 + 0.3 - i * 0.1, 2.8, 0.1, 0.9 - i * 0.3, { col: '#c2bbac' });
+  bandera(taller, -ancho / 2 + 0.9, 0.06, fondo / 2 + 0.7, 7, 1);
+  if (taller.d) {
     for (let i = 0; i < 3; i++)
-      t.tubo(
+      taller.tubo(
         'metal',
         [
-          [w * 0.2 + i * 0.5, 0.06, d / 2 + 0.35],
-          [w * 0.2 + i * 0.5, 0.75, d / 2 + 0.4],
-          [w * 0.2 + i * 0.5 + 0.25, 0.75, d / 2 + 0.6],
-          [w * 0.2 + i * 0.5 + 0.25, 0.06, d / 2 + 0.65]
+          [ancho * 0.2 + i * 0.5, 0.06, fondo / 2 + 0.35],
+          [ancho * 0.2 + i * 0.5, 0.75, fondo / 2 + 0.4],
+          [ancho * 0.2 + i * 0.5 + 0.25, 0.75, fondo / 2 + 0.6],
+          [ancho * 0.2 + i * 0.5 + 0.25, 0.06, fondo / 2 + 0.65]
         ],
         0.025,
         5,
         { col: '#8d9294' }
       );
-    cantero(t, -4.4, 0.06, d / 2 + 0.25, 4, 0.5, '#b5a998', ['#5d7a43', '#a55f68', '#c2934a']);
-    banco(t, 5.6, 0.06, d / 2 + 0.3);
+    cantero(taller, -4.4, 0.06, fondo / 2 + 0.25, 4, 0.5, '#b5a998', ['#5d7a43', '#a55f68', '#c2934a']);
+    banco(taller, 5.6, 0.06, fondo / 2 + 0.3);
   }
 };
-TIPO.super = (t, b) => {
-  // caja grande con frente vidriado, alero, cajones de fruta y changos
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#d9d4c6',
-    rj = '#a5402f',
-    H = 5.6;
-  pisoVereda(t, w + 0.4, d + 3.8);
-  t.puerta = [w * 0.22, d / 2 + 0.5];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col: c,
-    tope: 1,
-    zoc: { h: 0.5, mat: 'hormigon', col: '#8f8b82' },
-    s: [
-      V(-w * 0.17, 0.4, w * 0.54, 3, { tipo: 1, hojas: 6, marco: '#d5d8d5', mmat: 'metal', alf: 0 }),
-      D(w * 0.22, 2.6, 3, { tipo: 'vidrio', hojas: 4, marco: '#d5d8d5' }),
-      V(w * 0.4, 0.4, 2.2, 3, { tipo: 1, hojas: 2, marco: '#d5d8d5', mmat: 'metal', alf: 0 })
-    ],
-    e: [V(3, 0.4, 3.6, 3, { tipo: 1, hojas: 3, marco: '#d5d8d5', alf: 0 }), V(-3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })],
-    o: [D(-2, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), V(3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })],
-    n: [D(-4, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), D(1, 1, 2.2, { col: '#6b7072', mat: 'liso' })]
+
+TIPO.esc = (taller, lote) => {
+  // una planta larga con techo de tejas, cuerpo central con frontón y campana, y patio al frente
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#ddd3b8',
+    z = '#4f7a80',
+    claro = '#e8e2d2',
+    ventanaAula = x => datosVentana(x, 1.2, 1.5, 2.1, { marco: claro, guarda: claro, trav: [0.65], hojas: 2, tipo: 2 });
+  pisoVereda(taller, ancho + 0.4, fondo + 1.2);
+  taller.puerta = [0, fondo / 2 + 1];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo - 0.8,
+    z: -0.4,
+    h: 4.2,
+    col: color,
+    zoc: { h: 1.0, col: z },
+    s: [...fila(3, -6.3, -2.9, ventanaAula), ...fila(3, 2.9, 6.3, ventanaAula)],
+    e: fila(2, -1.7, 1.7, ventanaAula),
+    o: fila(2, -1.7, 1.7, ventanaAula),
+    n: fila(6, -6.2, 6.2, ventanaAula)
   });
-  t.caja('metal', 0, 3.55, d / 2 + 0.75, w + 0.3, 0.4, 1.7, { col: rj, piso: 1, fijo: 1 });
-  t.caja('metal', -w * 0.1, 4.1, d / 2 + 0.12, w * 0.62, 1.7, 0.22, { col: rj, fijo: 1, piso: 1 });
-  t.letras('SUPERMERCADO', -w * 0.1, 4.4, d / 2 + 0.24, 1.15, '#f0ebdd', { w: 8.6 });
-  azotea(t, w, d, H, { p: 0.8, col: c, cop: rj, piso: 'hormigon', cpiso: '#a9a79f' });
-  equipo(t, -4.5, H + 0.05, -1.5, 3, 1.5, 1.8, 2);
-  equipo(t, 1.5, H + 0.05, -2.8, 3, 1.5, 1.8, 2);
-  equipo(t, 5.4, H + 0.05, 1, 1.6, 1, 1.2);
-  for (const x of [-6, 0, 4]) eolico(t, x, H + 0.05, 2.6);
-  if (t.d)
-    t.tubo(
-      'metal',
-      [
-        [-3, H + 0.5, -1.5],
-        [0, H + 0.5, -1.5],
-        [0, H + 0.5, -2.8]
-      ],
-      0.12,
-      6,
-      { col: '#b4b8b6' }
-    );
-  for (const x of [-7, -2.4, 2, 7])
-    if (t.d)
-      t.tubo(
-        'metal',
-        [
-          [x, 0.06, d / 2 + 1.5],
-          [x, 3.55, d / 2 + 1.5]
-        ],
-        0.06,
-        7,
-        { col: '#c5c9c6' }
-      );
-  if (t.d) {
-    const K = ['#b8502f', '#c99a3a', '#6d8f42', '#a33a30', '#cbbf8a', '#7a4a6a', '#c57a35'];
+  taller.en(0, 0, -0.4, 0, () => cuatroAguas(taller, ancho, fondo - 0.8, 4.2, 2.1, { col: '#96543e', al: 0.55 }));
+  const anchoCentro = 3.9;
+  cuerpo(taller, {
+    w: anchoCentro,
+    d: fondo - 0.6,
+    h: 6,
+    col: color,
+    zoc: { h: 1.0, col: z },
+    sin: 'n',
+    s: [
+      datosPuerta(0, 1.8, 3.1, { y: 0.25, arco: 'medio', hojas: 2, col: '#3f6268', marco: claro }),
+      datosVentana(0, 4.3, 1.1, 1.2, { marco: claro, guarda: claro, tipo: 2 })
+    ]
+  });
+  taller.en(0, 0, 0, PI / 2, () =>
+    dosAguas(taller, fondo - 0.6, anchoCentro, 6, 1.5, { col: '#96543e', muro: { col: color }, al: 0.3, av: 0.3, canaleta: 0, ojo: 0 })
+  );
+  taller.lado('s', anchoCentro, fondo - 0.6, () => {
+    for (const x of [-1.7, 1.7]) taller.caja('liso', x, 1, 0.05, 0.36, 5, 0.12, { col: claro, sin: 'n' });
+    taller.caja('liso', 0, 3.52, 0.08, 3.4, 0.6, 0.1, { col: claro, sin: 'n', piso: 1 });
+    taller.letras('ESCUELA', 0, 3.57, 0.14, 0.5, '#3f6268', { w: 2.3 });
+    if (taller.d) taller.dibujo('reloj', 0, 6.65, 0.05, 0.85);
+  });
+  campanarioDeLaEscuela(taller, { fondo, claro });
+  patioDeLaEscuela(taller, { ancho, fondo });
+};
+const frutasYChangosDelSuper = (taller, { ancho, fondo }) => {
+  if (taller.d) {
+    const COLORES_FRUTA = ['#b8502f', '#c99a3a', '#6d8f42', '#a33a30', '#cbbf8a', '#7a4a6a', '#c57a35'];
     for (let i = 0; i < 7; i++)
       for (let j = 0; j < 2; j++)
-        t.en(
-          -w * 0.43 + i * 0.98,
+        taller.en(
+          -ancho * 0.43 + i * 0.98,
           0.5 + j * 0.32,
-          d / 2 + 1.25 - j * 0.55,
+          fondo / 2 + 1.25 - j * 0.55,
           0,
           () => {
-            t.caja('madera', 0, -0.24, 0, 0.92, 0.28, 0.5, { col: '#b8935f' });
-            const c0 = K[(i + j * 3) % 7];
-            for (let a = 0; a < 5; a++)
-              for (let e = 0; e < 3; e++)
-                t.torno(
+            taller.caja('madera', 0, -0.24, 0, 0.92, 0.28, 0.5, { col: '#b8935f' });
+            const colorFruta = COLORES_FRUTA[(i + j * 3) % 7];
+            for (let fila = 0; fila < 5; fila++)
+              for (let columna = 0; columna < 3; columna++)
+                taller.torno(
                   'liso',
-                  -0.34 + a * 0.17,
+                  -0.34 + fila * 0.17,
                   0.02,
-                  -0.15 + e * 0.15,
+                  -0.15 + columna * 0.15,
                   [
                     [0.085, 0],
                     [0.06, 0.06],
                     [0, 0.08]
                   ],
                   5,
-                  { col: tono(c0, t.entre(0.8, 1.15)), suave: 1 }
+                  { col: tono(colorFruta, taller.entre(0.8, 1.15)), suave: 1 }
                 );
           },
           0.3
         );
     for (let i = 0; i < 7; i++) {
-      t.caja('madera', -w * 0.43 + i * 0.98, 0.06, d / 2 + 1.2, 0.08, 0.4, 0.6, { col: '#8a6a45' });
+      taller.caja('madera', -ancho * 0.43 + i * 0.98, 0.06, fondo / 2 + 1.2, 0.08, 0.4, 0.6, { col: '#8a6a45' });
     }
     for (let i = 0; i < 6; i++)
-      t.en(w * 0.36 + i * 0.26, 0.06, d / 2 + 0.9, PI / 2, () => {
-        t.tubo(
+      taller.en(ancho * 0.36 + i * 0.26, 0.06, fondo / 2 + 0.9, PI / 2, () => {
+        taller.tubo(
           'metal',
           [
             [-0.45, 0.15, 0.25],
@@ -6361,7 +7164,7 @@ TIPO.super = (t, b) => {
           { col: '#a9afb0' }
         );
         for (const y of [0.45, 0.62, 0.8])
-          t.tubo(
+          taller.tubo(
             'metal',
             [
               [-0.4, y, 0.25],
@@ -6376,108 +7179,287 @@ TIPO.super = (t, b) => {
       });
   }
 };
-TIPO.dist = (t, b) => {
+
+TIPO.super = (taller, lote) => {
+  // caja grande con frente vidriado, alero, cajones de fruta y changos
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#d9d4c6',
+    rojo = '#a5402f',
+    alto = 5.6;
+  pisoVereda(taller, ancho + 0.4, fondo + 3.8);
+  taller.puerta = [ancho * 0.22, fondo / 2 + 0.5];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
+    tope: 1,
+    zoc: { h: 0.5, mat: 'hormigon', col: '#8f8b82' },
+    s: [
+      datosVentana(-ancho * 0.17, 0.4, ancho * 0.54, 3, { tipo: 1, hojas: 6, marco: '#d5d8d5', mmat: 'metal', alf: 0 }),
+      datosPuerta(ancho * 0.22, 2.6, 3, { tipo: 'vidrio', hojas: 4, marco: '#d5d8d5' }),
+      datosVentana(ancho * 0.4, 0.4, 2.2, 3, { tipo: 1, hojas: 2, marco: '#d5d8d5', mmat: 'metal', alf: 0 })
+    ],
+    e: [
+      datosVentana(3, 0.4, 3.6, 3, { tipo: 1, hojas: 3, marco: '#d5d8d5', alf: 0 }),
+      datosVentana(-3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })
+    ],
+    o: [datosPuerta(-2, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), datosVentana(3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })],
+    n: [datosPuerta(-4, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), datosPuerta(1, 1, 2.2, { col: '#6b7072', mat: 'liso' })]
+  });
+  taller.caja('metal', 0, 3.55, fondo / 2 + 0.75, ancho + 0.3, 0.4, 1.7, { col: rojo, piso: 1, fijo: 1 });
+  taller.caja('metal', -ancho * 0.1, 4.1, fondo / 2 + 0.12, ancho * 0.62, 1.7, 0.22, { col: rojo, fijo: 1, piso: 1 });
+  taller.letras('SUPERMERCADO', -ancho * 0.1, 4.4, fondo / 2 + 0.24, 1.15, '#f0ebdd', { w: 8.6 });
+  azotea(taller, ancho, fondo, alto, { p: 0.8, col: color, cop: rojo, piso: 'hormigon', cpiso: '#a9a79f' });
+  equipo(taller, -4.5, alto + 0.05, -1.5, 3, 1.5, 1.8, 2);
+  equipo(taller, 1.5, alto + 0.05, -2.8, 3, 1.5, 1.8, 2);
+  equipo(taller, 5.4, alto + 0.05, 1, 1.6, 1, 1.2);
+  for (const x of [-6, 0, 4]) eolico(taller, x, alto + 0.05, 2.6);
+  if (taller.d)
+    taller.tubo(
+      'metal',
+      [
+        [-3, alto + 0.5, -1.5],
+        [0, alto + 0.5, -1.5],
+        [0, alto + 0.5, -2.8]
+      ],
+      0.12,
+      6,
+      { col: '#b4b8b6' }
+    );
+  for (const x of [-7, -2.4, 2, 7])
+    if (taller.d)
+      taller.tubo(
+        'metal',
+        [
+          [x, 0.06, fondo / 2 + 1.5],
+          [x, 3.55, fondo / 2 + 1.5]
+        ],
+        0.06,
+        7,
+        { col: '#c5c9c6' }
+      );
+  frutasYChangosDelSuper(taller, { ancho, fondo });
+};
+const darsenasDeLaDistribuidora = (taller, { fondo }) => {
+  for (const x of [-6, -2, 2]) {
+    for (const lado of [-1.15, 1.15]) taller.caja('liso', x + lado, 0.55, fondo / 2 + 0.12, 0.3, 0.6, 0.24, { col: '#26282a' });
+    taller.caja('metal', x, 1.1, fondo / 2 + 0.25, 2, 0.1, 0.5, { col: '#8d9294' });
+    if (taller.d)
+      for (const lado of [-1.65, 1.65]) {
+        taller.cil('metal', x + lado, 0.05, fondo / 2 + 0.9, 0.09, 1, 8, { col: '#c9a93f' });
+      }
+  }
+};
+
+TIPO.dist = (taller, lote) => {
   // depósito de chapa con tres dársenas en alto
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#9aa9aa',
-    v = '#35575c',
-    H = 7;
-  pisoVereda(t, w + 1, d + 3, '#b4b0a6', 0.05, 'hormigon');
-  t.puerta = [w / 2 - 1.2, d / 2 + 0.4];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#9aa9aa',
+    verde = '#35575c',
+    alto = 7;
+  pisoVereda(taller, ancho + 1, fondo + 3, '#b4b0a6', 0.05, 'hormigon');
+  taller.puerta = [ancho / 2 - 1.2, fondo / 2 + 0.4];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
     mat: 'chapa',
-    col: c,
+    col: color,
     tope: 1,
     zoc: { h: 1.2, mat: 'hormigon', col: '#a5a198' },
     s: [
-      ...[-6, -2, 2].map(x => D(x, 2.9, 3.1, { y: 1.2, tipo: 'enrollar', col: '#d5d8d5', marco: '#c9a93f' })),
-      D(w / 2 - 1.2, 1.1, 2.3, { col: v, mat: 'liso' }),
-      V(w / 2 - 2.9, 1.6, 1.4, 1.2, { tipo: 2 })
+      ...[-6, -2, 2].map(x => datosPuerta(x, 2.9, 3.1, { y: 1.2, tipo: 'enrollar', col: '#d5d8d5', marco: '#c9a93f' })),
+      datosPuerta(ancho / 2 - 1.2, 1.1, 2.3, { col: verde, mat: 'liso' }),
+      datosVentana(ancho / 2 - 2.9, 1.6, 1.4, 1.2, { tipo: 2 })
     ],
-    e: fila(4, -4.5, 4.5, x => V(x, 5, 1.8, 0.9, { tipo: 3, trav: [0.5] })),
-    o: fila(4, -4.5, 4.5, x => V(x, 5, 1.8, 0.9, { tipo: 3, trav: [0.5] })),
-    n: [D(0, 4, 4.4, { tipo: 'enrollar', col: '#b9bdbb' })]
+    e: fila(4, -4.5, 4.5, x => datosVentana(x, 5, 1.8, 0.9, { tipo: 3, trav: [0.5] })),
+    o: fila(4, -4.5, 4.5, x => datosVentana(x, 5, 1.8, 0.9, { tipo: 3, trav: [0.5] })),
+    n: [datosPuerta(0, 4, 4.4, { tipo: 'enrollar', col: '#b9bdbb' })]
   });
-  dosAguas(t, w, d, H, 1.5, { mat: 'chapa', col: '#b3bbba', muro: { mat: 'chapa', col: c }, al: 0.3, av: 0.15, borde: v, zinc: '#8d9798' });
-  t.caja('metal', -2, 4.7, d / 2 + 0.9, 12.4, 0.14, 1.9, { col: v, piso: 1, fijo: 1 });
-  if (t.d)
+  dosAguas(taller, ancho, fondo, alto, 1.5, {
+    mat: 'chapa',
+    col: '#b3bbba',
+    muro: { mat: 'chapa', col: color },
+    al: 0.3,
+    av: 0.15,
+    borde: verde,
+    zinc: '#8d9798'
+  });
+  taller.caja('metal', -2, 4.7, fondo / 2 + 0.9, 12.4, 0.14, 1.9, { col: verde, piso: 1, fijo: 1 });
+  if (taller.d)
     for (const x of [-8, -4, 0, 4])
-      t.tubo(
+      taller.tubo(
         'metal',
         [
-          [x, 6.1, d / 2 + 0.05],
-          [x, 4.85, d / 2 + 1.7]
+          [x, 6.1, fondo / 2 + 0.05],
+          [x, 4.85, fondo / 2 + 1.7]
         ],
         0.03,
         5,
         { col: '#8d9798' }
       );
-  for (const x of [-6, -2, 2]) {
-    for (const s of [-1.15, 1.15]) t.caja('liso', x + s, 0.55, d / 2 + 0.12, 0.3, 0.6, 0.24, { col: '#26282a' });
-    t.caja('metal', x, 1.1, d / 2 + 0.25, 2, 0.1, 0.5, { col: '#8d9294' });
-    if (t.d)
-      for (const s of [-1.65, 1.65]) {
-        t.cil('metal', x + s, 0.05, d / 2 + 0.9, 0.09, 1, 8, { col: '#c9a93f' });
-      }
-  }
-  t.lado('s', w, d, () => {
-    t.caja('metal', -1, 5.5, 0.08, 9, 1.1, 0.1, { col: v, fijo: 1 });
-    t.letras('DISTRIBUIDORA', -1, 5.62, 0.135, 0.85, '#e8e6dc', { w: 6.6 });
+  darsenasDeLaDistribuidora(taller, { fondo });
+  taller.lado('s', ancho, fondo, () => {
+    taller.caja('metal', -1, 5.5, 0.08, 9, 1.1, 0.1, { col: verde, fijo: 1 });
+    taller.letras('DISTRIBUIDORA', -1, 5.62, 0.135, 0.85, '#e8e6dc', { w: 6.6 });
     for (const [i, x] of [
       [1, -6],
       [2, -2],
       [3, 2]
     ])
-      t.letras(String(i), x, 4.35, 0.02, 0.34, '#2f4a4e');
+      taller.letras(String(i), x, 4.35, 0.02, 0.34, '#2f4a4e');
   });
-  if (t.d) {
-    for (const [x, z, h] of [
-      [w / 2 - 0.9, d / 2 + 1.3, 1.2],
-      [w / 2 - 2.3, d / 2 + 1.5, 0.7]
+  if (taller.d) {
+    for (const [x, z, altoPila] of [
+      [ancho / 2 - 0.9, fondo / 2 + 1.3, 1.2],
+      [ancho / 2 - 2.3, fondo / 2 + 1.5, 0.7]
     ])
-      pallet(t, x, 0.05, z, 1.1, h, 1, 'madera', '#b48f63', t.R() * 0.3);
-    pallet(t, w / 2 - 0.9, 1.43, d / 2 + 1.3, 1, 0.5, 0.9, 'madera', '#a98a62');
-    for (const x of [-6, 0, 6]) eolico(t, x, H + 1.45, 0);
+      pallet(taller, x, 0.05, z, 1.1, altoPila, 1, 'madera', '#b48f63', taller.R() * 0.3);
+    pallet(taller, ancho / 2 - 0.9, 1.43, fondo / 2 + 1.3, 1, 0.5, 0.9, 'madera', '#a98a62');
+    for (const x of [-6, 0, 6]) eolico(taller, x, alto + 1.45, 0);
   }
 };
 
-TIPO.inst = (t, b) => {
+const cupulaDelObservatorio = (taller, { color, alto, centroX }) => {
+  const cupulaX = centroX - 2.9,
+    cupulaZ = -1.6,
+    gajos = taller.d ? 24 : 10;
+  taller.cil('revoque', cupulaX, alto, cupulaZ, 1.95, 1.3, gajos, { col: color });
+  taller.torno(
+    'metal',
+    cupulaX,
+    alto + 1.3,
+    cupulaZ,
+    [
+      [2.08, 0],
+      [2.08, 0.2],
+      ...Array.from({ length: 7 }, (_, i) => [1.98 * coseno((((i / 6) * PI) / 2) * 0.995), 0.2 + 1.98 * seno(((i / 6) * PI) / 2)])
+    ],
+    gajos,
+    { col: '#c9cfcf', suave: 1, fijo: 1 }
+  );
+  taller.en(cupulaX, alto + 1.5, cupulaZ, 0.5, () => {
+    let previo = null;
+    for (let i = 0; i <= 6; i++) {
+      const angulo = (i / 6) * 1.75,
+        proximo = [0, seno(angulo) * 2.02, coseno(angulo) * 2.02];
+      if (previo) {
+        taller.viga('metal', previo, proximo, 0.62, 0.05, { col: '#23282b', fijo: 1 });
+        if (taller.d)
+          for (const lado of [-0.4, 0.4])
+            taller.viga('metal', [lado, previo[1], previo[2]], [lado, proximo[1], proximo[2]], 0.1, 0.16, { col: '#aeb5b5' });
+      }
+      previo = proximo;
+    }
+    taller.en(0, 0.5, 0.9, 0, () => taller.cil('metal', 0, 0, 0, 0.22, 1.5, 10, { col: '#e3e4de' }), 0.9);
+  });
+};
+
+const invernaderoDelInstituto = (taller, { ancho, fondo }) => {
+  const anchoVivero = 4.4,
+    viveroX = ancho / 2 - anchoVivero / 2,
+    fondoVivero = fondo - 1.2,
+    y = 2.5,
+    altoCumbrera = 1.4,
+    hierro = { col: '#dfe3df' };
+  taller.caja('ladrillo', viveroX, 0, 0, anchoVivero, 0.6, fondoVivero, { fijo: 1 });
+  taller.poli('tierra', [
+    [viveroX - 2, 0.62, fondoVivero / 2 - 0.2],
+    [viveroX + 2, 0.62, fondoVivero / 2 - 0.2],
+    [viveroX + 2, 0.62, -fondoVivero / 2 + 0.2],
+    [viveroX - 2, 0.62, -fondoVivero / 2 + 0.2]
+  ]);
+  for (const [cara, largo] of [
+    ['s', anchoVivero],
+    ['n', anchoVivero],
+    ['e', fondoVivero],
+    ['o', fondoVivero]
+  ])
+    taller.lado(
+      cara,
+      anchoVivero,
+      fondoVivero,
+      () => {
+        const paños = round(largo / 1.1);
+        if (taller.d)
+          for (let i = 0; i <= paños; i++) taller.caja('metal', -largo / 2 + (largo * i) / paños, 0.6, 0, 0.06, y - 0.6, 0.06, hierro);
+        taller.caja('metal', 0, y - 0.05, 0, largo, 0.08, 0.08, { ...hierro, fijo: 1 });
+      },
+      0,
+      viveroX,
+      0
+    );
+  for (const lado of [-1, 1])
+    for (let i = 0; i <= 6; i++) {
+      const z = -fondoVivero / 2 + (fondoVivero * i) / 6;
+      if (taller.d || !(i % 6))
+        taller.viga('metal', [viveroX + (lado * anchoVivero) / 2, y, z], [viveroX, y + altoCumbrera, z], 0.06, 0.06, {
+          ...hierro,
+          fijo: 1
+        });
+    }
+  taller.viga('metal', [viveroX, y + altoCumbrera, -fondoVivero / 2], [viveroX, y + altoCumbrera, fondoVivero / 2], 0.1, 0.1, {
+    ...hierro,
+    fijo: 1
+  });
+  for (const lado of [-1, 1]) {
+    const puntos = [
+      [viveroX + (lado * anchoVivero) / 2, y + 0.02, fondoVivero / 2],
+      [viveroX + (lado * anchoVivero) / 2, y + 0.02, -fondoVivero / 2],
+      [viveroX, y + altoCumbrera, -fondoVivero / 2],
+      [viveroX, y + altoCumbrera, fondoVivero / 2]
+    ];
+    taller.poli('tela', lado > 0 ? puntos : puntos.reverse(), { col: '#dfe8e0' });
+  }
+  for (let i = 0; i < 8; i++)
+    for (const corre of [-1.2, 0, 1.2])
+      taller.mata(
+        viveroX + corre,
+        0.62,
+        -fondoVivero / 2 + 0.6 + (i * (fondoVivero - 1.2)) / 7,
+        0.5,
+        taller.entre(0.5, 1.1),
+        taller.uno(['#5d7a43', '#6d8f42', '#4f7040', '#8aa04e']),
+        taller.d ? 6 : 2
+      );
+};
+
+TIPO.inst = (taller, lote) => {
   // laboratorio con cúpula de observatorio, paneles e invernadero
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#d8dcd6',
-    v = '#3c7f7a',
-    H = 7.6,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#d8dcd6',
+    verde = '#3c7f7a',
+    alto = 7.6,
     W = 10,
-    X = -w / 2 + W / 2,
-    mm = { marco: '#5a6467', mmat: 'metal', tipo: 2, alf: 0 };
-  pisoVereda(t, w + 0.4, d + 1.2);
-  t.puerta = [X + 1.4, d / 2 + 0.4];
-  cuerpo(t, {
+    centroX = -ancho / 2 + W / 2,
+    marcos = { marco: '#5a6467', mmat: 'metal', tipo: 2, alf: 0 };
+  pisoVereda(taller, ancho + 0.4, fondo + 1.2);
+  taller.puerta = [centroX + 1.4, fondo / 2 + 0.4];
+  cuerpo(taller, {
     w: W,
-    d,
-    h: H,
-    x: X,
-    col: c,
+    d: fondo,
+    h: alto,
+    x: centroX,
+    col: color,
     zoc: { h: 0.5, mat: 'piedra', col: '#7f8a88' },
     tope: 1,
     s: [
-      V(-2.4, 0.7, 4, 2.2, { ...mm, hojas: 4 }),
-      D(1.4, 1.9, 2.8, { tipo: 'vidrio', piso: 2, marco: v }),
-      V(3.7, 0.7, 1.6, 2.2, { ...mm }),
-      V(0, 4.6, 8.8, 1.9, { ...mm, hojas: 8 })
+      datosVentana(-2.4, 0.7, 4, 2.2, { ...marcos, hojas: 4 }),
+      datosPuerta(1.4, 1.9, 2.8, { tipo: 'vidrio', piso: 2, marco: verde }),
+      datosVentana(3.7, 0.7, 1.6, 2.2, { ...marcos }),
+      datosVentana(0, 4.6, 8.8, 1.9, { ...marcos, hojas: 8 })
     ],
-    e: [V(-1.6, 4.6, 3, 1.9, { ...mm, hojas: 3 })],
-    o: [V(0, 0.9, 5.4, 1.9, { ...mm, hojas: 5 }), V(0, 4.6, 5.4, 1.9, { ...mm, hojas: 5 })],
-    n: [V(0, 4.6, 8, 1.6, { ...mm, hojas: 7 }), D(-3, 1.1, 2.2, { col: '#6b7072', mat: 'liso' })]
+    e: [datosVentana(-1.6, 4.6, 3, 1.9, { ...marcos, hojas: 3 })],
+    o: [datosVentana(0, 0.9, 5.4, 1.9, { ...marcos, hojas: 5 }), datosVentana(0, 4.6, 5.4, 1.9, { ...marcos, hojas: 5 })],
+    n: [datosVentana(0, 4.6, 8, 1.6, { ...marcos, hojas: 7 }), datosPuerta(-3, 1.1, 2.2, { col: '#6b7072', mat: 'liso' })]
   });
-  t.cornisa(
+  taller.cornisa(
     W,
-    d,
+    fondo,
     3.55,
     [
       [0, 0],
@@ -6485,137 +7467,48 @@ TIPO.inst = (t, b) => {
       [0.14, 0.62],
       [0, 0.62]
     ],
-    { x: X, col: v, mat: 'metal' }
+    { x: centroX, col: verde, mat: 'metal' }
   );
-  t.letras('INSTITUTO', X - 1.6, 3.62, d / 2 + 0.15, 0.5, '#eef0ea');
-  t.caja('metal', X + 1.4, 3.05, d / 2 + 0.7, 2.8, 0.16, 1.4, { col: v, piso: 1, fijo: 1 });
-  azotea(t, W, d, H, { x: X, p: 0.6, col: c, cop: v });
-  {
-    const cx = X - 2.9,
-      cz = -1.6,
-      n = t.d ? 24 : 10;
-    t.cil('revoque', cx, H, cz, 1.95, 1.3, n, { col: c });
-    t.torno(
-      'metal',
-      cx,
-      H + 1.3,
-      cz,
-      [
-        [2.08, 0],
-        [2.08, 0.2],
-        ...Array.from({ length: 7 }, (_, i) => [1.98 * cos((((i / 6) * PI) / 2) * 0.995), 0.2 + 1.98 * sin(((i / 6) * PI) / 2)])
-      ],
-      n,
-      { col: '#c9cfcf', suave: 1, fijo: 1 }
-    );
-    t.en(cx, H + 1.5, cz, 0.5, () => {
-      let p = null;
-      for (let i = 0; i <= 6; i++) {
-        const a = (i / 6) * 1.75,
-          q = [0, sin(a) * 2.02, cos(a) * 2.02];
-        if (p) {
-          t.viga('metal', p, q, 0.62, 0.05, { col: '#23282b', fijo: 1 });
-          if (t.d) for (const s of [-0.4, 0.4]) t.viga('metal', [s, p[1], p[2]], [s, q[1], q[2]], 0.1, 0.16, { col: '#aeb5b5' });
-        }
-        p = q;
-      }
-      t.en(0, 0.5, 0.9, 0, () => t.cil('metal', 0, 0, 0, 0.22, 1.5, 10, { col: '#e3e4de' }), 0.9);
-    });
-  }
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) solar(t, X - 0.1 + i * 1.3, H + 0.25, 2.3 - j * 1.7, 1.2, 1.05, 0.45);
-  equipo(t, X + 3.4, H + 0.05, -2.8, 1.6, 1, 1.1);
-  eolico(t, X + 1, H + 0.05, -2.8);
-  {
-    const gw = 4.4,
-      gx = w / 2 - gw / 2,
-      gd = d - 1.2,
-      y = 2.5,
-      hh = 1.4,
-      fe = { col: '#dfe3df' };
-    t.caja('ladrillo', gx, 0, 0, gw, 0.6, gd, { fijo: 1 });
-    t.poli('tierra', [
-      [gx - 2, 0.62, gd / 2 - 0.2],
-      [gx + 2, 0.62, gd / 2 - 0.2],
-      [gx + 2, 0.62, -gd / 2 + 0.2],
-      [gx - 2, 0.62, -gd / 2 + 0.2]
-    ]);
-    for (const [k, a] of [
-      ['s', gw],
-      ['n', gw],
-      ['e', gd],
-      ['o', gd]
-    ])
-      t.lado(
-        k,
-        gw,
-        gd,
-        () => {
-          const n = round(a / 1.1);
-          if (t.d) for (let i = 0; i <= n; i++) t.caja('metal', -a / 2 + (a * i) / n, 0.6, 0, 0.06, y - 0.6, 0.06, fe);
-          t.caja('metal', 0, y - 0.05, 0, a, 0.08, 0.08, { ...fe, fijo: 1 });
-        },
-        0,
-        gx,
-        0
-      );
-    for (const s of [-1, 1])
-      for (let i = 0; i <= 6; i++) {
-        const z = -gd / 2 + (gd * i) / 6;
-        if (t.d || !(i % 6)) t.viga('metal', [gx + (s * gw) / 2, y, z], [gx, y + hh, z], 0.06, 0.06, { ...fe, fijo: 1 });
-      }
-    t.viga('metal', [gx, y + hh, -gd / 2], [gx, y + hh, gd / 2], 0.1, 0.1, { ...fe, fijo: 1 });
-    for (const s of [-1, 1]) {
-      const P = [
-        [gx + (s * gw) / 2, y + 0.02, gd / 2],
-        [gx + (s * gw) / 2, y + 0.02, -gd / 2],
-        [gx, y + hh, -gd / 2],
-        [gx, y + hh, gd / 2]
-      ];
-      t.poli('tela', s > 0 ? P : P.reverse(), { col: '#dfe8e0' });
-    }
-    for (let i = 0; i < 8; i++)
-      for (const s of [-1.2, 0, 1.2])
-        t.mata(
-          gx + s,
-          0.62,
-          -gd / 2 + 0.6 + (i * (gd - 1.2)) / 7,
-          0.5,
-          t.entre(0.5, 1.1),
-          t.uno(['#5d7a43', '#6d8f42', '#4f7040', '#8aa04e']),
-          t.d ? 6 : 2
-        );
-  }
+  taller.letras('INSTITUTO', centroX - 1.6, 3.62, fondo / 2 + 0.15, 0.5, '#eef0ea');
+  taller.caja('metal', centroX + 1.4, 3.05, fondo / 2 + 0.7, 2.8, 0.16, 1.4, { col: verde, piso: 1, fijo: 1 });
+  azotea(taller, W, fondo, alto, { x: centroX, p: 0.6, col: color, cop: verde });
+  cupulaDelObservatorio(taller, { color, alto, centroX });
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 2; j++) solar(taller, centroX - 0.1 + i * 1.3, alto + 0.25, 2.3 - j * 1.7, 1.2, 1.05, 0.45);
+  equipo(taller, centroX + 3.4, alto + 0.05, -2.8, 1.6, 1, 1.1);
+  eolico(taller, centroX + 1, alto + 0.05, -2.8);
+  invernaderoDelInstituto(taller, { ancho, fondo });
 };
-TIPO.tecno = (t, b) => {
+TIPO.tecno = (taller, lote) => {
   // caja oscura con gran vidriera, artefactos y un auto en exposición
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#4c5459',
-    v = '#3f8f8a',
-    H = 6.4,
-    mm = { marco: '#23282b', mmat: 'metal', tipo: 1, alf: 0 };
-  pisoVereda(t, w + 0.3, d + 1.6);
-  t.puerta = [w * 0.3, d / 2 + 0.4];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col: c,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#4c5459',
+    verde = '#3f8f8a',
+    alto = 6.4,
+    marcos = { marco: '#23282b', mmat: 'metal', tipo: 1, alf: 0 };
+  pisoVereda(taller, ancho + 0.3, fondo + 1.6);
+  taller.puerta = [ancho * 0.3, fondo / 2 + 0.4];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
     mat: 'metal',
     tope: 1,
     pie: 0.8,
     s: [
-      V(-w * 0.17, 0.25, w * 0.58, 4.2, { ...mm, hojas: 4, trav: [0.68] }),
-      D(w * 0.3, 2.2, 3, { tipo: 'vidrio', marco: '#23282b' }),
-      V(w * 0.3, 3.2, 2.2, 1.25, { ...mm })
+      datosVentana(-ancho * 0.17, 0.25, ancho * 0.58, 4.2, { ...marcos, hojas: 4, trav: [0.68] }),
+      datosPuerta(ancho * 0.3, 2.2, 3, { tipo: 'vidrio', marco: '#23282b' }),
+      datosVentana(ancho * 0.3, 3.2, 2.2, 1.25, { ...marcos })
     ],
-    e: [V(-1.2, 0.25, 5, 4.2, { ...mm, hojas: 3, trav: [0.68] })],
-    o: [V(1.2, 0.25, 5, 4.2, { ...mm, hojas: 3, trav: [0.68] })],
-    n: [D(-3, 3, 3, { tipo: 'enrollar', col: '#a7adab' }), D(2, 1, 2.2, { col: '#6b7072', mat: 'liso' })]
+    e: [datosVentana(-1.2, 0.25, 5, 4.2, { ...marcos, hojas: 3, trav: [0.68] })],
+    o: [datosVentana(1.2, 0.25, 5, 4.2, { ...marcos, hojas: 3, trav: [0.68] })],
+    n: [datosPuerta(-3, 3, 3, { tipo: 'enrollar', col: '#a7adab' }), datosPuerta(2, 1, 2.2, { col: '#6b7072', mat: 'liso' })]
   });
-  t.cornisa(
-    w,
-    d,
+  taller.cornisa(
+    ancho,
+    fondo,
     4.75,
     [
       [0, 0],
@@ -6623,80 +7516,127 @@ TIPO.tecno = (t, b) => {
       [0.16, 0.28],
       [0, 0.28]
     ],
-    { col: v, mat: 'metal' }
+    { col: verde, mat: 'metal' }
   );
-  t.letras('ELECTRO Y AUTOS', 0, 5.2, d / 2 + 0.03, 0.85, '#e8ebe6', { w: 6.4 });
-  t.lado('e', w, d, () => t.letras('ELECTRO Y AUTOS', 0, 5.2, 0.03, 0.8, '#e8ebe6', { w: 5.4 }));
-  azotea(t, w, d, H, { p: 0.5, col: c, mat: 'metal', cop: v, piso: 'hormigon', cpiso: '#8f8f8a' });
-  for (let i = 0; i < 5; i++) solar(t, -w * 0.36 + i * 2, H + 0.2, 1, 1.8, 1.6, 0.4);
-  equipo(t, 3, H + 0.05, -2.6, 2, 1.2, 1.3, 2);
-  t.caja('metal', w * 0.3, 3.02, d / 2 + 0.6, 2.8, 0.14, 1.2, { col: v, piso: 1, fijo: 1 });
-  if (t.d) {
+  taller.letras('ELECTRO Y AUTOS', 0, 5.2, fondo / 2 + 0.03, 0.85, '#e8ebe6', { w: 6.4 });
+  taller.lado('e', ancho, fondo, () => taller.letras('ELECTRO Y AUTOS', 0, 5.2, 0.03, 0.8, '#e8ebe6', { w: 5.4 }));
+  azotea(taller, ancho, fondo, alto, { p: 0.5, col: color, mat: 'metal', cop: verde, piso: 'hormigon', cpiso: '#8f8f8a' });
+  for (let i = 0; i < 5; i++) solar(taller, -ancho * 0.36 + i * 2, alto + 0.2, 1, 1.8, 1.6, 0.4);
+  equipo(taller, 3, alto + 0.05, -2.6, 2, 1.2, 1.3, 2);
+  taller.caja('metal', ancho * 0.3, 3.02, fondo / 2 + 0.6, 2.8, 0.14, 1.2, { col: verde, piso: 1, fijo: 1 });
+  if (taller.d) {
     for (const [i, x] of [-5.6, -4.7, -3.8].entries()) {
-      t.caja('liso', x, 0.06, d / 2 + 0.5, 0.7, [1.75, 0.9, 0.9][i], 0.65, { col: ['#c8ccca', '#e4e4de', '#d9dbd6'][i] });
+      taller.caja('liso', x, 0.06, fondo / 2 + 0.5, 0.7, [1.75, 0.9, 0.9][i], 0.65, { col: ['#c8ccca', '#e4e4de', '#d9dbd6'][i] });
       if (i) {
-        t.en(x, 0.5, d / 2 + 0.83, 0, () =>
-          t.poli(
+        taller.en(x, 0.5, fondo / 2 + 0.83, 0, () =>
+          taller.poli(
             'metal',
-            Array.from({ length: 12 }, (_, k) => [cos((k * PI) / 6) * 0.22, sin((k * PI) / 6) * 0.22, 0.01]),
+            Array.from({ length: 12 }, (_, k) => [coseno((k * PI) / 6) * 0.22, seno((k * PI) / 6) * 0.22, 0.01]),
             { col: '#3a4045' }
           )
         );
-      } else t.caja('metal', x + 0.27, 0.8, d / 2 + 0.84, 0.03, 0.7, 0.03, { col: '#7f8688' });
+      } else taller.caja('metal', x + 0.27, 0.8, fondo / 2 + 0.84, 0.03, 0.7, 0.03, { col: '#7f8688' });
     }
-    maceta(t, w * 0.46, 0.06, d / 2 + 0.5, 0.28, '#33383b');
+    maceta(taller, ancho * 0.46, 0.06, fondo / 2 + 0.5, 0.28, '#33383b');
   }
 };
-TIPO.bar = (t, b) => {
-  // hotel arriba, bar en la esquina con mesas en la vereda
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#c98a5a',
-    T = '#e8decb',
-    H = 10.6,
-    vd = '#2f5a44',
-    ve = (x, y) => V(x, y, 1.1, 2.1, { guarda: T, dintel: T, tipo: 0, marco: '#4a3a2c', luz: undefined });
-  pisoVereda(t, w + 0.3, d + 4.6);
-  t.puerta = [0, d / 2 + 0.4];
-  const alt = (L, xs) => [4.6, 7.7].flatMap(y => xs.map(x => ve(x, y)));
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col: c,
-    tope: 1,
-    zoc: { h: 0.8, mat: 'losa', col: vd },
-    s: [
-      V(-3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: vd, trav: [0.75] }),
-      D(0, 1.6, 3.1, { tipo: 'vidrio', marco: vd, trav: 1 }),
-      V(3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: vd, trav: [0.75] }),
-      ...alt(w, [-4, 0, 4])
-    ],
-    e: [
-      V(-1.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: vd, trav: [0.75] }),
-      D(2.6, 1.1, 2.6, { col: '#4a3a2c' }),
-      ...alt(d, [-2.4, 0, 2.4])
-    ],
-    o: alt(d, [-2.4, 0, 2.4]),
-    n: [D(3, 1, 2.2, { col: '#6b7072', mat: 'liso' }), ...alt(w, [-3.6, 0, 3.6])]
-  });
-  t.lado('s', w, d, () => {
-    t.caja('madera', 0, 3.4, 0.08, w - 0.3, 0.72, 0.14, { col: vd, sin: 'n', piso: 1, fijo: 1 });
-    t.letras('BAR', 0, 3.45, 0.16, 0.62, '#e9d9a8', { w: 2 });
-    for (const x of [-3.6, 3.6]) toldo(t, x, 3.4, 3.9, { col: vd, s: 1.7, c: 0.6 });
+const balconesDelBar = (taller, { ancho, fondo, claro, verdeBar }) => {
+  taller.lado('s', ancho, fondo, () => {
+    taller.caja('madera', 0, 3.4, 0.08, ancho - 0.3, 0.72, 0.14, { col: verdeBar, sin: 'n', piso: 1, fijo: 1 });
+    taller.letras('BAR', 0, 3.45, 0.16, 0.62, '#e9d9a8', { w: 2 });
+    for (const x of [-3.6, 3.6]) toldo(taller, x, 3.4, 3.9, { col: verdeBar, s: 1.7, c: 0.6 });
     for (const y of [4.45, 7.55])
       for (const x of [-4, 0, 4]) {
-        t.caja('liso', x, y, 0.42, 1.9, 0.13, 0.84, { col: T, piso: 1, fijo: 1 });
-        t.en(x, y + 0.13, 0.8, 0, () => baranda(t, -0.93, 0.93, 0, 0, { h: 0.85, paso: 0.17 }));
-        if (t.d)
-          for (const s of [-1, 1])
-            t.viga('metal', [x + s * 0.93, y + 0.95, 0.02], [x + s * 0.93, y + 0.95, 0.82], 0.04, 0.04, { col: HIERRO });
-        if (t.d && t.R() < 0.5) t.mata(x + t.entre(-0.5, 0.5), y + 0.12, 0.62, 0.28, 0.4, '#5d7a43', 6);
+        taller.caja('liso', x, y, 0.42, 1.9, 0.13, 0.84, { col: claro, piso: 1, fijo: 1 });
+        taller.en(x, y + 0.13, 0.8, 0, () => baranda(taller, -0.93, 0.93, 0, 0, { h: 0.85, paso: 0.17 }));
+        if (taller.d)
+          for (const lado of [-1, 1])
+            taller.viga('metal', [x + lado * 0.93, y + 0.95, 0.02], [x + lado * 0.93, y + 0.95, 0.82], 0.04, 0.04, { col: HIERRO });
+        if (taller.d && taller.R() < 0.5) taller.mata(x + taller.entre(-0.5, 0.5), y + 0.12, 0.62, 0.28, 0.4, '#5d7a43', 6);
       }
   });
-  t.cornisa(
-    w,
-    d,
+};
+
+const cartelDelHotel = (taller, { ancho, fondo, verdeBar }) => {
+  taller.en(ancho / 2 + 0.1, 6, fondo / 2 - 0.4, 0, () => {
+    taller.caja('metal', 0.5, 0, 0, 0.85, 3.4, 0.24, { col: verdeBar, fijo: 1, piso: 1 });
+    for (const giro of [0, PI])
+      taller.en(0.5, 1.7, 0, giro, () =>
+        taller.en(0, 0, 0.13, 0, () => taller.letras('HOTEL', 0, -0.34, 0, 0.68, '#e9d9a8', { w: 2.9 }), 0, PI / 2)
+      );
+    for (const y of [0.4, 3]) taller.viga('metal', [-0.15, y, 0], [0.1, y, 0], 0.06, 0.06, { col: HIERRO });
+  });
+};
+
+const mesasDelBar = (taller, { fondo }) => {
+  if (taller.d)
+    for (const [x, z] of [
+      [-4.6, 1.1],
+      [-2.5, 1.7],
+      [2.6, 1.7],
+      [4.7, 1.1]
+    ])
+      taller.en(x, 0.06, fondo / 2 + z, taller.R(), () => {
+        taller.cil('metal', 0, 0, 0, 0.22, 0.03, 10, { col: HIERRO });
+        taller.cil('metal', 0, 0, 0, 0.035, 0.72, 6, { col: HIERRO });
+        taller.cil('madera', 0, 0.72, 0, 0.4, 0.035, 14, { col: '#8a5f3c' });
+        for (let i = 0; i < 3; i++)
+          taller.en(0, 0, 0, i * 2.09, () => {
+            taller.caja('madera', 0, 0.42, 0.72, 0.4, 0.04, 0.4, { col: '#6e4a30', piso: 1 });
+            taller.caja('madera', 0, 0.62, 0.91, 0.4, 0.26, 0.03, { col: '#6e4a30' });
+            for (const correX of [-0.17, 0.17])
+              for (const correZ of [0.55, 0.9])
+                taller.tubo(
+                  'metal',
+                  [
+                    [correX, 0, correZ],
+                    [correX, correZ > 0.8 ? 0.86 : 0.42, correZ]
+                  ],
+                  0.014,
+                  3,
+                  { col: HIERRO }
+                );
+          });
+      });
+};
+
+TIPO.bar = (taller, lote) => {
+  // hotel arriba, bar en la esquina con mesas en la vereda
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#c98a5a',
+    claro = '#e8decb',
+    alto = 10.6,
+    verdeBar = '#2f5a44',
+    ventanaPieza = (x, y) => datosVentana(x, y, 1.1, 2.1, { guarda: claro, dintel: claro, tipo: 0, marco: '#4a3a2c', luz: undefined });
+  pisoVereda(taller, ancho + 0.3, fondo + 4.6);
+  taller.puerta = [0, fondo / 2 + 0.4];
+  const alt = (largo, columnas) => [4.6, 7.7].flatMap(y => columnas.map(x => ventanaPieza(x, y)));
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
+    tope: 1,
+    zoc: { h: 0.8, mat: 'losa', col: verdeBar },
+    s: [
+      datosVentana(-3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75] }),
+      datosPuerta(0, 1.6, 3.1, { tipo: 'vidrio', marco: verdeBar, trav: 1 }),
+      datosVentana(3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75] }),
+      ...alt(ancho, [-4, 0, 4])
+    ],
+    e: [
+      datosVentana(-1.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75] }),
+      datosPuerta(2.6, 1.1, 2.6, { col: '#4a3a2c' }),
+      ...alt(fondo, [-2.4, 0, 2.4])
+    ],
+    o: alt(fondo, [-2.4, 0, 2.4]),
+    n: [datosPuerta(3, 1, 2.2, { col: '#6b7072', mat: 'liso' }), ...alt(ancho, [-3.6, 0, 3.6])]
+  });
+  balconesDelBar(taller, { ancho, fondo, claro, verdeBar });
+  taller.cornisa(
+    ancho,
+    fondo,
     4.2,
     [
       [0, 0],
@@ -6704,12 +7644,12 @@ TIPO.bar = (t, b) => {
       [0.1, 0.2],
       [0, 0.24]
     ],
-    { col: T }
+    { col: claro }
   );
-  t.cornisa(
-    w,
-    d,
-    H - 0.1,
+  taller.cornisa(
+    ancho,
+    fondo,
+    alto - 0.1,
     [
       [0, 0],
       [0.1, 0.05],
@@ -6719,197 +7659,281 @@ TIPO.bar = (t, b) => {
       [0.44, 0.62],
       [0, 0.68]
     ],
-    { col: T }
+    { col: claro }
   );
-  azotea(t, w, d, H + 0.5, { p: 0.6, col: c, cop: T });
-  tanque(t, -3, H + 0.55, -2, 0.7, '#b9b3a4');
-  chimenea(t, 3.6, H + 0.5, -2.4, 2, { mat: 'metal', col: '#a9afb0', s: 0.5 });
-  equipo(t, 0.6, H + 0.55, -1.8, 1.6, 1, 1.1);
-  t.en(w / 2 + 0.1, 6, d / 2 - 0.4, 0, () => {
-    t.caja('metal', 0.5, 0, 0, 0.85, 3.4, 0.24, { col: vd, fijo: 1, piso: 1 });
-    for (const s of [0, PI])
-      t.en(0.5, 1.7, 0, s, () => t.en(0, 0, 0.13, 0, () => t.letras('HOTEL', 0, -0.34, 0, 0.68, '#e9d9a8', { w: 2.9 }), 0, PI / 2));
-    for (const y of [0.4, 3]) t.viga('metal', [-0.15, y, 0], [0.1, y, 0], 0.06, 0.06, { col: HIERRO });
-  });
-  if (t.d)
-    for (const [x, z] of [
-      [-4.6, 1.1],
-      [-2.5, 1.7],
-      [2.6, 1.7],
-      [4.7, 1.1]
-    ])
-      t.en(x, 0.06, d / 2 + z, t.R(), () => {
-        t.cil('metal', 0, 0, 0, 0.22, 0.03, 10, { col: HIERRO });
-        t.cil('metal', 0, 0, 0, 0.035, 0.72, 6, { col: HIERRO });
-        t.cil('madera', 0, 0.72, 0, 0.4, 0.035, 14, { col: '#8a5f3c' });
-        for (let i = 0; i < 3; i++)
-          t.en(0, 0, 0, i * 2.09, () => {
-            t.caja('madera', 0, 0.42, 0.72, 0.4, 0.04, 0.4, { col: '#6e4a30', piso: 1 });
-            t.caja('madera', 0, 0.62, 0.91, 0.4, 0.26, 0.03, { col: '#6e4a30' });
-            for (const a of [-0.17, 0.17])
-              for (const e of [0.55, 0.9])
-                t.tubo(
-                  'metal',
-                  [
-                    [a, 0, e],
-                    [a, e > 0.8 ? 0.86 : 0.42, e]
-                  ],
-                  0.014,
-                  3,
-                  { col: HIERRO }
-                );
-          });
-      });
-  for (const s of [-1, 1]) cantero(t, s * (w / 2 - 0.4), 0.06, d / 2 + 2, 0.5, 0.5, '#5b6062', ['#4f7040']);
+  azotea(taller, ancho, fondo, alto + 0.5, { p: 0.6, col: color, cop: claro });
+  tanque(taller, -3, alto + 0.55, -2, 0.7, '#b9b3a4');
+  chimenea(taller, 3.6, alto + 0.5, -2.4, 2, { mat: 'metal', col: '#a9afb0', s: 0.5 });
+  equipo(taller, 0.6, alto + 0.55, -1.8, 1.6, 1, 1.1);
+  cartelDelHotel(taller, { ancho, fondo, verdeBar });
+  mesasDelBar(taller, { fondo });
+  for (const lado of [-1, 1]) cantero(taller, lado * (ancho / 2 - 0.4), 0.06, fondo / 2 + 2, 0.5, 0.5, '#5b6062', ['#4f7040']);
 };
-TIPO.trans = (t, b) => {
-  // terminal: cuerpo vidriado con reloj y un gran alero sobre las plataformas
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#d6d0c2',
-    v = '#3f5f8a',
-    H = 5.4,
-    D1 = 4.6,
-    z = -d / 2 + D1 / 2,
-    mm = { marco: '#4a5254', mmat: 'metal', tipo: 2, alf: 0 };
-  pisoVereda(t, w + 0.6, d + 1, '#c3bdb0', 0.08);
-  t.puerta = [0, z + D1 / 2 + 0.3];
-  cuerpo(t, {
-    w,
-    d: D1,
-    z,
-    h: H,
-    col: c,
-    tope: 1,
-    zoc: { h: 0.6, mat: 'piedra', col: '#8f887c' },
-    s: [
-      V(-5.2, 0.6, 4.4, 2.9, { ...mm, hojas: 5 }),
-      D(0, 2.8, 3.1, { tipo: 'vidrio', piso: 2, hojas: 4, marco: v }),
-      V(5.2, 0.6, 4.4, 2.9, { ...mm, hojas: 5 })
+const andenesDeLaTerminal = (taller, { ancho, fondo, azul, fondoCuerpo, z }) => {
+  const y = 4.1,
+    zAdentro = z + fondoCuerpo / 2 + 0.1,
+    zAfuera = fondo / 2 + 0.2;
+  taller.poli(
+    'chapa',
+    [
+      [-ancho / 2, y + 0.5, zAfuera],
+      [ancho / 2, y + 0.5, zAfuera],
+      [ancho / 2, y + 0.12, zAdentro],
+      [-ancho / 2, y + 0.12, zAdentro]
     ],
-    e: [V(0, 0.8, 2.8, 2.4, { ...mm, hojas: 3 })],
-    o: [V(0, 0.8, 2.8, 2.4, { ...mm, hojas: 3 })],
-    n: fila(5, -6, 6, x => V(x, 1.6, 1.8, 1.2, { ...mm }))
-  });
-  azotea(t, w, D1, H, { z, p: 0.5, col: c, cop: v });
-  equipo(t, -5, H + 0.05, z, 2, 1.1, 1.2, 2);
-  equipo(t, 5, H + 0.05, z, 2, 1.1, 1.2, 2);
-  t.caja('revoque', 0, 0, z + 0.1, 2.6, 10.5, 1.9, { col: '#e3ddcf', fijo: 1, sin: '' });
-  t.caja('metal', 0, 10.5, z + 0.1, 2.9, 0.18, 2.2, { col: v, piso: 1, fijo: 1 });
-  for (const k of ['s', 'n']) t.lado(k, 2.6, 1.9, () => t.dibujo('reloj', 0, 9.2, 0.03, 1.7), 0, 0, z + 0.1);
-  for (const k of ['e', 'o']) t.lado(k, 2.6, 1.9, () => t.dibujo('reloj', 0, 9.2, 0.03, 1.5), 0, 0, z + 0.1);
-  {
-    const y = 4.1,
-      z0 = z + D1 / 2 + 0.1,
-      z1 = d / 2 + 0.2;
-    t.poli(
-      'chapa',
-      [
-        [-w / 2, y + 0.5, z1],
-        [w / 2, y + 0.5, z1],
-        [w / 2, y + 0.12, z0],
-        [-w / 2, y + 0.12, z0]
-      ],
-      { col: '#c3c8c6' }
+    { col: '#c3c8c6' }
+  );
+  taller.poli(
+    'chapa',
+    [
+      [-ancho / 2, y - 0.02, zAdentro],
+      [ancho / 2, y - 0.02, zAdentro],
+      [ancho / 2, y + 0.34, zAfuera],
+      [-ancho / 2, y + 0.34, zAfuera]
+    ],
+    { col: '#8f9694', f: 0.7 }
+  );
+  taller.caja('metal', 0, y + 0.2, zAfuera, ancho, 0.5, 0.1, { col: azul, piso: 1, fijo: 1 });
+  for (const lado of [-1, 1])
+    taller.poli(
+      'metal',
+      lado > 0
+        ? [
+            [ancho / 2, y - 0.02, zAdentro],
+            [ancho / 2, y + 0.3, zAfuera],
+            [ancho / 2, y + 0.5, zAfuera],
+            [ancho / 2, y + 0.12, zAdentro]
+          ].reverse()
+        : [
+            [-ancho / 2, y - 0.02, zAdentro],
+            [-ancho / 2, y + 0.3, zAfuera],
+            [-ancho / 2, y + 0.5, zAfuera],
+            [-ancho / 2, y + 0.12, zAdentro]
+          ],
+      { col: azul }
     );
-    t.poli(
-      'chapa',
-      [
-        [-w / 2, y - 0.02, z0],
-        [w / 2, y - 0.02, z0],
-        [w / 2, y + 0.34, z1],
-        [-w / 2, y + 0.34, z1]
-      ],
-      { col: '#8f9694', f: 0.7 }
-    );
-    t.caja('metal', 0, y + 0.2, z1, w, 0.5, 0.1, { col: v, piso: 1, fijo: 1 });
-    for (const s of [-1, 1])
-      t.poli(
-        'metal',
-        s > 0
-          ? [
-              [w / 2, y - 0.02, z0],
-              [w / 2, y + 0.3, z1],
-              [w / 2, y + 0.5, z1],
-              [w / 2, y + 0.12, z0]
-            ].reverse()
-          : [
-              [-w / 2, y - 0.02, z0],
-              [-w / 2, y + 0.3, z1],
-              [-w / 2, y + 0.5, z1],
-              [-w / 2, y + 0.12, z0]
-            ],
-        { col: v }
-      );
-    t.letras('TERMINAL', 0, y + 0.22, z1 + 0.06, 0.46, '#eef0ea', { w: 2.6 });
-    for (let i = 0; i < 5; i++) {
-      const x = -w / 2 + 0.8 + (i * (w - 1.6)) / 4;
-      t.cil('metal', x, 0.08, z1 - 1, 0.12, y + 0.25, 9, { col: '#d9dbd6' });
-      if (t.d) t.viga('metal', [x, y - 0.2, z1 - 1], [x, y + 0.3, z1 - 0.1], 0.08, 0.1, { col: '#d9dbd6' });
-      if (i < 4) {
-        const m = x + (w - 1.6) / 8;
-        t.caja('hormigon', m, 0.08, z1 - 0.35, 2.6, 0.16, 1.1, { col: '#cbb35a', fijo: 1 });
-        if (t.d) {
-          t.letras(String(i + 1), m, 3.35, z1 - 0.98, 0.5, '#eef0ea', { w: 2 });
-          t.caja('metal', m, 3.3, z1 - 1.05, 0.7, 0.6, 0.1, { col: v, piso: 1 });
-          t.tubo(
-            'metal',
-            [
-              [m, 3.9, z1 - 1.05],
-              [m, 4.35, z1 - 1.05]
-            ],
-            0.03,
-            4,
-            { col: '#d9dbd6' }
-          );
-          if (i % 3) banco(t, m, 0.08, z0 + 0.9);
-        }
+  taller.letras('TERMINAL', 0, y + 0.22, zAfuera + 0.06, 0.46, '#eef0ea', { w: 2.6 });
+  for (let i = 0; i < 5; i++) {
+    const x = -ancho / 2 + 0.8 + (i * (ancho - 1.6)) / 4;
+    taller.cil('metal', x, 0.08, zAfuera - 1, 0.12, y + 0.25, 9, { col: '#d9dbd6' });
+    if (taller.d) taller.viga('metal', [x, y - 0.2, zAfuera - 1], [x, y + 0.3, zAfuera - 0.1], 0.08, 0.1, { col: '#d9dbd6' });
+    if (i < 4) {
+      const medio = x + (ancho - 1.6) / 8;
+      taller.caja('hormigon', medio, 0.08, zAfuera - 0.35, 2.6, 0.16, 1.1, { col: '#cbb35a', fijo: 1 });
+      if (taller.d) {
+        taller.letras(String(i + 1), medio, 3.35, zAfuera - 0.98, 0.5, '#eef0ea', { w: 2 });
+        taller.caja('metal', medio, 3.3, zAfuera - 1.05, 0.7, 0.6, 0.1, { col: azul, piso: 1 });
+        taller.tubo(
+          'metal',
+          [
+            [medio, 3.9, zAfuera - 1.05],
+            [medio, 4.35, zAfuera - 1.05]
+          ],
+          0.03,
+          4,
+          { col: '#d9dbd6' }
+        );
+        if (i % 3) banco(taller, medio, 0.08, zAdentro + 0.9);
       }
     }
   }
-  t.lado(
+};
+
+TIPO.trans = (taller, lote) => {
+  // terminal: cuerpo vidriado con reloj y un gran alero sobre las plataformas
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#d6d0c2',
+    azul = '#3f5f8a',
+    alto = 5.4,
+    fondoCuerpo = 4.6,
+    z = -fondo / 2 + fondoCuerpo / 2,
+    marcos = { marco: '#4a5254', mmat: 'metal', tipo: 2, alf: 0 };
+  pisoVereda(taller, ancho + 0.6, fondo + 1, '#c3bdb0', 0.08);
+  taller.puerta = [0, z + fondoCuerpo / 2 + 0.3];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondoCuerpo,
+    z,
+    h: alto,
+    col: color,
+    tope: 1,
+    zoc: { h: 0.6, mat: 'piedra', col: '#8f887c' },
+    s: [
+      datosVentana(-5.2, 0.6, 4.4, 2.9, { ...marcos, hojas: 5 }),
+      datosPuerta(0, 2.8, 3.1, { tipo: 'vidrio', piso: 2, hojas: 4, marco: azul }),
+      datosVentana(5.2, 0.6, 4.4, 2.9, { ...marcos, hojas: 5 })
+    ],
+    e: [datosVentana(0, 0.8, 2.8, 2.4, { ...marcos, hojas: 3 })],
+    o: [datosVentana(0, 0.8, 2.8, 2.4, { ...marcos, hojas: 3 })],
+    n: fila(5, -6, 6, x => datosVentana(x, 1.6, 1.8, 1.2, { ...marcos }))
+  });
+  azotea(taller, ancho, fondoCuerpo, alto, { z, p: 0.5, col: color, cop: azul });
+  equipo(taller, -5, alto + 0.05, z, 2, 1.1, 1.2, 2);
+  equipo(taller, 5, alto + 0.05, z, 2, 1.1, 1.2, 2);
+  taller.caja('revoque', 0, 0, z + 0.1, 2.6, 10.5, 1.9, { col: '#e3ddcf', fijo: 1, sin: '' });
+  taller.caja('metal', 0, 10.5, z + 0.1, 2.9, 0.18, 2.2, { col: azul, piso: 1, fijo: 1 });
+  for (const cara of ['s', 'n']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.7), 0, 0, z + 0.1);
+  for (const cara of ['e', 'o']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.5), 0, 0, z + 0.1);
+  andenesDeLaTerminal(taller, { ancho, fondo, azul, fondoCuerpo, z });
+  taller.lado(
     's',
-    w,
-    D1,
+    ancho,
+    fondoCuerpo,
     () => {
-      t.letras('PASAJES', -5.2, 3.62, 0.03, 0.42, v);
+      taller.letras('PASAJES', -5.2, 3.62, 0.03, 0.42, azul);
     },
     0,
     0,
     z
   );
 };
-TIPO.fab = (t, b) => {
+const dientesDeSierra = (taller, { ancho, fondo, alto, dientes, anchoDiente, altoDiente }) => {
+  for (let i = 0; i < dientes; i++) {
+    const desdeX = -ancho / 2 + i * anchoDiente,
+      hastaX = desdeX + anchoDiente,
+      medioFondo = fondo / 2;
+    for (const lado of [1, -1])
+      taller.poli(
+        'ladrillo',
+        lado > 0
+          ? [
+              [desdeX, alto, medioFondo],
+              [hastaX, alto, medioFondo],
+              [desdeX, alto + altoDiente, medioFondo]
+            ]
+          : [
+              [hastaX, alto, -medioFondo],
+              [desdeX, alto, -medioFondo],
+              [desdeX, alto + altoDiente, -medioFondo]
+            ],
+        {}
+      );
+    taller.poli(
+      'chapa',
+      [
+        [desdeX - 0.12, alto + altoDiente + 0.14, medioFondo + 0.15],
+        [hastaX, alto + 0.08, medioFondo + 0.15],
+        [hastaX, alto + 0.08, -medioFondo - 0.15],
+        [desdeX - 0.12, alto + altoDiente + 0.14, -medioFondo - 0.15]
+      ],
+      { col: '#a8a9a4', giro: 1 }
+    );
+    for (const lado of [1, -1])
+      taller.viga(
+        'metal',
+        [desdeX - 0.12, alto + altoDiente + 0.06, lado * (medioFondo + 0.13)],
+        [hastaX, alto, lado * (medioFondo + 0.13)],
+        0.06,
+        0.16,
+        { col: '#6f6a60', fijo: 1 }
+      );
+    taller.en(desdeX, alto, 0, -PI / 2, () => {
+      taller.poli(
+        'metal',
+        [
+          [-medioFondo, 0, 0.02],
+          [medioFondo, 0, 0.02],
+          [medioFondo, altoDiente, 0.02],
+          [-medioFondo, altoDiente, 0.02]
+        ],
+        { col: '#4a5a54' }
+      );
+      for (let j = 0; j < (taller.d ? 4 : 1); j++) {
+        const paso = fondo / (taller.d ? 4 : 1);
+        taller.cristal(-medioFondo + paso * (j + 0.5), 0.35, paso - 0.25, altoDiente - 0.6, 0.05, { tipo: 3 });
+        if (taller.d)
+          for (let parte = 1; parte < 4; parte++)
+            taller.caja('metal', -medioFondo + paso * j + (paso * parte) / 4, 0.35, 0.06, 0.05, altoDiente - 0.6, 0.05, {
+              col: '#4a5a54',
+              sin: 'nt'
+            });
+      }
+    });
+  }
+};
+
+const chimeneaDeLaFabrica = (taller, { ancho, fondo }) => {
+  const x = -ancho / 2 + 1.6,
+    z = -fondo / 2 - 1.4;
+  taller.caja('ladrillo', x, 0, z, 2.2, 2.6, 2.2, { fijo: 1 });
+  taller.torno(
+    'hormigon',
+    x,
+    2.6,
+    z,
+    [
+      [1.1, 0],
+      [1, 0.2],
+      [0.95, 0.2]
+    ],
+    14,
+    { col: '#b5aea2' }
+  );
+  taller.torno(
+    'ladrillo',
+    x,
+    2.7,
+    z,
+    [
+      [0.92, 0],
+      [0.62, 13],
+      [0.78, 13.3],
+      [0.78, 13.9],
+      [0.6, 14],
+      [0.45, 13.7]
+    ],
+    taller.d ? 16 : 7,
+    { fijo: 1 }
+  );
+  if (taller.d)
+    for (const y of [4, 7, 10, 13])
+      taller.torno(
+        'metal',
+        x,
+        2.7 + y,
+        z,
+        [
+          [0.95 - y * 0.023, 0],
+          [0.95 - y * 0.023, 0.1]
+        ],
+        14,
+        { col: '#5a4a40' }
+      );
+  vigia(taller, x, 16.8, z);
+};
+
+TIPO.fab = (taller, lote) => {
   // nave de ladrillo con techo en diente de sierra y chimenea
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    H = 5.6,
-    n = 4,
-    sw = w / n,
-    hs = 2.3,
-    lad = { mat: 'ladrillo', col: '#ffffff' },
-    vf = { tipo: 3, hojas: 4, trav: [0.33, 0.66], marco: '#4a5a54', arco: 'rebajado', dintel: 0 };
-  pisoVereda(t, w + 0.8, d + 1.4, '#b4b0a6', 0.05, 'hormigon');
-  t.puerta = [6.07, d / 2 + 0.4];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    ...lad,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    alto = 5.6,
+    dientes = 4,
+    anchoDiente = ancho / dientes,
+    altoDiente = 2.3,
+    ladrillo = { mat: 'ladrillo', col: '#ffffff' },
+    ventanaNave = { tipo: 3, hojas: 4, trav: [0.33, 0.66], marco: '#4a5a54', arco: 'rebajado', dintel: 0 };
+  pisoVereda(taller, ancho + 0.8, fondo + 1.4, '#b4b0a6', 0.05, 'hormigon');
+  taller.puerta = [6.07, fondo / 2 + 0.4];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    ...ladrillo,
     tope: 1,
     zoc: { h: 0.8, mat: 'hormigon', col: '#a09a8e' },
     s: [
-      ...[-6.07, -2.02, 2.02].map(x => V(x, 1.4, 2.3, 2.7, vf)),
-      D(6.07, 3.2, 3.9, { tipo: 'porton', col: '#46605a', filas: 2, cols: 4 })
+      ...[-6.07, -2.02, 2.02].map(x => datosVentana(x, 1.4, 2.3, 2.7, ventanaNave)),
+      datosPuerta(6.07, 3.2, 3.9, { tipo: 'porton', col: '#46605a', filas: 2, cols: 4 })
     ],
-    e: fila(3, -2.8, 2.8, x => V(x, 1.4, 1.9, 2.7, vf)),
-    o: fila(3, -2.8, 2.8, x => V(x, 1.4, 1.9, 2.7, vf)),
-    n: fila(5, -6.4, 6.4, x => V(x, 1.4, 2, 2.7, vf))
+    e: fila(3, -2.8, 2.8, x => datosVentana(x, 1.4, 1.9, 2.7, ventanaNave)),
+    o: fila(3, -2.8, 2.8, x => datosVentana(x, 1.4, 1.9, 2.7, ventanaNave)),
+    n: fila(5, -6.4, 6.4, x => datosVentana(x, 1.4, 2, 2.7, ventanaNave))
   });
-  t.cornisa(
-    w,
-    d,
-    H - 0.3,
+  taller.cornisa(
+    ancho,
+    fondo,
+    alto - 0.3,
     [
       [0, 0],
       [0.1, 0.05],
@@ -6920,120 +7944,23 @@ TIPO.fab = (t, b) => {
     ],
     { col: '#c9bfa9' }
   );
-  if (t.d)
-    for (const k of ['s', 'n'])
-      t.lado(k, w, d, () => {
-        for (let i = 0; i <= n; i++)
-          t.caja('ladrillo', -w / 2 + i * sw + (i ? (i === n ? -0.2 : 0) : 0.2), 0, 0.08, 0.42, H - 0.3, 0.18, { sin: 'n' });
+  if (taller.d)
+    for (const cara of ['s', 'n'])
+      taller.lado(cara, ancho, fondo, () => {
+        for (let i = 0; i <= dientes; i++)
+          taller.caja('ladrillo', -ancho / 2 + i * anchoDiente + (i ? (i === dientes ? -0.2 : 0) : 0.2), 0, 0.08, 0.42, alto - 0.3, 0.18, {
+            sin: 'n'
+          });
       });
-  for (let i = 0; i < n; i++) {
-    const x0 = -w / 2 + i * sw,
-      x1 = x0 + sw,
-      e = d / 2;
-    for (const s of [1, -1])
-      t.poli(
-        'ladrillo',
-        s > 0
-          ? [
-              [x0, H, e],
-              [x1, H, e],
-              [x0, H + hs, e]
-            ]
-          : [
-              [x1, H, -e],
-              [x0, H, -e],
-              [x0, H + hs, -e]
-            ],
-        {}
-      );
-    t.poli(
-      'chapa',
-      [
-        [x0 - 0.12, H + hs + 0.14, e + 0.15],
-        [x1, H + 0.08, e + 0.15],
-        [x1, H + 0.08, -e - 0.15],
-        [x0 - 0.12, H + hs + 0.14, -e - 0.15]
-      ],
-      { col: '#a8a9a4', giro: 1 }
-    );
-    for (const s of [1, -1])
-      t.viga('metal', [x0 - 0.12, H + hs + 0.06, s * (e + 0.13)], [x1, H, s * (e + 0.13)], 0.06, 0.16, { col: '#6f6a60', fijo: 1 });
-    t.en(x0, H, 0, -PI / 2, () => {
-      t.poli(
-        'metal',
-        [
-          [-e, 0, 0.02],
-          [e, 0, 0.02],
-          [e, hs, 0.02],
-          [-e, hs, 0.02]
-        ],
-        { col: '#4a5a54' }
-      );
-      for (let j = 0; j < (t.d ? 4 : 1); j++) {
-        const L = d / (t.d ? 4 : 1);
-        t.cristal(-e + L * (j + 0.5), 0.35, L - 0.25, hs - 0.6, 0.05, { tipo: 3 });
-        if (t.d)
-          for (let k = 1; k < 4; k++)
-            t.caja('metal', -e + L * j + (L * k) / 4, 0.35, 0.06, 0.05, hs - 0.6, 0.05, { col: '#4a5a54', sin: 'nt' });
-      }
-    });
-  }
-  {
-    const x = -w / 2 + 1.6,
-      z = -d / 2 - 1.4;
-    t.caja('ladrillo', x, 0, z, 2.2, 2.6, 2.2, { fijo: 1 });
-    t.torno(
-      'hormigon',
-      x,
-      2.6,
-      z,
-      [
-        [1.1, 0],
-        [1, 0.2],
-        [0.95, 0.2]
-      ],
-      14,
-      { col: '#b5aea2' }
-    );
-    t.torno(
-      'ladrillo',
-      x,
-      2.7,
-      z,
-      [
-        [0.92, 0],
-        [0.62, 13],
-        [0.78, 13.3],
-        [0.78, 13.9],
-        [0.6, 14],
-        [0.45, 13.7]
-      ],
-      t.d ? 16 : 7,
-      { fijo: 1 }
-    );
-    if (t.d)
-      for (const y of [4, 7, 10, 13])
-        t.torno(
-          'metal',
-          x,
-          2.7 + y,
-          z,
-          [
-            [0.95 - y * 0.023, 0],
-            [0.95 - y * 0.023, 0.1]
-          ],
-          14,
-          { col: '#5a4a40' }
-        );
-    vigia(t, x, 16.8, z);
-  }
-  t.caja('metal', -2.02, 4.3, d / 2 + 0.22, 6.4, 0.9, 0.08, { col: '#33433f', fijo: 1, piso: 1 });
-  t.letras('METALÚRGICA', -2.02, 4.36, d / 2 + 0.27, 0.78, '#e8dfc8', { w: 5.4 });
-  if (t.d) {
-    pallet(t, -w * 0.42, 0.05, d / 2 + 0.9, 1.2, 0.8, 1, 'metal', '#8d8f8c');
+  dientesDeSierra(taller, { ancho, fondo, alto, dientes, anchoDiente, altoDiente });
+  chimeneaDeLaFabrica(taller, { ancho, fondo });
+  taller.caja('metal', -2.02, 4.3, fondo / 2 + 0.22, 6.4, 0.9, 0.08, { col: '#33433f', fijo: 1, piso: 1 });
+  taller.letras('METALÚRGICA', -2.02, 4.36, fondo / 2 + 0.27, 0.78, '#e8dfc8', { w: 5.4 });
+  if (taller.d) {
+    pallet(taller, -ancho * 0.42, 0.05, fondo / 2 + 0.9, 1.2, 0.8, 1, 'metal', '#8d8f8c');
     for (let i = 0; i < 5; i++)
-      t.en(-w * 0.28, 0.2 + floor(i / 3) * 0.2, d / 2 + 0.6 + (i % 3) * 0.2 + (i > 2 ? 0.1 : 0), 0, () =>
-        t.tubo(
+      taller.en(-ancho * 0.28, 0.2 + floor(i / 3) * 0.2, fondo / 2 + 0.6 + (i % 3) * 0.2 + (i > 2 ? 0.1 : 0), 0, () =>
+        taller.tubo(
           'metal',
           [
             [-1.4, 0, 0],
@@ -7044,55 +7971,98 @@ TIPO.fab = (t, b) => {
           { col: '#8a7a6c' }
         )
       );
-    farol(t, 6.07, 4.5, d / 2);
+    farol(taller, 6.07, 4.5, fondo / 2);
   }
 };
-const ladrillos = (t, x, z, n = 2, col = '#ffffff', mat = 'ladrillo') => {
-  for (let i = 0; i < n; i++)
-    pallet(t, x + (i % 3) * 1.35, 0, z + floor(i / 3) * 1.3, 1.1, t.entre(0.75, 1.05), 1.05, mat, col, t.entre(-0.05, 0.05));
+const ladrillos = (taller, x, z, cantidad = 2, col = '#ffffff', mat = 'ladrillo') => {
+  for (let i = 0; i < cantidad; i++)
+    pallet(taller, x + (i % 3) * 1.35, 0, z + floor(i / 3) * 1.3, 1.1, taller.entre(0.75, 1.05), 1.05, mat, col, taller.entre(-0.05, 0.05));
 };
-TIPO.obra = (t, b) => {
+const gruaDeLaConstructora = (taller, { ancho, fondo }) => {
+  const x = ancho / 2 - 1.3,
+    z = -fondo / 2 + 1.6,
+    amarillo = '#cda035',
+    altoGrua = 19;
+  taller.caja('hormigon', x, 0, z, 2.6, 0.5, 2.6, { col: '#b3afa6', fijo: 1 });
+  reticula(taller, [x, 0.5, z], [x, altoGrua, z], 0.62, 0.62, 15, amarillo, 0.055);
+  taller.caja('metal', x, altoGrua, z, 1.7, 0.35, 1.7, { col: '#8a7a35', fijo: 1 });
+  taller.caja('metal', x, altoGrua + 0.35, z + 1.15, 1.1, 1.7, 1.1, { col: '#e3ddcf', fijo: 1, piso: 1 });
+  for (const cara of ['s', 'e', 'o'])
+    taller.lado(cara, 1.1, 1.1, () => taller.cristal(0, 0.1, 0.9, 1, 0.02, { tipo: 3, luz: 1 }), altoGrua + 0.85, x, z + 1.15);
+  reticula(taller, [x, altoGrua + 0.3, z], [x, altoGrua + 4.4, z], 0.5, 0.1, 4, amarillo, 0.05);
+  taller.en(x, altoGrua + 1.0, z, 0.55, () => {
+    reticula(taller, [-0.5, 0, 0], [-15.5, 0, 0], 0.42, 0.3, 16, amarillo, 0.045);
+    reticula(taller, [0.5, 0, 0], [5.4, 0, 0], 0.42, 0.4, 5, amarillo, 0.05);
+    taller.caja('hormigon', 4.6, -1.5, 0, 1.4, 1.7, 0.9, { col: '#a5a198', fijo: 1, piso: 1 });
+    for (const lejos of [-13, -7, 5])
+      taller.tubo(
+        'metal',
+        [
+          [0, 3.3, 0],
+          [lejos, 0.35, 0]
+        ],
+        0.03,
+        4,
+        { col: '#5a5f60' }
+      );
+    taller.caja('metal', -10.5, -0.75, 0, 0.8, 0.3, 0.7, { col: '#5a5f60', piso: 1 });
+    taller.tubo(
+      'metal',
+      [
+        [-10.5, -0.7, 0],
+        [-10.5, -8.5, 0]
+      ],
+      0.02,
+      3,
+      { col: '#3a3f42' }
+    );
+    taller.caja('metal', -10.5, -9, 0, 0.3, 0.5, 0.2, { col: '#b0402f' });
+  });
+  vigia(taller, x, altoGrua + 4.5, z);
+};
+
+TIPO.obra = (taller, lote) => {
   // oficina de la constructora con grúa torre y acopio
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    or = '#c0672f',
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    naranja = '#c0672f',
     W = 5,
-    E = 4.2,
-    X = -w / 2 + W / 2,
-    Z = -d / 2 + E / 2 + 0.3;
-  t.poli(
+    fondoCuerpo = 4.2,
+    centroX = -ancho / 2 + W / 2,
+    centroZ = -fondo / 2 + fondoCuerpo / 2 + 0.3;
+  taller.poli(
     'tierra',
     [
-      [-w / 2, 0.03, d / 2],
-      [w / 2, 0.03, d / 2],
-      [w / 2, 0.03, -d / 2],
-      [-w / 2, 0.03, -d / 2]
+      [-ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, -fondo / 2],
+      [-ancho / 2, 0.03, -fondo / 2]
     ],
     { col: '#d9cdb8' }
   );
-  t.puerta = [X + 1.4, Z + E / 2 + 0.3];
-  cuerpo(t, {
+  taller.puerta = [centroX + 1.4, centroZ + fondoCuerpo / 2 + 0.3];
+  cuerpo(taller, {
     w: W,
-    d: E,
-    x: X,
-    z: Z,
+    d: fondoCuerpo,
+    x: centroX,
+    z: centroZ,
     h: 5.6,
     mat: 'chapa',
-    col: or,
+    col: naranja,
     tope: 1,
     zoc: { h: 0.3, mat: 'hormigon', col: '#a5a198' },
     s: [
-      V(-1.1, 1, 1.9, 1.2, { tipo: 2 }),
-      D(1.4, 1, 2.15, { col: '#e3ddcf', mat: 'liso' }),
-      V(-1.1, 3.7, 1.9, 1.2, { tipo: 2 }),
-      V(1.3, 3.7, 1.4, 1.2, { tipo: 2 })
+      datosVentana(-1.1, 1, 1.9, 1.2, { tipo: 2 }),
+      datosPuerta(1.4, 1, 2.15, { col: '#e3ddcf', mat: 'liso' }),
+      datosVentana(-1.1, 3.7, 1.9, 1.2, { tipo: 2 }),
+      datosVentana(1.3, 3.7, 1.4, 1.2, { tipo: 2 })
     ],
-    e: [V(0, 3.7, 1.6, 1.2, { tipo: 2 })],
-    o: [V(0, 1, 1.6, 1.2, { tipo: 2 })]
+    e: [datosVentana(0, 3.7, 1.6, 1.2, { tipo: 2 })],
+    o: [datosVentana(0, 1, 1.6, 1.2, { tipo: 2 })]
   });
-  t.cornisa(
+  taller.cornisa(
     W,
-    E,
+    fondoCuerpo,
     2.7,
     [
       [0, 0],
@@ -7100,381 +8070,327 @@ TIPO.obra = (t, b) => {
       [0.06, 0.3],
       [0, 0.3]
     ],
-    { x: X, z: Z, col: '#e3ddcf', mat: 'metal' }
+    { x: centroX, z: centroZ, col: '#e3ddcf', mat: 'metal' }
   );
-  azotea(t, W, E, 5.6, { x: X, z: Z, p: 0.25, mat: 'metal', col: or, cop: '#e3ddcf' });
-  t.letras('CONSTRUCTORA', X, 2.98, Z + E / 2 + 0.03, 0.55, '#f0ebdd', { w: 3.8 });
-  equipo(t, X - 1, 5.65, Z, 1.2, 0.8, 0.9);
-  {
-    const x = w / 2 - 1.3,
-      z = -d / 2 + 1.6,
-      a = '#cda035',
-      h = 19;
-    t.caja('hormigon', x, 0, z, 2.6, 0.5, 2.6, { col: '#b3afa6', fijo: 1 });
-    reticula(t, [x, 0.5, z], [x, h, z], 0.62, 0.62, 15, a, 0.055);
-    t.caja('metal', x, h, z, 1.7, 0.35, 1.7, { col: '#8a7a35', fijo: 1 });
-    t.caja('metal', x, h + 0.35, z + 1.15, 1.1, 1.7, 1.1, { col: '#e3ddcf', fijo: 1, piso: 1 });
-    for (const k of ['s', 'e', 'o']) t.lado(k, 1.1, 1.1, () => t.cristal(0, 0.1, 0.9, 1, 0.02, { tipo: 3, luz: 1 }), h + 0.85, x, z + 1.15);
-    reticula(t, [x, h + 0.3, z], [x, h + 4.4, z], 0.5, 0.1, 4, a, 0.05);
-    t.en(x, h + 1.0, z, 0.55, () => {
-      reticula(t, [-0.5, 0, 0], [-15.5, 0, 0], 0.42, 0.3, 16, a, 0.045);
-      reticula(t, [0.5, 0, 0], [5.4, 0, 0], 0.42, 0.4, 5, a, 0.05);
-      t.caja('hormigon', 4.6, -1.5, 0, 1.4, 1.7, 0.9, { col: '#a5a198', fijo: 1, piso: 1 });
-      for (const q of [-13, -7, 5])
-        t.tubo(
-          'metal',
-          [
-            [0, 3.3, 0],
-            [q, 0.35, 0]
-          ],
-          0.03,
-          4,
-          { col: '#5a5f60' }
-        );
-      t.caja('metal', -10.5, -0.75, 0, 0.8, 0.3, 0.7, { col: '#5a5f60', piso: 1 });
-      t.tubo(
-        'metal',
-        [
-          [-10.5, -0.7, 0],
-          [-10.5, -8.5, 0]
-        ],
-        0.02,
-        3,
-        { col: '#3a3f42' }
-      );
-      t.caja('metal', -10.5, -9, 0, 0.3, 0.5, 0.2, { col: '#b0402f' });
-    });
-    vigia(t, x, h + 4.5, z);
-  }
-  ladrillos(t, 0.9, d / 2 - 2.6, t.d ? 5 : 2);
-  montana(t, 'arena', -w / 2 + 1.6, d / 2 - 1.1, 1.3, 1, '#e6d9bd');
-  if (t.d) {
+  azotea(taller, W, fondoCuerpo, 5.6, { x: centroX, z: centroZ, p: 0.25, mat: 'metal', col: naranja, cop: '#e3ddcf' });
+  taller.letras('CONSTRUCTORA', centroX, 2.98, centroZ + fondoCuerpo / 2 + 0.03, 0.55, '#f0ebdd', { w: 3.8 });
+  equipo(taller, centroX - 1, 5.65, centroZ, 1.2, 0.8, 0.9);
+  gruaDeLaConstructora(taller, { ancho, fondo });
+  ladrillos(taller, 0.9, fondo / 2 - 2.6, taller.d ? 5 : 2);
+  montana(taller, 'arena', -ancho / 2 + 1.6, fondo / 2 - 1.1, 1.3, 1, '#e6d9bd');
+  if (taller.d) {
     for (let i = 0; i < 6; i++)
-      t.tubo(
+      taller.tubo(
         'metal',
         [
-          [-1.4 + i * 0.1, 0.1, d / 2 - 0.4],
-          [-1.4 + i * 0.1, 0.1, d / 2 - 3.6]
+          [-1.4 + i * 0.1, 0.1, fondo / 2 - 0.4],
+          [-1.4 + i * 0.1, 0.1, fondo / 2 - 3.6]
         ],
         0.025,
         4,
         { col: '#8a5a42' }
       );
     cerco(
-      t,
+      taller,
       [
-        [-w / 2, d / 2],
-        [-w / 2, -d / 2],
-        [w / 2, -d / 2],
-        [w / 2, d / 2]
+        [-ancho / 2, fondo / 2],
+        [-ancho / 2, -fondo / 2],
+        [ancho / 2, -fondo / 2],
+        [ancho / 2, fondo / 2]
       ],
       1.9
     );
   }
 };
-TIPO.obr2 = (t, b) => {
+TIPO.obr2 = (taller, lote) => {
   // la otra constructora: galpón azul, excavadora y acopio
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    az = '#3f6284',
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    azul = '#3f6284',
     W = 5.6,
-    E = 5,
-    X = -w / 2 + W / 2,
-    Z = -d / 2 + E / 2 + 0.3;
-  t.poli(
+    fondoCuerpo = 5,
+    centroX = -ancho / 2 + W / 2,
+    centroZ = -fondo / 2 + fondoCuerpo / 2 + 0.3;
+  taller.poli(
     'tierra',
     [
-      [-w / 2, 0.03, d / 2],
-      [w / 2, 0.03, d / 2],
-      [w / 2, 0.03, -d / 2],
-      [-w / 2, 0.03, -d / 2]
+      [-ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, -fondo / 2],
+      [-ancho / 2, 0.03, -fondo / 2]
     ],
     { col: '#d9cdb8' }
   );
-  t.puerta = [X - 1.9, Z + E / 2 + 0.3];
-  cuerpo(t, {
+  taller.puerta = [centroX - 1.9, centroZ + fondoCuerpo / 2 + 0.3];
+  cuerpo(taller, {
     w: W,
-    d: E,
-    x: X,
-    z: Z,
+    d: fondoCuerpo,
+    x: centroX,
+    z: centroZ,
     h: 4.4,
     mat: 'chapa',
-    col: az,
+    col: azul,
     tope: 1,
     zoc: { h: 0.5, mat: 'hormigon', col: '#a5a198' },
-    s: [D(-1.9, 1, 2.15, { col: '#e3ddcf', mat: 'liso' }), D(0.9, 3, 3, { tipo: 'enrollar', col: '#c9ccc8' })],
-    e: [V(0, 2.4, 2, 0.9, { tipo: 3 })],
-    o: [V(0, 1.4, 1.8, 1.2, { tipo: 2 })]
+    s: [datosPuerta(-1.9, 1, 2.15, { col: '#e3ddcf', mat: 'liso' }), datosPuerta(0.9, 3, 3, { tipo: 'enrollar', col: '#c9ccc8' })],
+    e: [datosVentana(0, 2.4, 2, 0.9, { tipo: 3 })],
+    o: [datosVentana(0, 1.4, 1.8, 1.2, { tipo: 2 })]
   });
-  t.en(X, 0, Z, 0, () =>
-    dosAguas(t, W, E, 4.4, 1.1, {
+  taller.en(centroX, 0, centroZ, 0, () =>
+    dosAguas(taller, W, fondoCuerpo, 4.4, 1.1, {
       mat: 'chapa',
       col: '#b3bbba',
-      muro: { mat: 'chapa', col: az },
+      muro: { mat: 'chapa', col: azul },
       al: 0.25,
       av: 0.15,
       borde: '#e3ddcf',
       zinc: '#8d9798'
     })
   );
-  t.letras('CONSTRUCTORA', X, 3.62, Z + E / 2 + 0.03, 0.62, '#f0ebdd', { w: 3.6 });
-  excavadora(t, 1.2, d / 2 - 1.6, -0.25);
-  ladrillos(t, w / 2 - 2.6, -d / 2 + 1, t.d ? 4 : 2, '#d5d2ca', 'bloque');
-  montana(t, 'grava', w / 2 - 1.3, -0.3, 1.2, 1, '#cfccc4');
-  if (t.d)
+  taller.letras('CONSTRUCTORA', centroX, 3.62, centroZ + fondoCuerpo / 2 + 0.03, 0.62, '#f0ebdd', { w: 3.6 });
+  excavadora(taller, 1.2, fondo / 2 - 1.6, -0.25);
+  ladrillos(taller, ancho / 2 - 2.6, -fondo / 2 + 1, taller.d ? 4 : 2, '#d5d2ca', 'bloque');
+  montana(taller, 'grava', ancho / 2 - 1.3, -0.3, 1.2, 1, '#cfccc4');
+  if (taller.d)
     cerco(
-      t,
+      taller,
       [
-        [-w / 2, d / 2],
-        [-w / 2, -d / 2],
-        [w / 2, -d / 2],
-        [w / 2, d / 2]
+        [-ancho / 2, fondo / 2],
+        [-ancho / 2, -fondo / 2],
+        [ancho / 2, -fondo / 2],
+        [ancho / 2, fondo / 2]
       ],
       1.9
     );
 };
-const rueda = (t, x, y, z, r = 0.33, e = 0.22) => {
-  t.torno(
+const rueda = (taller, x, y, z, radio = 0.33, espesor = 0.22) => {
+  taller.torno(
     'liso',
     x,
     y,
     z,
     [
-      [r * 0.6, 0],
-      [r, 0.03],
-      [r, e - 0.03],
-      [r * 0.6, e],
-      [r * 0.55, e * 0.4],
-      [0, e * 0.4]
+      [radio * 0.6, 0],
+      [radio, 0.03],
+      [radio, espesor - 0.03],
+      [radio * 0.6, espesor],
+      [radio * 0.55, espesor * 0.4],
+      [0, espesor * 0.4]
     ],
-    t.d ? 12 : 6,
+    taller.d ? 12 : 6,
     { col: '#2b2c2d' }
   );
 };
-TIPO.tall = (t, b) => {
+TIPO.tall = (taller, lote) => {
   // taller mecánico: dos portones, uno abierto con la fosa a la vista, y cubiertas apiladas
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#c7bfae',
-    v = '#8f3b2c',
-    H = 5;
-  pisoVereda(t, w + 0.4, d + 1.4, '#a9a59b', 0.05, 'hormigon');
-  t.puerta = [w / 2 - 1.3, d / 2 + 0.3];
-  cuerpo(t, {
-    w,
-    d,
-    h: H,
-    col: c,
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#c7bfae',
+    rojo = '#8f3b2c',
+    alto = 5;
+  pisoVereda(taller, ancho + 0.4, fondo + 1.4, '#a9a59b', 0.05, 'hormigon');
+  taller.puerta = [ancho / 2 - 1.3, fondo / 2 + 0.3];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
     tope: 1,
-    zoc: { h: 1.1, col: v },
+    zoc: { h: 1.1, col: rojo },
     s: [
-      D(-3.2, 3.2, 3.2, { tipo: 'enrollar', col: '#b4b8b6' }),
-      D(0.4, 3.2, 3.2, { tipo: 'vidrio', piso: 3, hojas: 1, marco: '#33383b' }),
-      D(w / 2 - 1.3, 1, 2.15, { col: v, mat: 'liso' }),
-      V(w / 2 - 1.3, 2.6, 1, 0.6, { tipo: 3 })
+      datosPuerta(-3.2, 3.2, 3.2, { tipo: 'enrollar', col: '#b4b8b6' }),
+      datosPuerta(0.4, 3.2, 3.2, { tipo: 'vidrio', piso: 3, hojas: 1, marco: '#33383b' }),
+      datosPuerta(ancho / 2 - 1.3, 1, 2.15, { col: rojo, mat: 'liso' }),
+      datosVentana(ancho / 2 - 1.3, 2.6, 1, 0.6, { tipo: 3 })
     ],
-    e: [V(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
-    o: [V(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
-    n: [V(-2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 }), V(2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 })]
+    e: [datosVentana(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
+    o: [datosVentana(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
+    n: [datosVentana(-2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 }), datosVentana(2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 })]
   });
-  unAgua(t, w - 0.2, d - 0.3, H - 0.1, 0.8, { al: 0, av: 0, col: '#a9aeac', muro: { col: c } });
-  t.lado('s', w, d, () => {
-    t.caja('revoque', 0, H - 0.1, -0.1, w, 1, 0.22, { col: c, fijo: 1 });
-    t.caja('metal', -1.2, 3.75, 0.06, 6.6, 0.95, 0.1, { col: v, fijo: 1 });
-    t.letras('TALLER', -1.2, 3.82, 0.125, 0.8, '#efe6cf', { w: 3.2 });
+  unAgua(taller, ancho - 0.2, fondo - 0.3, alto - 0.1, 0.8, { al: 0, av: 0, col: '#a9aeac', muro: { col: color } });
+  taller.lado('s', ancho, fondo, () => {
+    taller.caja('revoque', 0, alto - 0.1, -0.1, ancho, 1, 0.22, { col: color, fijo: 1 });
+    taller.caja('metal', -1.2, 3.75, 0.06, 6.6, 0.95, 0.1, { col: rojo, fijo: 1 });
+    taller.letras('TALLER', -1.2, 3.82, 0.125, 0.8, '#efe6cf', { w: 3.2 });
   });
-  eolico(t, -2, H + 0.5, 0);
-  eolico(t, 2, H + 0.5, 0);
-  for (const [x, n] of [
-    [-w / 2 + 0.5, 5],
-    [-w / 2 + 1.0, 0],
+  eolico(taller, -2, alto + 0.5, 0);
+  eolico(taller, 2, alto + 0.5, 0);
+  for (const [x, pila] of [
+    [-ancho / 2 + 0.5, 5],
+    [-ancho / 2 + 1.0, 0],
     [-1.4, 4],
     [2.35, 3]
   ])
-    for (let i = 0; i < (t.d ? n : min(n, 2)); i++) rueda(t, x + t.entre(-0.03, 0.03), 0.05 + i * 0.22, d / 2 + 0.42);
-  if (t.d) {
-    t.cil('metal', 2.95, 0.05, d / 2 + 0.4, 0.29, 0.88, 12, { col: '#3f6284' });
-    t.cil('metal', w / 2 - 0.4, 0.05, d / 2 + 0.4, 0.29, 0.88, 12, { col: '#8a5a35' });
-    t.poli(
+    for (let i = 0; i < (taller.d ? pila : min(pila, 2)); i++)
+      rueda(taller, x + taller.entre(-0.03, 0.03), 0.05 + i * 0.22, fondo / 2 + 0.42);
+  if (taller.d) {
+    taller.cil('metal', 2.95, 0.05, fondo / 2 + 0.4, 0.29, 0.88, 12, { col: '#3f6284' });
+    taller.cil('metal', ancho / 2 - 0.4, 0.05, fondo / 2 + 0.4, 0.29, 0.88, 12, { col: '#8a5a35' });
+    taller.poli(
       'asfalto',
       [
-        [-1.6, 0.058, d / 2 + 0.65],
-        [0.9, 0.058, d / 2 + 0.65],
-        [1.2, 0.058, d / 2 + 0.1],
-        [-1.2, 0.058, d / 2 + 0.1]
+        [-1.6, 0.058, fondo / 2 + 0.65],
+        [0.9, 0.058, fondo / 2 + 0.65],
+        [1.2, 0.058, fondo / 2 + 0.1],
+        [-1.2, 0.058, fondo / 2 + 0.1]
       ],
       { col: '#8a8580' }
     );
-    farol(t, 0, 4.9, d / 2);
+    farol(taller, 0, 4.9, fondo / 2);
   }
 };
-TIPO.acei = (t, b) => {
-  // planta alta, batería de silos, noria con cinta y chimenea
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#b9beb8',
-    v = '#a8872f',
-    W = 8.4,
-    X = -w / 2 + W / 2,
-    E = 7,
-    Z = -d / 2 + E / 2;
-  t.poli(
-    'hormigon',
+const pasarelaDeLosSilos = (taller, { ocre, centroX, silosX, altoSilos }) => {
+  const y = altoSilos + 1.6;
+  for (const z of [0]) {
+    reticula(taller, [centroX + 3.6, y + 0.2, z], [silosX[2] + 2, y + 0.2, z], 0.55, 0.55, 12, '#8d9798', 0.05);
+    taller.caja('metal', (centroX + 3.6 + silosX[2] + 2) / 2, y, z, silosX[2] + 2 - centroX - 3.6, 0.25, 0.7, {
+      col: ocre,
+      fijo: 1,
+      piso: 1
+    });
+  }
+  for (const x of silosX) {
+    for (const z of [-2.4, 2.4])
+      taller.tubo(
+        'metal',
+        [
+          [x, y, 0],
+          [x, altoSilos - 0.05, z]
+        ],
+        0.14,
+        6,
+        { col: '#9aa3a1' }
+      );
+    reticula(taller, [x + 2.3, 0, 0], [x + 2.3, y, 0], 0.3, 0.3, 9, '#8d9798', 0.04);
+  }
+};
+
+const chimeneaDeLaAceitera = (taller, { centroX, centroZ }) => {
+  const x = centroX - 2.4,
+    z = centroZ - 2;
+  taller.torno(
+    'metal',
+    x,
+    4,
+    z,
     [
-      [-w / 2, 0.04, d / 2],
-      [w / 2, 0.04, d / 2],
-      [w / 2, 0.04, -d / 2],
-      [-w / 2, 0.04, -d / 2]
+      [0.75, 0],
+      [0.7, 0.4],
+      [0.5, 1],
+      [0.46, 14],
+      [0.55, 14.1],
+      [0.5, 14.4],
+      [0.35, 14.2]
     ],
-    { col: '#b4b0a6' }
+    taller.d ? 14 : 6,
+    { col: '#b4b8b6', fijo: 1 }
   );
-  t.puerta = [X + 3, Z + E / 2 + 0.3];
-  cuerpo(t, {
-    w: W,
-    d: E,
-    x: X,
-    z: Z,
-    h: 8,
-    mat: 'chapa',
-    col: c,
-    tope: 1,
-    zoc: { h: 1.4, mat: 'hormigon', col: '#a5a198' },
-    s: [
-      D(-1.6, 3.6, 3.9, { tipo: 'enrollar', col: '#d5d8d5' }),
-      D(3, 1, 2.15, { col: '#46605a', mat: 'liso' }),
-      ...fila(3, -2.8, 2.8, x => V(x, 6, 1.8, 1, { tipo: 3, trav: [0.5] }))
-    ],
-    o: fila(3, -2.2, 2.2, x => V(x, 6, 1.5, 1, { tipo: 3, trav: [0.5] })),
-    e: [V(0, 6, 3, 1, { tipo: 3, hojas: 4 })]
-  });
-  t.en(X, 0, Z, 0, () =>
-    dosAguas(t, W, E, 8, 1.3, {
-      mat: 'chapa',
-      col: '#a9b0ae',
-      muro: { mat: 'chapa', col: c },
-      al: 0.25,
-      av: 0.15,
-      borde: v,
-      zinc: '#8d9798'
-    })
-  );
-  t.caja('chapa', X + 2.3, 0, Z - 0.6, 3, 13, 3, { col: tono(lin(c), 0.92), fijo: 1 });
-  t.caja('metal', X + 2.3, 13, Z - 0.6, 3.3, 0.18, 3.3, { col: v, piso: 1, fijo: 1 });
-  for (const k of ['s', 'e'])
-    t.lado(
-      k,
+  for (const y of [15.8, 17])
+    taller.torno(
+      'liso',
+      x,
+      y,
+      z,
+      [
+        [0.48, 0],
+        [0.48, 0.5]
+      ],
+      12,
+      { col: '#a83c2f' }
+    );
+  vigia(taller, x, 18.4, z);
+};
+
+const torreDeLaNoria = (taller, { color, ocre, centroX, fondoCuerpo, centroZ }) => {
+  taller.caja('chapa', centroX + 2.3, 0, centroZ - 0.6, 3, 13, 3, { col: tono(aLineal(color), 0.92), fijo: 1 });
+  taller.caja('metal', centroX + 2.3, 13, centroZ - 0.6, 3.3, 0.18, 3.3, { col: ocre, piso: 1, fijo: 1 });
+  for (const cara of ['s', 'e'])
+    taller.lado(
+      cara,
       3,
       3,
       () => {
-        for (const y of [9.6, 11.4]) t.cristal(0, y, 1.6, 0.8, 0.03, { tipo: 3 });
+        for (const y of [9.6, 11.4]) taller.cristal(0, y, 1.6, 0.8, 0.03, { tipo: 3 });
       },
       0,
-      X + 2.3,
-      Z - 0.6
+      centroX + 2.3,
+      centroZ - 0.6
     );
-  t.letras('ACEITERA', X - 0.4, 4.45, Z + E / 2 + 0.04, 1.1, '#6d5520', { w: 5 });
-  const xs = [0, 1, 2].map(i => X + W / 2 + 3 + i * 4.6),
-    top = 9.6;
-  for (const x of xs) for (const z of [-2.4, 2.4]) silo(t, x, z, 2.05, 8, { col: '#c6cac7' });
-  {
-    const y = top + 1.6;
-    for (const z of [0]) {
-      reticula(t, [X + 3.6, y + 0.2, z], [xs[2] + 2, y + 0.2, z], 0.55, 0.55, 12, '#8d9798', 0.05);
-      t.caja('metal', (X + 3.6 + xs[2] + 2) / 2, y, z, xs[2] + 2 - X - 3.6, 0.25, 0.7, { col: v, fijo: 1, piso: 1 });
-    }
-    for (const x of xs) {
-      for (const z of [-2.4, 2.4])
-        t.tubo(
-          'metal',
-          [
-            [x, y, 0],
-            [x, top - 0.05, z]
-          ],
-          0.14,
-          6,
-          { col: '#9aa3a1' }
-        );
-      reticula(t, [x + 2.3, 0, 0], [x + 2.3, y, 0], 0.3, 0.3, 9, '#8d9798', 0.04);
-    }
-  }
-  {
-    const x = X - 2.4,
-      z = Z - 2;
-    t.torno(
-      'metal',
-      x,
-      4,
-      z,
-      [
-        [0.75, 0],
-        [0.7, 0.4],
-        [0.5, 1],
-        [0.46, 14],
-        [0.55, 14.1],
-        [0.5, 14.4],
-        [0.35, 14.2]
-      ],
-      t.d ? 14 : 6,
-      { col: '#b4b8b6', fijo: 1 }
-    );
-    for (const y of [15.8, 17])
-      t.torno(
-        'liso',
-        x,
-        y,
-        z,
-        [
-          [0.48, 0],
-          [0.48, 0.5]
-        ],
-        12,
-        { col: '#a83c2f' }
-      );
-    vigia(t, x, 18.4, z);
-  }
-  cisterna(t, X + 1.3, d / 2 - 1.5, 1.15, 2.6, { col: '#d9cda0' });
-  t.tubo(
+  taller.letras('ACEITERA', centroX - 0.4, 4.45, centroZ + fondoCuerpo / 2 + 0.04, 1.1, '#6d5520', { w: 5 });
+};
+
+TIPO.acei = (taller, lote) => {
+  // planta alta, batería de silos, noria con cinta y chimenea
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#b9beb8',
+    ocre = '#a8872f',
+    W = 8.4,
+    centroX = -ancho / 2 + W / 2,
+    fondoCuerpo = 7,
+    centroZ = -fondo / 2 + fondoCuerpo / 2;
+  taller.poli(
+    'hormigon',
+    [
+      [-ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, -fondo / 2],
+      [-ancho / 2, 0.04, -fondo / 2]
+    ],
+    { col: '#b4b0a6' }
+  );
+  taller.puerta = [centroX + 3, centroZ + fondoCuerpo / 2 + 0.3];
+  cuerpo(taller, {
+    w: W,
+    d: fondoCuerpo,
+    x: centroX,
+    z: centroZ,
+    h: 8,
+    mat: 'chapa',
+    col: color,
+    tope: 1,
+    zoc: { h: 1.4, mat: 'hormigon', col: '#a5a198' },
+    s: [
+      datosPuerta(-1.6, 3.6, 3.9, { tipo: 'enrollar', col: '#d5d8d5' }),
+      datosPuerta(3, 1, 2.15, { col: '#46605a', mat: 'liso' }),
+      ...fila(3, -2.8, 2.8, x => datosVentana(x, 6, 1.8, 1, { tipo: 3, trav: [0.5] }))
+    ],
+    o: fila(3, -2.2, 2.2, x => datosVentana(x, 6, 1.5, 1, { tipo: 3, trav: [0.5] })),
+    e: [datosVentana(0, 6, 3, 1, { tipo: 3, hojas: 4 })]
+  });
+  taller.en(centroX, 0, centroZ, 0, () =>
+    dosAguas(taller, W, fondoCuerpo, 8, 1.3, {
+      mat: 'chapa',
+      col: '#a9b0ae',
+      muro: { mat: 'chapa', col: color },
+      al: 0.25,
+      av: 0.15,
+      borde: ocre,
+      zinc: '#8d9798'
+    })
+  );
+  torreDeLaNoria(taller, { color, ocre, centroX, fondoCuerpo, centroZ });
+  const silosX = [0, 1, 2].map(i => centroX + W / 2 + 3 + i * 4.6),
+    altoSilos = 9.6;
+  for (const x of silosX) for (const z of [-2.4, 2.4]) silo(taller, x, z, 2.05, 8, { col: '#c6cac7' });
+  pasarelaDeLosSilos(taller, { ocre, centroX, silosX, altoSilos });
+  chimeneaDeLaAceitera(taller, { centroX, centroZ });
+  cisterna(taller, centroX + 1.3, fondo / 2 - 1.5, 1.15, 2.6, { col: '#d9cda0' });
+  taller.tubo(
     'metal',
     [
-      [X + 1.3, 1, d / 2 - 2.6],
-      [X + 1.3, 1, Z + E / 2]
+      [centroX + 1.3, 1, fondo / 2 - 2.6],
+      [centroX + 1.3, 1, centroZ + fondoCuerpo / 2]
     ],
     0.1,
     7,
     { col: '#9aa3a1' }
   );
 };
-TIPO.hidro = (t, b) => {
-  // yacimiento: torre de perforación, balancín, tanques y galpón
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    ro = '#9c4a34';
-  t.poli(
-    'grava',
-    [
-      [-w / 2, 0.04, d / 2],
-      [w / 2, 0.04, d / 2],
-      [w / 2, 0.04, -d / 2],
-      [-w / 2, 0.04, -d / 2]
-    ],
-    { col: '#d5c9b4' }
-  );
-  t.puerta = [w / 2 - 3.4, d / 2 - 0.6];
-  cisterna(t, -w / 2 + 4, -d / 2 + 4.2, 3, 5, { faja: ro });
-  cisterna(t, -w / 2 + 11, -d / 2 + 4.2, 3, 5, { faja: ro });
-  t.tubo(
-    'metal',
-    [
-      [-w / 2 + 7, 0.7, -d / 2 + 4.2],
-      [-w / 2 + 8, 0.7, -d / 2 + 4.2]
-    ],
-    0.16,
-    8,
-    { col: '#9aa3a1' }
-  );
-  if (t.d)
-    for (const [x, z] of [[-w / 2 + 7.5, -d / 2 + 4.2]]) {
-      t.tubo(
+const caneriaDeLosTanques = (taller, { ancho, fondo, rojo }) => {
+  if (taller.d)
+    for (const [x, z] of [[-ancho / 2 + 7.5, -fondo / 2 + 4.2]]) {
+      taller.tubo(
         'metal',
         [
           [x, 0.7, z],
@@ -7485,7 +8401,7 @@ TIPO.hidro = (t, b) => {
         8,
         { col: '#9aa3a1' }
       );
-      t.torno(
+      taller.torno(
         'metal',
         x,
         0.7,
@@ -7498,53 +8414,58 @@ TIPO.hidro = (t, b) => {
           [0, 0.56]
         ],
         10,
-        { col: ro }
+        { col: rojo }
       );
-      for (const q of [2, 5, 8]) t.caja('hormigon', x + q, 0, z + 4.6, 0.3, 0.57, 0.4, { col: '#a9a59b' });
+      for (const apoyo of [2, 5, 8]) taller.caja('hormigon', x + apoyo, 0, z + 4.6, 0.3, 0.57, 0.4, { col: '#a9a59b' });
     }
-  {
-    const x = w / 2 - 4.6,
-      z = -d / 2 + 4.2,
-      h = 18;
-    t.caja('hormigon', x, 0, z, 5.4, 0.3, 5.4, { col: '#aaa69c', fijo: 1 });
-    t.caja('metal', x, 2.4, z, 5, 0.3, 5, { col: '#7f7a70', piso: 1, fijo: 1 });
-    for (const a of [-2.2, 2.2]) for (const c of [-2.2, 2.2]) t.caja('metal', x + a, 0.3, z + c, 0.28, 2.1, 0.28, { col: ro, fijo: 1 });
-    reticula(t, [x, 2.7, z], [x, h, z], 1.9, 0.45, 10, ro, 0.075);
-    t.caja('metal', x, h, z, 1.6, 0.3, 1.6, { col: '#7f7a70', piso: 1, fijo: 1 });
-    t.tubo(
-      'metal',
-      [
-        [x, h, z],
-        [x, 0.3, z]
-      ],
-      0.08,
-      6,
-      { col: '#4a4d4e' }
-    );
-    t.caja('metal', x, 8, z, 0.5, 1.1, 0.4, { col: '#c9a23c' });
-    for (const s of [-1, 1]) t.en(x, 2.7, z + s * 2.45, 0, () => baranda(t, -2.4, 2.4, 0, 0, { paso: 0.8, col: '#c9a23c' }));
-    t.caja('metal', x - 1.4, 2.7, z - 1.4, 1.5, 1.2, 1.2, { col: '#4f6a72' });
-    for (let i = 0; i < 9 && t.d; i++)
-      t.caja('metal', x + 2.6 + (9 - i) * 0.22, i * 0.3, z + 1.4, 0.26, 0.05, 1, { col: '#7f7a70', piso: 1 });
-    vigia(t, x, h + 0.3, z);
-  }
-  t.en(-w / 2 + 6.4, 0, d / 2 - 3, 0, () => {
-    const n = '#2f3436',
-      am = '#c9a23c';
-    t.caja('hormigon', 0.3, 0, 0, 7.4, 0.3, 1.8, { col: '#b3afa6', fijo: 1 });
-    for (const s of [-0.6, 0.6]) {
-      t.viga('metal', [-1.1, 0.3, s], [0.1, 3.7, s * 0.3], 0.2, 0.2, { col: n, fijo: 1 });
-      t.viga('metal', [1.3, 0.3, s], [0.1, 3.7, s * 0.3], 0.2, 0.2, { col: n, fijo: 1 });
+};
+
+const torreDePerforacion = (taller, { ancho, fondo, rojo }) => {
+  const x = ancho / 2 - 4.6,
+    z = -fondo / 2 + 4.2,
+    altoTorre = 18;
+  taller.caja('hormigon', x, 0, z, 5.4, 0.3, 5.4, { col: '#aaa69c', fijo: 1 });
+  taller.caja('metal', x, 2.4, z, 5, 0.3, 5, { col: '#7f7a70', piso: 1, fijo: 1 });
+  for (const correX of [-2.2, 2.2])
+    for (const correZ of [-2.2, 2.2]) taller.caja('metal', x + correX, 0.3, z + correZ, 0.28, 2.1, 0.28, { col: rojo, fijo: 1 });
+  reticula(taller, [x, 2.7, z], [x, altoTorre, z], 1.9, 0.45, 10, rojo, 0.075);
+  taller.caja('metal', x, altoTorre, z, 1.6, 0.3, 1.6, { col: '#7f7a70', piso: 1, fijo: 1 });
+  taller.tubo(
+    'metal',
+    [
+      [x, altoTorre, z],
+      [x, 0.3, z]
+    ],
+    0.08,
+    6,
+    { col: '#4a4d4e' }
+  );
+  taller.caja('metal', x, 8, z, 0.5, 1.1, 0.4, { col: '#c9a23c' });
+  for (const lado of [-1, 1]) taller.en(x, 2.7, z + lado * 2.45, 0, () => baranda(taller, -2.4, 2.4, 0, 0, { paso: 0.8, col: '#c9a23c' }));
+  taller.caja('metal', x - 1.4, 2.7, z - 1.4, 1.5, 1.2, 1.2, { col: '#4f6a72' });
+  for (let i = 0; i < 9 && taller.d; i++)
+    taller.caja('metal', x + 2.6 + (9 - i) * 0.22, i * 0.3, z + 1.4, 0.26, 0.05, 1, { col: '#7f7a70', piso: 1 });
+  vigia(taller, x, altoTorre + 0.3, z);
+};
+
+const balancinDelYacimiento = (taller, { ancho, fondo, rojo }) => {
+  taller.en(-ancho / 2 + 6.4, 0, fondo / 2 - 3, 0, () => {
+    const negro = '#2f3436',
+      amarillo = '#c9a23c';
+    taller.caja('hormigon', 0.3, 0, 0, 7.4, 0.3, 1.8, { col: '#b3afa6', fijo: 1 });
+    for (const lado of [-0.6, 0.6]) {
+      taller.viga('metal', [-1.1, 0.3, lado], [0.1, 3.7, lado * 0.3], 0.2, 0.2, { col: negro, fijo: 1 });
+      taller.viga('metal', [1.3, 0.3, lado], [0.1, 3.7, lado * 0.3], 0.2, 0.2, { col: negro, fijo: 1 });
     }
-    t.viga('metal', [-3.4, 4.25, 0], [3, 3.35, 0], 0.34, 0.5, { col: am, puntas: 1, fijo: 1 });
-    let p = null;
+    taller.viga('metal', [-3.4, 4.25, 0], [3, 3.35, 0], 0.34, 0.5, { col: amarillo, puntas: 1, fijo: 1 });
+    let previo = null;
     for (let i = 0; i <= 5; i++) {
-      const a = -0.75 + i * 0.3,
-        q = [-3.4 - cos(a) * 0.75 + 0.3, 4.0 + sin(a) * 1.5, 0];
-      if (p) t.viga('metal', p, q, 0.5, 0.3, { col: am, puntas: 1 });
-      p = q;
+      const angulo = -0.75 + i * 0.3,
+        proximo = [-3.4 - coseno(angulo) * 0.75 + 0.3, 4.0 + seno(angulo) * 1.5, 0];
+      if (previo) taller.viga('metal', previo, proximo, 0.5, 0.3, { col: amarillo, puntas: 1 });
+      previo = proximo;
     }
-    t.tubo(
+    taller.tubo(
       'metal',
       [
         [-3.8, 3.2, 0],
@@ -7554,75 +8475,100 @@ TIPO.hidro = (t, b) => {
       5,
       { col: '#c8caca' }
     );
-    t.cil('metal', -3.8, 0, 0, 0.22, 1.1, 8, { col: ro });
-    for (const s of [-0.42, 0.42]) {
-      t.viga('metal', [2.9, 3.35, s], [2.6, 1.3, s], 0.12, 0.14, { col: n });
-      t.caja('metal', 2.4, 0.7, s * 1.5, 1.5, 1.1, 0.22, { col: am, fijo: 1 });
+    taller.cil('metal', -3.8, 0, 0, 0.22, 1.1, 8, { col: rojo });
+    for (const lado of [-0.42, 0.42]) {
+      taller.viga('metal', [2.9, 3.35, lado], [2.6, 1.3, lado], 0.12, 0.14, { col: negro });
+      taller.caja('metal', 2.4, 0.7, lado * 1.5, 1.5, 1.1, 0.22, { col: amarillo, fijo: 1 });
     }
-    t.caja('metal', 2.5, 0.3, 0, 1.3, 1, 0.7, { col: n, fijo: 1 });
-    t.caja('metal', 3.6, 0.3, 0, 0.8, 0.8, 0.8, { col: '#4f6a72' });
+    taller.caja('metal', 2.5, 0.3, 0, 1.3, 1, 0.7, { col: negro, fijo: 1 });
+    taller.caja('metal', 3.6, 0.3, 0, 0.8, 0.8, 0.8, { col: '#4f6a72' });
   });
-  {
-    const W = 5.6,
-      E = 4,
-      x = w / 2 - W / 2 - 0.6,
-      z = d / 2 - E / 2 - 1;
-    cuerpo(t, {
-      w: W,
-      d: E,
-      x,
-      z,
-      h: 3.6,
+};
+
+const galponDelYacimiento = (taller, { ancho, fondo, rojo }) => {
+  const W = 5.6,
+    fondoGalpon = 4,
+    x = ancho / 2 - W / 2 - 0.6,
+    z = fondo / 2 - fondoGalpon / 2 - 1;
+  cuerpo(taller, {
+    w: W,
+    d: fondoGalpon,
+    x,
+    z,
+    h: 3.6,
+    mat: 'chapa',
+    col: '#b9beb8',
+    tope: 1,
+    zoc: { h: 0.3, mat: 'hormigon', col: '#a5a198' },
+    s: [
+      datosPuerta(0, 1, 2.1, { col: rojo, mat: 'liso' }),
+      datosVentana(-1.8, 1.1, 1.3, 1.1, { tipo: 2 }),
+      datosVentana(1.8, 1.1, 1.3, 1.1, { tipo: 2 })
+    ],
+    o: [datosVentana(0, 1.1, 1.6, 1.1, { tipo: 2 })]
+  });
+  taller.en(x, 0, z, 0, () =>
+    dosAguas(taller, W, fondoGalpon, 3.6, 0.8, {
       mat: 'chapa',
-      col: '#b9beb8',
-      tope: 1,
-      zoc: { h: 0.3, mat: 'hormigon', col: '#a5a198' },
-      s: [D(0, 1, 2.1, { col: ro, mat: 'liso' }), V(-1.8, 1.1, 1.3, 1.1, { tipo: 2 }), V(1.8, 1.1, 1.3, 1.1, { tipo: 2 })],
-      o: [V(0, 1.1, 1.6, 1.1, { tipo: 2 })]
-    });
-    t.en(x, 0, z, 0, () =>
-      dosAguas(t, W, E, 3.6, 0.8, {
-        mat: 'chapa',
-        col: '#a55a44',
-        muro: { mat: 'chapa', col: '#b9beb8' },
-        al: 0.25,
-        av: 0.15,
-        borde: '#6b5a4c',
-        zinc: '#8d9798'
-      })
-    );
-    t.caja('liso', -w / 2 + 4, 2.3, -d / 2 + 7.3, 2.2, 0.7, 0.05, { col: '#e8e4d8', piso: 1, fijo: 1 });
-    t.letras('INFLAMABLE', -w / 2 + 4, 2.4, -d / 2 + 7.335, 0.5, ro);
-  }
-  if (t.d)
+      col: '#a55a44',
+      muro: { mat: 'chapa', col: '#b9beb8' },
+      al: 0.25,
+      av: 0.15,
+      borde: '#6b5a4c',
+      zinc: '#8d9798'
+    })
+  );
+  taller.caja('liso', -ancho / 2 + 4, 2.3, -fondo / 2 + 7.3, 2.2, 0.7, 0.05, { col: '#e8e4d8', piso: 1, fijo: 1 });
+  taller.letras('INFLAMABLE', -ancho / 2 + 4, 2.4, -fondo / 2 + 7.335, 0.5, rojo);
+};
+
+TIPO.hidro = (taller, lote) => {
+  // yacimiento: torre de perforación, balancín, tanques y galpón
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    rojo = '#9c4a34';
+  taller.poli(
+    'grava',
+    [
+      [-ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, -fondo / 2],
+      [-ancho / 2, 0.04, -fondo / 2]
+    ],
+    { col: '#d5c9b4' }
+  );
+  taller.puerta = [ancho / 2 - 3.4, fondo / 2 - 0.6];
+  cisterna(taller, -ancho / 2 + 4, -fondo / 2 + 4.2, 3, 5, { faja: rojo });
+  cisterna(taller, -ancho / 2 + 11, -fondo / 2 + 4.2, 3, 5, { faja: rojo });
+  taller.tubo(
+    'metal',
+    [
+      [-ancho / 2 + 7, 0.7, -fondo / 2 + 4.2],
+      [-ancho / 2 + 8, 0.7, -fondo / 2 + 4.2]
+    ],
+    0.16,
+    8,
+    { col: '#9aa3a1' }
+  );
+  caneriaDeLosTanques(taller, { ancho, fondo, rojo });
+  torreDePerforacion(taller, { ancho, fondo, rojo });
+  balancinDelYacimiento(taller, { ancho, fondo, rojo });
+  galponDelYacimiento(taller, { ancho, fondo, rojo });
+  if (taller.d)
     cerco(
-      t,
+      taller,
       [
-        [-w / 2, d / 2],
-        [-w / 2, -d / 2],
-        [w / 2, -d / 2],
-        [w / 2, d / 2 - 3.2]
+        [-ancho / 2, fondo / 2],
+        [-ancho / 2, -fondo / 2],
+        [ancho / 2, -fondo / 2],
+        [ancho / 2, fondo / 2 - 3.2]
       ],
       2
     );
 };
-TIPO.cant = (t, b) => {
-  // cantera: frente de roca escalonado, horno de ladrillos, excavadora y pilas
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  t.poli(
-    'tierra',
-    [
-      [-w / 2, 0.04, d / 2],
-      [w / 2, 0.04, d / 2],
-      [w / 2, 0.04, -d / 2],
-      [-w / 2, 0.04, -d / 2]
-    ],
-    { col: '#e0cfb0' }
-  );
-  t.puerta = [w / 2 - 4, d / 2 - 0.6];
-  const nx = t.d ? 26 : 10,
-    G = [
+const frenteDeRoca = (taller, { ancho, fondo }) => {
+  const columnas = taller.d ? 26 : 10,
+    perfil = [
       [0, 0],
       [0.25, 2.1],
       [2.0, 2.3],
@@ -7632,176 +8578,190 @@ TIPO.cant = (t, b) => {
       [5.0, 6.4],
       [9.1, 0]
     ],
-    C = [lin('#cdb896'), lin('#bfa684'), lin('#d3c3a4'), lin('#b89f7e')],
-    pt = (i, j) => {
-      const u = i / nx,
-        x = -w / 2 + 1 + u * (w - 9),
-        bor = min(1, min(u, 1 - u) * 5),
-        se = Math.sin(i * 12.9 + j * 7.3) * 0.5 + Math.sin(i * 3.1 + j * 1.7) * 0.5;
+    tonosRoca = [aLineal('#cdb896'), aLineal('#bfa684'), aLineal('#d3c3a4'), aLineal('#b89f7e')],
+    puntoDeRoca = (i, j) => {
+      const parte = i / columnas,
+        x = -ancho / 2 + 1 + parte * (ancho - 9),
+        borde = min(1, min(parte, 1 - parte) * 5),
+        relieve = Math.sin(i * 12.9 + j * 7.3) * 0.5 + Math.sin(i * 3.1 + j * 1.7) * 0.5;
       return [
         x,
-        j === 0 || j === 7 ? 0 : G[j][1] * (0.45 + 0.55 * bor ** 0.5) + se * 0.22,
-        1.8 - G[j][0] - (1 - bor) * 2.2 * (1 - j / 7) + (j === 7 ? 0 : se * 0.35)
+        j === 0 || j === 7 ? 0 : perfil[j][1] * (0.45 + 0.55 * borde ** 0.5) + relieve * 0.22,
+        1.8 - perfil[j][0] - (1 - borde) * 2.2 * (1 - j / 7) + (j === 7 ? 0 : relieve * 0.35)
       ];
     };
-  const zMin = -d / 2 + 0.1;
-  for (let i = 0; i < nx; i++)
+  const zMin = -fondo / 2 + 0.1;
+  for (let i = 0; i < columnas; i++)
     for (let j = 0; j < 7; j++) {
-      const q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)].map(p => [p[0], p[1], max(zMin, p[2])]),
-        c = tono(C[(j + (i % 5 === 0 ? 1 : 0)) % 4], t.entre(0.9, 1.06));
-      const m = j > 4 ? 'pasto' : j % 2 ? 'arena' : 'roca';
-      if (j > 4) c.splice(0, 3, 0.95, 0.9, 0.72);
-      t.poli(m, [q[0], q[1], q[2]], { col: c });
-      t.poli(m, [q[0], q[2], q[3]], { col: c });
+      const cuadro = [puntoDeRoca(i, j), puntoDeRoca(i + 1, j), puntoDeRoca(i + 1, j + 1), puntoDeRoca(i, j + 1)].map(p => [
+          p[0],
+          p[1],
+          max(zMin, p[2])
+        ]),
+        color = tono(tonosRoca[(j + (i % 5 === 0 ? 1 : 0)) % 4], taller.entre(0.9, 1.06));
+      const material = j > 4 ? 'pasto' : j % 2 ? 'arena' : 'roca';
+      if (j > 4) color.splice(0, 3, 0.95, 0.9, 0.72);
+      taller.poli(material, [cuadro[0], cuadro[1], cuadro[2]], { col: color });
+      taller.poli(material, [cuadro[0], cuadro[2], cuadro[3]], { col: color });
     }
-  for (const e of [0, nx]) {
-    const P = Array.from({ length: 8 }, (_, j) => pt(e, j)).map(p => [p[0], p[1], max(zMin, p[2])]);
+  for (const punta of [0, columnas]) {
+    const puntos = Array.from({ length: 8 }, (_, j) => puntoDeRoca(punta, j)).map(p => [p[0], p[1], max(zMin, p[2])]);
     for (let j = 1; j < 7; j++) {
-      const T0 = [P[0], P[j], P[j + 1]];
-      t.poli('roca', e ? T0 : T0.reverse(), { col: '#bfa684' });
+      const cara = [puntos[0], puntos[j], puntos[j + 1]];
+      taller.poli('roca', punta ? cara : cara.reverse(), { col: '#bfa684' });
     }
   }
-  for (let i = 0; i < (t.d ? 22 : 5); i++) {
-    const x = t.entre(-w / 2 + 2, w / 2 - 9),
-      z = 2.2 + t.R() * 1.6,
-      r = t.entre(0.15, 0.5);
-    t.torno(
+  for (let i = 0; i < (taller.d ? 22 : 5); i++) {
+    const x = taller.entre(-ancho / 2 + 2, ancho / 2 - 9),
+      z = 2.2 + taller.R() * 1.6,
+      radio = taller.entre(0.15, 0.5);
+    taller.torno(
       'roca',
       x,
       -0.05,
       z,
       [
-        [r * 0.9, 0],
-        [r, r * 0.5],
-        [r * 0.55, r * 1.0],
-        [0, r * 1.1]
+        [radio * 0.9, 0],
+        [radio, radio * 0.5],
+        [radio * 0.55, radio * 1.0],
+        [0, radio * 1.1]
       ],
       5,
-      { col: t.uno(C), a0: 0 }
+      { col: taller.uno(tonosRoca), a0: 0 }
     );
-  }
-  excavadora(t, -3.5, 5, 2.6);
-  montana(t, 'grava', -w / 2 + 2.6, 5.2, 2, 1.7, '#cdbfa6');
-  montana(t, 'grava', -w / 2 + 6, 5.9, 1.5, 1.2, '#b9b2a4');
-  {
-    const x = w / 2 - 3.6,
-      z = -d / 2 + 3.4;
-    t.caja('ladrillo', x, 0, z, 5.4, 2.7, 4.2, { fijo: 1 });
-    t.en(
-      x,
-      2.7,
-      z,
-      0,
-      () => {
-        const n = t.d ? 8 : 4;
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * PI,
-            e = ((i + 1) / n) * PI,
-            p = q => [cos(q) * 2.7, sin(q) * 1.1];
-          const [A, B] = p(a),
-            [Ce, De] = p(e);
-          t.poli(
-            'ladrillo',
-            [
-              [A, B, 2.1],
-              [A, B, -2.1],
-              [Ce, De, -2.1],
-              [Ce, De, 2.1]
-            ],
-            { col: '#e8ddd0' }
-          );
-        }
-      },
-      0,
-      0
-    );
-    for (const s of [1, -1])
-      t.poli(
-        'ladrillo',
-        Array.from({ length: 9 }, (_, i) => {
-          const a = (i / 8) * PI;
-          return [x + cos(a) * 2.7 * s, 2.7 + sin(a) * 1.1, z + s * 2.1];
-        }),
-        {}
-      );
-    t.en(x, 0, z + 2.1, 0, () => {
-      t.poli(
-        'liso',
-        contorno(1.5, 1.9, 'medio')
-          .reverse()
-          .map(p => [p[0], p[1], 0.02]),
-        { col: '#1d1816' }
-      );
-      t.banda('ladrillo', contorno(2.1, 2.2, 'medio'), contorno(1.5, 1.9, 'medio'), 0, 0.14, { col: '#d9c8b8' });
-    });
-    t.torno(
-      'ladrillo',
-      x + 1.3,
-      3,
-      z - 0.8,
-      [
-        [0.62, 0],
-        [0.45, 5.4],
-        [0.56, 5.6],
-        [0.56, 5.9],
-        [0.35, 5.9]
-      ],
-      10,
-      { fijo: 1 }
-    );
-  }
-  for (let i = 0; i < (t.d ? 6 : 2); i++) {
-    const x = w / 2 - 6.6 + (i % 3) * 2.3,
-      z = 1.6 + floor(i / 3) * 1.7;
-    t.caja('ladrillo', x, 0, z, 1.9, t.entre(0.9, 1.5), 1, { fijo: 1 });
-  }
-  {
-    const x = w / 2 - 2,
-      z = 5.6;
-    cuerpo(t, {
-      w: 2.8,
-      d: 2.2,
-      x,
-      z,
-      h: 2.5,
-      mat: 'madera',
-      col: '#a98a66',
-      s: [D(0.6, 0.9, 2, { col: '#6b4b32' }), V(-0.7, 1, 0.8, 0.8, { tipo: 2 })]
-    });
-    t.en(x, 0, z, 0, () => unAgua(t, 2.8, 2.2, 2.5, 0.4, { muro: { mat: 'madera', col: '#a98a66' } }));
   }
 };
-TIPO.corr = (t, b) => {
-  // tinglado de materiales: acopio de ladrillo, bloque, tirantes, arena y piedra
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    ro = '#a3473a',
-    W = 9,
-    E = 5.4,
-    X = -w / 2 + W / 2 + 0.3,
-    Z = -d / 2 + E / 2 + 0.3,
-    H = 5;
-  t.poli(
-    'grava',
-    [
-      [-w / 2, 0.04, d / 2],
-      [w / 2, 0.04, d / 2],
-      [w / 2, 0.04, -d / 2],
-      [-w / 2, 0.04, -d / 2]
-    ],
-    { col: '#d5cfc2' }
+
+const hornoDeLadrillos = (taller, { ancho, fondo }) => {
+  const x = ancho / 2 - 3.6,
+    z = -fondo / 2 + 3.4;
+  taller.caja('ladrillo', x, 0, z, 5.4, 2.7, 4.2, { fijo: 1 });
+  taller.en(
+    x,
+    2.7,
+    z,
+    0,
+    () => {
+      const gajos = taller.d ? 8 : 4;
+      for (let i = 0; i < gajos; i++) {
+        const angulo = (i / gajos) * PI,
+          proximo = ((i + 1) / gajos) * PI,
+          enElArco = angulo => [coseno(angulo) * 2.7, seno(angulo) * 1.1];
+        const [A, B] = enElArco(angulo),
+          [otroX, otroY] = enElArco(proximo);
+        taller.poli(
+          'ladrillo',
+          [
+            [A, B, 2.1],
+            [A, B, -2.1],
+            [otroX, otroY, -2.1],
+            [otroX, otroY, 2.1]
+          ],
+          { col: '#e8ddd0' }
+        );
+      }
+    },
+    0,
+    0
   );
-  t.puerta = [X, Z + E / 2 + 0.4];
+  for (const lado of [1, -1])
+    taller.poli(
+      'ladrillo',
+      Array.from({ length: 9 }, (_, i) => {
+        const angulo = (i / 8) * PI;
+        return [x + coseno(angulo) * 2.7 * lado, 2.7 + seno(angulo) * 1.1, z + lado * 2.1];
+      }),
+      {}
+    );
+  taller.en(x, 0, z + 2.1, 0, () => {
+    taller.poli(
+      'liso',
+      contorno(1.5, 1.9, 'medio')
+        .reverse()
+        .map(p => [p[0], p[1], 0.02]),
+      { col: '#1d1816' }
+    );
+    taller.banda('ladrillo', contorno(2.1, 2.2, 'medio'), contorno(1.5, 1.9, 'medio'), 0, 0.14, { col: '#d9c8b8' });
+  });
+  taller.torno(
+    'ladrillo',
+    x + 1.3,
+    3,
+    z - 0.8,
+    [
+      [0.62, 0],
+      [0.45, 5.4],
+      [0.56, 5.6],
+      [0.56, 5.9],
+      [0.35, 5.9]
+    ],
+    10,
+    { fijo: 1 }
+  );
+};
+
+const casillaDeLaCantera = (taller, { ancho }) => {
+  const x = ancho / 2 - 2,
+    z = 5.6;
+  cuerpo(taller, {
+    w: 2.8,
+    d: 2.2,
+    x,
+    z,
+    h: 2.5,
+    mat: 'madera',
+    col: '#a98a66',
+    s: [datosPuerta(0.6, 0.9, 2, { col: '#6b4b32' }), datosVentana(-0.7, 1, 0.8, 0.8, { tipo: 2 })]
+  });
+  taller.en(x, 0, z, 0, () => unAgua(taller, 2.8, 2.2, 2.5, 0.4, { muro: { mat: 'madera', col: '#a98a66' } }));
+};
+
+TIPO.cant = (taller, lote) => {
+  // cantera: frente de roca escalonado, horno de ladrillos, excavadora y pilas
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  taller.poli(
+    'tierra',
+    [
+      [-ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, -fondo / 2],
+      [-ancho / 2, 0.04, -fondo / 2]
+    ],
+    { col: '#e0cfb0' }
+  );
+  taller.puerta = [ancho / 2 - 4, fondo / 2 - 0.6];
+  frenteDeRoca(taller, { ancho, fondo });
+  excavadora(taller, -3.5, 5, 2.6);
+  montana(taller, 'grava', -ancho / 2 + 2.6, 5.2, 2, 1.7, '#cdbfa6');
+  montana(taller, 'grava', -ancho / 2 + 6, 5.9, 1.5, 1.2, '#b9b2a4');
+  hornoDeLadrillos(taller, { ancho, fondo });
+  for (let i = 0; i < (taller.d ? 6 : 2); i++) {
+    const x = ancho / 2 - 6.6 + (i % 3) * 2.3,
+      z = 1.6 + floor(i / 3) * 1.7;
+    taller.caja('ladrillo', x, 0, z, 1.9, taller.entre(0.9, 1.5), 1, { fijo: 1 });
+  }
+  casillaDeLaCantera(taller, { ancho });
+};
+const tingladoDelCorralon = (taller, { rojo, W, fondoTinglado, centroX, centroZ, alto }) => {
   for (const x of [-W / 2 + 0.15, 0, W / 2 - 0.15])
-    for (const z of [-E / 2 + 0.15, E / 2 - 0.15]) t.caja('metal', X + x, 0, Z + z, 0.24, H, 0.24, { col: '#5f6668', fijo: 1 });
-  if (t.d)
+    for (const z of [-fondoTinglado / 2 + 0.15, fondoTinglado / 2 - 0.15])
+      taller.caja('metal', centroX + x, 0, centroZ + z, 0.24, alto, 0.24, { col: '#5f6668', fijo: 1 });
+  if (taller.d)
     for (const x of [-W / 2 + 0.15, 0, W / 2 - 0.15])
-      t.viga('metal', [X + x, H - 0.15, Z - E / 2], [X + x, H - 0.15, Z + E / 2], 0.14, 0.3, { col: '#5f6668' });
-  t.en(X, 0, Z, 0, () =>
-    dosAguas(t, W, E, H, 1.3, {
+      taller.viga(
+        'metal',
+        [centroX + x, alto - 0.15, centroZ - fondoTinglado / 2],
+        [centroX + x, alto - 0.15, centroZ + fondoTinglado / 2],
+        0.14,
+        0.3,
+        { col: '#5f6668' }
+      );
+  taller.en(centroX, 0, centroZ, 0, () =>
+    dosAguas(taller, W, fondoTinglado, alto, 1.3, {
       mat: 'chapa',
-      col: ro,
-      muro: { mat: 'chapa', col: ro },
+      col: rojo,
+      muro: { mat: 'chapa', col: rojo },
       al: 0.5,
       av: 0.3,
       borde: '#7a3228',
@@ -7809,366 +8769,363 @@ TIPO.corr = (t, b) => {
       zinc: '#8d9798'
     })
   );
-  t.lado('n', W, E, () => t.muro(W, H, [], { mat: 'bloque', col: '#cfccc4' }), 0, X, Z);
-  t.caja('bloque', X, 0, Z - E / 2 + 0.1, W, H - 0.3, 0.2, { col: '#cfccc4', fijo: 1 });
-  t.caja('metal', X, H - 1.35, Z + E / 2 + 0.1, 6.4, 0.95, 0.1, { col: '#e3ddcf', piso: 1, fijo: 1 });
-  t.letras('CORRALÓN', X, H - 1.28, Z + E / 2 + 0.16, 0.8, ro, { w: 4 });
-  ladrillos(t, X - 3.6, Z - 1.2, t.d ? 6 : 3);
-  ladrillos(t, X + 1, Z - 1.2, t.d ? 5 : 2, '#d5d2ca', 'bloque');
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < (t.d ? 6 : 1); i++)
-      t.caja('madera', w / 2 - 2.6, 0.1 + j * 0.16, -d / 2 + 1 + (t.d ? i * 0.24 : 0.6), 4, 0.14, t.d ? 0.2 : 1.4, {
-        col: t.uno(['#c9a06a', '#b98f5c', '#d3ad78'])
-      });
+  taller.lado('n', W, fondoTinglado, () => taller.muro(W, alto, [], { mat: 'bloque', col: '#cfccc4' }), 0, centroX, centroZ);
+  taller.caja('bloque', centroX, 0, centroZ - fondoTinglado / 2 + 0.1, W, alto - 0.3, 0.2, { col: '#cfccc4', fijo: 1 });
+};
+
+const pilasDeArido = (taller, { ancho, fondo }) => {
   [
     ['arena', '#e8dbbf'],
     ['grava', '#c9c6be'],
     ['arena', '#d8b98a']
-  ].forEach(([m, c], i) => {
-    const x = w / 2 - 1.8 - i * 3.1,
-      z = d / 2 - 1.7;
-    montana(t, m, x, z, 1.3, 1.25, c);
-    t.caja('bloque', x, 0, z - 1.4, 3, 1.1, 0.2, { col: '#c4c1b8', fijo: 1 });
-    t.caja('bloque', x - 1.5, 0, z, 0.2, 1.1, 2.8, { col: '#c4c1b8', fijo: 1 });
-    if (!i) t.caja('bloque', x + 1.5, 0, z, 0.2, 1.1, 2.8, { col: '#c4c1b8', fijo: 1 });
+  ].forEach(([material, color], i) => {
+    const x = ancho / 2 - 1.8 - i * 3.1,
+      z = fondo / 2 - 1.7;
+    montana(taller, material, x, z, 1.3, 1.25, color);
+    taller.caja('bloque', x, 0, z - 1.4, 3, 1.1, 0.2, { col: '#c4c1b8', fijo: 1 });
+    taller.caja('bloque', x - 1.5, 0, z, 0.2, 1.1, 2.8, { col: '#c4c1b8', fijo: 1 });
+    if (!i) taller.caja('bloque', x + 1.5, 0, z, 0.2, 1.1, 2.8, { col: '#c4c1b8', fijo: 1 });
   });
-  {
-    const x = w / 2 - 1.7,
-      z = -0.6;
-    cuerpo(t, {
-      w: 2.8,
-      d: 2.2,
-      x,
-      z,
-      h: 2.6,
-      col: '#e0d8c5',
-      o: [D(0.4, 0.9, 2, { col: ro, mat: 'liso' })],
-      s: [V(0, 1, 1.5, 1, { tipo: 2 })]
-    });
-    t.caja('hormigon', x, 2.6, z, 3.1, 0.14, 2.5, { col: '#b9b4a8', piso: 1, fijo: 1 });
-  }
 };
-const galponRojo = (t, X, Z, W, E, H, col, o = {}) => {
-  // granero de tablas con techo quebrado; el frente es la punta
-  const h1 = 2.2,
-    h2 = 1.3,
-    e1 = W * 0.2,
-    L = E,
-    T = '#e3ddcf',
-    P = [
-      [-W / 2, H],
-      [-W / 2 + e1, H + h1],
-      [0, H + h1 + h2],
-      [W / 2 - e1, H + h1],
-      [W / 2, H]
-    ];
-  cuerpo(t, {
-    w: W,
-    d: E,
-    x: X,
-    z: Z,
-    h: H,
-    mat: 'madera',
-    col,
-    giro: 1,
-    zoc: { h: 0.5, mat: 'piedra', col: '#9c9484' },
-    s: [D(0, 3, 3.1, { tipo: 'porton', col, mat: 'madera', filas: 1, cols: 2, marco: T })],
-    e: fila(3, -E * 0.3, E * 0.3, x => V(x, 1.4, 0.9, 0.9, { marco: T, guarda: T, trav: [0.5] })),
-    o: fila(3, -E * 0.3, E * 0.3, x => V(x, 1.4, 0.9, 0.9, { marco: T, guarda: T, trav: [0.5] })),
-    n: [V(0, 1.4, 1, 1, { marco: T })]
+
+const casillaDelCorralon = (taller, { ancho, rojo }) => {
+  const x = ancho / 2 - 1.7,
+    z = -0.6;
+  cuerpo(taller, {
+    w: 2.8,
+    d: 2.2,
+    x,
+    z,
+    h: 2.6,
+    col: '#e0d8c5',
+    o: [datosPuerta(0.4, 0.9, 2, { col: rojo, mat: 'liso' })],
+    s: [datosVentana(0, 1, 1.5, 1, { tipo: 2 })]
   });
-  for (const k of ['s', 'n'])
-    t.lado(
-      k,
+  taller.caja('hormigon', x, 2.6, z, 3.1, 0.14, 2.5, { col: '#b9b4a8', piso: 1, fijo: 1 });
+};
+
+TIPO.corr = (taller, lote) => {
+  // tinglado de materiales: acopio de ladrillo, bloque, tirantes, arena y piedra
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    rojo = '#a3473a',
+    W = 9,
+    fondoTinglado = 5.4,
+    centroX = -ancho / 2 + W / 2 + 0.3,
+    centroZ = -fondo / 2 + fondoTinglado / 2 + 0.3,
+    alto = 5;
+  taller.poli(
+    'grava',
+    [
+      [-ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, -fondo / 2],
+      [-ancho / 2, 0.04, -fondo / 2]
+    ],
+    { col: '#d5cfc2' }
+  );
+  taller.puerta = [centroX, centroZ + fondoTinglado / 2 + 0.4];
+  tingladoDelCorralon(taller, { rojo, W, fondoTinglado, centroX, centroZ, alto });
+  taller.caja('metal', centroX, alto - 1.35, centroZ + fondoTinglado / 2 + 0.1, 6.4, 0.95, 0.1, { col: '#e3ddcf', piso: 1, fijo: 1 });
+  taller.letras('CORRALÓN', centroX, alto - 1.28, centroZ + fondoTinglado / 2 + 0.16, 0.8, rojo, { w: 4 });
+  ladrillos(taller, centroX - 3.6, centroZ - 1.2, taller.d ? 6 : 3);
+  ladrillos(taller, centroX + 1, centroZ - 1.2, taller.d ? 5 : 2, '#d5d2ca', 'bloque');
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < (taller.d ? 6 : 1); i++)
+      taller.caja('madera', ancho / 2 - 2.6, 0.1 + j * 0.16, -fondo / 2 + 1 + (taller.d ? i * 0.24 : 0.6), 4, 0.14, taller.d ? 0.2 : 1.4, {
+        col: taller.uno(['#c9a06a', '#b98f5c', '#d3ad78'])
+      });
+  pilasDeArido(taller, { ancho, fondo });
+  casillaDelCorralon(taller, { ancho, rojo });
+};
+const frenteDelGalpon = (taller, { centroX, centroZ, W, fondo, alto, col, subeAbajo, claro, perfil }) => {
+  for (const cara of ['s', 'n'])
+    taller.lado(
+      cara,
       W,
-      E,
+      fondo,
       () => {
-        t.poli(
+        taller.poli(
           'madera',
-          [...P].reverse().map(p => [p[0], p[1], 0]),
+          [...perfil].reverse().map(p => [p[0], p[1], 0]),
           { col, giro: 1 }
         );
-        if (t.d) {
+        if (taller.d) {
           for (let i = 0; i < 4; i++)
-            t.viga('liso', [P[i][0], P[i][1] - 0.1, 0.06], [P[i + 1][0], P[i + 1][1] - 0.1, 0.06], 0.1, 0.22, { col: T });
-          t.caja('liso', 0, H + 0.5, 0.05, 1.3, 1.5, 0.08, { col: T, piso: 1 });
-          t.caja('madera', 0, H + 0.62, 0.1, 1.06, 1.26, 0.03, { col: tono(lin(col), 0.8) });
-          if (k === 's') {
-            for (const s of [-1, 1]) {
-              t.viga('liso', [s * 0.1, 0.4, 0.1], [s * 1.4, 2.9, 0.1], 0.05, 0.14, { col: T });
-              t.viga('liso', [s * 1.4, 0.4, 0.1], [s * 0.1, 2.9, 0.1], 0.05, 0.14, { col: T });
+            taller.viga('liso', [perfil[i][0], perfil[i][1] - 0.1, 0.06], [perfil[i + 1][0], perfil[i + 1][1] - 0.1, 0.06], 0.1, 0.22, {
+              col: claro
+            });
+          taller.caja('liso', 0, alto + 0.5, 0.05, 1.3, 1.5, 0.08, { col: claro, piso: 1 });
+          taller.caja('madera', 0, alto + 0.62, 0.1, 1.06, 1.26, 0.03, { col: tono(aLineal(col), 0.8) });
+          if (cara === 's') {
+            for (const lado of [-1, 1]) {
+              taller.viga('liso', [lado * 0.1, 0.4, 0.1], [lado * 1.4, 2.9, 0.1], 0.05, 0.14, { col: claro });
+              taller.viga('liso', [lado * 1.4, 0.4, 0.1], [lado * 0.1, 2.9, 0.1], 0.05, 0.14, { col: claro });
             }
-            t.viga('madera', [0, H + h1 + 0.6, 0.02], [0, H + h1 + 0.6, 1.2], 0.16, 0.18, { col: '#6b4b32' });
+            taller.viga('madera', [0, alto + subeAbajo + 0.6, 0.02], [0, alto + subeAbajo + 0.6, 1.2], 0.16, 0.18, { col: '#6b4b32' });
           }
         }
       },
       0,
-      X,
-      Z
+      centroX,
+      centroZ
     );
+};
+
+const techoDelGalpon = (taller, { centroX, centroZ, opciones, subeAbajo, quiebre, largo, perfil }) => {
   for (let i = 0; i < 4; i++) {
-    const a = P[i],
-      c = P[i + 1],
-      sx = i === 0 ? -0.35 : 0,
-      ex = i === 3 ? 0.35 : 0,
-      sy = i === 0 ? (-0.35 * h1) / e1 : 0,
-      ey = i === 3 ? (-0.35 * h1) / e1 : 0,
-      z0 = Z + L / 2 + 0.4,
-      z1 = Z - L / 2 - 0.4,
-      p = [X + a[0] + sx, a[1] + sy + 0.1],
-      q = [X + c[0] + ex, c[1] + ey + 0.1];
-    t.poli(
+    const desde = perfil[i],
+      hasta = perfil[i + 1],
+      vueloDesde = i === 0 ? -0.35 : 0,
+      vueloHasta = i === 3 ? 0.35 : 0,
+      caeDesde = i === 0 ? (-0.35 * subeAbajo) / quiebre : 0,
+      caeHasta = i === 3 ? (-0.35 * subeAbajo) / quiebre : 0,
+      zAdelante = centroZ + largo / 2 + 0.4,
+      zAtras = centroZ - largo / 2 - 0.4,
+      abajo = [centroX + desde[0] + vueloDesde, desde[1] + caeDesde + 0.1],
+      arriba = [centroX + hasta[0] + vueloHasta, hasta[1] + caeHasta + 0.1];
+    taller.poli(
       'chapa',
       [
-        [p[0], p[1], z1],
-        [p[0], p[1], z0],
-        [q[0], q[1], z0],
-        [q[0], q[1], z1]
+        [abajo[0], abajo[1], zAtras],
+        [abajo[0], abajo[1], zAdelante],
+        [arriba[0], arriba[1], zAdelante],
+        [arriba[0], arriba[1], zAtras]
       ],
-      { col: o.techo || '#9a9f9d' }
+      { col: opciones.techo || '#9a9f9d' }
     );
-    if (t.d)
-      t.poli(
+    if (taller.d)
+      taller.poli(
         'madera',
         [
-          [q[0], q[1] - 0.08, z1],
-          [q[0], q[1] - 0.08, z0],
-          [p[0], p[1] - 0.08, z0],
-          [p[0], p[1] - 0.08, z1]
+          [arriba[0], arriba[1] - 0.08, zAtras],
+          [arriba[0], arriba[1] - 0.08, zAdelante],
+          [abajo[0], abajo[1] - 0.08, zAdelante],
+          [abajo[0], abajo[1] - 0.08, zAtras]
         ],
         { col: '#8a765c' }
       );
   }
-  if (t.d)
-    t.tubo(
+};
+
+const galponRojo = (taller, centroX, centroZ, W, fondo, alto, col, opciones = {}) => {
+  // granero de tablas con techo quebrado; el frente es la punta
+  const subeAbajo = 2.2,
+    subeArriba = 1.3,
+    quiebre = W * 0.2,
+    largo = fondo,
+    claro = '#e3ddcf',
+    perfil = [
+      [-W / 2, alto],
+      [-W / 2 + quiebre, alto + subeAbajo],
+      [0, alto + subeAbajo + subeArriba],
+      [W / 2 - quiebre, alto + subeAbajo],
+      [W / 2, alto]
+    ];
+  cuerpo(taller, {
+    w: W,
+    d: fondo,
+    x: centroX,
+    z: centroZ,
+    h: alto,
+    mat: 'madera',
+    col,
+    giro: 1,
+    zoc: { h: 0.5, mat: 'piedra', col: '#9c9484' },
+    s: [datosPuerta(0, 3, 3.1, { tipo: 'porton', col, mat: 'madera', filas: 1, cols: 2, marco: claro })],
+    e: fila(3, -fondo * 0.3, fondo * 0.3, x => datosVentana(x, 1.4, 0.9, 0.9, { marco: claro, guarda: claro, trav: [0.5] })),
+    o: fila(3, -fondo * 0.3, fondo * 0.3, x => datosVentana(x, 1.4, 0.9, 0.9, { marco: claro, guarda: claro, trav: [0.5] })),
+    n: [datosVentana(0, 1.4, 1, 1, { marco: claro })]
+  });
+  frenteDelGalpon(taller, { centroX, centroZ, W, fondo, alto, col, subeAbajo, claro, perfil });
+  techoDelGalpon(taller, { centroX, centroZ, opciones, subeAbajo, quiebre, largo, perfil });
+  if (taller.d)
+    taller.tubo(
       'metal',
       [
-        [X, H + h1 + h2 + 0.12, Z + L / 2 + 0.4],
-        [X, H + h1 + h2 + 0.12, Z - L / 2 - 0.4]
+        [centroX, alto + subeAbajo + subeArriba + 0.12, centroZ + largo / 2 + 0.4],
+        [centroX, alto + subeAbajo + subeArriba + 0.12, centroZ - largo / 2 - 0.4]
       ],
       0.1,
       6,
       { col: '#7f8583' }
     );
 };
-const fardos = (t, x, z, n) => {
-  for (let i = 0; i < n; i++)
-    t.en(
+const fardos = (taller, x, z, cantidad) => {
+  for (let i = 0; i < cantidad; i++)
+    taller.en(
       x + (i % 3) * 1.3,
       0.6,
       z + floor(i / 3) * 1.4,
       0,
-      () => t.cil('tierra', 0, -0.55, 0, 0.6, 1.1, t.d ? 14 : 6, { col: '#e8cf8a' }),
+      () => taller.cil('tierra', 0, -0.55, 0, 0.6, 1.1, taller.d ? 14 : 6, { col: '#e8cf8a' }),
       PI / 2
     );
 };
-TIPO.coop = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  t.poli(
+TIPO.coop = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  taller.poli(
     'tierra',
     [
-      [-w / 2, 0.03, d / 2],
-      [w / 2, 0.03, d / 2],
-      [w / 2, 0.03, -d / 2],
-      [-w / 2, 0.03, -d / 2]
+      [-ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, -fondo / 2],
+      [-ancho / 2, 0.03, -fondo / 2]
     ],
     { col: '#dccfae' }
   );
-  t.puerta = [-w / 2 + 3.9, d / 2 + 0.2];
-  galponRojo(t, -w / 2 + 3.9, -0.2, 6.8, d - 0.8, 3.8, '#9c4636');
-  t.letras('COOPERATIVA', -w / 2 + 3.9, 3.42, d / 2 - 0.52, 0.6, '#efe6cf', { w: 4 });
-  silo(t, w / 2 - 2.3, -1.6, 1.9, 8.4);
-  silo(t, w / 2 - 5.2, -2.6, 1.0, 5.4, { col: '#b9bfbd' });
-  t.tubo(
+  taller.puerta = [-ancho / 2 + 3.9, fondo / 2 + 0.2];
+  galponRojo(taller, -ancho / 2 + 3.9, -0.2, 6.8, fondo - 0.8, 3.8, '#9c4636');
+  taller.letras('COOPERATIVA', -ancho / 2 + 3.9, 3.42, fondo / 2 - 0.52, 0.6, '#efe6cf', { w: 4 });
+  silo(taller, ancho / 2 - 2.3, -1.6, 1.9, 8.4);
+  silo(taller, ancho / 2 - 5.2, -2.6, 1.0, 5.4, { col: '#b9bfbd' });
+  taller.tubo(
     'metal',
     [
-      [w / 2 - 5.2, 6.4, -2.6],
-      [w / 2 - 5.2, 10.4, -2.6],
-      [w / 2 - 2.3, 9.9, -1.6]
+      [ancho / 2 - 5.2, 6.4, -2.6],
+      [ancho / 2 - 5.2, 10.4, -2.6],
+      [ancho / 2 - 2.3, 9.9, -1.6]
     ],
     0.13,
     6,
     { col: '#9aa3a1' }
   );
-  fardos(t, w / 2 - 4.8, d / 2 - 2.2, t.d ? 5 : 2);
-  if (t.d)
+  fardos(taller, ancho / 2 - 4.8, fondo / 2 - 2.2, taller.d ? 5 : 2);
+  if (taller.d)
     cerco(
-      t,
+      taller,
       [
-        [w / 2, d / 2],
-        [w / 2, -d / 2],
-        [-w / 2, -d / 2]
+        [ancho / 2, fondo / 2],
+        [ancho / 2, -fondo / 2],
+        [-ancho / 2, -fondo / 2]
       ],
       1.3,
       { mat: 'madera', col: '#8a6a45' }
     );
 };
-TIPO.estan = (t, b) => {
-  const w = b.w * METROS,
-    d = b.d * METROS;
-  t.poli(
+const ruedaDelMolino = (taller, { x, z, altoMolino, gris }) => {
+  taller.en(x, altoMolino + 0.3, z, 0.5, () => {
+    taller.caja('metal', 0, -0.2, 0, 0.3, 0.4, 0.8, { col: '#7f8688' });
+    const aspas = taller.d ? 16 : 8;
+    for (let i = 0; i < aspas; i++) {
+      const angulo = (i * 2 * PI) / aspas,
+        anchoAspa = (0.13 * 16) / aspas,
+        puntoDeAspa = (radio, desvio, corre) => [seno(angulo + desvio) * radio, coseno(angulo + desvio) * radio, 0.55 + corre];
+      taller.poli(
+        'tela',
+        [
+          puntoDeAspa(0.45, -anchoAspa * 0.6, 0.06),
+          puntoDeAspa(1.6, -anchoAspa, 0.12),
+          puntoDeAspa(1.6, anchoAspa, -0.06),
+          puntoDeAspa(0.45, anchoAspa * 0.6, -0.03)
+        ].reverse(),
+        { col: i % 2 ? '#cfd2cf' : '#bfc4c1' }
+      );
+    }
+    for (const radio of [0.45, 1.55])
+      taller.tubo(
+        'metal',
+        Array.from({ length: 17 }, (_, i) => [seno((i * PI) / 8) * radio, coseno((i * PI) / 8) * radio, 0.53]),
+        0.02,
+        3,
+        { col: gris }
+      );
+    taller.viga('metal', [0, 0, -0.3], [0, 0, -2], 0.06, 0.06, { col: gris });
+    taller.poli(
+      'tela',
+      [
+        [0, -0.15, -1.3],
+        [0, -0.5, -2.6],
+        [0, 0.6, -2.6],
+        [0, 0.25, -1.3]
+      ],
+      { col: '#a3473a' }
+    );
+  });
+};
+
+const bebederoDelMolino = (taller, { x, z }) => {
+  taller.torno(
+    'chapa',
+    x + 0.1,
+    0,
+    z + 2.9,
+    [
+      [1.25, 0],
+      [1.25, 0.75],
+      [1.17, 0.75],
+      [1.17, 0.6]
+    ],
+    taller.d ? 20 : 8,
+    { col: '#b9bfbd', giro: 1, fijo: 1 }
+  );
+  taller.poli(
+    'agua',
+    Array.from({ length: 16 }, (_, i) => [x + 0.1 + seno((i * PI) / 8) * 1.18, 0.62, z + 2.9 + coseno((i * PI) / 8) * 1.18]),
+    {}
+  );
+};
+
+TIPO.estan = (taller, lote) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS;
+  taller.poli(
     'tierra',
     [
-      [-w / 2, 0.03, d / 2],
-      [w / 2, 0.03, d / 2],
-      [w / 2, 0.03, -d / 2],
-      [-w / 2, 0.03, -d / 2]
+      [-ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, fondo / 2],
+      [ancho / 2, 0.03, -fondo / 2],
+      [-ancho / 2, 0.03, -fondo / 2]
     ],
     { col: '#dccfae' }
   );
-  t.puerta = [-w / 2 + 3.5, d / 2 + 0.2];
-  galponRojo(t, -w / 2 + 3.5, -0.2, 6, d - 0.8, 3.6, '#7a6248', { techo: '#8f5a48' });
-  t.letras('ESTANCIA', -w / 2 + 3.5, 3.18, d / 2 - 0.52, 0.58, '#efe6cf', { w: 3 });
+  taller.puerta = [-ancho / 2 + 3.5, fondo / 2 + 0.2];
+  galponRojo(taller, -ancho / 2 + 3.5, -0.2, 6, fondo - 0.8, 3.6, '#7a6248', { techo: '#8f5a48' });
+  taller.letras('ESTANCIA', -ancho / 2 + 3.5, 3.18, fondo / 2 - 0.52, 0.58, '#efe6cf', { w: 3 });
   {
-    const x = w / 2 - 2.6,
+    const x = ancho / 2 - 2.6,
       z = -1.8,
-      h = 10,
-      g = '#b4b8b6';
-    reticula(t, [x, 0, z], [x, h, z], 1.0, 0.16, 9, g, 0.05);
-    t.caja('madera', x, h - 1.2, z, 1.1, 0.06, 1.1, { col: '#8a6a45', piso: 1 });
-    t.en(x, h + 0.3, z, 0.5, () => {
-      t.caja('metal', 0, -0.2, 0, 0.3, 0.4, 0.8, { col: '#7f8688' });
-      const n = t.d ? 16 : 8;
-      for (let i = 0; i < n; i++) {
-        const a = (i * 2 * PI) / n,
-          e = (0.13 * 16) / n,
-          p = (r, q, z0) => [sin(a + q) * r, cos(a + q) * r, 0.55 + z0];
-        t.poli('tela', [p(0.45, -e * 0.6, 0.06), p(1.6, -e, 0.12), p(1.6, e, -0.06), p(0.45, e * 0.6, -0.03)].reverse(), {
-          col: i % 2 ? '#cfd2cf' : '#bfc4c1'
-        });
-      }
-      for (const r of [0.45, 1.55])
-        t.tubo(
-          'metal',
-          Array.from({ length: 17 }, (_, i) => [sin((i * PI) / 8) * r, cos((i * PI) / 8) * r, 0.53]),
-          0.02,
-          3,
-          { col: g }
-        );
-      t.viga('metal', [0, 0, -0.3], [0, 0, -2], 0.06, 0.06, { col: g });
-      t.poli(
-        'tela',
-        [
-          [0, -0.15, -1.3],
-          [0, -0.5, -2.6],
-          [0, 0.6, -2.6],
-          [0, 0.25, -1.3]
-        ],
-        { col: '#a3473a' }
-      );
-    });
-    t.tubo(
+      altoMolino = 10,
+      gris = '#b4b8b6';
+    reticula(taller, [x, 0, z], [x, altoMolino, z], 1.0, 0.16, 9, gris, 0.05);
+    taller.caja('madera', x, altoMolino - 1.2, z, 1.1, 0.06, 1.1, { col: '#8a6a45', piso: 1 });
+    ruedaDelMolino(taller, { x, z, altoMolino, gris });
+    taller.tubo(
       'metal',
       [
-        [x, h, z],
+        [x, altoMolino, z],
         [x, 0.2, z]
       ],
       0.03,
       4,
       { col: '#8a9092' }
     );
-    t.torno(
-      'chapa',
-      x + 0.1,
-      0,
-      z + 2.9,
-      [
-        [1.25, 0],
-        [1.25, 0.75],
-        [1.17, 0.75],
-        [1.17, 0.6]
-      ],
-      t.d ? 20 : 8,
-      { col: '#b9bfbd', giro: 1, fijo: 1 }
-    );
-    t.poli(
-      'agua',
-      Array.from({ length: 16 }, (_, i) => [x + 0.1 + sin((i * PI) / 8) * 1.18, 0.62, z + 2.9 + cos((i * PI) / 8) * 1.18]),
-      {}
-    );
+    bebederoDelMolino(taller, { x, z });
   }
-  fardos(t, -w / 2 + 7.6, -d / 2 + 1.2, t.d ? 4 : 2);
+  fardos(taller, -ancho / 2 + 7.6, -fondo / 2 + 1.2, taller.d ? 4 : 2);
   cerco(
-    t,
+    taller,
     [
-      [w / 2 - 5.6, d / 2],
-      [w / 2, d / 2],
-      [w / 2, -d / 2],
-      [-w / 2, -d / 2]
+      [ancho / 2 - 5.6, fondo / 2],
+      [ancho / 2, fondo / 2],
+      [ancho / 2, -fondo / 2],
+      [-ancho / 2, -fondo / 2]
     ],
     1.3,
     { mat: 'madera', col: '#8a6a45' }
   );
 };
-TIPO.luz = (t, b) => {
-  // casa de máquinas de la represa: tres ventanales altos, transformadores y torre de salida
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#c9c5b8',
-    E = d - 3,
-    Z = d / 2 - E / 2,
-    H = 7.6;
-  pisoVereda(t, w + 0.4, d + 0.4, '#b4b0a6', 0.06, 'hormigon');
-  t.puerta = [w / 2 - 1.2, d / 2 + 0.3];
-  cuerpo(t, {
-    w,
-    d: E,
-    z: Z,
-    h: H,
-    mat: 'hormigon',
-    col: c,
-    tope: 1,
-    zoc: { h: 1.2, mat: 'piedra', col: '#8f8b82' },
-    s: [
-      ...[-4.8, -1.6, 1.6].map(x =>
-        V(x, 1.6, 2, 4.4, { arco: 'medio', tipo: 3, hojas: 3, trav: [0.25, 0.5, 0.75], guarda: '#dedacd', marco: '#4a5a54' })
-      ),
-      D(w / 2 - 1.4, 1.5, 3, { col: '#46605a', mat: 'liso', hojas: 2 }),
-      V(w / 2 - 1.4, 4.2, 1.3, 1.4, { tipo: 3 })
-    ],
-    e: fila(2, -1.2, 1.2, x => V(x, 1.8, 1.3, 3.6, { arco: 'medio', tipo: 3, trav: [0.33, 0.66], guarda: '#dedacd' })),
-    o: fila(2, -1.2, 1.2, x => V(x, 1.8, 1.3, 3.6, { arco: 'medio', tipo: 3, trav: [0.33, 0.66], guarda: '#dedacd' }))
-  });
-  t.cornisa(
-    w,
-    E,
-    H - 0.1,
-    [
-      [0, 0],
-      [0.1, 0.05],
-      [0.14, 0.2],
-      [0.32, 0.34],
-      [0.36, 0.5],
-      [0, 0.56]
-    ],
-    { z: Z, col: '#dedacd' }
-  );
-  azotea(t, w, E, H + 0.4, { z: Z, p: 0.6, mat: 'hormigon', col: c });
-  for (const x of [-4.8, -1.6, 1.6]) (t.cil('metal', x, H + 0.4, Z, 0.45, 0.7, 12, { col: '#8d9798' }), eolico(t, x, H + 1.1, Z));
-  if (t.d)
-    t.lado(
-      's',
-      w,
-      E,
-      () => {
-        for (const x of [-6.5, -3.2, 0, 3.4]) t.caja('hormigon', x, 0, 0.1, 0.5, H - 0.1, 0.22, { col: '#d3cfc2', sin: 'n' });
-      },
-      0,
-      0,
-      Z
-    );
-  t.caja('metal', -1.6, 6.45, d / 2 + 0.24, 7, 0.8, 0.08, { col: '#46605a', fijo: 1, piso: 1 });
-  t.letras('CENTRAL ELÉCTRICA', -1.6, 6.5, d / 2 + 0.29, 0.7, '#eceade', { w: 6 });
+const transformadoresDeLaCentral = (taller, { fondo }) => {
   for (const x of [-4.8, -1.4, 2]) {
-    const z = -d / 2 + 1.3;
-    t.caja('metal', x, 0.3, z, 1.7, 1.7, 1.2, { col: '#7f8b8a', fijo: 1 });
-    if (t.d) {
-      for (let i = 0; i < 6; i++) t.caja('metal', x - 0.7 + i * 0.28, 0.5, z + 0.7, 0.06, 1.2, 0.25, { col: '#6b7776' });
-      for (const s of [-0.5, 0, 0.5]) {
-        t.torno(
+    const z = -fondo / 2 + 1.3;
+    taller.caja('metal', x, 0.3, z, 1.7, 1.7, 1.2, { col: '#7f8b8a', fijo: 1 });
+    if (taller.d) {
+      for (let i = 0; i < 6; i++) taller.caja('metal', x - 0.7 + i * 0.28, 0.5, z + 0.7, 0.06, 1.2, 0.25, { col: '#6b7776' });
+      for (const lado of [-0.5, 0, 0.5]) {
+        taller.torno(
           'liso',
-          x + s,
+          x + lado,
           2,
           z,
           [
@@ -8184,129 +9141,188 @@ TIPO.luz = (t, b) => {
           7,
           { col: '#8a5a42' }
         );
-        t.tubo(
+        taller.tubo(
           'metal',
           [
-            [x + s, 2.6, z],
-            [x + s, 5, z + 1]
+            [x + lado, 2.6, z],
+            [x + lado, 5, z + 1]
           ],
           0.012,
           3,
           { col: '#2b2f31' }
         );
       }
-      t.en(x + 0.9, 2, z, 0, () => t.cil('metal', 0, 0, 0, 0.22, 0.5, 8, { col: '#7f8b8a' }));
+      taller.en(x + 0.9, 2, z, 0, () => taller.cil('metal', 0, 0, 0, 0.22, 0.5, 8, { col: '#7f8b8a' }));
     }
-  }
-  {
-    const x = w / 2 - 1.3,
-      z = -d / 2 + 1.2,
-      g = '#a9afb0';
-    reticula(t, [x, 0, z], [x, 13.5, z], 0.85, 0.2, 10, g, 0.05);
-    for (const [y, L] of [
-      [9.4, 2.1],
-      [11, 1.7],
-      [12.6, 1.3]
-    ]) {
-      t.viga('metal', [x - L, y, z], [x + L, y, z], 0.14, 0.14, { col: g, fijo: 1 });
-      for (const s of [-1, 1])
-        t.torno(
-          'liso',
-          x + s * L * 0.92,
-          y - 0.75,
-          z,
-          [
-            [0.05, 0],
-            [0.11, 0.1],
-            [0.05, 0.2],
-            [0.11, 0.3],
-            [0.05, 0.4],
-            [0.11, 0.5],
-            [0.03, 0.7]
-          ],
-          6,
-          { col: '#7a5a48' }
-        );
-    }
-    vigia(t, x, 13.5, z);
   }
 };
-TIPO.agua = (t, b) => {
-  // planta potabilizadora: piletas, edificio de filtros y tanque elevado
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    c = '#cdd6d4',
-    v = '#3c6f86';
-  pisoVereda(t, w, d, '#bdb9ae', 0.06, 'hormigon');
-  t.puerta = [-w / 2 + 2.6, d / 2 + 0.2];
-  {
-    const W = 5.2,
-      E = d - 1.4,
-      X = -w / 2 + W / 2 + 0.2;
-    cuerpo(t, {
-      w: W,
-      d: E,
-      x: X,
-      h: 4.8,
-      col: c,
-      tope: 1,
-      zoc: { h: 0.8, mat: 'losa', col: v },
-      s: [
-        D(0, 1.5, 2.6, { col: v, mat: 'liso', hojas: 2 }),
-        V(-1.8, 1.2, 1, 1.9, { tipo: 3, trav: [0.5] }),
-        V(1.8, 1.2, 1, 1.9, { tipo: 3, trav: [0.5] })
-      ],
-      e: fila(3, -2.4, 2.4, x => V(x, 1.2, 1.4, 1.9, { tipo: 3, trav: [0.5] })),
-      o: fila(3, -2.4, 2.4, x => V(x, 1.2, 1.4, 1.9, { tipo: 3, trav: [0.5] }))
-    });
-    azotea(t, W, E, 4.8, { x: X, p: 0.5, col: c, cop: v });
-    t.letras('AGUA POTABLE', X, 3.7, E / 2 + 0.03, 0.7, v, { w: 4 });
+
+const torreDeSalidaDeLaCentral = (taller, { ancho, fondo }) => {
+  const x = ancho / 2 - 1.3,
+    z = -fondo / 2 + 1.2,
+    gris = '#a9afb0';
+  reticula(taller, [x, 0, z], [x, 13.5, z], 0.85, 0.2, 10, gris, 0.05);
+  for (const [y, largo] of [
+    [9.4, 2.1],
+    [11, 1.7],
+    [12.6, 1.3]
+  ]) {
+    taller.viga('metal', [x - largo, y, z], [x + largo, y, z], 0.14, 0.14, { col: gris, fijo: 1 });
+    for (const lado of [-1, 1])
+      taller.torno(
+        'liso',
+        x + lado * largo * 0.92,
+        y - 0.75,
+        z,
+        [
+          [0.05, 0],
+          [0.11, 0.1],
+          [0.05, 0.2],
+          [0.11, 0.3],
+          [0.05, 0.4],
+          [0.11, 0.5],
+          [0.03, 0.7]
+        ],
+        6,
+        { col: '#7a5a48' }
+      );
   }
+  vigia(taller, x, 13.5, z);
+};
+
+TIPO.luz = (taller, lote) => {
+  // casa de máquinas de la represa: tres ventanales altos, transformadores y torre de salida
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#c9c5b8',
+    fondoSala = fondo - 3,
+    centroZ = fondo / 2 - fondoSala / 2,
+    alto = 7.6;
+  pisoVereda(taller, ancho + 0.4, fondo + 0.4, '#b4b0a6', 0.06, 'hormigon');
+  taller.puerta = [ancho / 2 - 1.2, fondo / 2 + 0.3];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondoSala,
+    z: centroZ,
+    h: alto,
+    mat: 'hormigon',
+    col: color,
+    tope: 1,
+    zoc: { h: 1.2, mat: 'piedra', col: '#8f8b82' },
+    s: [
+      ...[-4.8, -1.6, 1.6].map(x =>
+        datosVentana(x, 1.6, 2, 4.4, { arco: 'medio', tipo: 3, hojas: 3, trav: [0.25, 0.5, 0.75], guarda: '#dedacd', marco: '#4a5a54' })
+      ),
+      datosPuerta(ancho / 2 - 1.4, 1.5, 3, { col: '#46605a', mat: 'liso', hojas: 2 }),
+      datosVentana(ancho / 2 - 1.4, 4.2, 1.3, 1.4, { tipo: 3 })
+    ],
+    e: fila(2, -1.2, 1.2, x => datosVentana(x, 1.8, 1.3, 3.6, { arco: 'medio', tipo: 3, trav: [0.33, 0.66], guarda: '#dedacd' })),
+    o: fila(2, -1.2, 1.2, x => datosVentana(x, 1.8, 1.3, 3.6, { arco: 'medio', tipo: 3, trav: [0.33, 0.66], guarda: '#dedacd' }))
+  });
+  taller.cornisa(
+    ancho,
+    fondoSala,
+    alto - 0.1,
+    [
+      [0, 0],
+      [0.1, 0.05],
+      [0.14, 0.2],
+      [0.32, 0.34],
+      [0.36, 0.5],
+      [0, 0.56]
+    ],
+    { z: centroZ, col: '#dedacd' }
+  );
+  azotea(taller, ancho, fondoSala, alto + 0.4, { z: centroZ, p: 0.6, mat: 'hormigon', col: color });
+  for (const x of [-4.8, -1.6, 1.6])
+    (taller.cil('metal', x, alto + 0.4, centroZ, 0.45, 0.7, 12, { col: '#8d9798' }), eolico(taller, x, alto + 1.1, centroZ));
+  if (taller.d)
+    taller.lado(
+      's',
+      ancho,
+      fondoSala,
+      () => {
+        for (const x of [-6.5, -3.2, 0, 3.4]) taller.caja('hormigon', x, 0, 0.1, 0.5, alto - 0.1, 0.22, { col: '#d3cfc2', sin: 'n' });
+      },
+      0,
+      0,
+      centroZ
+    );
+  taller.caja('metal', -1.6, 6.45, fondo / 2 + 0.24, 7, 0.8, 0.08, { col: '#46605a', fijo: 1, piso: 1 });
+  taller.letras('CENTRAL ELÉCTRICA', -1.6, 6.5, fondo / 2 + 0.29, 0.7, '#eceade', { w: 6 });
+  transformadoresDeLaCentral(taller, { fondo });
+  torreDeSalidaDeLaCentral(taller, { ancho, fondo });
+};
+const salaDeFiltros = (taller, { ancho, fondo, color, azul }) => {
+  const W = 5.2,
+    fondoSala = fondo - 1.4,
+    centroX = -ancho / 2 + W / 2 + 0.2;
+  cuerpo(taller, {
+    w: W,
+    d: fondoSala,
+    x: centroX,
+    h: 4.8,
+    col: color,
+    tope: 1,
+    zoc: { h: 0.8, mat: 'losa', col: azul },
+    s: [
+      datosPuerta(0, 1.5, 2.6, { col: azul, mat: 'liso', hojas: 2 }),
+      datosVentana(-1.8, 1.2, 1, 1.9, { tipo: 3, trav: [0.5] }),
+      datosVentana(1.8, 1.2, 1, 1.9, { tipo: 3, trav: [0.5] })
+    ],
+    e: fila(3, -2.4, 2.4, x => datosVentana(x, 1.2, 1.4, 1.9, { tipo: 3, trav: [0.5] })),
+    o: fila(3, -2.4, 2.4, x => datosVentana(x, 1.2, 1.4, 1.9, { tipo: 3, trav: [0.5] }))
+  });
+  azotea(taller, W, fondoSala, 4.8, { x: centroX, p: 0.5, col: color, cop: azul });
+  taller.letras('AGUA POTABLE', centroX, 3.7, fondoSala / 2 + 0.03, 0.7, azul, { w: 4 });
+};
+
+const piletasDeLaPotabilizadora = (taller, { ancho, azul }) => {
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 2; j++) {
-      const x = -w / 2 + 7.8 + i * 3.9,
+      const x = -ancho / 2 + 7.8 + i * 3.9,
         z = j ? 2.1 : -2.1,
-        r = 1.7,
-        P = Array.from({ length: t.d ? 24 : 8 }, (_, k, n = t.d ? 12 : 4) => [
-          x + sin((k * PI) / n) * (r - 0.05),
+        radio = 1.7,
+        puntosAgua = Array.from({ length: taller.d ? 24 : 8 }, (_, indice, gajos = taller.d ? 12 : 4) => [
+          x + seno((indice * PI) / gajos) * (radio - 0.05),
           0.62,
-          z + cos((k * PI) / n) * (r - 0.05)
+          z + coseno((indice * PI) / gajos) * (radio - 0.05)
         ]);
-      t.torno(
+      taller.torno(
         'hormigon',
         x,
         0.06,
         z,
         [
-          [r + 0.2, 0],
-          [r + 0.2, 0.85],
-          [r, 0.85],
-          [r, 0.4]
+          [radio + 0.2, 0],
+          [radio + 0.2, 0.85],
+          [radio, 0.85],
+          [radio, 0.4]
         ],
-        t.d ? 24 : 8,
+        taller.d ? 24 : 8,
         { col: '#c9c6bd', fijo: 1 }
       );
-      t.poli('agua', P, {});
-      if (t.d) {
-        t.caja('metal', x, 0.98, z, r * 2 + 0.4, 0.07, 0.5, { col: '#8d9798', piso: 1 });
-        t.cil('metal', x, 0.5, z, 0.16, 0.9, 8, { col: v });
-        for (const s of [-0.25, 0.25]) {
-          t.tubo(
+      taller.poli('agua', puntosAgua, {});
+      if (taller.d) {
+        taller.caja('metal', x, 0.98, z, radio * 2 + 0.4, 0.07, 0.5, { col: '#8d9798', piso: 1 });
+        taller.cil('metal', x, 0.5, z, 0.16, 0.9, 8, { col: azul });
+        for (const lado of [-0.25, 0.25]) {
+          taller.tubo(
             'metal',
             [
-              [x - r, 1.85, z + s],
-              [x + r, 1.85, z + s]
+              [x - radio, 1.85, z + lado],
+              [x + radio, 1.85, z + lado]
             ],
             0.02,
             4,
             { col: '#c9a23c' }
           );
-          for (const q of [-1, 0, 1])
-            t.tubo(
+          for (const corre of [-1, 0, 1])
+            taller.tubo(
               'metal',
               [
-                [x + q * r * 0.95, 1.03, z + s],
-                [x + q * r * 0.95, 1.85, z + s]
+                [x + corre * radio * 0.95, 1.03, z + lado],
+                [x + corre * radio * 0.95, 1.85, z + lado]
               ],
               0.02,
               3,
@@ -8315,49 +9331,70 @@ TIPO.agua = (t, b) => {
         }
       }
     }
-  if (t.d)
-    t.tubo(
+  if (taller.d)
+    taller.tubo(
       'metal',
       [
-        [-w / 2 + 5.4, 0.3, 0],
-        [w / 2 - 4, 0.3, 0]
+        [-ancho / 2 + 5.4, 0.3, 0],
+        [ancho / 2 - 4, 0.3, 0]
       ],
       0.16,
       8,
-      { col: v }
+      { col: azul }
     );
+};
+
+const patasDelTanqueElevado = (taller, { x, z, altoTanque }) => {
+  for (let i = 0; i < 6; i++) {
+    const angulo = (i * PI) / 3,
+      abajo = [x + seno(angulo) * 1.9, 0.06, z + coseno(angulo) * 1.9],
+      arriba = [x + seno(angulo) * 1.55, altoTanque, z + coseno(angulo) * 1.55],
+      proximo = angulo + PI / 3;
+    taller.viga('hormigon', abajo, arriba, 0.32, 0.32, { col: '#c4c0b4', fijo: 1 });
+    if (taller.d)
+      for (const y of [0.35, 0.68]) {
+        const radio = 1.9 - 0.35 * y;
+        taller.viga(
+          'hormigon',
+          [x + seno(angulo) * radio, altoTanque * y, z + coseno(angulo) * radio],
+          [x + seno(proximo) * radio, altoTanque * y, z + coseno(proximo) * radio],
+          0.2,
+          0.26,
+          { col: '#c4c0b4' }
+        );
+      }
+  }
+};
+
+TIPO.agua = (taller, lote) => {
+  // planta potabilizadora: piletas, edificio de filtros y tanque elevado
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#cdd6d4',
+    azul = '#3c6f86';
+  pisoVereda(taller, ancho, fondo, '#bdb9ae', 0.06, 'hormigon');
+  taller.puerta = [-ancho / 2 + 2.6, fondo / 2 + 0.2];
+  salaDeFiltros(taller, { ancho, fondo, color, azul });
+  piletasDeLaPotabilizadora(taller, { ancho, azul });
   {
-    const x = w / 2 - 2.3,
+    const x = ancho / 2 - 2.3,
       z = 0,
-      h = 11;
-    for (let i = 0; i < 6; i++) {
-      const a = (i * PI) / 3,
-        p = [x + sin(a) * 1.9, 0.06, z + cos(a) * 1.9],
-        q = [x + sin(a) * 1.55, h, z + cos(a) * 1.55],
-        e = a + PI / 3;
-      t.viga('hormigon', p, q, 0.32, 0.32, { col: '#c4c0b4', fijo: 1 });
-      if (t.d)
-        for (const y of [0.35, 0.68]) {
-          const r = 1.9 - 0.35 * y;
-          t.viga('hormigon', [x + sin(a) * r, h * y, z + cos(a) * r], [x + sin(e) * r, h * y, z + cos(e) * r], 0.2, 0.26, {
-            col: '#c4c0b4'
-          });
-        }
-    }
-    t.tubo(
+      altoTanque = 11;
+    patasDelTanqueElevado(taller, { x, z, altoTanque });
+    taller.tubo(
       'metal',
       [
         [x, 0.1, z],
-        [x, h, z]
+        [x, altoTanque, z]
       ],
       0.16,
       8,
-      { col: v }
+      { col: azul }
     );
-    t.torno(
+    taller.torno(
       'hormigon',
       x,
-      h - 0.1,
+      altoTanque - 0.1,
       z,
       [
         [0.5, -0.5],
@@ -8371,138 +9408,89 @@ TIPO.agua = (t, b) => {
         [0.4, 4.5],
         [0, 4.55]
       ],
-      t.d ? 24 : 14,
+      taller.d ? 24 : 14,
       { col: '#dcdad0', fijo: 1, perfil: 1 }
     );
-    t.torno(
+    taller.torno(
       'liso',
       x,
-      h + 1.7,
+      altoTanque + 1.7,
       z,
       [
         [2.32, 0],
         [2.32, 0.8]
       ],
-      t.d ? 24 : 9,
-      { col: v }
+      taller.d ? 24 : 9,
+      { col: azul }
     );
-    if (t.d)
-      for (const s of [-0.2, 0.2])
-        t.tubo(
+    if (taller.d)
+      for (const lado of [-0.2, 0.2])
+        taller.tubo(
           'metal',
           [
-            [x + s, 0.3, z + 2.45],
-            [x + s, h + 3.4, z + 2.45]
+            [x + lado, 0.3, z + 2.45],
+            [x + lado, altoTanque + 3.4, z + 2.45]
           ],
           0.02,
           4,
           { col: '#8a9092' }
         );
-    vigia(t, x, h + 4.4, z);
+    vigia(taller, x, altoTanque + 4.4, z);
   }
 };
-TIPO.gas = (t, b) => {
-  // dos esferas sobre patas, tubos horizontales y casilla
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    ro = '#a83c2f';
-  t.poli(
-    'grava',
-    [
-      [-w / 2, 0.04, d / 2],
-      [w / 2, 0.04, d / 2],
-      [w / 2, 0.04, -d / 2],
-      [-w / 2, 0.04, -d / 2]
-    ],
-    { col: '#d3cfc4' }
-  );
-  t.puerta = [w / 2 - 2, d / 2 - 0.3];
-  for (const x of [-w / 2 + 3.2, -w / 2 + 9]) {
-    const r = 2.35,
-      y = 3.7,
-      z = -0.9,
-      n = t.d ? 26 : 18,
-      S = Array.from({ length: t.d ? 15 : 7 }, (_, i, a) => {
-        const q = -PI / 2 + (PI * i) / (t.d ? 14 : 6);
-        return [max(0, r * cos(q)), y + r * sin(q)];
-      });
-    t.cil('hormigon', x, 0, z, r + 0.5, 0.15, 18, { col: '#b3afa6' });
-    t.torno('metal', x, 0, z, S, n, { col: '#e3e1d8', suave: 1, fijo: 1 });
-    t.torno(
-      'liso',
-      x,
-      y - 0.3,
-      z,
-      [
-        [r + 0.012, 0],
-        [r + 0.03, 0.3],
-        [r + 0.012, 0.6]
-      ],
-      n,
-      { col: ro, fijo: 1 }
-    );
-    for (let i = 0; i < 8; i++) {
-      const a = (i * PI) / 4,
-        p = [x + sin(a) * r * 0.97, y, z + cos(a) * r * 0.97];
-      t.viga('metal', [p[0], 0.1, p[2]], p, 0.2, 0.2, { col: '#d5d3ca', fijo: i % 2 === 0 });
-      if (t.d) {
-        const e = a + PI / 4;
-        t.tubo(
-          'metal',
-          [
-            [p[0], 0.5, p[2]],
-            [x + sin(e) * r * 0.97, 2.7, z + cos(e) * r * 0.97]
-          ],
-          0.03,
-          4,
-          { col: '#a9afb0' }
-        );
-      }
-    }
-    t.torno(
-      'metal',
-      x,
-      y + r - 0.05,
-      z,
-      [
-        [0.5, 0],
-        [0.5, 0.1],
-        [0.12, 0.1],
-        [0.12, 0.6],
-        [0.22, 0.6],
-        [0, 0.75]
-      ],
-      10,
-      { col: '#9aa3a1' }
-    );
-    if (t.d) {
-      const P = [];
-      for (let i = 0; i <= 12; i++) {
-        const a = 0.3 + i * 0.16;
-        const Y = 0.3 + i * 0.485,
-          R = Y < y ? r + 0.5 : max(0.35, sqrt(max(0, r * r - (Y - y) ** 2))) + 0.45 * (1 - ((Y - y) / r) * 0.4);
-        P.push([x + sin(a) * R, Y, z + cos(a) * R]);
-      }
-      for (let i = 0; i < 12; i++) t.viga('metal', P[i], P[i + 1], 0.5, 0.05, { col: '#7f8688' });
-      t.tubo(
+const patasDeLaEsfera = (taller, { x, radio, y, z }) => {
+  for (let i = 0; i < 8; i++) {
+    const angulo = (i * PI) / 4,
+      apoyo = [x + seno(angulo) * radio * 0.97, y, z + coseno(angulo) * radio * 0.97];
+    taller.viga('metal', [apoyo[0], 0.1, apoyo[2]], apoyo, 0.2, 0.2, { col: '#d5d3ca', fijo: i % 2 === 0 });
+    if (taller.d) {
+      const proximo = angulo + PI / 4;
+      taller.tubo(
         'metal',
-        P.slice(0, 8).map(p => [p[0], p[1] + 0.95, p[2]]),
-        0.02,
+        [
+          [apoyo[0], 0.5, apoyo[2]],
+          [x + seno(proximo) * radio * 0.97, 2.7, z + coseno(proximo) * radio * 0.97]
+        ],
+        0.03,
         4,
-        { col: '#c9a23c' }
+        { col: '#a9afb0' }
       );
     }
-    t.letras('GAS', x, y - 0.24, z + r + 0.04, 0.5, '#f0ebdd', { w: 1.5 });
   }
-  for (const z of [-d / 2 + 1.3, -d / 2 + 3.2]) {
-    const x = w / 2 - 2.6;
-    t.en(
+};
+
+const escaleraDeLaEsfera = (taller, { x, radio, y, z }) => {
+  if (taller.d) {
+    const puntos = [];
+    for (let i = 0; i <= 12; i++) {
+      const angulo = 0.3 + i * 0.16;
+      const altura = 0.3 + i * 0.485,
+        radioEscalera =
+          altura < y ? radio + 0.5 : max(0.35, sqrt(max(0, radio * radio - (altura - y) ** 2))) + 0.45 * (1 - ((altura - y) / radio) * 0.4);
+      puntos.push([x + seno(angulo) * radioEscalera, altura, z + coseno(angulo) * radioEscalera]);
+    }
+    for (let i = 0; i < 12; i++) taller.viga('metal', puntos[i], puntos[i + 1], 0.5, 0.05, { col: '#7f8688' });
+    taller.tubo(
+      'metal',
+      puntos.slice(0, 8).map(p => [p[0], p[1] + 0.95, p[2]]),
+      0.02,
+      4,
+      { col: '#c9a23c' }
+    );
+  }
+  taller.letras('GAS', x, y - 0.24, z + radio + 0.04, 0.5, '#f0ebdd', { w: 1.5 });
+};
+
+const tubosHorizontalesDeGas = (taller, { ancho, fondo }) => {
+  for (const z of [-fondo / 2 + 1.3, -fondo / 2 + 3.2]) {
+    const x = ancho / 2 - 2.6;
+    taller.en(
       x,
       1.5,
       z,
       0,
       () =>
-        t.torno(
+        taller.torno(
           'metal',
           0,
           -2,
@@ -8515,44 +9503,48 @@ TIPO.gas = (t, b) => {
             [0.5, 4.2],
             [0, 4.35]
           ],
-          t.d ? 16 : 7,
+          taller.d ? 16 : 7,
           { col: '#e3e1d8', suave: 1, fijo: 1 }
         ),
       0,
       PI / 2
     );
-    for (const q of [-1.2, 1.2]) t.caja('hormigon', x + q, 0, z, 0.35, 0.95, 1.2, { col: '#b3afa6', fijo: 1 });
+    for (const corre of [-1.2, 1.2]) taller.caja('hormigon', x + corre, 0, z, 0.35, 0.95, 1.2, { col: '#b3afa6', fijo: 1 });
   }
-  {
-    const x = w / 2 - 2,
-      z = d / 2 - 1.8;
-    cuerpo(t, {
-      w: 3,
-      d: 2.4,
-      x,
-      z,
-      h: 2.8,
-      col: '#d9d4c6',
-      zoc: { h: 0.8, col: ro },
-      s: [D(0.7, 0.95, 2.05, { col: ro, mat: 'liso' }), V(-0.7, 1, 1, 1, { tipo: 2 })]
-    });
-    t.caja('hormigon', x, 2.8, z, 3.4, 0.16, 2.8, { col: '#b9b4a8', piso: 1, fijo: 1 });
-  }
-  if (t.d) {
-    t.tubo(
+};
+
+const casillaDeGas = (taller, { ancho, fondo, rojo }) => {
+  const x = ancho / 2 - 2,
+    z = fondo / 2 - 1.8;
+  cuerpo(taller, {
+    w: 3,
+    d: 2.4,
+    x,
+    z,
+    h: 2.8,
+    col: '#d9d4c6',
+    zoc: { h: 0.8, col: rojo },
+    s: [datosPuerta(0.7, 0.95, 2.05, { col: rojo, mat: 'liso' }), datosVentana(-0.7, 1, 1, 1, { tipo: 2 })]
+  });
+  taller.caja('hormigon', x, 2.8, z, 3.4, 0.16, 2.8, { col: '#b9b4a8', piso: 1, fijo: 1 });
+};
+
+const canosDeGas = (taller, { ancho, fondo, rojo }) => {
+  if (taller.d) {
+    taller.tubo(
       'metal',
       [
-        [-w / 2 + 3.2, 0.5, 1.7],
-        [-w / 2 + 3.2, 0.5, 2.6],
-        [w / 2 - 4.4, 0.5, 2.6],
-        [w / 2 - 4.4, 0.5, -d / 2 + 1.3]
+        [-ancho / 2 + 3.2, 0.5, 1.7],
+        [-ancho / 2 + 3.2, 0.5, 2.6],
+        [ancho / 2 - 4.4, 0.5, 2.6],
+        [ancho / 2 - 4.4, 0.5, -fondo / 2 + 1.3]
       ],
       0.1,
       7,
       { col: '#c9a23c' }
     );
     for (const x of [-2, 1.4])
-      t.torno(
+      taller.torno(
         'metal',
         x,
         0.5,
@@ -8565,271 +9557,357 @@ TIPO.gas = (t, b) => {
           [0, 0.5]
         ],
         9,
-        { col: ro }
+        { col: rojo }
       );
   }
-  cerco(
-    t,
+};
+
+TIPO.gas = (taller, lote) => {
+  // dos esferas sobre patas, tubos horizontales y casilla
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    rojo = '#a83c2f';
+  taller.poli(
+    'grava',
     [
-      [w / 2 - 4, d / 2],
-      [-w / 2, d / 2],
-      [-w / 2, -d / 2],
-      [w / 2, -d / 2],
-      [w / 2, d / 2]
+      [-ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, fondo / 2],
+      [ancho / 2, 0.04, -fondo / 2],
+      [-ancho / 2, 0.04, -fondo / 2]
+    ],
+    { col: '#d3cfc4' }
+  );
+  taller.puerta = [ancho / 2 - 2, fondo / 2 - 0.3];
+  for (const x of [-ancho / 2 + 3.2, -ancho / 2 + 9]) {
+    const radio = 2.35,
+      y = 3.7,
+      z = -0.9,
+      gajos = taller.d ? 26 : 18,
+      perfil = Array.from({ length: taller.d ? 15 : 7 }, (_, i, angulo) => {
+        const latitud = -PI / 2 + (PI * i) / (taller.d ? 14 : 6);
+        return [max(0, radio * coseno(latitud)), y + radio * seno(latitud)];
+      });
+    taller.cil('hormigon', x, 0, z, radio + 0.5, 0.15, 18, { col: '#b3afa6' });
+    taller.torno('metal', x, 0, z, perfil, gajos, { col: '#e3e1d8', suave: 1, fijo: 1 });
+    taller.torno(
+      'liso',
+      x,
+      y - 0.3,
+      z,
+      [
+        [radio + 0.012, 0],
+        [radio + 0.03, 0.3],
+        [radio + 0.012, 0.6]
+      ],
+      gajos,
+      { col: rojo, fijo: 1 }
+    );
+    patasDeLaEsfera(taller, { x, radio, y, z });
+    taller.torno(
+      'metal',
+      x,
+      y + radio - 0.05,
+      z,
+      [
+        [0.5, 0],
+        [0.5, 0.1],
+        [0.12, 0.1],
+        [0.12, 0.6],
+        [0.22, 0.6],
+        [0, 0.75]
+      ],
+      10,
+      { col: '#9aa3a1' }
+    );
+    escaleraDeLaEsfera(taller, { x, radio, y, z });
+  }
+  tubosHorizontalesDeGas(taller, { ancho, fondo });
+  casillaDeGas(taller, { ancho, fondo, rojo });
+  canosDeGas(taller, { ancho, fondo, rojo });
+  cerco(
+    taller,
+    [
+      [ancho / 2 - 4, fondo / 2],
+      [-ancho / 2, fondo / 2],
+      [-ancho / 2, -fondo / 2],
+      [ancho / 2, -fondo / 2],
+      [ancho / 2, fondo / 2]
     ],
     2.1
   );
-  t.caja('liso', -w / 2 + 6, 1, d / 2 + 0.06, 2.6, 0.8, 0.04, { col: '#e8e4d8', fijo: 1, piso: 1 });
-  t.letras('INFLAMABLE', -w / 2 + 6, 1.12, d / 2 + 0.09, 0.56, ro, { w: 2.4 });
+  taller.caja('liso', -ancho / 2 + 6, 1, fondo / 2 + 0.06, 2.6, 0.8, 0.04, { col: '#e8e4d8', fijo: 1, piso: 1 });
+  taller.letras('INFLAMABLE', -ancho / 2 + 6, 1.12, fondo / 2 + 0.09, 0.56, rojo, { w: 2.4 });
 };
-TIPO.aero = (t, b) => {
-  // terminal vidriada con techo curvo y torre de control
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    W = w - 4,
-    X = -w / 2 + W / 2,
-    c = '#d9dbd6',
-    v = '#3f6284',
-    H = 5,
-    mm = { marco: '#d5d9d6', mmat: 'metal', tipo: 2, alf: 0, trav: [0.7] };
-  pisoVereda(t, w + 0.4, d + 1.4, '#b9b5ab', 0.06, 'hormigon');
-  t.puerta = [X, d / 2 + 0.4];
-  cuerpo(t, {
-    w: W,
-    d,
-    x: X,
-    h: H,
-    col: c,
-    tope: 1,
-    s: [
-      V(-6.5, 0.3, 2.7, 4.2, { ...mm, hojas: 2 }),
-      V(-3.3, 0.3, 3.2, 4.2, { ...mm, hojas: 3 }),
-      D(0, 2.6, 3, { tipo: 'vidrio', piso: 2, hojas: 4, marco: v }),
-      V(0, 3.15, 2.6, 1.35, { ...mm, trav: 0 }),
-      V(3.3, 0.3, 3.2, 4.2, { ...mm, hojas: 3 }),
-      V(6.5, 0.3, 2.7, 4.2, { ...mm, hojas: 2 })
+const chapaDelTecho = (taller, { centroX, altoDesde, zDesde, altoHasta, zHasta, medio }) => {
+  taller.poli(
+    'chapa',
+    [
+      [centroX - medio, altoDesde + 0.22, zDesde],
+      [centroX + medio, altoDesde + 0.22, zDesde],
+      [centroX + medio, altoHasta + 0.22, zHasta],
+      [centroX - medio, altoHasta + 0.22, zHasta]
     ],
-    n: [V(0, 0.3, 14.6, 4.2, { ...mm, hojas: 12 })],
-    o: [V(0, 0.3, 7.6, 4.2, { ...mm, hojas: 6 })],
-    e: [V(-1.4, 1, 2.4, 2, { ...mm, trav: 0 })]
-  });
-  {
-    const n = t.d ? 12 : 5,
-      z0 = d / 2 + 1.6,
-      z1 = -d / 2 - 1.2,
-      f = u => [H + 0.05 + 1.75 * sin(PI * (0.12 + u * 0.8)), z0 + (z1 - z0) * u];
-    for (let i = 0; i < n; i++) {
-      const [a, p] = f(i / n),
-        [e, q] = f((i + 1) / n),
-        L = W / 2 + 0.7;
-      t.poli(
-        'chapa',
-        [
-          [X - L, a + 0.22, p],
-          [X + L, a + 0.22, p],
-          [X + L, e + 0.22, q],
-          [X - L, e + 0.22, q]
-        ],
-        { col: '#c9cfce' }
-      );
-      t.poli(
+    { col: '#c9cfce' }
+  );
+  taller.poli(
+    'metal',
+    [
+      [centroX - medio, altoHasta, zHasta],
+      [centroX + medio, altoHasta, zHasta],
+      [centroX + medio, altoDesde, zDesde],
+      [centroX - medio, altoDesde, zDesde]
+    ],
+    { col: '#dfe1dc', f: 0.75 }
+  );
+};
+
+const costadosDelTecho = (taller, { fondo, W, centroX, color, azul, alto, altoDesde, zDesde, altoHasta, zHasta, medio }) => {
+  for (const lado of [1, -1]) {
+    const puntos = [
+      [centroX + lado * medio, altoDesde, zDesde],
+      [centroX + lado * medio, altoHasta, zHasta],
+      [centroX + lado * medio, altoHasta + 0.22, zHasta],
+      [centroX + lado * medio, altoDesde + 0.22, zDesde]
+    ];
+    taller.poli('metal', lado > 0 ? puntos : puntos.reverse(), { col: azul });
+    const x = centroX + (lado * W) / 2;
+    if (min(zDesde, fondo / 2) > max(zHasta, -fondo / 2)) {
+      const zCerca = min(zDesde, fondo / 2),
+        zLejos = max(zHasta, -fondo / 2),
+        puntos = [
+          [x, alto, zCerca],
+          [x, alto, zLejos],
+          [x, altoHasta, zLejos],
+          [x, altoDesde, zCerca]
+        ];
+      taller.poli('revoque', lado > 0 ? puntos : puntos.reverse(), { col: color });
+    }
+  }
+};
+
+const letreroDelAeropuerto = (taller, { W, centroX, azul, arcoDelTecho }) => {
+  const [altoDesde, zDesde] = arcoDelTecho(0),
+    [altoHasta, zHasta] = arcoDelTecho(1);
+  taller.poli(
+    'metal',
+    [
+      [centroX - W / 2 - 0.7, altoDesde, zDesde],
+      [centroX + W / 2 + 0.7, altoDesde, zDesde],
+      [centroX + W / 2 + 0.7, altoDesde + 0.22, zDesde],
+      [centroX - W / 2 - 0.7, altoDesde + 0.22, zDesde]
+    ],
+    { col: azul }
+  );
+  taller.letras('AEROPUERTO', centroX, altoDesde + 0.2, zDesde + 0.04, 1.15, azul, { w: 6.2 });
+  taller.caja('metal', centroX, altoDesde + 0.22, zDesde, 6, 0.05, 0.06, { col: azul, fijo: 1 });
+  taller.poli(
+    'metal',
+    [
+      [centroX + W / 2 + 0.7, altoHasta, zHasta],
+      [centroX - W / 2 - 0.7, altoHasta, zHasta],
+      [centroX - W / 2 - 0.7, altoHasta + 0.22, zHasta],
+      [centroX + W / 2 + 0.7, altoHasta + 0.22, zHasta]
+    ],
+    { col: azul }
+  );
+};
+
+const columnasDelAeropuerto = (taller, { fondo, centroX, alto }) => {
+  if (taller.d)
+    for (const x of [-7.8, -4.9, -1.6, 1.6, 4.9, 7.8])
+      taller.tubo(
         'metal',
         [
-          [X - L, e, q],
-          [X + L, e, q],
-          [X + L, a, p],
-          [X - L, a, p]
+          [centroX + x, 0.06, fondo / 2 + 1.3],
+          [centroX + x, alto + 0.75, fondo / 2 + 1.35]
         ],
-        { col: '#dfe1dc', f: 0.75 }
+        0.08,
+        8,
+        { col: '#d9dbd6' }
       );
-      for (const s of [1, -1]) {
-        const Q = [
-          [X + s * L, a, p],
-          [X + s * L, e, q],
-          [X + s * L, e + 0.22, q],
-          [X + s * L, a + 0.22, p]
-        ];
-        t.poli('metal', s > 0 ? Q : Q.reverse(), { col: v });
-        const x = X + (s * W) / 2;
-        if (min(p, d / 2) > max(q, -d / 2)) {
-          const Pz = min(p, d / 2),
-            Qz = max(q, -d / 2),
-            R = [
-              [x, H, Pz],
-              [x, H, Qz],
-              [x, e, Qz],
-              [x, a, Pz]
-            ];
-          t.poli('revoque', s > 0 ? R : R.reverse(), { col: c });
-        }
-      }
-    }
-    const [a, p] = f(0),
-      [e, q] = f(1);
-    t.poli(
-      'metal',
-      [
-        [X - W / 2 - 0.7, a, p],
-        [X + W / 2 + 0.7, a, p],
-        [X + W / 2 + 0.7, a + 0.22, p],
-        [X - W / 2 - 0.7, a + 0.22, p]
-      ],
-      { col: v }
-    );
-    t.letras('AEROPUERTO', X, a + 0.2, p + 0.04, 1.15, v, { w: 6.2 });
-    t.caja('metal', X, a + 0.22, p, 6, 0.05, 0.06, { col: v, fijo: 1 });
-    t.poli(
-      'metal',
-      [
-        [X + W / 2 + 0.7, e, q],
-        [X - W / 2 - 0.7, e, q],
-        [X - W / 2 - 0.7, e + 0.22, q],
-        [X + W / 2 + 0.7, e + 0.22, q]
-      ],
-      { col: v }
-    );
-    for (const [k, u] of [
-      ['s', 0.19],
-      ['n', 0.85]
-    ])
-      t.lado(
-        k,
-        W,
-        d,
-        () => {
-          t.caja('revoque', 0, H, -0.1, W, k === 's' ? 1.1 : 0.7, 0.2, { col: c, fijo: 1 });
-        },
-        0,
-        X
-      );
-    if (t.d)
-      for (const x of [-7.8, -4.9, -1.6, 1.6, 4.9, 7.8])
-        t.tubo(
-          'metal',
-          [
-            [X + x, 0.06, d / 2 + 1.3],
-            [X + x, H + 0.75, d / 2 + 1.35]
-          ],
-          0.08,
-          8,
-          { col: '#d9dbd6' }
-        );
-  }
-  {
-    const x = w / 2 - 2,
-      z = -0.4,
-      h = 11;
-    t.torno(
-      'hormigon',
-      x,
-      0,
-      z,
-      [
-        [1.55, 0],
-        [1.2, 1.2],
-        [1.15, h - 1.2],
-        [2.0, h]
-      ],
-      t.d ? 16 : 8,
-      { col: '#d3d0c5', fijo: 1 }
-    );
-    t.torno(
-      'metal',
-      x,
-      h,
-      z,
-      [
-        [2.0, 0],
-        [2.3, 0.1],
-        [2.3, 0.5],
-        [2.05, 0.55]
-      ],
-      8,
-      { col: v, fijo: 1 }
-    );
-    for (let i = 0; i < 8; i++)
-      t.en(x, h + 0.55, z, (i * PI) / 4 + PI / 8, () => {
-        const r0 = 1.8,
-          r1 = 2.15,
-          a = r0 * Math.tan(PI / 8),
-          e = r1 * Math.tan(PI / 8);
-        t.poli(
-          'vidrio',
-          [
-            [-a, 0, r0],
-            [a, 0, r0],
-            [e, 1.8, r1],
-            [-e, 1.8, r1]
-          ],
-          {
-            uv: [
-              [0.1, 0],
-              [1.6, 0],
-              [1.7, 1.8],
-              [0, 1.8]
-            ],
-            luz: 0.2,
-            hoja: [1.7, 1.8, 2, 0.3]
-          }
-        );
-        t.viga('metal', [a, 0, r0], [e, 1.8, r1], 0.08, 0.08, { col: '#e3e4de' });
-      });
-    t.torno(
-      'metal',
-      x,
-      h + 2.35,
-      z,
-      [
-        [2.0, 0],
-        [2.6, 0.05],
-        [2.6, 0.3],
-        [1.6, 0.55],
-        [0, 0.65]
-      ],
-      8,
-      { col: '#e3e4de', fijo: 1 }
-    );
-    t.tubo(
-      'metal',
-      [
-        [x, h + 3, z],
-        [x, h + 5.4, z]
-      ],
-      0.04,
-      5,
-      { col: '#a9afb0' }
-    );
-    if (t.d) {
-      t.en(x + 0.7, h + 3, z, 0.6, () => {
-        t.caja('metal', 0, 0.5, 0, 1.7, 0.3, 0.16, { col: '#a3473a', piso: 1 });
-        t.cil('metal', 0, 0, 0, 0.08, 0.5, 6, { col: '#a9afb0' });
-      });
-      t.en(x, 0, z, 0, () => {
-        for (const y of [3, 5.5, 8]) t.cristal(0, y, 0.5, 1, 1.22, { tipo: 3 });
-      });
-    }
-    vigia(t, x, h + 5.4, z);
-    t.lado('s', 2, 2, () => t.hoja(D(0, 0.95, 2.1, { col: v, mat: 'liso', prof: 0 })), 0, x, z + 0.62);
-  }
 };
-TIPO.puerto = (t, b) => {
-  // muelle con contenedores y grúa pórtico
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    ro = '#a8402f';
-  t.caja('hormigon', 0, -1.2, 0, w, 1.35, d, { col: '#bdb9ae', fijo: 1 });
-  t.puerta = [-w / 2 + 2, -d / 2 + 0.5];
-  if (t.d) {
-    for (const [k, a] of [
-      ['s', w],
-      ['e', d],
-      ['o', d]
+
+const cabinaDeControl = (taller, { x, z, altoTorre }) => {
+  for (let i = 0; i < 8; i++)
+    taller.en(x, altoTorre + 0.55, z, (i * PI) / 4 + PI / 8, () => {
+      const radioBajo = 1.8,
+        radioAlto = 2.15,
+        medioBajo = radioBajo * Math.tan(PI / 8),
+        medioAlto = radioAlto * Math.tan(PI / 8);
+      taller.poli(
+        'vidrio',
+        [
+          [-medioBajo, 0, radioBajo],
+          [medioBajo, 0, radioBajo],
+          [medioAlto, 1.8, radioAlto],
+          [-medioAlto, 1.8, radioAlto]
+        ],
+        {
+          uv: [
+            [0.1, 0],
+            [1.6, 0],
+            [1.7, 1.8],
+            [0, 1.8]
+          ],
+          luz: 0.2,
+          hoja: [1.7, 1.8, 2, 0.3]
+        }
+      );
+      taller.viga('metal', [medioBajo, 0, radioBajo], [medioAlto, 1.8, radioAlto], 0.08, 0.08, { col: '#e3e4de' });
+    });
+};
+
+const remateDeLaTorreDeControl = (taller, { azul, x, z, altoTorre }) => {
+  taller.torno(
+    'metal',
+    x,
+    altoTorre + 2.35,
+    z,
+    [
+      [2.0, 0],
+      [2.6, 0.05],
+      [2.6, 0.3],
+      [1.6, 0.55],
+      [0, 0.65]
+    ],
+    8,
+    { col: '#e3e4de', fijo: 1 }
+  );
+  taller.tubo(
+    'metal',
+    [
+      [x, altoTorre + 3, z],
+      [x, altoTorre + 5.4, z]
+    ],
+    0.04,
+    5,
+    { col: '#a9afb0' }
+  );
+  if (taller.d) {
+    taller.en(x + 0.7, altoTorre + 3, z, 0.6, () => {
+      taller.caja('metal', 0, 0.5, 0, 1.7, 0.3, 0.16, { col: '#a3473a', piso: 1 });
+      taller.cil('metal', 0, 0, 0, 0.08, 0.5, 6, { col: '#a9afb0' });
+    });
+    taller.en(x, 0, z, 0, () => {
+      for (const y of [3, 5.5, 8]) taller.cristal(0, y, 0.5, 1, 1.22, { tipo: 3 });
+    });
+  }
+  vigia(taller, x, altoTorre + 5.4, z);
+  taller.lado('s', 2, 2, () => taller.hoja(datosPuerta(0, 0.95, 2.1, { col: azul, mat: 'liso', prof: 0 })), 0, x, z + 0.62);
+};
+
+const techoCurvoDelAeropuerto = (taller, { fondo, W, centroX, color, azul, alto }) => {
+  const tramos = taller.d ? 12 : 5,
+    zAdelante = fondo / 2 + 1.6,
+    zAtras = -fondo / 2 - 1.2,
+    arcoDelTecho = parte => [alto + 0.05 + 1.75 * seno(PI * (0.12 + parte * 0.8)), zAdelante + (zAtras - zAdelante) * parte];
+  for (let i = 0; i < tramos; i++) {
+    const [altoDesde, zDesde] = arcoDelTecho(i / tramos),
+      [altoHasta, zHasta] = arcoDelTecho((i + 1) / tramos),
+      medio = W / 2 + 0.7;
+    chapaDelTecho(taller, { centroX, altoDesde, zDesde, altoHasta, zHasta, medio });
+    costadosDelTecho(taller, { fondo, W, centroX, color, azul, alto, altoDesde, zDesde, altoHasta, zHasta, medio });
+  }
+  letreroDelAeropuerto(taller, { W, centroX, azul, arcoDelTecho });
+  for (const [cara, parte] of [
+    ['s', 0.19],
+    ['n', 0.85]
+  ])
+    taller.lado(
+      cara,
+      W,
+      fondo,
+      () => {
+        taller.caja('revoque', 0, alto, -0.1, W, cara === 's' ? 1.1 : 0.7, 0.2, { col: color, fijo: 1 });
+      },
+      0,
+      centroX
+    );
+  columnasDelAeropuerto(taller, { fondo, centroX, alto });
+};
+
+const torreDeControlDelAeropuerto = (taller, { ancho, azul }) => {
+  const x = ancho / 2 - 2,
+    z = -0.4,
+    altoTorre = 11;
+  taller.torno(
+    'hormigon',
+    x,
+    0,
+    z,
+    [
+      [1.55, 0],
+      [1.2, 1.2],
+      [1.15, altoTorre - 1.2],
+      [2.0, altoTorre]
+    ],
+    taller.d ? 16 : 8,
+    { col: '#d3d0c5', fijo: 1 }
+  );
+  taller.torno(
+    'metal',
+    x,
+    altoTorre,
+    z,
+    [
+      [2.0, 0],
+      [2.3, 0.1],
+      [2.3, 0.5],
+      [2.05, 0.55]
+    ],
+    8,
+    { col: azul, fijo: 1 }
+  );
+  cabinaDeControl(taller, { x, z, altoTorre });
+  remateDeLaTorreDeControl(taller, { azul, x, z, altoTorre });
+};
+
+TIPO.aero = (taller, lote) => {
+  // terminal vidriada con techo curvo y torre de control
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    W = ancho - 4,
+    centroX = -ancho / 2 + W / 2,
+    color = '#d9dbd6',
+    azul = '#3f6284',
+    alto = 5,
+    marcos = { marco: '#d5d9d6', mmat: 'metal', tipo: 2, alf: 0, trav: [0.7] };
+  pisoVereda(taller, ancho + 0.4, fondo + 1.4, '#b9b5ab', 0.06, 'hormigon');
+  taller.puerta = [centroX, fondo / 2 + 0.4];
+  cuerpo(taller, {
+    w: W,
+    d: fondo,
+    x: centroX,
+    h: alto,
+    col: color,
+    tope: 1,
+    s: [
+      datosVentana(-6.5, 0.3, 2.7, 4.2, { ...marcos, hojas: 2 }),
+      datosVentana(-3.3, 0.3, 3.2, 4.2, { ...marcos, hojas: 3 }),
+      datosPuerta(0, 2.6, 3, { tipo: 'vidrio', piso: 2, hojas: 4, marco: azul }),
+      datosVentana(0, 3.15, 2.6, 1.35, { ...marcos, trav: 0 }),
+      datosVentana(3.3, 0.3, 3.2, 4.2, { ...marcos, hojas: 3 }),
+      datosVentana(6.5, 0.3, 2.7, 4.2, { ...marcos, hojas: 2 })
+    ],
+    n: [datosVentana(0, 0.3, 14.6, 4.2, { ...marcos, hojas: 12 })],
+    o: [datosVentana(0, 0.3, 7.6, 4.2, { ...marcos, hojas: 6 })],
+    e: [datosVentana(-1.4, 1, 2.4, 2, { ...marcos, trav: 0 })]
+  });
+  techoCurvoDelAeropuerto(taller, { fondo, W, centroX, color, azul, alto });
+  torreDeControlDelAeropuerto(taller, { ancho, azul });
+};
+const bordeDelMuelle = (taller, { ancho, fondo }) => {
+  if (taller.d) {
+    for (const [cara, largo] of [
+      ['s', ancho],
+      ['e', fondo],
+      ['o', fondo]
     ])
-      t.lado(k, w, d, () => {
-        for (let i = 0; i < a / 2.4 - 1; i++) {
-          t.torno(
+      taller.lado(cara, ancho, fondo, () => {
+        for (let i = 0; i < largo / 2.4 - 1; i++) {
+          taller.torno(
             'liso',
-            -a / 2 + 1.2 + i * 2.4,
+            -largo / 2 + 1.2 + i * 2.4,
             -0.75,
             0.14,
             [
@@ -8842,14 +9920,14 @@ TIPO.puerto = (t, b) => {
             { col: '#26282a' }
           );
         }
-        t.caja('hormigon', 0, 0.15, -0.15, a, 0.16, 0.3, { col: '#cbb35a' });
+        taller.caja('hormigon', 0, 0.15, -0.15, largo, 0.16, 0.3, { col: '#cbb35a' });
       });
     for (const x of [-7, -2.4, 2.4, 7])
-      t.torno(
+      taller.torno(
         'metal',
         x,
         0.15,
-        d / 2 - 0.7,
+        fondo / 2 - 0.7,
         [
           [0.24, 0],
           [0.16, 0.1],
@@ -8861,256 +9939,201 @@ TIPO.puerto = (t, b) => {
         10,
         { col: '#2b2f31' }
       );
-    for (const z of [-1.5, 3.2]) for (const q of [-0.06, 0.06]) t.caja('metal', 0, 0.15, z + q, w - 1, 0.05, 0.05, { col: '#6f6a60' });
+    for (const z of [-1.5, 3.2])
+      for (const corre of [-0.06, 0.06]) taller.caja('metal', 0, 0.15, z + corre, ancho - 1, 0.05, 0.05, { col: '#6f6a60' });
   }
-  const K = ['#a3473a', '#3f6284', '#5a7a5c', '#b98a35', '#7f8688', '#8a5a42'];
-  let n = 0;
-  for (const [x, z, h] of [
+};
+
+const contenedoresDelMuelle = (taller, { colores }) => {
+  let cual = 0;
+  for (const [x, z, pisos] of [
     [-5.9, -3.2, 3],
     [-5.9, 0.85, 2],
     [0.6, -3.2, 2],
     [0.6, 0.85, 1],
     [6.4, -3.2, 1]
   ])
-    for (let i = 0; i < h; i++) conteiner(t, x, 0.15 + i * 2.56, z, K[n++ % 6]);
-  {
-    const x0 = 1.4,
-      x1 = 7.8,
-      zs = [-1.5, 3.2],
-      h = 13;
-    for (const x of [x0, x1])
-      for (const z of zs) {
-        t.viga('metal', [x, 0.7, z], [x + (x < 4 ? 0.7 : -0.7), h, z], 0.5, 0.5, { col: ro, fijo: 1 });
-        t.caja('metal', x, 0.2, z, 1.5, 0.55, 0.5, { col: '#33383b', fijo: 1 });
-      }
-    for (const z of zs) {
-      t.viga('metal', [x0 + 0.6, h, z], [x1 - 0.6, h, z], 0.5, 0.6, { col: ro, fijo: 1 });
-      t.viga('metal', [x0 + 0.3, 6, z], [x1 - 0.3, 6, z], 0.3, 0.35, { col: ro, fijo: 1 });
-      if (t.d) {
-        t.viga('metal', [x0 + 0.3, 6, z], [x1 - 0.7, h, z], 0.18, 0.18, { col: ro });
-      }
-    }
-    for (const x of [x0 + 0.7, x1 - 0.7]) {
-      t.viga('metal', [x, h, zs[0]], [x, h, zs[1]], 0.4, 0.5, { col: ro, fijo: 1 });
-      reticula(t, [x, h + 0.9, -d / 2], [x, h + 0.9, d / 2 + 8.5], 0.4, 0.3, 14, ro, 0.06);
-      t.viga('metal', [x, h, zs[0]], [x + (x < 4 ? 1.6 : -1.6), h + 6, 1], 0.3, 0.3, { col: ro, fijo: 1 });
-      t.viga('metal', [x, h, zs[1]], [x + (x < 4 ? 1.6 : -1.6), h + 6, 1], 0.3, 0.3, { col: ro, fijo: 1 });
-      t.tubo(
-        'metal',
-        [
-          [x + (x < 4 ? 1.6 : -1.6), h + 6, 1],
-          [x, h + 1.2, d / 2 + 7.8]
-        ],
-        0.06,
-        4,
-        { col: '#5a5f60' }
-      );
-      t.tubo(
-        'metal',
-        [
-          [x + (x < 4 ? 1.6 : -1.6), h + 6, 1],
-          [x, h + 1.2, -d / 2 + 0.3]
-        ],
-        0.06,
-        4,
-        { col: '#5a5f60' }
-      );
-    }
-    t.viga('metal', [x0 + 2.2, h + 6, 1], [x1 - 2.2, h + 6, 1], 0.4, 0.4, { col: ro, fijo: 1 });
-    const zc = d / 2 + 4;
-    t.caja('metal', 4.6, h + 0.3, zc, 5, 0.5, 1.6, { col: '#33383b', piso: 1, fijo: 1 });
-    t.caja('metal', 4.6, h - 1.9, zc + 1.6, 1.4, 1.7, 1.4, { col: '#e3ddcf', piso: 1, fijo: 1 });
-    t.lado('s', 1.4, 1.4, () => t.cristal(0, 0.4, 1.2, 1, 0.02, { tipo: 3, luz: 1 }), h - 1.9, 4.6, zc + 1.6);
-    for (const a of [-2, 2])
-      for (const e of [-0.5, 0.5])
-        t.tubo(
-          'metal',
-          [
-            [4.6 + a * 0.8, h + 0.3, zc + e],
-            [4.6 + a, 7.1, zc + e]
-          ],
-          0.025,
-          3,
-          { col: '#2b2f31' }
-        );
-    t.caja('metal', 4.6, 6.85, zc, 5.8, 0.3, 1.4, { col: '#c9a23c', piso: 1, fijo: 1 });
-    conteiner(t, 4.6, 4.2, zc, K[3]);
-    vigia(t, 4.6, h + 6.3, 1);
+    for (let i = 0; i < pisos; i++) conteiner(taller, x, 0.15 + i * 2.56, z, colores[cual++ % 6]);
+};
+
+const plumaDeLaGrua = (taller, { fondo, rojo, desdeX, hastaX, rieles, alto }) => {
+  for (const x of [desdeX + 0.7, hastaX - 0.7]) {
+    taller.viga('metal', [x, alto, rieles[0]], [x, alto, rieles[1]], 0.4, 0.5, { col: rojo, fijo: 1 });
+    reticula(taller, [x, alto + 0.9, -fondo / 2], [x, alto + 0.9, fondo / 2 + 8.5], 0.4, 0.3, 14, rojo, 0.06);
+    taller.viga('metal', [x, alto, rieles[0]], [x + (x < 4 ? 1.6 : -1.6), alto + 6, 1], 0.3, 0.3, { col: rojo, fijo: 1 });
+    taller.viga('metal', [x, alto, rieles[1]], [x + (x < 4 ? 1.6 : -1.6), alto + 6, 1], 0.3, 0.3, { col: rojo, fijo: 1 });
+    taller.tubo(
+      'metal',
+      [
+        [x + (x < 4 ? 1.6 : -1.6), alto + 6, 1],
+        [x, alto + 1.2, fondo / 2 + 7.8]
+      ],
+      0.06,
+      4,
+      { col: '#5a5f60' }
+    );
+    taller.tubo(
+      'metal',
+      [
+        [x + (x < 4 ? 1.6 : -1.6), alto + 6, 1],
+        [x, alto + 1.2, -fondo / 2 + 0.3]
+      ],
+      0.06,
+      4,
+      { col: '#5a5f60' }
+    );
   }
 };
-TIPO.ext = (t, b) => {
-  // cartel de ruta sobre pórtico, atravesado al camino que sale del pueblo
-  const L = b.d * METROS;
-  t.puerta = [0, 0];
-  for (const s of [-1, 1]) {
-    t.caja('hormigon', 0, 0, (s * L) / 2, 0.8, 0.4, 0.8, { col: '#b3afa6', fijo: 1 });
-    t.caja('metal', 0, 0.4, (s * L) / 2, 0.3, 6.7, 0.3, { col: '#a9afb0', fijo: 1 });
+
+const carroDeLaGrua = (taller, { fondo, colores, alto }) => {
+  const carroZ = fondo / 2 + 4;
+  taller.caja('metal', 4.6, alto + 0.3, carroZ, 5, 0.5, 1.6, { col: '#33383b', piso: 1, fijo: 1 });
+  taller.caja('metal', 4.6, alto - 1.9, carroZ + 1.6, 1.4, 1.7, 1.4, { col: '#e3ddcf', piso: 1, fijo: 1 });
+  taller.lado('s', 1.4, 1.4, () => taller.cristal(0, 0.4, 1.2, 1, 0.02, { tipo: 3, luz: 1 }), alto - 1.9, 4.6, carroZ + 1.6);
+  for (const correX of [-2, 2])
+    for (const correZ of [-0.5, 0.5])
+      taller.tubo(
+        'metal',
+        [
+          [4.6 + correX * 0.8, alto + 0.3, carroZ + correZ],
+          [4.6 + correX, 7.1, carroZ + correZ]
+        ],
+        0.025,
+        3,
+        { col: '#2b2f31' }
+      );
+  taller.caja('metal', 4.6, 6.85, carroZ, 5.8, 0.3, 1.4, { col: '#c9a23c', piso: 1, fijo: 1 });
+  conteiner(taller, 4.6, 4.2, carroZ, colores[3]);
+};
+
+TIPO.puerto = (taller, lote) => {
+  // muelle con contenedores y grúa pórtico
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    rojo = '#a8402f';
+  taller.caja('hormigon', 0, -1.2, 0, ancho, 1.35, fondo, { col: '#bdb9ae', fijo: 1 });
+  taller.puerta = [-ancho / 2 + 2, -fondo / 2 + 0.5];
+  bordeDelMuelle(taller, { ancho, fondo });
+  const colores = ['#a3473a', '#3f6284', '#5a7a5c', '#b98a35', '#7f8688', '#8a5a42'];
+  contenedoresDelMuelle(taller, { colores });
+  {
+    const desdeX = 1.4,
+      hastaX = 7.8,
+      rieles = [-1.5, 3.2],
+      alto = 13;
+    for (const x of [desdeX, hastaX])
+      for (const z of rieles) {
+        taller.viga('metal', [x, 0.7, z], [x + (x < 4 ? 0.7 : -0.7), alto, z], 0.5, 0.5, { col: rojo, fijo: 1 });
+        taller.caja('metal', x, 0.2, z, 1.5, 0.55, 0.5, { col: '#33383b', fijo: 1 });
+      }
+    for (const z of rieles) {
+      taller.viga('metal', [desdeX + 0.6, alto, z], [hastaX - 0.6, alto, z], 0.5, 0.6, { col: rojo, fijo: 1 });
+      taller.viga('metal', [desdeX + 0.3, 6, z], [hastaX - 0.3, 6, z], 0.3, 0.35, { col: rojo, fijo: 1 });
+      if (taller.d) {
+        taller.viga('metal', [desdeX + 0.3, 6, z], [hastaX - 0.7, alto, z], 0.18, 0.18, { col: rojo });
+      }
+    }
+    plumaDeLaGrua(taller, { fondo, rojo, desdeX, hastaX, rieles, alto });
+    taller.viga('metal', [desdeX + 2.2, alto + 6, 1], [hastaX - 2.2, alto + 6, 1], 0.4, 0.4, { col: rojo, fijo: 1 });
+    carroDeLaGrua(taller, { fondo, colores, alto });
+    vigia(taller, 4.6, alto + 6.3, 1);
   }
-  reticula(t, [0, 6.6, -L / 2], [0, 6.6, L / 2], 0.32, 0.32, 12, '#a9afb0', 0.05);
-  for (const s of [1, -1])
-    t.en(s * 0.42, 5.4, 0, (s * PI) / 2, () => {
-      t.caja('metal', 0, 0, 0, L * 0.72, 2.3, 0.1, { col: '#2f6349', fijo: 1, piso: 1 });
-      if (t.d)
-        for (const [y, h, x, w] of [
-          [0.08, 0.06, 0, L * 0.72 - 0.2],
-          [2.16, 0.06, 0, L * 0.72 - 0.2],
-          [0.08, 2.14, L * 0.36 - 0.13, 0.06],
-          [0.08, 2.14, -L * 0.36 + 0.13, 0.06]
+};
+TIPO.ext = (taller, lote) => {
+  // cartel de ruta sobre pórtico, atravesado al camino que sale del pueblo
+  const largo = lote.d * METROS;
+  taller.puerta = [0, 0];
+  for (const lado of [-1, 1]) {
+    taller.caja('hormigon', 0, 0, (lado * largo) / 2, 0.8, 0.4, 0.8, { col: '#b3afa6', fijo: 1 });
+    taller.caja('metal', 0, 0.4, (lado * largo) / 2, 0.3, 6.7, 0.3, { col: '#a9afb0', fijo: 1 });
+  }
+  reticula(taller, [0, 6.6, -largo / 2], [0, 6.6, largo / 2], 0.32, 0.32, 12, '#a9afb0', 0.05);
+  for (const lado of [1, -1])
+    taller.en(lado * 0.42, 5.4, 0, (lado * PI) / 2, () => {
+      taller.caja('metal', 0, 0, 0, largo * 0.72, 2.3, 0.1, { col: '#2f6349', fijo: 1, piso: 1 });
+      if (taller.d)
+        for (const [y, alto, x, ancho] of [
+          [0.08, 0.06, 0, largo * 0.72 - 0.2],
+          [2.16, 0.06, 0, largo * 0.72 - 0.2],
+          [0.08, 2.14, largo * 0.36 - 0.13, 0.06],
+          [0.08, 2.14, -largo * 0.36 + 0.13, 0.06]
         ])
-          t.caja('liso', x, y, 0.055, w, h, 0.01, { col: '#eef0ea' });
-      t.dibujo('flecha', 0, 1.15, 0.07, 1.9, '#eef0ea');
+          taller.caja('liso', x, y, 0.055, ancho, alto, 0.01, { col: '#eef0ea' });
+      taller.dibujo('flecha', 0, 1.15, 0.07, 1.9, '#eef0ea');
     });
 };
-TIPO.plaza = (t, b) => {
-  // caminos en cruz, fuente de tres platos, bancos y faroles. Los árboles los pone el terreno
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    y = 0.1,
-    pg = [[2.2, w / 2 - 1.2, 2.2, d / 2 - 1.2]];
-  t.puerta = [0, 5.4];
-  t.caja('hormigon', 0, 0, 0, w, 0.1, d, { col: '#c4beb0', fijo: 1, sin: 't' });
-  t.poli(
-    'adoquin',
-    [
-      [-w / 2, y, d / 2],
-      [w / 2, y, d / 2],
-      [w / 2, y, -d / 2],
-      [-w / 2, y, -d / 2]
-    ],
-    { col: '#ffffff' }
-  );
-  const n = t.d ? 10 : 4;
-  for (const [a, x0, x1, z0, z1] of pg.map(p => [0, ...p]))
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        const R = 5.6,
-          Q = [];
-        for (let i = 0; i <= n; i++) {
-          const q0 = Math.asin(z0 / R),
-            q1 = PI / 2 - Math.asin(x0 / R),
-            q = q0 + ((q1 - q0) * i) / n;
-          Q.push([cos(q) * R, sin(q) * R]);
-        }
-        const P = [[x1, z0], [x1, z1], [x0, z1], ...Q.slice().reverse()],
-          cw = sx * sz < 0,
-          M3 = L => (cw ? L.slice().reverse() : L.slice()).map(p => [sx * p[0], p[2] === undefined ? y + 0.1 : p[2], sz * p[1]]).reverse();
-        const k = [x1, z1];
-        for (let i = 0; i < P.length; i++) {
-          const p = P[i],
-            q = P[(i + 1) % P.length];
-          if (p !== P[1] && q !== P[1]) t.poli('pasto', M3([k, p, q]), { col: '#ffffff' });
-          const L = hypot(q[0] - p[0], q[1] - p[1]);
-          if (L > 0.01)
-            t.viga('hormigon', [sx * p[0], y + 0.07, sz * p[1]], [sx * q[0], y + 0.07, sz * q[1]], 0.16, 0.2, { col: '#cfc8b8', fijo: 1 });
-        }
-        for (const [x, z] of [
-          [4.2, 5.2],
-          [6.6, 3.0]
-        ])
-          cantero(t, sx * x, y + 0.05, sz * z, 1.4, 0.8, '#b9b3a6', ['#a55f68', '#c2934a', '#b8a0c0', '#5d7a43'], 0.22);
-        if (t.d) t.mata(sx * (x1 - 1.2), y + 0.1, sz * (z1 - 1.2), 0.9, 1, '#4f7040', 10);
-      }
-  {
-    const pc = { col: '#d3cab8' },
-      m = t.d ? 32 : 10;
-    t.torno(
-      'piedra',
-      0,
-      y,
-      0,
-      [
-        [3.3, 0],
-        [3.3, 0.15],
-        [3.0, 0.15],
-        [3.0, 0.5],
-        [3.15, 0.55],
-        [3.15, 0.68],
-        [2.7, 0.68],
-        [2.7, 0.2]
-      ],
-      m,
-      { ...pc, fijo: 1 }
-    );
-    const ag = (r, h) =>
-      t.poli(
-        'agua',
-        Array.from({ length: m }, (_, i) => [sin((i * 2 * PI) / m) * r, y + h, cos((i * 2 * PI) / m) * r]),
-        {}
+const bordeDelCesped = (taller, { y, ladoX, ladoZ, puntos, aEspacio, esquina }) => {
+  for (let i = 0; i < puntos.length; i++) {
+    const punto = puntos[i],
+      proximo = puntos[(i + 1) % puntos.length];
+    if (punto !== puntos[1] && proximo !== puntos[1]) taller.poli('pasto', aEspacio([esquina, punto, proximo]), { col: '#ffffff' });
+    const largo = hypot(proximo[0] - punto[0], proximo[1] - punto[1]);
+    if (largo > 0.01)
+      taller.viga(
+        'hormigon',
+        [ladoX * punto[0], y + 0.07, ladoZ * punto[1]],
+        [ladoX * proximo[0], y + 0.07, ladoZ * proximo[1]],
+        0.16,
+        0.2,
+        { col: '#cfc8b8', fijo: 1 }
       );
-    ag(2.72, 0.52);
-    t.torno(
-      'liso',
-      0,
-      y + 0.2,
-      0,
-      [
-        [0.7, 0],
-        [0.7, 0.35],
-        [0.4, 0.5],
-        [0.28, 0.8],
-        [0.34, 1.2],
-        [0.55, 1.35],
-        [1.5, 1.6],
-        [1.62, 1.72],
-        [1.62, 1.8],
-        [1.45, 1.72],
-        [0.3, 1.6]
-      ],
-      m,
-      { ...pc, fijo: 1, suave: 1 }
-    );
-    ag(1.45, 1.96);
-    t.torno(
-      'liso',
-      0,
-      y + 1.8,
-      0,
-      [
-        [0.3, 0],
-        [0.2, 0.3],
-        [0.24, 0.7],
-        [0.7, 0.95],
-        [0.78, 1.02],
-        [0.7, 1.04],
-        [0.16, 0.95],
-        [0.12, 1.3],
-        [0.22, 1.5],
-        [0.1, 1.75],
-        [0, 1.85]
-      ],
-      m,
-      { ...pc, fijo: 1, suave: 1 }
-    );
-    if (t.d)
-      for (let i = 0; i < 8; i++) {
-        const a = (i * PI) / 4;
-        t.tubo(
-          'agua',
-          [
-            [sin(a) * 1.55, y + 1.98, cos(a) * 1.55],
-            [sin(a) * 1.85, y + 1.75, cos(a) * 1.85],
-            [sin(a) * 2.05, y + 1.2, cos(a) * 2.05],
-            [sin(a) * 2.1, y + 0.5, cos(a) * 2.1]
-          ],
-          0.035,
-          4,
-          { col: '#ffffff' }
-        );
-      }
   }
+};
+
+const estanqueDeLaFuente = (taller, { y, piedraClara, gajos }) => {
+  taller.torno(
+    'piedra',
+    0,
+    y,
+    0,
+    [
+      [3.3, 0],
+      [3.3, 0.15],
+      [3.0, 0.15],
+      [3.0, 0.5],
+      [3.15, 0.55],
+      [3.15, 0.68],
+      [2.7, 0.68],
+      [2.7, 0.2]
+    ],
+    gajos,
+    { ...piedraClara, fijo: 1 }
+  );
+};
+
+const chorrosDeLaFuente = (taller, { y }) => {
+  if (taller.d)
+    for (let i = 0; i < 8; i++) {
+      const angulo = (i * PI) / 4;
+      taller.tubo(
+        'agua',
+        [
+          [seno(angulo) * 1.55, y + 1.98, coseno(angulo) * 1.55],
+          [seno(angulo) * 1.85, y + 1.75, coseno(angulo) * 1.85],
+          [seno(angulo) * 2.05, y + 1.2, coseno(angulo) * 2.05],
+          [seno(angulo) * 2.1, y + 0.5, coseno(angulo) * 2.1]
+        ],
+        0.035,
+        4,
+        { col: '#ffffff' }
+      );
+    }
+};
+
+const bancosYFarolesDeLaPlaza = (taller, { y }) => {
   for (let i = 0; i < 4; i++) {
-    const a = (i * PI) / 2 + PI / 4;
-    banco(t, sin(a) * 4.9, y, cos(a) * 4.9, a + PI);
+    const angulo = (i * PI) / 2 + PI / 4;
+    banco(taller, seno(angulo) * 4.9, y, coseno(angulo) * 4.9, angulo + PI);
   }
-  for (const s of [-1, 1])
-    for (const e of [-1, 1]) {
-      banco(t, s * 8, y, e * 1.75, e > 0 ? PI : 0);
-      globo(t, s * 6.4, y, e * 1.9, 3.3);
-      globo(t, s * 1.9, y, e * 6.6, 3.3);
-      if (t.d) {
-        const x = s * 9.4,
-          z = e * 1.8;
-        t.torno(
+  for (const lado of [-1, 1])
+    for (const punta of [-1, 1]) {
+      banco(taller, lado * 8, y, punta * 1.75, punta > 0 ? PI : 0);
+      globo(taller, lado * 6.4, y, punta * 1.9, 3.3);
+      globo(taller, lado * 1.9, y, punta * 6.6, 3.3);
+      if (taller.d) {
+        const x = lado * 9.4,
+          z = punta * 1.8;
+        taller.torno(
           'metal',
           x,
           y,
@@ -9129,116 +10152,256 @@ TIPO.plaza = (t, b) => {
       }
     }
 };
-// el terreno de la casa: medianeras a los costados y al fondo, patio de baldosas atrás y lo que hay en un fondo (galponcito, parrilla, huerta, soga de la ropa o pileta, según la casa)
-const fondoCasa = (t, b, pelado) => {
-  const w = b.w * METROS,
-    d = b.d * METROS,
-    [iz, de, fo] = b.lt,
-    x0 = -iz + 0.09,
-    x1 = de - 0.09,
-    z0 = -fo + 0.09,
-    zf = d / 2 - 0.8,
-    i = b.i,
-    lad = i % 3 === 0,
-    col = lad ? '#ffffff' : ['#c9c1b0', '#b7b0a3', '#d2c3ac', '#bdb5a2'][i % 4],
-    mat = lad ? 'ladrillo' : 'revoque',
-    h = b.k === 'bajo' ? 1.6 : 1.9,
-    zb = -d / 2,
-    hondo = zb - z0,
-    an = x1 - x0;
-  for (const [ax, az, bx, bz] of [
-    [x0, zf, x0, z0],
-    [x1, zf, x1, z0],
-    [x0, z0, x1, z0]
+
+const canterosDeLaPlaza = (taller, { y, canteros, tramos }) => {
+  for (const [angulo, desdeX, hastaX, desdeZ, hastaZ] of canteros.map(p => [0, ...p]))
+    for (const ladoX of [-1, 1])
+      for (const ladoZ of [-1, 1]) {
+        const radio = 5.6,
+          curva = [];
+        for (let i = 0; i <= tramos; i++) {
+          const anguloDesde = Math.asin(desdeZ / radio),
+            anguloHasta = PI / 2 - Math.asin(desdeX / radio),
+            angulo = anguloDesde + ((anguloHasta - anguloDesde) * i) / tramos;
+          curva.push([coseno(angulo) * radio, seno(angulo) * radio]);
+        }
+        const puntos = [[hastaX, desdeZ], [hastaX, hastaZ], [desdeX, hastaZ], ...curva.slice().reverse()],
+          alReves = ladoX * ladoZ < 0,
+          aEspacio = puntos =>
+            (alReves ? puntos.slice().reverse() : puntos.slice())
+              .map(p => [ladoX * p[0], p[2] === undefined ? y + 0.1 : p[2], ladoZ * p[1]])
+              .reverse();
+        const esquina = [hastaX, hastaZ];
+        bordeDelCesped(taller, { y, ladoX, ladoZ, puntos, aEspacio, esquina });
+        for (const [x, z] of [
+          [4.2, 5.2],
+          [6.6, 3.0]
+        ])
+          cantero(taller, ladoX * x, y + 0.05, ladoZ * z, 1.4, 0.8, '#b9b3a6', ['#a55f68', '#c2934a', '#b8a0c0', '#5d7a43'], 0.22);
+        if (taller.d) taller.mata(ladoX * (hastaX - 1.2), y + 0.1, ladoZ * (hastaZ - 1.2), 0.9, 1, '#4f7040', 10);
+      }
+};
+
+const fuenteDeLaPlaza = (taller, { y }) => {
+  const piedraClara = { col: '#d3cab8' },
+    gajos = taller.d ? 32 : 10;
+  estanqueDeLaFuente(taller, { y, piedraClara, gajos });
+  const ponEspejoDeAgua = (radio, alto) =>
+    taller.poli(
+      'agua',
+      Array.from({ length: gajos }, (_, i) => [seno((i * 2 * PI) / gajos) * radio, y + alto, coseno((i * 2 * PI) / gajos) * radio]),
+      {}
+    );
+  ponEspejoDeAgua(2.72, 0.52);
+  taller.torno(
+    'liso',
+    0,
+    y + 0.2,
+    0,
+    [
+      [0.7, 0],
+      [0.7, 0.35],
+      [0.4, 0.5],
+      [0.28, 0.8],
+      [0.34, 1.2],
+      [0.55, 1.35],
+      [1.5, 1.6],
+      [1.62, 1.72],
+      [1.62, 1.8],
+      [1.45, 1.72],
+      [0.3, 1.6]
+    ],
+    gajos,
+    { ...piedraClara, fijo: 1, suave: 1 }
+  );
+  ponEspejoDeAgua(1.45, 1.96);
+  taller.torno(
+    'liso',
+    0,
+    y + 1.8,
+    0,
+    [
+      [0.3, 0],
+      [0.2, 0.3],
+      [0.24, 0.7],
+      [0.7, 0.95],
+      [0.78, 1.02],
+      [0.7, 1.04],
+      [0.16, 0.95],
+      [0.12, 1.3],
+      [0.22, 1.5],
+      [0.1, 1.75],
+      [0, 1.85]
+    ],
+    gajos,
+    { ...piedraClara, fijo: 1, suave: 1 }
+  );
+  chorrosDeLaFuente(taller, { y });
+};
+
+TIPO.plaza = (taller, lote) => {
+  // caminos en cruz, fuente de tres platos, bancos y faroles. Los árboles los pone el terreno
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    y = 0.1,
+    canteros = [[2.2, ancho / 2 - 1.2, 2.2, fondo / 2 - 1.2]];
+  taller.puerta = [0, 5.4];
+  taller.caja('hormigon', 0, 0, 0, ancho, 0.1, fondo, { col: '#c4beb0', fijo: 1, sin: 't' });
+  taller.poli(
+    'adoquin',
+    [
+      [-ancho / 2, y, fondo / 2],
+      [ancho / 2, y, fondo / 2],
+      [ancho / 2, y, -fondo / 2],
+      [-ancho / 2, y, -fondo / 2]
+    ],
+    { col: '#ffffff' }
+  );
+  const tramos = taller.d ? 10 : 4;
+  canterosDeLaPlaza(taller, { y, canteros, tramos });
+  fuenteDeLaPlaza(taller, { y });
+  bancosYFarolesDeLaPlaza(taller, { y });
+};
+const medianerasDelTerreno = (taller, { desdeX, hastaX, zFondo, zFrente, color, material, alto }) => {
+  for (const [unoX, unoZ, otroX, otroZ] of [
+    [desdeX, zFrente, desdeX, zFondo],
+    [hastaX, zFrente, hastaX, zFondo],
+    [desdeX, zFondo, hastaX, zFondo]
   ])
-    t.caja(mat, (ax + bx) / 2, 0, (az + bz) / 2, ax === bx ? 0.16 : bx - ax + 0.16, h, ax === bx ? az - bz : 0.16, { col, fijo: 1 });
-  if (pelado || !t.d || hondo < 3.2 || an < 6) return;
-  const pa = min(2.8, hondo - 1),
-    piso = (xa, za, xb, zc, m, c, y = 0.04) =>
-      t.poli(
-        m,
-        [
-          [xa, y, za],
-          [xb, y, za],
-          [xb, y, zc],
-          [xa, y, zc]
-        ],
-        { col: c }
-      );
-  piso(-w / 2 + 0.4, zb, w / 2 - 0.4, zb - pa, 'vereda', '#cfc6b4');
-  if (hondo < 6) {
-    t.mata(x0 + 0.8, 0, z0 + 0.8, 0.7, 1.1, '#4f7040', 8);
-    return;
+    taller.caja(
+      material,
+      (unoX + otroX) / 2,
+      0,
+      (unoZ + otroZ) / 2,
+      unoX === otroX ? 0.16 : otroX - unoX + 0.16,
+      alto,
+      unoX === otroX ? unoZ - otroZ : 0.16,
+      { col: color, fijo: 1 }
+    );
+};
+
+const galponcitoDelFondo = (taller, { i, tipoDeFondo, galponX, galponZ }) => {
+  if (tipoDeFondo === 0 || tipoDeFondo === 3) {
+    taller.caja(i % 5 ? 'bloque' : 'chapa', galponX, 0, galponZ, 2.8, 2.3, 2.6, { col: i % 5 ? '#ffffff' : '#9aa0a0', fijo: 1 });
+    taller.caja('chapa', galponX, 2.3, galponZ, 3.1, 0.08, 2.9, { col: ['#8a9092', '#7d6a5a', '#a05a48'][i % 3], piso: 1 });
+    taller.caja('madera', galponX, 0, galponZ + 1.31, 0.85, 1.95, 0.05, { col: '#6b4c35' });
   }
-  const k = b.k === 'alto' && hondo > 9 ? 4 : i % 4,
-    gx = i % 2 ? x1 - 1.7 : x0 + 1.7,
-    gz = z0 + 1.6;
-  if (k === 4) {
-    pileta(t, 0, zb - pa - 4.2, min(3.2, an - 5), 5.5);
-    t.mata(x0 + 0.9, 0, z0 + 0.9, 0.8, 1.3, '#4f7040', 9);
-    t.mata(x1 - 0.9, 0, z0 + 0.9, 0.8, 1.2, '#55784a', 9);
-    return;
+};
+
+const parrillaDelFondo = (taller, { zFondo, tipoDeFondo, galponX }) => {
+  if (tipoDeFondo === 1) {
+    const parrillaX = -galponX * 0.55,
+      parrillaZ = zFondo + 0.55;
+    taller.caja('ladrillo', parrillaX, 0, parrillaZ, 1.5, 0.95, 0.8, { col: '#ffffff', fijo: 1 });
+    taller.caja('ladrillo', parrillaX, 0.95, parrillaZ - 0.15, 0.55, 1.5, 0.45, { col: '#ffffff', fijo: 1 });
+    taller.caja('madera', parrillaX, 0.72, parrillaZ + 2, 1.9, 0.06, 0.85, { col: '#8a6a45', piso: 1 });
+    for (const lado of [-0.8, 0.8]) taller.caja('madera', parrillaX + lado, 0, parrillaZ + 2, 0.08, 0.72, 0.7, { col: '#6f5335' });
   }
-  if (k === 0 || k === 3) {
-    t.caja(i % 5 ? 'bloque' : 'chapa', gx, 0, gz, 2.8, 2.3, 2.6, { col: i % 5 ? '#ffffff' : '#9aa0a0', fijo: 1 });
-    t.caja('chapa', gx, 2.3, gz, 3.1, 0.08, 2.9, { col: ['#8a9092', '#7d6a5a', '#a05a48'][i % 3], piso: 1 });
-    t.caja('madera', gx, 0, gz + 1.31, 0.85, 1.95, 0.05, { col: '#6b4c35' });
-  }
-  if (k === 1) {
-    const px = -gx * 0.55,
-      pz = z0 + 0.55;
-    t.caja('ladrillo', px, 0, pz, 1.5, 0.95, 0.8, { col: '#ffffff', fijo: 1 });
-    t.caja('ladrillo', px, 0.95, pz - 0.15, 0.55, 1.5, 0.45, { col: '#ffffff', fijo: 1 });
-    t.caja('madera', px, 0.72, pz + 2, 1.9, 0.06, 0.85, { col: '#8a6a45', piso: 1 });
-    for (const s of [-0.8, 0.8]) t.caja('madera', px + s, 0, pz + 2, 0.08, 0.72, 0.7, { col: '#6f5335' });
-  }
-  if (k === 2 || k === 3) {
-    const hx = -gx * 0.5,
-      n = min(4, floor((hondo - pa - 2.2) / 0.8));
-    for (let j = 0; j < n; j++) {
-      const z = z0 + 1 + j * 0.8;
-      t.caja('tierra', hx, 0, z, min(4.2, an * 0.4), 0.12, 0.5, { col: '#6a4a30' });
-      for (let u = -1; u <= 1; u++) t.mata(hx + u * min(1.4, an * 0.13), 0.1, z, 0.3, 0.4, j % 2 ? '#6f9f49' : '#4f8a3f', 5);
+};
+
+const huertaDelFondo = (taller, { zFondo, hondo, anchoLibre, anchoPatio, tipoDeFondo, galponX }) => {
+  if (tipoDeFondo === 2 || tipoDeFondo === 3) {
+    const huertaX = -galponX * 0.5,
+      surcos = min(4, floor((hondo - anchoPatio - 2.2) / 0.8));
+    for (let j = 0; j < surcos; j++) {
+      const z = zFondo + 1 + j * 0.8;
+      taller.caja('tierra', huertaX, 0, z, min(4.2, anchoLibre * 0.4), 0.12, 0.5, { col: '#6a4a30' });
+      for (let planta = -1; planta <= 1; planta++)
+        taller.mata(huertaX + planta * min(1.4, anchoLibre * 0.13), 0.1, z, 0.3, 0.4, j % 2 ? '#6f9f49' : '#4f8a3f', 5);
     }
   }
-  if (k === 1 || k === 2) {
-    const sx = gx,
-      za = zb - pa - 0.8,
-      zc = max(z0 + 1.2, za - 3.6);
-    for (const z of [za, zc]) {
-      t.caja('metal', sx, 0, z, 0.06, 1.9, 0.06, { col: '#8a9092' });
-      t.caja('metal', sx, 1.85, z, 1.3, 0.05, 0.05, { col: '#8a9092' });
+};
+
+const sogaDelFondo = (taller, { zFondo, zCasa, anchoPatio, tipoDeFondo, galponX }) => {
+  if (tipoDeFondo === 1 || tipoDeFondo === 2) {
+    const sogaX = galponX,
+      zCerca = zCasa - anchoPatio - 0.8,
+      zLejos = max(zFondo + 1.2, zCerca - 3.6);
+    for (const z of [zCerca, zLejos]) {
+      taller.caja('metal', sogaX, 0, z, 0.06, 1.9, 0.06, { col: '#8a9092' });
+      taller.caja('metal', sogaX, 1.85, z, 1.3, 0.05, 0.05, { col: '#8a9092' });
     }
-    for (const u of [-0.5, 0, 0.5])
-      t.tubo(
+    for (const cuerda of [-0.5, 0, 0.5])
+      taller.tubo(
         'metal',
         [
-          [sx + u, 1.86, za],
-          [sx + u, 1.86, zc]
+          [sogaX + cuerda, 1.86, zCerca],
+          [sogaX + cuerda, 1.86, zLejos]
         ],
         0.008,
         3,
         { col: '#d9d9d2' }
       );
   }
-  t.mata(i % 2 ? x0 + 0.8 : x1 - 0.8, 0, zb - pa - 1.2, 0.75, 1.2, '#4f7040', 8);
+};
+
+// el terreno de la casa: medianeras a los costados y al fondo, patio de baldosas atrás y lo que hay en un fondo (galponcito, parrilla, huerta, soga de la ropa o pileta, según la casa)
+const fondoCasa = (taller, lote, pelado) => {
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    [izquierda, derecha, atras] = lote.lt,
+    desdeX = -izquierda + 0.09,
+    hastaX = derecha - 0.09,
+    zFondo = -atras + 0.09,
+    zFrente = fondo / 2 - 0.8,
+    i = lote.i,
+    deLadrillo = i % 3 === 0,
+    color = deLadrillo ? '#ffffff' : ['#c9c1b0', '#b7b0a3', '#d2c3ac', '#bdb5a2'][i % 4],
+    material = deLadrillo ? 'ladrillo' : 'revoque',
+    alto = lote.k === 'bajo' ? 1.6 : 1.9,
+    zCasa = -fondo / 2,
+    hondo = zCasa - zFondo,
+    anchoLibre = hastaX - desdeX;
+  medianerasDelTerreno(taller, { desdeX, hastaX, zFondo, zFrente, color, material, alto });
+  if (pelado || !taller.d || hondo < 3.2 || anchoLibre < 6) return;
+  const anchoPatio = min(2.8, hondo - 1),
+    ponPiso = (desdeX, desdeZ, hastaX, hastaZ, material, color, y = 0.04) =>
+      taller.poli(
+        material,
+        [
+          [desdeX, y, desdeZ],
+          [hastaX, y, desdeZ],
+          [hastaX, y, hastaZ],
+          [desdeX, y, hastaZ]
+        ],
+        { col: color }
+      );
+  ponPiso(-ancho / 2 + 0.4, zCasa, ancho / 2 - 0.4, zCasa - anchoPatio, 'vereda', '#cfc6b4');
+  if (hondo < 6) {
+    taller.mata(desdeX + 0.8, 0, zFondo + 0.8, 0.7, 1.1, '#4f7040', 8);
+    return;
+  }
+  const tipoDeFondo = lote.k === 'alto' && hondo > 9 ? 4 : i % 4,
+    galponX = i % 2 ? hastaX - 1.7 : desdeX + 1.7,
+    galponZ = zFondo + 1.6;
+  if (tipoDeFondo === 4) {
+    pileta(taller, 0, zCasa - anchoPatio - 4.2, min(3.2, anchoLibre - 5), 5.5);
+    taller.mata(desdeX + 0.9, 0, zFondo + 0.9, 0.8, 1.3, '#4f7040', 9);
+    taller.mata(hastaX - 0.9, 0, zFondo + 0.9, 0.8, 1.2, '#55784a', 9);
+    return;
+  }
+  galponcitoDelFondo(taller, { i, tipoDeFondo, galponX, galponZ });
+  parrillaDelFondo(taller, { zFondo, tipoDeFondo, galponX });
+  huertaDelFondo(taller, { zFondo, hondo, anchoLibre, anchoPatio, tipoDeFondo, galponX });
+  sogaDelFondo(taller, { zFondo, zCasa, anchoPatio, tipoDeFondo, galponX });
+  taller.mata(i % 2 ? desdeX + 0.8 : hastaX - 0.8, 0, zCasa - anchoPatio - 1.2, 0.75, 1.2, '#4f7040', 8);
 };
 // ───── entrada ─────
 const CASA = { medio: casaMedia, alto: casaAlta, bajo: casaBaja, campo: casaCampo, country: casaQuinta, villa: casaVilla };
-export function edificio(id, b, o = {}) {
-  let s = o.semilla || 0;
-  if (!s) for (const c of id) s = (s * 31 + c.charCodeAt(0)) | 0;
-  const t = new Taller(o.detalle === 0 ? 0 : 1, abs(s) + 7);
-  t.id = id;
-  t.oscuras = !!o.vacia;
-  t.puerta = [0, (b.d * METROS) / 2 + 0.2];
-  if (b.t === 'casa' && o.lote === 'libre') loteLibre(t, b);
-  else if (b.t === 'casa' && o.obra !== undefined && o.obra < 1) {
-    obraCasa(t, b, max(0, o.obra));
-    if (b.lt && o.obra > 0.3) fondoCasa(t, b, 1);
-  } else if (b.t === 'casa') {
-    (CASA[b.k] || casaMedia)(t, b, o);
-    if (b.lt) fondoCasa(t, b);
-  } else if (TIPO[b.t]) TIPO[b.t](t, b, o);
-  return { piezas: t.salida(), alto: t.alto, puerta: t.puerta };
+export function edificio(id, lote, opciones = {}) {
+  let semilla = opciones.semilla || 0;
+  if (!semilla) for (const letra of id) semilla = (semilla * 31 + letra.charCodeAt(0)) | 0;
+  const taller = new Taller(opciones.detalle === 0 ? 0 : 1, abs(semilla) + 7);
+  taller.id = id;
+  taller.oscuras = !!opciones.vacia;
+  taller.puerta = [0, (lote.d * METROS) / 2 + 0.2];
+  if (lote.t === 'casa' && opciones.lote === 'libre') loteLibre(taller, lote);
+  else if (lote.t === 'casa' && opciones.obra !== undefined && opciones.obra < 1) {
+    obraCasa(taller, lote, max(0, opciones.obra));
+    if (lote.lt && opciones.obra > 0.3) fondoCasa(taller, lote, 1);
+  } else if (lote.t === 'casa') {
+    (CASA[lote.k] || casaMedia)(taller, lote, opciones);
+    if (lote.lt) fondoCasa(taller, lote);
+  } else if (TIPO[lote.t]) TIPO[lote.t](taller, lote, opciones);
+  return { piezas: taller.salida(), alto: taller.alto, puerta: taller.puerta };
 }
