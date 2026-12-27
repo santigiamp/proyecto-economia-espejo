@@ -24,57 +24,59 @@ const OPENX = {
   elec: ['Electrónica, electrodomésticos y autos', 'Ya vienen de afuera: abarata lo que vende Electro y autos.'],
   maq: ['Máquinas para empresas', 'Compiten con las que fabrica la metalúrgica.']
 };
-const law = (W, t, g) => W.laws.find(l => l.t === t && l.g === g);
-const lawName = l =>
-  l.t === 'rule'
-    ? LAWR[l.g][0]
-    : `${LAWP[l.t][0]}: ${OPENX[l.g] ? OPENX[l.g][0].toLowerCase() : GOODS[l.g].n.toLowerCase()}${l.t === 'open' ? ` al ${l.v}% del precio local` : ` $${plataAbreviada(+l.v)}`}`;
-function pass(W, t, g, v) {
+const law = (W, tipo, sobre) => W.laws.find(l => l.t === tipo && l.g === sobre);
+const lawName = ley => {
+  if (ley.t === 'rule') return LAWR[ley.g][0];
+  const sobre = OPENX[ley.g] ? OPENX[ley.g][0].toLowerCase() : GOODS[ley.g].n.toLowerCase();
+  const cuanto = ley.t === 'open' ? ` al ${ley.v}% del precio local` : ` $${plataAbreviada(+ley.v)}`;
+  return `${LAWP[ley.t][0]}: ${sobre}${cuanto}`;
+};
+function pass(W, tipo, sobre, valor) {
   if (
-    t === 'rule'
-      ? !LAWR[g] || law(W, t, g)
-      : !LAWP[t] || !(v > 0) || !((t === 'open' && OPENX[g]) || GOODS[g]) || (t === 'sos' && GOODS[g].o !== 'L')
+    tipo === 'rule'
+      ? !LAWR[sobre] || law(W, tipo, sobre)
+      : !LAWP[tipo] || !(valor > 0) || !((tipo === 'open' && OPENX[sobre]) || GOODS[sobre]) || (tipo === 'sos' && GOODS[sobre].o !== 'L')
   )
     return false;
-  const old = law(W, t, g),
-    o = (t === 'max' && law(W, 'min', g)) || (t === 'min' && law(W, 'max', g));
-  if (o && (t === 'max' ? v < o.v : v > o.v)) return false;
-  const l = { t, g, v, d: W.day, id: W.lid++ };
-  if (t === 'rule') {
-    const [, , k, x] = LAWR[g];
-    l.old = W.r[k];
-    l.ov = W.ov[k];
-    delete W.ov[k];
-    W.r[k] = l.set = x;
+  const old = law(W, tipo, sobre),
+    opuesta = (tipo === 'max' && law(W, 'min', sobre)) || (tipo === 'min' && law(W, 'max', sobre));
+  if (opuesta && (tipo === 'max' ? valor < opuesta.v : valor > opuesta.v)) return false;
+  const ley = { t: tipo, g: sobre, v: valor, d: W.day, id: W.lid++ };
+  if (tipo === 'rule') {
+    const [, , palanca, x] = LAWR[sobre];
+    ley.old = W.r[palanca];
+    ley.ov = W.ov[palanca];
+    delete W.ov[palanca];
+    W.r[palanca] = ley.set = x;
   }
   if (old) W.laws = W.laws.filter(x => x !== old);
-  W.laws.push(l);
-  if (t === 'max') W.ps[g] = Math.min(W.ps[g], v);
-  if (t === 'min') W.ps[g] = Math.max(W.ps[g], v);
-  if (t === 'sos') W.pc[g] = Math.max(W.pc[g], v);
-  W.acts.unshift({ d: W.day, on: 1, x: lawName(l) });
+  W.laws.push(ley);
+  if (tipo === 'max') W.ps[sobre] = Math.min(W.ps[sobre], valor);
+  if (tipo === 'min') W.ps[sobre] = Math.max(W.ps[sobre], valor);
+  if (tipo === 'sos') W.pc[sobre] = Math.max(W.pc[sobre], valor);
+  W.acts.unshift({ d: W.day, on: 1, x: lawName(ley) });
   W.acts.length = Math.min(W.acts.length, 60);
-  news(W, 'gob', `El Congreso sancionó: ${lawName(l)}.`, 'regla');
-  return l;
+  news(W, 'gob', `El Congreso sancionó: ${lawName(ley)}.`, 'regla');
+  return ley;
 }
 function repeal(W, id) {
-  const l = W.laws.find(x => x.id === id);
-  if (!l) return false;
-  W.laws = W.laws.filter(x => x !== l);
-  if (l.t === 'rule') {
-    const k = LAWR[l.g][2];
-    if (W.r[k] === l.set) {
-      W.r[k] = l.old;
-      if (l.ov) W.ov[k] = l.ov;
+  const ley = W.laws.find(x => x.id === id);
+  if (!ley) return false;
+  W.laws = W.laws.filter(x => x !== ley);
+  if (ley.t === 'rule') {
+    const palanca = LAWR[ley.g][2];
+    if (W.r[palanca] === ley.set) {
+      W.r[palanca] = ley.old;
+      if (ley.ov) W.ov[palanca] = ley.ov;
     }
   } // si la tocaste a mano después, queda como la dejaste
-  W.acts.unshift({ d: W.day, on: 0, x: lawName(l) });
+  W.acts.unshift({ d: W.day, on: 0, x: lawName(ley) });
   W.acts.length = Math.min(W.acts.length, 60);
-  news(W, 'gob', `El Congreso derogó: ${lawName(l)}.`, 'regla');
+  news(W, 'gob', `El Congreso derogó: ${lawName(ley)}.`, 'regla');
   return true;
 }
 const world = (W, i) => {
-  const l = law(W, 'open', i);
-  return l ? (((PRECIO_DE_PRODUCTOR[i] * l.v) / 100) * W.tc) / TC0 : 0;
+  const ley = law(W, 'open', i);
+  return ley ? (((PRECIO_DE_PRODUCTOR[i] * ley.v) / 100) * W.tc) / TC0 : 0;
 }; // precio de afuera sin arancel; 0 si no se puede traer
 const share = (W, loc, imp) => 1 / (1 + Math.pow(imp / loc, W.r.s_imp)); // qué parte se compra afuera: a igual precio, la mitad

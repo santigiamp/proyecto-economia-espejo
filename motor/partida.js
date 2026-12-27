@@ -154,21 +154,21 @@ const CONDS = {
     ]
   ]
 };
-function temporal(W, q) {
-  /* va la noche antes de empezar: cada casa hace una compra grande por mes, y así se ve cómo repone */ for (const h of hogaresHabitados(
+function temporal(W, parte) {
+  /* va la noche antes de empezar: cada casa hace una compra grande por mes, y así se ve cómo repone */ for (const casa of hogaresHabitados(
     W
   )) {
-    const a = W.a[h];
-    for (const k in DUR) {
-      if (!a.dur[k] || fija(W, 'mat' + k + h) > q || (h === FIJA && k === 'compu')) continue;
-      delete a.dur[k];
-      if (k === 'compu') a.net = false;
-      if (k === 'auto') a.da = 0;
+    const cuenta = W.a[casa];
+    for (const cosa in DUR) {
+      if (!cuenta.dur[cosa] || fija(W, 'mat' + cosa + casa) > parte || (casa === FIJA && cosa === 'compu')) continue;
+      delete cuenta.dur[cosa];
+      if (cosa === 'compu') cuenta.net = false;
+      if (cosa === 'auto') cuenta.da = 0;
     }
   }
 }
-function recorta(W, q) {
-  for (const f in q) setRule(W, 'pla', clamp(reglaPara(W, 'pla', f) - q[f], -8, 8), f);
+function recorta(W, bajas) {
+  for (const firma in bajas) setRule(W, 'pla', clamp(reglaPara(W, 'pla', firma) - bajas[firma], -8, 8), firma);
 }
 const PARTIDAS = [
   // [clave, nombre, de qué se trata, condiciones]
@@ -179,38 +179,39 @@ const PARTIDAS = [
   ['deuda', 'Un Estado que debe', 'Cobra menos de lo que gasta y pide prestado.', { est: 2 }],
   ['junto', 'Todo junto', 'Falta trabajo, suben los precios y las casas gastaron sus ahorros.', { tra: 1, pre: 1, cas: 2 }]
 ];
-function previa(W, n, d1) {
-  for (const k in CONDS) for (const [d, , f] of CONDS[k][2][(n[k] || 0) - 1] || []) if (W.day === d1 - d) f(W);
-} // lo que pasa ese día, si toca; d1 es el día en que se empieza a jugar
-const quePaso = n =>
+function previa(W, niveles, comienzo) {
+  for (const clave in CONDS)
+    for (const [dias, , hacer] of CONDS[clave][2][(niveles[clave] || 0) - 1] || []) if (W.day === comienzo - dias) hacer(W);
+} // lo que pasa ese día, si toca; comienzo es el día en que se empieza a jugar
+const quePaso = niveles =>
   Object.keys(CONDS)
-    .flatMap(k => (CONDS[k][2][(n[k] || 0) - 1] || []).filter(x => x[1]).map(x => [x[0], x[1], k]))
+    .flatMap(clave => (CONDS[clave][2][(niveles[clave] || 0) - 1] || []).filter(x => x[1]).map(x => [x[0], x[1], clave]))
     .sort((a, b) => b[0] - a[0]);
 function situacion(W) {
   // cómo está el pueblo hoy, en hechos que se cuentan
-  const H = hogaresHabitados(W),
+  const casas = hogaresHabitados(W),
     act = W.p.filter(p => p.t === 'activo'),
-    h = W.hist.at(-1),
-    v = W.hist.at(-4),
-    con = k => H.filter(x => W.a[x].dur[k]).length;
+    ultimo = W.hist.at(-1),
+    anterior = W.hist.at(-4),
+    con = cosa => casas.filter(x => W.a[x].dur[cosa]).length;
   return {
     un: act.filter(p => !p.job).length,
     act: act.length,
     tr: act.filter(p => p.job).length,
     pers: W.p.length,
-    casas: H.length,
-    sube: v ? (h.cpi / v.cpi - 1) * 100 : 0,
+    casas: casas.length,
+    sube: anterior ? (ultimo.cpi / anterior.cpi - 1) * 100 : 0,
     usd: W.a.bc.usd,
     tc: W.tc,
-    deuda: h.deuda,
-    res: h.res,
-    aho: h.aho,
-    wr: h.wr,
+    deuda: ultimo.deuda,
+    res: ultimo.res,
+    aho: ultimo.aho,
+    wr: ultimo.wr,
     hela: con('hela'),
     compu: con('compu'),
     auto: con('auto'),
-    red: H.filter(x => !W.a[x].sin).length,
-    prop: H.filter(x => !W.a[x].alq).length
+    red: casas.filter(x => !W.a[x].sin).length,
+    prop: casas.filter(x => !W.a[x].alq).length
   };
 }
 Object.assign(Motor, {

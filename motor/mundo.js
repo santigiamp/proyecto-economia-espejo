@@ -2,12 +2,33 @@
 'use strict';
 
 // ───────── creación del mundo ─────────
-function create(seed, log, border, L) {
-  // L: la ficha del lugar (poblacion.js). Si no se dice, el pueblo del comienzo
-  const L1 = lugar(L),
-    CASAS0 = censo0(L1, seed || 7),
-    k0 = CASAS0.reduce((t, f) => t + f[4].length, 0) / GENTE0;
-  const W = {
+function create(seed, log, border, lugarPedido) {
+  // lugarPedido: la ficha del lugar (poblacion.js). Si no se dice, el pueblo del comienzo
+  const datos = lugar(lugarPedido),
+    CASAS0 = censo0(datos, seed || 7),
+    escala = CASAS0.reduce((t, f) => t + f[4].length, 0) / GENTE0;
+  const W = { ...puebloSinSuministros(), ...puebloSinSociedad(), ...puebloSinProductos(), ...puebloSinCuentas(seed, log, border) };
+  const NOHAY = lugaresSin(datos);
+  if (NOHAY.size) W.lug = datos;
+  if (escala > 1) W.hh = CASAS0.map(f => f[0]);
+  if (datos.cosas) {
+    W.queda = [{ id: 0, d: 1, tit: 'Punto de partida', reg: datos.cosas.map(c => ({ v: 'tiene', ...c })), cum: {} }];
+    W.lug = datos;
+  }
+  for (const id in NODES) W.a[id] = { id, k: NODES[id][0], n: NODES[id][1], cum: 0 };
+  const adultos = creaLasCasasDelPueblo(W, CASAS0);
+  preparaLosHogares(W);
+  const cajas = capitalizaLasEmpresas(W, datos, escala);
+  for (const empresa of [...Object.keys(cajas), ...W.neg, ...BANKS, 'bc']) W.a[empresa].n0 = W.p.filter(p => p.job === empresa).length;
+  llenaLasGondolas(W);
+  for (const firma of NOHAY) if (W.a[firma] && W.a[firma].k === 'empresa') nuncaAbrio(W, firma);
+  abreLaPlataDelEstadoYLosBancos(W, escala);
+  arrancaLasCuentas(W, adultos);
+  return W;
+}
+
+function puebloSinSuministros() {
+  return {
     v: 11,
     ep: EPOCH,
     bar: BAR0(),
@@ -19,7 +40,11 @@ function create(seed, log, border, L) {
     luz: { emb: 0.72, per: 0, cut: 0, mc: 0, n: 0, imp: 0, rot: 0, lin: 0, ps: 0, vende: 0 },
     agua: { cut: 0, q: 1, mc: 0, mq: 0, n: 0, rot: 0, suc: 0 },
     gnl: { st: 1300, d: 850, cut: 0, nave: 0, tra: 0 },
-    sci: { k: 0, meta: 26, foco: '', fund: 0, av: {}, l: [], g: 0 },
+    sci: { k: 0, meta: 26, foco: '', fund: 0, av: {}, l: [], g: 0 }
+  };
+}
+function puebloSinSociedad() {
+  return {
     pro: { reg: 'priv', wk: {}, exr: 0, pre: null },
     bol: {
       on: Object.fromEntries(COT.map(f => [f, 1])),
@@ -59,7 +84,11 @@ function create(seed, log, border, L) {
     infra: 1,
     laws: [],
     lid: 1,
-    acts: [],
+    acts: []
+  };
+}
+function puebloSinProductos() {
+  return {
     sale: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
     brt: Array(CANTIDAD_DE_PRODUCTOS).fill(0),
     hp: 21500,
@@ -80,7 +109,11 @@ function create(seed, log, border, L) {
     hosp: 1,
     escu: 1,
     oil: 0,
-    px: Object.fromEntries(PRICED.map(f => [f, 1])),
+    px: Object.fromEntries(PRICED.map(f => [f, 1]))
+  };
+}
+function puebloSinCuentas(seed, log, border) {
+  return {
     border: border || 'pais',
     ov: {},
     nat: 0,
@@ -125,121 +158,151 @@ function create(seed, log, border, L) {
     cons: 0,
     gw: 0
   };
-  const NOHAY = lugaresSin(L1);
-  if (NOHAY.size) W.lug = L1;
-  if (k0 > 1) W.hh = CASAS0.map(f => f[0]);
-  if (L1.cosas) {
-    W.queda = [{ id: 0, d: 1, tit: 'Punto de partida', reg: L1.cosas.map(c => ({ v: 'tiene', ...c })), cum: {} }];
-    W.lug = L1;
+}
+function creaLasCasasDelPueblo(W, censo) {
+  // cada casa con su gente, sus cosas y su cuenta. Devuelve cuántos adultos equivalentes hay en el pueblo
+  let adultos = 0;
+  for (const [id, apellido, bank, opciones, miembros] of censo) {
+    const { adultosCasa, y, integrantes } = creaLosIntegrantes(W, id, apellido, opciones, miembros);
+    enlazaLaFamilia(integrantes, opciones);
+    adultos += adultosCasa;
+    const duran = reparteLasCosas(id, opciones, miembros);
+    W.a[id] = abreLaCuentaDeCasa(id, apellido, bank, opciones, miembros, { adultosCasa, y, duran });
+    conectaLaCasa(W, id, duran);
   }
-  for (const id in NODES) W.a[id] = { id, k: NODES[id][0], n: NODES[id][1], cum: 0 };
-  let AE = 0;
-  for (const [id, n, bank, o, pp] of CASAS0) {
-    let ae = 0,
-      y = 0;
-    const ids = [];
-    pp.forEach(([nm, age, job, w, pos, mas]) => {
-      const t = age < 18 ? 'menor' : age >= 65 ? 'jubilado' : job === false ? 'inactivo' : 'activo';
-      ae += adult(age);
-      y += t === 'menor' ? 40 : t === 'jubilado' ? 230 : job ? w * 0.9 : t === 'activo' ? 150 : 0;
-      const p = {
-        id: W.nid++,
-        h: id,
-        n: nm,
-        ap: o.par === null ? '' : n,
-        age,
-        t,
-        job: job || null,
-        w: w || 0,
-        b: w || 1,
-        k: 1,
-        edu: t === 'menor' ? Math.max(0, age - 5) * 4 : clamp(job ? 30 + (w - 300) / 8 : t === 'jubilado' ? 40 : 35, 15, 95),
-        pos: pos || (t === 'menor' ? (age < 4 ? 'Bebé' : 'Estudiante') : t === 'jubilado' ? 'Jubilado/a' : 'Busca trabajo'),
-        since: 0
-      };
-      p.mm = (p.id * 5 + 3) % 12;
-      ids.push(p);
-      W.p.push(p);
-      if (mas) {
-        const { pa, ...q } = mas;
-        Object.assign(p, q);
-        p.an = { v: 0, w: '', d: W.day };
-        if (pa.length) p.hp = pa;
-      }
-    });
-    for (const p of ids)
-      if (p.hp) {
-        p.pa = p.hp.map(i => ids[i].id);
-        delete p.hp;
-      }
-    if (o.par) {
-      ids[o.par[0]].par = ids[o.par[1]].id;
-      ids[o.par[1]].par = ids[o.par[0]].id;
+  return adultos;
+}
+function creaLosIntegrantes(W, id, apellido, opciones, miembros) {
+  let adultosCasa = 0,
+    y = 0;
+  const integrantes = [];
+  miembros.forEach(([nombre, edad, oficio, sueldo, cargo, extra]) => {
+    adultosCasa += adult(edad);
+    const persona = creaLaPersona(W, id, apellido, opciones, { nombre, edad, oficio, sueldo, cargo });
+    y += persona.t === 'menor' ? 40 : persona.t === 'jubilado' ? 230 : oficio ? sueldo * 0.9 : persona.t === 'activo' ? 150 : 0;
+    persona.mm = (persona.id * 5 + 3) % 12;
+    integrantes.push(persona);
+    W.p.push(persona);
+    if (extra) {
+      const { pa: padres, ...resto } = extra;
+      Object.assign(persona, resto);
+      persona.an = { v: 0, w: '', d: W.day };
+      if (padres.length) persona.hp = padres;
     }
-    AE += ae;
-    const D = o.dur || '',
-      dur = {};
-    for (const [c, k] of [
-      ['h', 'hela'],
-      ['c', 'compu'],
-      ['a', 'auto']
-    ])
-      if (D.includes(c))
-        dur[k] = Math.round(
-          DUR[k][2] * (0.25 + (0.7 * ((id.charCodeAt(1) * 7 + id.length * 13 + k.length * 5 + pp.length * 3) % 10)) / 10)
-        );
-    W.a[id] = {
-      id,
-      k: 'hogar',
-      lot: o.lot || 0,
-      n: o.lot === 2 ? 'Casa de fin de semana' : o.lot ? 'Terreno' : !pp.length ? 'Casa vacía' : o.par === null ? n : 'Familia ' + n,
-      s: n,
-      np: pp.length,
-      niv: o.niv,
-      sin: o.sin || 0,
-      bank,
-      dep: o.dep,
-      loan: 0,
-      hipo: o.hipo || 0,
-      cum: 0,
-      ae,
-      y,
-      alq: o.alq || null,
-      am: o.am || 1,
-      prop: o.prop || o.alq || id,
-      dur,
-      prep: D.includes('p'),
-      net: !!dur.compu,
-      kin: null,
-      cov: 1,
-      piE: 0,
-      piW: 0,
-      mem: GOODS.map(g => g.p),
-      late: 0,
-      wPrev: 0,
-      owe: 0,
-      froz: 0,
-      card: 0,
-      cl: 0,
-      usd: 0,
-      dE: 0,
-      trip: -400
-    };
-    if (!quierePc(W, id)) delete dur.compu;
-    W.a[id].net = !!dur.compu || conectan(W, id) > 0;
-    W.a[id].wPrev = sum(
-      deCasa(W, id)
-        .filter(p => p.job)
-        .map(p => p.w)
-    );
+  });
+  return { adultosCasa, y, integrantes };
+}
+function creaLaPersona(W, id, apellido, opciones, datos) {
+  const { nombre, edad, oficio, sueldo, cargo } = datos;
+  const etapa = edad < 18 ? 'menor' : edad >= 65 ? 'jubilado' : oficio === false ? 'inactivo' : 'activo';
+  return {
+    id: W.nid++,
+    h: id,
+    n: nombre,
+    ap: opciones.par === null ? '' : apellido,
+    age: edad,
+    t: etapa,
+    job: oficio || null,
+    w: sueldo || 0,
+    b: sueldo || 1,
+    k: 1,
+    edu: etapa === 'menor' ? Math.max(0, edad - 5) * 4 : clamp(oficio ? 30 + (sueldo - 300) / 8 : etapa === 'jubilado' ? 40 : 35, 15, 95),
+    pos: cargo || (etapa === 'menor' ? (edad < 4 ? 'Bebé' : 'Estudiante') : etapa === 'jubilado' ? 'Jubilado/a' : 'Busca trabajo'),
+    since: 0
+  };
+}
+function enlazaLaFamilia(integrantes, opciones) {
+  for (const persona of integrantes)
+    if (persona.hp) {
+      persona.pa = persona.hp.map(i => integrantes[i].id);
+      delete persona.hp;
+    }
+  if (opciones.par) {
+    integrantes[opciones.par[0]].par = integrantes[opciones.par[1]].id;
+    integrantes[opciones.par[1]].par = integrantes[opciones.par[0]].id;
   }
-  for (const [i, h] of hogares(W).entries()) {
-    const a = W.a[h];
-    actualizaHogar(W, h);
-    if (a.np) despensa(W, h, i % 7 || 7);
-    a.cat = a.cat0 = 0;
-    a.fc = a.fcs = 0;
-    a.gus = Object.fromEntries(TASTE.map(k => [k, +(1 + 0.4 * noise(W, k + h)).toFixed(2)]));
+}
+function reparteLasCosas(id, opciones, miembros) {
+  const tiene = opciones.dur || '',
+    duran = {};
+  for (const [letra, cosa] of [
+    ['h', 'hela'],
+    ['c', 'compu'],
+    ['a', 'auto']
+  ])
+    if (tiene.includes(letra))
+      duran[cosa] = Math.round(
+        DUR[cosa][2] * (0.25 + (0.7 * ((id.charCodeAt(1) * 7 + id.length * 13 + cosa.length * 5 + miembros.length * 3) % 10)) / 10)
+      );
+  return duran;
+}
+function abreLaCuentaDeCasa(id, apellido, bank, opciones, miembros, datos) {
+  const { adultosCasa, y, duran } = datos;
+  const tiene = opciones.dur || '';
+  return {
+    id,
+    k: 'hogar',
+    lot: opciones.lot || 0,
+    n:
+      opciones.lot === 2
+        ? 'Casa de fin de semana'
+        : opciones.lot
+          ? 'Terreno'
+          : !miembros.length
+            ? 'Casa vacía'
+            : opciones.par === null
+              ? apellido
+              : 'Familia ' + apellido,
+    s: apellido,
+    np: miembros.length,
+    niv: opciones.niv,
+    sin: opciones.sin || 0,
+    bank,
+    dep: opciones.dep,
+    loan: 0,
+    hipo: opciones.hipo || 0,
+    cum: 0,
+    ae: adultosCasa,
+    y,
+    alq: opciones.alq || null,
+    am: opciones.am || 1,
+    prop: opciones.prop || opciones.alq || id,
+    dur: duran,
+    prep: tiene.includes('p'),
+    net: !!duran.compu,
+    kin: null,
+    cov: 1,
+    piE: 0,
+    piW: 0,
+    mem: GOODS.map(g => g.p),
+    late: 0,
+    wPrev: 0,
+    owe: 0,
+    froz: 0,
+    card: 0,
+    cl: 0,
+    usd: 0,
+    dE: 0,
+    trip: -400
+  };
+}
+function conectaLaCasa(W, id, duran) {
+  if (!quierePc(W, id)) delete duran.compu;
+  W.a[id].net = !!duran.compu || conectan(W, id) > 0;
+  W.a[id].wPrev = sum(
+    deCasa(W, id)
+      .filter(p => p.job)
+      .map(p => p.w)
+  );
+}
+function preparaLosHogares(W) {
+  for (const [i, casa] of hogares(W).entries()) {
+    const cuenta = W.a[casa];
+    actualizaHogar(W, casa);
+    if (cuenta.np) despensa(W, casa, i % 7 || 7);
+    cuenta.cat = cuenta.cat0 = 0;
+    cuenta.fc = cuenta.fcs = 0;
+    cuenta.gus = Object.fromEntries(TASTE.map(k => [k, +(1 + 0.4 * noise(W, k + casa)).toFixed(2)]));
   }
   W.com = 'algunos';
   Object.assign(deCasa(W, FIJA)[0], { fijo: 1, diet: 'veg' });
@@ -249,30 +312,32 @@ function create(seed, log, border, L) {
   friends0(W);
   Ficha.pon(W);
   nucleo(W);
-  for (const h of hogares(W)
-    .filter(h => W.a[h].np && !W.a[h].lot && deCasa(W, h).some(p => p.job === PAPEL.cooperativa || p.job === PAPEL.estancia))
+  for (const casa of hogares(W)
+    .filter(casa => W.a[casa].np && !W.a[casa].lot && deCasa(W, casa).some(p => p.job === PAPEL.cooperativa || p.job === PAPEL.estancia))
     .slice(0, 5))
-    W.a[h].vaca = 1;
-  const F = Object.fromEntries(Object.entries(CAJA0).map(([f, v]) => [f, [...v]]));
-  if (k0 > 1) {
-    W.esc = k0;
-    W.lug = L1;
-    W.usd0 *= k0;
-    W.gnl.st *= k0;
-    W.gnl.d *= k0;
-    for (const f in W.herd) W.herd[f] *= k0;
-    for (const f in F) F[f][1] *= k0;
+    W.a[casa].vaca = 1;
+}
+function capitalizaLasEmpresas(W, datos, escala) {
+  const cajas = Object.fromEntries(Object.entries(CAJA0).map(([f, v]) => [f, [...v]]));
+  if (escala > 1) {
+    W.esc = escala;
+    W.lug = datos;
+    W.usd0 *= escala;
+    W.gnl.st *= escala;
+    W.gnl.d *= escala;
+    for (const firma in W.herd) W.herd[firma] *= escala;
+    for (const firma in cajas) cajas[firma][1] *= escala;
   }
-  for (const f in F)
-    Object.assign(W.a[f], {
-      bank: F[f][0],
-      dep: F[f][1],
+  for (const firma in cajas)
+    Object.assign(W.a[firma], {
+      bank: cajas[firma][0],
+      dep: cajas[firma][1],
       loan: 0,
       hipo: 0,
-      costM: F[f][1] * 0.8,
-      prof: F[f][1] * 0.1,
-      rev: F[f][1],
-      iva: f === PAPEL.super ? 2000 : f === PAPEL.combustible ? 220 : 0,
+      costM: cajas[firma][1] * 0.8,
+      prof: cajas[firma][1] * 0.1,
+      rev: cajas[firma][1],
+      iva: firma === PAPEL.super ? 2000 : firma === PAPEL.combustible ? 220 : 0,
       bad: 0,
       util: 0.85,
       strain: 0,
@@ -285,86 +350,90 @@ function create(seed, log, border, L) {
       late: 0
     });
   capitalLocales(W);
-  for (const e of [...Object.keys(F), ...W.neg, ...BANKS, 'bc']) W.a[e].n0 = W.p.filter(p => p.job === e).length;
-  GOODS.forEach((g, i) => {
-    W.dem[i] = (g.q * sum(hogares(W).map(h => W.a[h].bk[i])) * 1.45) / 30;
+  return cajas;
+}
+function llenaLasGondolas(W) {
+  GOODS.forEach((producto, i) => {
+    W.dem[i] = (producto.q * sum(hogares(W).map(h => W.a[h].bk[i])) * 1.45) / 30;
   });
-  for (const f of [PAPEL.mayorista, PAPEL.cooperativa]) W.a[f].dem = W.dem.slice();
+  for (const firma of [PAPEL.mayorista, PAPEL.cooperativa]) W.a[firma].dem = W.dem.slice();
   W.a[PAPEL.super].cost = PRECIO_DE_PRODUCTOR.map(p => p * (1 + MD0));
   W.a[PAPEL.mayorista].cost = PRECIO_DE_PRODUCTOR.slice();
   W.a[PAPEL.super].st = W.dem.map(d => d * 13);
   W.a[PAPEL.mayorista].st = W.dem.map(d => d * 13);
   W.a[PAPEL.cooperativa].st = W.dem.map((d, i) => (GOODS[i].o === 'L' ? d * 9 : 0));
-  for (const f of NOHAY) if (W.a[f] && W.a[f].k === 'empresa') nuncaAbrio(W, f);
-  Object.assign(W.a.gob, { cta: 5200 * k0, adel: 3000 * k0 });
+}
+function abreLaPlataDelEstadoYLosBancos(W, escala) {
+  Object.assign(W.a.gob, { cta: 5200 * escala, adel: 3000 * escala });
   Object.assign(W.a.bc, { usd: W.usd0 });
-  for (const b of BANKS) {
-    let d = 0,
-      l = 0;
+  for (const banco of BANKS) {
+    let depositos = 0,
+      prestamos = 0;
     for (const id in W.a)
-      if (W.a[id].bank === b) {
-        d += W.a[id].dep;
-        l += W.a[id].loan + W.a[id].hipo;
+      if (W.a[id].bank === banco) {
+        depositos += W.a[id].dep;
+        prestamos += W.a[id].loan + W.a[id].hipo;
       }
-    Object.assign(W.a[b], { deps: d, loans: l, bonos: 4000 * k0, red: 0, res: 0 });
-    W.a[b].res = d - l + 500 * k0;
+    Object.assign(W.a[banco], { deps: depositos, loans: prestamos, bonos: 4000 * escala, red: 0, res: 0 });
+    W.a[banco].res = depositos - prestamos + 500 * escala;
   }
   W.a.ext.cta = 0;
   W.a.ext.n = BORDERS[W.border][4];
   if (W.border !== 'pais') Object.assign(W.r, { tas: 3, cop: W.border === 'provincia' ? 25 : 32 });
+}
+function arrancaLasCuentas(W, adultos) {
   for (const id in W.a) {
     W.a[id].cum = patrimonioFinanciero(W, id);
     W.flu[id] = { in: {}, out: {} };
   }
   W.a.gob.opd = 0;
   W.prev = JSON.parse(JSON.stringify(W.flu));
-  W.ae = AE;
-  for (const f in W.own) board(W, f);
-  for (const f in W.bol.on) W.bol.p[f] = W.bol.p0[f] = fundV(W, f);
+  W.ae = adultos;
+  for (const firma in W.own) board(W, firma);
+  for (const firma in W.bol.on) W.bol.p[firma] = W.bol.p0[firma] = fundV(W, firma);
   abreLibros(W);
-  return W;
 }
 
 // Un papel que nadie cumple: el lugar no abrió nunca. Queda como una empresa cerrada, sin gente, sin dueños y sin plata, y el motor lo trata igual que a una que cerró jugando
-function nuncaAbrio(W, f) {
-  const a = W.a[f];
-  Object.assign(a, { shut: 1, nunca: 1, dep: 0, costM: 0, prof: 0, rev: 0, iva: 0, n0: 0, op: 0 });
-  if (a.st) a.st = a.st.map(() => 0);
-  W.own[f] = {};
-  delete W.bol.on[f];
-  if (W.herd[f]) W.herd[f] = 0;
-  W.land.o = W.land.o.map(o => (o === f ? 'gob' : o));
+function nuncaAbrio(W, firma) {
+  const cuenta = W.a[firma];
+  Object.assign(cuenta, { shut: 1, nunca: 1, dep: 0, costM: 0, prof: 0, rev: 0, iva: 0, n0: 0, op: 0 });
+  if (cuenta.st) cuenta.st = cuenta.st.map(() => 0);
+  W.own[firma] = {};
+  delete W.bol.on[firma];
+  if (W.herd[firma]) W.herd[firma] = 0;
+  W.land.o = W.land.o.map(o => (o === firma ? 'gob' : o));
 }
 const lotes0 = W => PLOTS.map(f => (hay(W, f) ? f : 'gob')); // quién trabaja cada lote del campo; el de un lugar que no está queda para el Estado
-const hay = (W, f) => !!(W.a[f] && !W.a[f].shut); // ¿ese lugar existe y está abierto?
+const hay = (W, firma) => !!(W.a[firma] && !W.a[firma].shut); // ¿ese lugar existe y está abierto?
 // Qué pasa con lo que vendía un lugar que no hay. Una sola regla para todos: lo que es una cosa se trae de afuera, pagando en dólares y con flete; lo que es un servicio no se consigue, y la plata queda en manos de quien iba a pagar
 const FLETE = 1.25; // cuánto encarece traer algo de afuera (estimado, el mismo que usan los insumos). Qué papeles venden cosas está en `TRAE`, en datos.js
 const papelDe = id => {
-  for (const k in PAPEL) if (PAPEL[k] === id) return k;
+  for (const papel in PAPEL) if (PAPEL[papel] === id) return papel;
 }; // qué papel cumple ese lugar
 const seTrae = (W, id) => !hay(W, id) && TRAE.has(papelDe(id)); // no está, y lo que vendía se puede traer
 const precioAfuera = (W, i) => ((world(W, i) || (PRECIO_DE_PRODUCTOR[i] * W.tc) / TC0) * W.r.wal) / 100; // lo que vale un producto fuera del pueblo, al por mayor
 
 // ───────── índices ─────────
-const empleadosDe = (W, e) => W.p.filter(p => p.job === e);
-const trabajanHoy = (W, e) => empleadosDe(W, e).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
-const gente = (W, e) => {
-  let v = 0,
-    f = 0;
-  for (const p of empleadosDe(W, e)) {
-    const k = p.k * Ficha.brio(W, p);
-    if (p.sick || p.leave || p.vac) f += k;
-    else v += k;
+const empleadosDe = (W, empresa) => W.p.filter(p => p.job === empresa);
+const trabajanHoy = (W, empresa) => empleadosDe(W, empresa).filter(p => !p.sick && !p.leave && !p.vac); // los que hoy están trabajando
+const gente = (W, empresa) => {
+  let activa = 0,
+    falta = 0;
+  for (const persona of empleadosDe(W, empresa)) {
+    const fuerza = persona.k * Ficha.brio(W, persona);
+    if (persona.sick || persona.leave || persona.vac) falta += fuerza;
+    else activa += fuerza;
   }
-  return v + (e === PAPEL.combustible || e === 'luz' || e === 'agua' ? 1 : FIJO.cub) * Math.min(f, v * 0.5);
+  return activa + (empresa === PAPEL.combustible || empresa === 'luz' || empresa === 'agua' ? 1 : FIJO.cub) * Math.min(falta, activa * 0.5);
 }; // a quien falta un tiempo lo cubren en parte los compañeros; un pozo, la represa y la planta de agua siguen andando
-const trabajoEfectivo = (W, e) =>
-  gente(W, e) *
-  habiles(W, e) *
-  W.a[e].maq *
+const trabajoEfectivo = (W, empresa) =>
+  gente(W, empresa) *
+  habiles(W, empresa) *
+  W.a[empresa].maq *
   W.infra *
-  inputs(W, e) *
-  zeal(W, e) *
-  rendimientoTecnico(W, e) *
-  grid(W, e) *
+  inputs(W, empresa) *
+  zeal(W, empresa) *
+  rendimientoTecnico(W, empresa) *
+  grid(W, empresa) *
   (W.r.tru ? 0.7 + 0.3 * chanceDeTrueque(W) : 1); // trabajo efectivo: gente, lo que sabe, máquinas, calles e insumos
