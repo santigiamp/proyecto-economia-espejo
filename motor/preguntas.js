@@ -3,10 +3,11 @@
    Quien sabe la respuesta la enchufa con `enchufa`. Un aviso no contesta nada: es el momento del día o del mes en que lo enchufado hace lo suyo. */
 'use strict';
 
-const familiaSencilla = (semilla, clave) => {
+const familiaSencilla = (semilla, clave, { nv: nivel }) => {
   // una pareja con un hijo, sin nada propio más que el nombre
   const persona = (nombre, edad, esMujer, rol, padres) => ({ n: nombre + ' ' + clave, ap: 'Vecinos', edad, mu: esMujer, rol, pa: padres });
-  return { ap: 'Vecinos', l: [persona('Ana', 35, 1, 'a', []), persona('Juan', 37, 0, 'b', []), persona('Luz', 10, 1, 'hijo', [0, 1])] };
+  const gente = [persona('Ana', 35, 1, 'a', []), persona('Juan', 37, 0, 'b', []), persona('Luz', 10, 1, 'hijo', [0, 1])];
+  return { ap: 'Vecinos', nv: nivel, l: gente };
 };
 const preguntas = {
   // ── ¿quién puede trabajar hoy? Todos los que tienen trabajo ──
@@ -58,11 +59,13 @@ const preguntas = {
   feriadosDeSiempre: () => ({}),
   cuantosVisitan: () => 1, // cuántas veces más gente de afuera viene este mes
   hayMalTiempo: () => false, // si llueve tan fuerte que nadie sale a la calle
+  haceCaer: () => false, // que caiga granizo, una helada, una sequía… Dice si se pudo
   cambioElAlmanaque() {}, // quien recuerda en qué fecha cae algo, lo olvida
 
   // ── la gente: sin nadie enchufado, la población queda quieta ──
   conQueGanasTrabaja: () => 1, // cuánto rinde hoy, en veces lo suyo
   familiaNueva: familiaSencilla,
+  seCansaDeBuscar: () => false, // hace más de medio año que no consigue trabajo: ¿se va del pueblo?
   hayCasaPara() {}, // se terminó una casa y hay quien la espera
   llegoAlguien() {},
   empiezaElPueblo() {},

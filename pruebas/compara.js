@@ -1,6 +1,6 @@
 /* Economía Espejo · compara el motor de dos carpetas, día por día, con la misma semilla.
    Sirve para medir un cambio del motor contra la versión anterior: la otra carpeta es una copia aparte (`git worktree add --detach /otra/carpeta <commit>`, que después se borra),
-   o una copia de `motor/` e `index.html` con un solo cambio deshecho, para saber cuál de varios cambios mueve el pueblo.
+   o una copia de `motor/`, `vida/`, `clima/` e `index.html` con un solo cambio deshecho, para saber cuál de varios cambios mueve el pueblo.
    Dice si los dos pueblos son idénticos o desde qué día se separan, cuál es el primer pago distinto de ese día y qué cuentas quedaron distintas,
    y cuánto se movió al final: precios, dólar, reservas, empleo, plata de las casas y de las empresas. Se mira también el año ya vivido antes de empezar la partida.
    Uso: node pruebas/compara.js carpetaBase carpeta1 [carpeta2 ...] [--semilla 7] [--gente 400] [--sin taller,super] [--dias 365]
@@ -39,7 +39,7 @@ const abreEn = raiz => {
   vm.createContext(contexto);
   const archivos = [...fs.readFileSync(path.join(raiz, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)]
     .map(m => m[1])
-    .filter(f => f.startsWith('motor/'));
+    .filter(f => /^(motor|vida|clima)\//.test(f));
   vm.runInContext(archivos.map(f => fs.readFileSync(path.join(raiz, f), 'utf8')).join('\n;\n') + '\n;window.Motor = Motor;', contexto, {
     filename: 'motor'
   });

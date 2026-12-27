@@ -1,4 +1,4 @@
-/* Economía Espejo · Qué consume cada uno, nacer, enfermarse, aprender, viajar, mudarse, morir y heredar. */
+/* Economía Espejo · La gente en las cuentas: qué consume cada uno, los puestos, los turnos del hospital, llegar, irse y las herencias. */
 'use strict';
 
 const partePorEdad = edad => (edad < 4 ? 0.4 : edad < 14 ? 0.65 : edad < 65 ? 1 : 0.8); // cuánto consume cada edad, en adultos

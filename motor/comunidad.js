@@ -1,4 +1,4 @@
-/* Economía Espejo · Vínculos entre personas, ayuda, fondo común e iglesia. */
+/* Economía Espejo · La plata que pasa entre vecinos: ayuda, préstamos, fondo común y caja de la parroquia. Quién se conoce con quién es de la vida. */
 'use strict';
 function daPlataAOtraCasa(W, quienDa, quienRecibe, x, esPrestamo, parientes) {
   // plata de un hogar a otro, regalada o prestada

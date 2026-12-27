@@ -59,6 +59,8 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 | Carpeta | Qué hace | Leer también |
 |---|---|---|
 | `motor/` | La economía: qué hay, de quién es, qué pasa cada día | |
+| `vida/` | Cómo es la gente: carácter, vínculos, salud, fiestas, ratos, fe. Se enchufa al motor | `motor/CLAUDE.md` |
+| `clima/` | Tormentas, heladas, sequías. Se enchufa al motor | |
 | `agentes/` | Qué se le pregunta a la IA y cómo pasa al juego lo que contesta | |
 | `servidor/` | El servidor local, que habla con el proveedor de IA | `agentes/CLAUDE.md` |
 | `pantalla/` | Paneles, fichas, experimentos e informe | `agentes/CLAUDE.md`, si es un experimento, un hecho o algo de la IA |
@@ -70,10 +72,10 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 - 1 casilla del mapa = 6 metros. x va al este, z al sur, y hacia arriba.
 - `A` es el pueblo que se juega y `B` la copia sin el cambio. `W` es cualquiera de los dos.
 - 1 en el motor = `Motor.PESO` pesos.
-- **Fronteras:** el motor no sabe que existen la IA ni la pantalla, `agentes/` anda sin pantalla y solo `motor/` escribe en el pueblo. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`). Las que faltan están en `docs/PIEZAS.md`: al sumar una, se saca de ahí.
+- **Fronteras:** el motor es solo la economía: no sabe que existen la vida, el clima, la IA ni la pantalla, y lo que necesita saber lo pregunta (`motor/preguntas.js`). `agentes/` anda sin pantalla. En el pueblo escriben solo `motor/`, `vida/` y `clima/`, y la plata la mueve solo el motor. `mapa.js --revisa` lo comprueba. Una ley, un hecho, un cambio técnico o una cosa nueva se suma como pieza, sin tocar el resto (`docs/CONTRIBUTING.md`). Las que faltan están en `docs/PIEZAS.md`: al sumar una, se saca de ahí.
 - **Lo ajeno se anota.** Un modelo, una imagen, una tipografía o una biblioteca que no se hizo acá va con su origen y su permiso en `docs/CREDITOS.md`, en el mismo cambio.
 - **El motor no nombra a los lugares de este pueblo.** No se escribe `'bar'` ni `W.a.super`, sino `PAPEL.bar` y `W.a[PAPEL.super]`. Los datos de cada empresa van en `motor/datos.js`.
-- Un archivo nuevo del motor va en `index.html` y en la lista de `pantalla/futuros.js`, en el mismo orden.
+- Un archivo nuevo del motor, de la vida o del clima va en `index.html` y en la lista de `pantalla/futuros.js`, en el mismo orden.
 - El azar sale de `tiraDado` y `azarFijo`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
 - La plata no aparece ni desaparece: `Motor.revisaLasCuentas(W)` tiene que dar casi cero después de cualquier cambio.
 

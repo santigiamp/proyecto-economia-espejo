@@ -400,7 +400,7 @@ const SITUACIONES = [
         W => {
           W.luz.emb = 0.25;
           W.r.s_llu = 40;
-          return Motor.cambiaElClima(W, 'sequia');
+          return preguntas.haceCaer(W, 'sequia');
         }
       ],
       [
@@ -490,7 +490,7 @@ const SITUACIONES = [
   [
     'Clima e inversión',
     [
-      ['granizo', 'Granizo en todo el pueblo', '¿Quién estaba asegurado?', W => Motor.cambiaElClima(W, 'granizo')],
+      ['granizo', 'Granizo en todo el pueblo', '¿Quién estaba asegurado?', W => preguntas.haceCaer(W, 'granizo')],
       [
         'ladrillo',
         'Los dueños prefieren casas antes que ampliar la empresa',

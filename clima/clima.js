@@ -103,5 +103,5 @@ Object.assign(SACUDIDAS, {
   inundacion: ['Inundación', CLIMAS.inundacion[1], W => cambiaElClima(W, 'inundacion')],
   tormenta: ['Tormenta fuerte', CLIMAS.tormenta[1], W => cambiaElClima(W, 'tormenta')]
 });
-enchufa({ hayMalTiempo: malTiempo, cambiaElClimaDelMes });
+enchufa({ hayMalTiempo: malTiempo, haceCaer: cambiaElClima, cambiaElClimaDelMes });
 Object.assign(Motor, { cambiaElClima, CLIMAS, malTiempo });

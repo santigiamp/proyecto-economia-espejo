@@ -1,5 +1,5 @@
 /* Economía Espejo · Quién es cada persona y cómo se vive en el pueblo: la ficha, cómo se edita y el panel de cultura.
-   Lo que dice sale de motor/ficha.js; acá solo se muestra y se cambia. */
+   Lo que dice sale de vida/ficha.js; acá solo se muestra y se cambia. */
 const punto = texto => (texto ? iniciaEnMayuscula(texto) + (/[.!?]$/.test(texto) ? '' : '.') : '');
 function htmlQuien(id) {
   // la ficha, en palabras. Sin puntajes

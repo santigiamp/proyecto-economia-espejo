@@ -79,6 +79,8 @@ HTML, CSS y JavaScript, sin compilación. El 3D usa Three.js, que se baja de int
 | Carpeta | Qué hay |
 |---|---|
 | [`motor/`](motor) | La economía: personas, empresas, bancos, Estado, leyes y el paso del tiempo |
+| [`vida/`](vida) | Cómo es la gente: carácter, vínculos, salud, fiestas. Se enchufa al motor |
+| [`clima/`](clima) | Tormentas, heladas y sequías. Se enchufa al motor |
 | [`agentes/`](agentes) | Qué se le pregunta a cada persona y cómo se pasa al juego lo que contesta |
 | [`servidor/`](servidor) | El servidor local y la conexión con cada proveedor de IA |
 | [`pueblo/`](pueblo) | El mapa, quién va adónde y los edificios por dentro |

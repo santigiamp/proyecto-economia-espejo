@@ -292,15 +292,16 @@ const NAV = new Set(
 const libre = nombre => (DEF.get(nombre) || []).find(d => !d.mod && !d.dentro),
   deMod = (archivo, nombre) => (DEF.get(nombre) || []).find(d => d.f === archivo && !d.dentro),
   sinDefinir = new Map();
-const EXP = new Map();
+const DEL_MOTOR = /^(motor|vida|clima)\//, // la vida y el clima suman lo suyo a `Motor`
+  EXP = new Map();
 for (const [objeto, patron] of [
-  ['Motor', /^motor\//],
-  ['M', /^motor\//],
+  ['Motor', DEL_MOTOR],
+  ['M', DEL_MOTOR],
   ['Pueblo', /^pueblo\/pueblo/],
   ['Pb', /^pueblo\/pueblo/],
   ['Interior', /^pueblo\/interior/],
   ['Edificios', /^pueblo\/edificios/],
-  ['Ficha', /^motor\/ficha/]
+  ['Ficha', /^vida\/ficha/]
 ])
   EXP.set(objeto, patron);
 const une = (uso, definicion) => {
@@ -350,19 +351,32 @@ function pinta(usos, tope = 40) {
   if (grupos.length > tope) dice(`  y ${grupos.length - tope} más`);
 }
 
+function crucesDeLaEconomia() {
+  // el motor es solo la economía: no sabe que hay una pantalla, una IA, una vida ni un clima. La vida y el clima usan el motor, y no se conocen
+  const PUEDE_USAR = { motor: ['motor'], vida: ['vida', 'motor'], clima: ['clima', 'motor'] },
+    COMO_SE_DICE = { motor: 'el motor', vida: 'la vida', clima: 'el clima' },
+    DEL_NAVEGADOR = /^(document|window|localStorage|fetch|navigator|location)$/,
+    parteDe = archivo => archivo.split('/')[0],
+    cruces = [];
+  for (const uso of USO.concat(CAMPO)) {
+    const parte = parteDe(uso.f),
+      deOtro = uso.va && PUEDE_USAR[parte] && !PUEDE_USAR[parte].includes(parteDe(uso.va.f));
+    if (deOtro) cruces.push(`${donde(uso)}: ${COMO_SE_DICE[parte]} usa «${uso.n}», que es de ${uso.va.f}`);
+  }
+  for (const uso of USO) {
+    const suelto = PUEDE_USAR[parteDe(uso.f)] && !uso.va && !uso.local;
+    if (suelto && DEL_NAVEGADOR.test(uso.n))
+      cruces.push(`${donde(uso)}: ${COMO_SE_DICE[parteDe(uso.f)]} usa «${uso.n}», que es del navegador`);
+  }
+  return cruces;
+}
 function fronteras() {
-  // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan ni usan nada de la pantalla ni del mapa; la copia que corre aparte abre los mismos archivos
-  const faltas = new Set(),
-    motor = archivo => archivo.startsWith('motor/'),
+  // los agentes no dibujan ni usan nada de la pantalla ni del mapa; la copia que corre aparte abre los mismos archivos
+  const faltas = new Set(crucesDeLaEconomia()),
+    ESCRIBEN = archivo => DEL_MOTOR.test(archivo), // los que pueden cambiar el pueblo
     LO_QUE_SE_VE = /^(pantalla|pueblo|tres)\//,
     DEL_MAPA = new Set(['Pueblo', 'Interior', 'Edificios']),
-    DOM = /^(document|window|localStorage|fetch|navigator|location)$/,
     TAG = /<\/?(p|b|div|button|form|h[1-6]|li|ul|small|span|label|input|textarea|select|dl|dt|dd|pre)\b[^>]*>/;
-  for (const uso of USO) {
-    if (motor(uso.f) && uso.va && !motor(uso.va.f)) faltas.add(`${donde(uso)}: el motor usa «${uso.n}», que es de ${uso.va.f}`);
-    if (motor(uso.f) && !uso.va && !uso.local && DOM.test(uso.n))
-      faltas.add(`${donde(uso)}: el motor usa «${uso.n}», que es del navegador`);
-  }
   const deAgentes = uso => uso.f.startsWith('agentes/');
   for (const uso of USO.concat(CAMPO).filter(deAgentes))
     if (uso.va && LO_QUE_SE_VE.test(uso.va.f)) faltas.add(`${donde(uso)}: los agentes usan «${uso.n}», que es de ${uso.va.f}`);
@@ -375,14 +389,14 @@ function fronteras() {
         const hallado = TAG.exec(renglon) || /\$\('|\bdocument\./.exec(renglon);
         if (hallado) faltas.add(`${archivo}:${i + 1}: los agentes no dibujan («${hallado[0].slice(0, 40)}»)`);
       });
-  const deAfuera = [...clasicos.filter(archivo => !motor(archivo)), ...sueltos, ...modulos];
+  const deAfuera = [...clasicos.filter(archivo => !ESCRIBEN(archivo)), ...sueltos, ...modulos];
   for (const { f, l } of escriturasDeAfuera(acorn, RAIZ, deAfuera))
     faltas.add(`${f}:${l}: escribe en el pueblo desde afuera del motor. Va en una función de motor/ (cambios.js o libreta.js)`);
-  const A = clasicos.filter(motor).join(),
+  const A = clasicos.filter(ESCRIBEN).join(),
     B = [...(/importScripts\(\s*\.\.\.\[([^\]]+)\]/.exec(lee('pantalla/futuros.js')) || ['', ''])[1].matchAll(/'([^']+)'/g)]
-      .map(m => 'motor/' + m[1] + '.js')
+      .map(m => m[1] + '.js')
       .join();
-  if (A !== B) faltas.add('index.html y pantalla/futuros.js no abren los mismos archivos del motor, en el mismo orden');
+  if (A !== B) faltas.add('index.html y pantalla/futuros.js no abren los mismos archivos del motor, la vida y el clima, en el mismo orden');
   return [...faltas];
 }
 const [que, hondo] = process.argv.slice(2);

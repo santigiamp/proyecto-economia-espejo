@@ -19,7 +19,7 @@ const acorn = require('internal/deps/acorn/acorn/dist/acorn');
 
 const RAIZ = path.join(__dirname, '..');
 const ARCHIVO_ANOTADO = path.join(__dirname, 'calidad.json');
-const CARPETAS = ['motor', 'agentes', 'pantalla', 'pueblo', 'tres', 'servidor', 'pruebas'];
+const CARPETAS = ['motor', 'vida', 'clima', 'agentes', 'pantalla', 'pueblo', 'tres', 'servidor', 'pruebas'];
 
 const LARGO_LINEA = 140; // letras de código por renglón, sin contar los textos entre comillas ni los comentarios
 const LARGO_FUNCION = 2500; // letras; en renglones no se puede medir, porque hay funciones enteras en uno solo

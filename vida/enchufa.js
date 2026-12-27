@@ -51,6 +51,7 @@ enchufa({
 
   conQueGanasTrabaja: Ficha.brio,
   familiaNueva: Ficha.familia,
+  seCansaDeBuscar,
   hayCasaPara: ocupanCasaNueva,
   llegoAlguien: Ficha.nueva,
   empiezaElPueblo: W => {

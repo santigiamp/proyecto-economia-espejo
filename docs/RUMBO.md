@@ -77,10 +77,10 @@ De las que más mueven al pueblo a las que menos, según lo que hace cada una en
 | Pedir y dar crédito | Por ingreso, tasa y ánimo | El banco, cuánto presta y a qué margen; la casa, cancelar deuda | `dia.js`, `pagos.js` |
 | Buscar o cambiar de trabajo | Compara sueldos entre lo que se entera | Elegir adónde quiere ir | `mercadoLaboral` |
 | Comprar una casa, un auto, construir | Cuando la plata alcanza | Ponérselo como proyecto (auto) | `mercadoDeViviendas`, `compraGrandeDelMes` |
-| Ayudar, donar, acercarse a la parroquia | Por vínculos y por lo que sobra | Cuánto ayuda y cuánto dona | `comunidad.js` |
+| Ayudar, donar, acercarse a la parroquia | Por vínculos y por lo que sobra | Cuánto ayuda y cuánto dona | `vinculos.js`, `fe.js` |
 | Cuánto festeja cada casa | Una costumbre, igual para todas | Festejar más, menos o nada | `fiestas.js` |
 | Abrir un barrio, asfaltar entre vecinos | Si rinde, si alcanza y según el carácter | Nada | `barrio.js` |
-| Tener hijos, mudarse, irse, viajar | Por azar, según edad, plata y ánimo | Ponérselo como proyecto | `personas.js` |
+| Tener hijos, mudarse, irse, viajar | Por azar, según edad, plata y ánimo | Ponérselo como proyecto | `crecer.js`, `viajes.js` |
 | Sumarse a una corrida | Si ve que otros corren | Nada | `multitudes.js` |
 
 El Gobierno solo hace lo que le pide quien juega. En un experimento, quien dirige el Banco Central decide sobre el dólar y las reservas.

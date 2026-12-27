@@ -36,7 +36,7 @@ const archivos = carpeta =>
       .readdirSync(path.join(RAIZ, carpeta))
       .filter(f => f.endsWith('.js') && !DEL_PUEBLO.includes(f))
       .map(f => carpeta + '/' + f),
-  delMotor = [...archivos('motor'), ...archivos('motor/piezas')];
+  delMotor = ['motor', 'motor/piezas', 'vida', 'clima'].flatMap(archivos);
 const nombra = x =>
     x.type === 'Literal' && typeof x.value === 'string'
       ? x.value

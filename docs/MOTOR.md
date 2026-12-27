@@ -190,6 +190,7 @@ El azar parte de una semilla: la misma semilla y las mismas reglas dan siempre l
 | Comando | Qué hace |
 |---|---|
 | `node pruebas/motor.js 7` | Corre un año con varios cambios (sin IVA, dólar fijo) y comprueba que la plata cierre. El 7 es la semilla |
+| `node pruebas/economia-sola.js 7` | La economía sin la vida ni el clima, un año: la plata cierra y nadie queda en rojo sin un préstamo |
 | `node pruebas/partida.js 7` | Lo mismo con cada punto de partida |
 | `node pruebas/poblacion.js 400 7` | Un pueblo de 400 personas |
 | `node pruebas/locales.js 600 7` | Los lugares de barrio de un pueblo de 600 personas: negocios con dueño, locales y lugares del Estado, y abrir y cerrar uno |
@@ -222,6 +223,7 @@ Sin abrir el juego, `node pruebas/repite.js archivo.json` repite las dos corrida
 | Tema | Archivo |
 |---|---|
 | Pagos, patrimonio, auditoría y libros de cada empresa | [`cuentas.js`](../motor/cuentas.js) |
+| Lo que el motor le pregunta a la vida y al clima, y qué vale si no están | [`preguntas.js`](../motor/preguntas.js) |
 | Qué pasa en un día, en orden | [`dia.js`](../motor/dia.js) |
 | Cierre de mes: índices, sueldos, empleo | [`mes.js`](../motor/mes.js) |
 | Todos los supuestos, con su explicación | [`supuestos.js`](../motor/supuestos.js) |

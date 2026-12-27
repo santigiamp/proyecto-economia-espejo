@@ -75,6 +75,7 @@ function mudanzasDelMes(W) {
       .sort((x, y) => W.a[y.h].dep - W.a[x.h].dep)
   );
 }
+const seCansaDeBuscar = (W, persona) => tiraDado(W, 'ida' + persona.id) < W.r.ida / 100;
 function mudaALosJovenes(W, casaNueva, listos) {
   // el primero de la lista se va a vivir solo, o en pareja si hay con quién
   const primera = listos[0],

@@ -147,7 +147,7 @@ const TIPO = {
   '.bin': 'application/octet-stream',
   '.json': 'application/json'
 };
-const DEL_JUEGO = new Set(['motor', 'pueblo', 'pantalla', 'agentes', 'tres']); // lo único que se sirve, además de index.html
+const DEL_JUEGO = new Set(['motor', 'vida', 'clima', 'pueblo', 'pantalla', 'agentes', 'tres']); // lo único que se sirve, además de index.html
 function buscaArchivo(raiz, ruta) {
   // dónde estaría en el disco, y si es de lo que se puede servir
   let partes;

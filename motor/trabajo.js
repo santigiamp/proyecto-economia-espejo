@@ -276,8 +276,7 @@ function cubreVacantes(W, empresa) {
 function mercadoLaboral(W) {
   fotoDeOficios(W);
   cambiaQuienBusca(W);
-  const reglas = W.r,
-    empleadores = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut),
+  const empleadores = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut),
     desocupados = W.p.filter(p => p.t === 'activo' && !p.job);
   dejanCurriculums(W, empleadores, desocupados);
   for (const empresa of empleadores.sort((a, b) => W.a[b].of - W.a[a].of || 0)) {
@@ -286,10 +285,8 @@ function mercadoLaboral(W) {
     if (!cuenta.opd++) continue; // el primer mes solo se corre la voz
     cubreVacantes(W, empresa);
   }
-  if (reglas.ida)
-    for (const persona of desocupados)
-      if (!persona.job && persona.un > 6 && W.p.includes(persona) && tiraDado(W, 'ida' + persona.id) < reglas.ida / 100)
-        seVaDelPueblo(W, persona);
+  for (const persona of desocupados)
+    if (!persona.job && persona.un > 6 && W.p.includes(persona) && preguntas.seCansaDeBuscar(W, persona)) seVaDelPueblo(W, persona);
 }
 function ocupaElPuesto(W, empresa, persona, sueldo) {
   const anterior = persona.job,

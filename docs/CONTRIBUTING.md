@@ -22,11 +22,12 @@ Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el
 
 | Parte | Qué hace | Qué no puede hacer |
 |---|---|---|
-| `motor/` | La economía: qué hay, de quién es, qué pasa cada día | No sabe que existen la IA ni la pantalla |
+| `motor/` | La economía: qué hay, de quién es, qué pasa cada día | No sabe que existen la vida, el clima, la IA ni la pantalla. Lo que necesita saber lo pregunta (`motor/preguntas.js`) |
+| `vida/`, `clima/` | Cómo es la gente, y el tiempo que hace. Contestan lo que pregunta el motor | No hacen cuentas: la plata la mueve una función del motor. No se conocen entre sí |
 | `agentes/` | Le pregunta a la IA y pasa la respuesta a algo que el motor entiende | No mueve plata, no cambia el pueblo por su cuenta y no usa nada de la pantalla ni del mapa: lo que necesita se le enchufa (`agentes/enchufe.js`) |
 | `pantalla/`, `pueblo/`, `tres/` | Lo que se ve | No decide nada de la economía ni escribe en el pueblo: llama a una función del motor (`motor/cambios.js`, `motor/libreta.js`) |
 
-`node pruebas/mapa.js --revisa` avisa si una parte usa algo que no le corresponde o escribe en el pueblo desde afuera del motor. Se puede cambiar de IA, o jugar sin ninguna, sin tocar el motor.
+`node pruebas/mapa.js --revisa` avisa si una parte usa algo que no le corresponde o escribe en el pueblo desde afuera del motor, la vida y el clima. Se puede cambiar de IA, o jugar sin ninguna, sin tocar el motor.
 
 ## Qué querés agregar
 
@@ -35,6 +36,7 @@ Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el
 | Algo que puede pasar o una ley nueva | Un archivo en `motor/piezas/` | `capacidad.js`: un lugar que anda a medias |
 | Un cambio técnico: algo que rinde más o gasta menos | Nada: ya se escribe con palabras (pieza `tecnica`). Si cambia algo que no está en la lista, una línea en `TECN` | `motor/piezas/tecnica.js` |
 | Una cosa que la gente lleva encima | Nada: ya se escribe con palabras (pieza `tiene`). Para que venga de entrada, una línea en `COSAS0` | `motor/cosas.js` |
+| Otra manera de ser de la gente | Una respuesta a una pregunta de `motor/preguntas.js` | `vida/enchufa.js` |
 | Una votación o un sorteo | Un archivo en `motor/piezas/` | La votación de prueba, en `pruebas/piezas.js` |
 | Otra manera de generar la población | Una función que devuelva la misma lista de casas y gente que `censo0` | `motor/poblacion.js` |
 | Otro oficio o de qué vive el lugar | `RUBROS` y los puestos, en `motor/datos.js` | |

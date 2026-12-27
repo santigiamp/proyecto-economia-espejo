@@ -9,8 +9,8 @@ exports.scripts = () =>
   [...fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)]
     .map(m => m[1])
     .filter(f => !/^http/.test(f));
-exports.abre = (semilla = 7, ...mas) => {
-  // mas: qué archivos de pueblo/ se suman al motor
+exports.abreLasPartes = (partes, semilla = 7, mas = []) => {
+  // partes: qué se enchufa ('motor' solo es la economía); mas: qué archivos de pueblo/ se suman
   let azar = semilla * 7919 + 1;
   const matematica = Object.create(null);
   for (const clave of Object.getOwnPropertyNames(Math)) matematica[clave] = Math[clave];
@@ -23,7 +23,7 @@ exports.abre = (semilla = 7, ...mas) => {
     scripts = exports.scripts();
   vm.runInContext(
     scripts
-      .filter(f => f.startsWith('motor/'))
+      .filter(f => partes.includes(f.split('/')[0]))
       .map(f => fs.readFileSync(path.join(RAIZ, f), 'utf8'))
       .join('\n;\n') + '\n;window.Motor = Motor;',
     contexto,
@@ -36,6 +36,7 @@ exports.abre = (semilla = 7, ...mas) => {
   }
   return { w: ventana, c: contexto, M: ventana.Motor };
 };
+exports.abre = (semilla = 7, ...mas) => exports.abreLasPartes(['motor', 'vida', 'clima'], semilla, mas); // como se juega
 exports.pueblo = (Motor, semilla, opciones) => {
   const [fecha, primerDia] = Motor.arranque(new Date(2026, 11, 24, 12));
   Motor.ponFecha(fecha);
@@ -44,7 +45,7 @@ exports.pueblo = (Motor, semilla, opciones) => {
     Motor.pasaUnDia(W);
     W.ev = [];
   }
-  Motor.doceJustos(W);
+  if (Motor.doceJustos) Motor.doceJustos(W); // los fieles son de la vida: la economía sola no los tiene
   return W;
 }; // el pueblo del día en que empieza la partida
 exports.juez = nombre => {
