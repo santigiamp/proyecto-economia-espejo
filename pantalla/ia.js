@@ -52,10 +52,25 @@ function tocaHacer(k) { const id = ui.sel; if (k === 'si') hazlo(id); else if (k
 function pideHacer(id, t) { if (id === 'cong') { IA.txt = t; IA.ley = null; panel('leyes'); leeLey(t); } else { HZ[id] = { txt: t }; leeHacer(id, t); } }
 // ───────── cómo es el lugar ─────────
 const RUBRON = { campo: 'el campo', industria: 'la industria', energia: 'la energía', construccion: 'la construcción', comercio: 'el comercio', servicios: 'los servicios', estado: 'el Estado' };
+function renglonesDeLoQueFalta(ficha) { // qué lugares no hay y qué pasa con cada clase
+  const faltan = ficha.sin || [];
+  const nombres = papeles => papeles.map(papel => low(Pb.LABEL[M.PAPEL[papel]] || papel)).join(', ').replace(/, ([^,]*)$/, ' ni $1');
+  const deClase = esDeLaClase => faltan.filter(papel => papel !== 'inmobiliaria' && esDeLaClase(papel));
+  const cosas = deClase(papel => M.TRAE.has(papel));
+  const delEstado = deClase(papel => ES_DEL_ESTADO.includes(papel));
+  const servicios = deClase(papel => !cosas.includes(papel) && !delEstado.includes(papel));
+  return [
+    cosas.length && `No hay ${nombres(cosas)}: lo que vendía se trae de afuera, en dólares y con flete`,
+    servicios.length && `No hay ${nombres(servicios)}: ese servicio no se consigue, y la plata queda en manos de quien iba a gastarla`,
+    delEstado.length && `No hay ${nombres(delEstado)}: el Estado no toma a nadie para eso`,
+    faltan.includes('inmobiliaria') && 'No hay inmobiliaria: nadie alquila. Cada familia es dueña de su casa y las vacías quedan para el Estado',
+  ];
+}
 function htmlLugar() { // todo se cuenta con palabras: cuánta gente, de qué vive y con qué problemas empieza
   const L = M.lugar(ui.lug), R = ui.lee, mas = Object.keys(L.vive).filter(k => L.vive[k] > 1), men = Object.keys(L.vive).filter(k => L.vive[k] < 1), en = l => l.map(k => RUBRON[k]).join(', ').replace(/, ([^,]*)$/, ' y $1');
-  const dice = ui.lug ? [mas.length && `Pesa más ${en(mas)}`, men.length && `Pesa menos ${en(men)}`, L.parejo < 45 && 'Unos pocos arrancan con mucho más que el resto', L.parejo > 55 && 'La mayoría arranca con algo parecido', ...(L.cosas || []).map(r => leeRegla({ v: 'tiene', ...r }).replace(/\.$/, ''))].filter(Boolean) : [];
-  return `<form class="form libre" data-ia="lugar"><label for="ialug">Contá con tus palabras cómo es, o empezá con este</label><textarea id="ialug" rows="3" maxlength="600" placeholder="${SUGIEREL[sug % SUGIEREL.length]}"${IA.est ? ' disabled' : ''}></textarea><button${IA.est ? ' disabled' : ''}>Leerlo</button></form>${pensando()}${IA.err ? sinIA() : ''}${dice.length ? `<ul class="puntos">${dice.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${R && R.solo ? '<p class="mut">De qué vive se nota en la gente que se suma: contá que viven más personas para verlo.</p>' : ''}${R && R.no.length ? `<p class="mut">Esto todavía no se puede:</p><ul class="puntos">${R.no.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
+
+  const dice = ui.lug ? [...renglonesDeLoQueFalta(L), mas.length && `Pesa más ${en(mas)}`, men.length && `Pesa menos ${en(men)}`, L.parejo < 45 && 'Unos pocos arrancan con mucho más que el resto', L.parejo > 55 && 'La mayoría arranca con algo parecido', ...(L.cosas || []).map(r => leeRegla({ v: 'tiene', ...r }).replace(/\.$/, ''))].filter(Boolean) : [];
+  return `<form class="form libre" data-ia="lugar"><label for="ialug">Contá con tus palabras cómo es, o empezá con este</label><textarea id="ialug" rows="3" maxlength="600" placeholder="${SUGIEREL[sug % SUGIEREL.length]}"${IA.est ? ' disabled' : ''}></textarea><button${IA.est ? ' disabled' : ''}>Leerlo</button></form>${pensando()}${IA.err ? sinIA() : ''}${dice.length ? `<ul class="puntos">${dice.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${R && R.solo ? '<p class="mut">De qué vive se nota en la gente que se suma: contá que viven más personas para verlo.</p>' : ''}${R && (R.duda || []).length ? `<p class="mut">No quedó claro:</p><ul class="puntos">${R.duda.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${R && R.no.length ? `<p class="mut">Esto todavía no se puede:</p><ul class="puntos">${R.no.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
 }
 // ───────── la conexión ─────────
 const htmlCX = () => { const e = CX.e; if (!e) return `<p>El juego anda con sus reglas. Para que cada persona decida con IA hay que abrirlo con su servidor.</p><p>En una terminal, en la carpeta del proyecto:</p><pre>npm install\nnpm start</pre><p><button data-cx="mira">Volver a mirar</button></p>`;

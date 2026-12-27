@@ -5,7 +5,7 @@
 const NACIDOS = new Map(), claveN = (n, L) => Object.keys(M.CONDS).map(k => n[k] || 0).join('') + (L ? JSON.stringify(M.lugar(L)) : ''); let NACE = null; // los que ya se armaron en esta pantalla, y el que se está armando
 function cuna(ep, d1, L) { const [e, d] = ep ? [ep, d1] : M.arranque(); M.ponFecha(e); const W = M.create(7, true, 'pais', L); W.marks = []; W.sem = []; return [W, d]; }
 function vive(W, n, d1) { M.previa(W, n, d1); M.step(W); W.ev = []; if (W.day > d1 - 65 && W.day % 7 === 0) muestra(W); }
-function nacido(W, n, k) { M.previa(W, n, W.day); M.doceJustos(W); muestra(W); W.v0 = W.day; W.viv = []; W.news = []; W.par = { k, n: { ...n }, d0: W.day, e: M.situacion(W), r: clone(W.r), ov: clone(W.ov) }; return W; }
+function nacido(W, n, k) { M.previa(W, n, W.day); M.doceJustos(W); muestra(W); W.v0 = W.day; W.viv = []; W.news = []; delete W.nohay; /* lo que no se consiguió se cuenta desde que empieza la partida */ W.par = { k, n: { ...n }, d0: W.day, e: M.situacion(W), r: clone(W.r), ov: clone(W.ov) }; return W; }
 function nacerYa(n, k, L) { const [W, d1] = cuna(0, 0, L); while (W.day < d1) vive(W, n, d1); return nacido(W, n, k); }
 function nacer(n, k, fin, de, L) { // de a tandas cortas, para que la pantalla no se trabe
   const [W, d1] = cuna(...(de || [0, 0]), L), t = NACE = { W, d1 }, go = () => { if (NACE !== t) return; const z = performance.now(); while (W.day < d1 && performance.now() - z < 40) vive(W, n, d1); if (W.day < d1) { refresh(); setTimeout(go); } else { NACE = null; fin(nacido(W, n, k)); } }; setTimeout(go);
@@ -16,7 +16,11 @@ function armaP(n) { // arma el pueblo con esas condiciones, o trae el que ya est
   const k = cualP(n), L = ui.lug, c = claveN(n, L); ui.pp = { ...n }; NACE = null; if (A.par && claveN(A.par.n, A.lug) === c) { render(); return; } const listo = W => { NACIDOS.set(c, W); if (NACIDOS.size > 4) NACIDOS.delete([...NACIDOS.keys()].find(x => x !== c)); ponPueblo(W); render(); };
   if (NACIDOS.has(c)) listo(NACIDOS.get(c)); else { render(); setTimeout(() => { nacer(n, k, listo, null, L); render(); }, 30); }
 }
-const ponLugar = (L, n) => { ui.lug = L && (L.gente > M.GENTE0 || (L.cosas || []).length) ? M.lugar(L) : null; armaP(n); };
+function ponLugar(ficha, condiciones) { // la ficha se guarda solo si cambia algo del pueblo de siempre
+  const cambiaAlgo = ficha && (ficha.gente > M.GENTE0 || (ficha.cosas || []).length || (ficha.sin || []).length);
+  ui.lug = cambiaAlgo ? M.lugar(ficha) : null;
+  armaP(condiciones);
+}
 function eligeP() { ui.pp = { ...(A.par ? A.par.n : {}) }; ui.lug = A.lug || null; if (A.par) NACIDOS.set(claveN(A.par.n, A.lug), A); ui.panel = 'partida'; ui.sel = null; Interior.salir(); render(true); $('ficha').focus({ preventScroll: true }); }
 
 // ───── lo que se cuenta de cada condición ─────

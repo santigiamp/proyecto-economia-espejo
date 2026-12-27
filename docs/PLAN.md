@@ -137,10 +137,11 @@ Es la etapa más difícil: hay que resolver combinaciones que nadie pensó sin q
   - **Lo que es una cosa se trae de afuera**, en dólares, con flete y arancel: la comida, la nafta, la ropa, los remedios, los electrodomésticos y autos, los materiales, las máquinas. Sin súper, cada casa compra la comida afuera; sin distribuidora, el súper importa; sin campo, todo lo que era de acá llega de afuera.
   - **Lo que es un servicio no se consigue**, y esa plata queda en manos de quien iba a gastarla: bar, taller, limpieza, estudio contable, colectivo, internet, clínica, seguros.
   - Sin escuela, hospital, comisaría o instituto, el Estado no toma a nadie para ese oficio. Sin inmobiliaria, cada familia es dueña de su casa y las vacías quedan para el Estado.
+  - **Se dice con palabras al armar el pueblo** («un pueblo sin supermercado ni taller»): la IA lo pasa a la ficha solo si el texto lo dice. En el mapa queda el terreno vacío, la ficha de ese lugar avisa que no hay, y «Todo el pueblo» muestra qué lugares faltan: de los que dan un servicio, cuánto se quiso comprar y no se consiguió; de los que venden cosas, que se traen de afuera.
   - Lo que se quiso comprar y no se pudo queda anotado (`W.nohay`). Una prueba levanta el pueblo sin cada lugar y lo hace vivir más de un año (`node pruebas/vacios.js`).
 
 **Falta**, en este orden:
-- **Que lo haga otro.** Hoy, si falta quien vende algo, se trae de afuera aunque en el pueblo haya quien podría venderlo: sin súper, la distribuidora no le vende al público. Tampoco se consigue afuera un servicio que en la vida real sí se puede (un seguro, internet). Y falta poder decirlo con palabras al armar el pueblo: hoy se dice solo en la ficha.
+- **Que lo haga otro.** Hoy, si falta quien vende algo, se trae de afuera aunque en el pueblo haya quien podría venderlo: sin súper, la distribuidora no le vende al público. Tampoco se consigue afuera un servicio que en la vida real sí se puede (un seguro, internet).
 - **Más de uno en un papel.** Hoy cada papel lo cumple un solo lugar (salvo los negocios de barrio y las dos constructoras). Dos súper o tres estancias todavía no entran.
 - **La cadena es la de este pueblo.** Quién le compra a quién (el campo a la distribuidora, la distribuidora al súper) sigue escrito en el código, ahora con papeles en vez de nombres. Falta que salga de lo que cada lugar hace y necesita.
 - **Las redes.** Que un pueblo pueda no tener represa o gas de red, o tenerlos de otra forma.

@@ -122,6 +122,7 @@ function decideCon(id, reg) { // separa lo que decide el lugar de lo que le pone
   return `${criHtml(id)}${suyo.length ? `<p class="mut">${est ? 'Con estos números gobierna. Lo que muevas acá llega a todo el pueblo.' : `Con estos números decide ${q} todos los días. Tocá uno para ver qué significa. Si lo movés, cambia solo acá.`}</p>${porTema(suyo)}` : ''}${ley.length ? det('leyes_' + (est ? '' : 'q'), 'Lo que le pone el Estado', `<p class="mut">${mayus(q)} no lo decide. Si lo movés acá, es una excepción para ${q}.</p>${ley.map(x => lever(...x)).join('')}`) : ''}`;
 }
 function fichaHtml(id) {
+  if (faltaLugar(id)) return fichaDeLoQueNoHay(id);
   const t = tipo(id), a = A.a[id], p = t === 'persona' && persona(id), sub = p ? (p.fijo ? p.pos : `${p.age} años`) : t === 'hogar' ? `${a.np} ${a.np > 1 ? 'personas' : 'persona'}` : '', desc = DESC[p && p.fijo ? p.h : id] || { terreno: 'Acá todavía no hay nada. Se puede construir.', finde: 'Se usa los fines de semana. El resto del tiempo está vacía.', obra: 'Se paga por mes, mientras avanza.', vacia: 'No vive nadie. Puede venir una familia de afuera o mudarse alguien del pueblo.', vaca: 'Parte del rodeo del pueblo: carne, leche y cuero.', lote: 'Una de las catorce partes en que se divide el campo.' }[t] || '', ext = id === 'bc' && A.border !== 'pais' ? ' No está en el pueblo: depende de la Nación.' : '';
   const own = ['empresa', 'banco', 'hogar', 'gob', 'bc', 'iglesia', 'ext'].includes(t), ids = { calle: 'obp s_cho', inst: 'cie car s_ava s_dif', bolsa: 's_mom s_exp ied', esc: 'car s_apr', hosp: 'car s_enf s_trt', comi: 'car sob s_rob', puerto: 'aut ara ret tur wal wex', aero: 'aut ara ret tur wal wex', lote: (t === 'lote' || t === 'vaca') && rodeoDe(loteDe(id)) === 'estan' ? 'cam tie wal s_ret cli' : 'pro tie wal s_ret cli', plaza: 'mpc expe par cli s_cgo s_caj lle env s_nac s_mor' }[t === 'vaca' ? 'lote' : t] || '', reg = own ? suyas(id) : ids.split(' ').filter(Boolean).map(k => [LV[k]]);
   const viva = !(a && a.shut), ir = [...ACTS(id).filter(a => a.ir).map(a => ['p', a.ir, a.l]), t === 'empresa' && id === 'super' && ['p', 'gond', 'Ver la góndola'], A.lib[id] && ['conta', id, 'Ver sus libros y costos'], t === 'bolsa' && ['p', 'bolsa', 'Ver precios y operaciones'], t === 'inst' && ['p', 'cie', 'Ver los avances'], id === 'igl' && ['p', 'comunidad', 'Comparar la comunidad con el resto'], (t === 'banco' || id === 'gob') && ['p', 'cap', 'Capitales, deuda y tierras'], ...(t === 'plaza' ? [['gente', 'Personas y casas'], ['dos', 'Dos mundos'], ['prop', 'Propiedad'], ['evol', 'Evolución'], ['exps', 'Experimentos'], ['oficios', 'Oficios y sueldos'], ['gond', 'Góndola'], ['balanza', 'Balanza comercial']].map(x => ['p', ...x]) : [])].filter(Boolean), sec = (n, ...h) => h.some(Boolean) ? `<section data-t="${n}">${h.join('')}</section>` : '';
@@ -179,7 +180,7 @@ function menuDib() { // mirar, entrar o escribir qué se quiere que pase
 function cierra(foco) { if ($('menu').hidden) return; $('menu').hidden = true; menuDe = null; Pb.sel = ui.sel; if (foco) $('c3').focus(); }
 function tip(id, x, y, w) { // qué hay debajo del mouse
   const t = $('tip'); if (!id || !$('menu').hidden || !tipo(id)) { t.hidden = true; return; } const k = tipo(id), a = A.a[id]; let s = '';
-  if (ui.ini) s = 'Tocá para entrar'; else if (k === 'auto') s = `${dueAuto(id)}`; else if (k === 'persona') { const p = persona(id); s = p.job ? `${p.pos}, ${at(p)}. ${p.job === 'igl' ? 'No cobra sueldo' : `Gana ${$$(p.w)}`}` : p.pos; } else if (k === 'lote') s = `Lo trabaja la ${rodeoDe(loteDe(id)) === 'estan' ? 'estancia' : 'cooperativa'}. La tierra es ${A.land.o[loteDe(id)] === 'gob' ? 'del Estado' : 'de ' + A.a[A.land.o[loteDe(id)]].n}`; else if (k === 'hogar') s = `${a.np} ${a.np > 1 ? 'personas' : 'persona'}. Ingreso: ${$$(a.y)} por mes`; else if (k === 'empresa') s = `Trabajan ${M.jobs(A, id).length}. Resultado del mes: ${$$(a.prof)}`; else if (k === 'vaca') s = `Vale ${$$(M.headPrice(A))}`; else { const n = A.p.filter(p => p.job && M.place(p) === id).length; s = n ? `Trabajan ${n}` : QUE[k] || ''; }
+  if (ui.ini) s = 'Tocá para entrar'; else if (k === 'auto') s = `${dueAuto(id)}`; else if (k === 'persona') { const p = persona(id); s = p.job ? `${p.pos}, ${at(p)}. ${p.job === 'igl' ? 'No cobra sueldo' : `Gana ${$$(p.w)}`}` : p.pos; } else if (k === 'lote') s = `${faltaLugar(rodeoDe(loteDe(id))) ? 'No lo trabaja nadie' : `Lo trabaja la ${rodeoDe(loteDe(id)) === 'estan' ? 'estancia' : 'cooperativa'}`}. La tierra es ${A.land.o[loteDe(id)] === 'gob' ? 'del Estado' : 'de ' + A.a[A.land.o[loteDe(id)]].n}`; else if (k === 'hogar') s = `${a.np} ${a.np > 1 ? 'personas' : 'persona'}. Ingreso: ${$$(a.y)} por mes`; else if (k === 'empresa') s = `Trabajan ${M.jobs(A, id).length}. Resultado del mes: ${$$(a.prof)}`; else if (k === 'vaca') s = `Vale ${$$(M.headPrice(A))}`; else { const n = A.p.filter(p => p.job && M.place(p) === id).length; s = n ? `Trabajan ${n}` : QUE[k] || ''; }
   t.innerHTML = `<b>${NAME(id)}${k === 'persona' && !persona(id).fijo ? ', ' + persona(id).age : ''}</b>${s}${ui.ini ? '' : '<small>Tocá para ver su tablero. Clic derecho para hacer algo.</small>'}`; t.hidden = false; t.style.left = Math.max(6, Math.min(w - t.offsetWidth - 6, x + 14)) + 'px'; t.style.top = (y > 110 ? y - t.offsetHeight - 12 : y + 20) + 'px';
 }
 
@@ -190,6 +191,35 @@ function noAsk() { document.querySelectorAll('.ask').forEach(e => e.remove()); o
 function ask(from, text, yes, fn) { noAsk(); onYes = fn; const e = document.createElement('div'); e.className = 'ask'; e.setAttribute('role', 'alertdialog'); e.setAttribute('aria-label', yes); e.innerHTML = `<p>${text}</p><div class="act"><button class="pri" data-yes>${yes}</button><button data-no>Cancelar</button></div>`; from.after(e); e.querySelector('[data-no]').focus(); e.scrollIntoView({ block: 'nearest' }); }
 
 // ───── interacción ─────
+// ───── un lugar que este pueblo no tiene ─────
+const NO_HAY = 'En este pueblo no hay.';
+const ES_DEL_ESTADO = ['escuela', 'hospital', 'comisaria', 'instituto'];
+
+function faltaLugar(id) {
+  if (typeof id !== 'string') return false;
+  return Boolean((A.a[id] && A.a[id].nunca) || M.sinLugar(A, id));
+}
+
+function hayEnBarrio(id) { // aunque falte el del centro, puede haber un negocio de barrio de ese rubro
+  if (!A.a[id]) return false;
+  return M.delRubro(A, M.rubro(id)).some(negocio => negocio !== id && !A.a[negocio].shut);
+}
+
+function sinEseLugar(id) { // lo que dice la ficha de un lugar que no hay; '' si el lugar está
+  if (!faltaLugar(id)) return '';
+  if (hayEnBarrio(id)) return 'En el centro de este pueblo no hay, pero hay en los barrios.';
+  const papel = M.papelDe(id);
+  if (papel === 'inmobiliaria') return `${NO_HAY} Nadie alquila: cada familia es dueña de su casa y las vacías quedan para el Estado.`;
+  if (M.TRAE.has(papel)) return `${NO_HAY} Lo que vendería se trae de afuera, en dólares y con flete, y entra solo lo que se puede pagar.`;
+  if (ES_DEL_ESTADO.includes(papel)) return `${NO_HAY} El Estado no toma a nadie para eso.`;
+  return `${NO_HAY} Ese servicio no se consigue, y la plata queda en manos de quien iba a gastarla.`;
+}
+
+function fichaDeLoQueNoHay(id) { // sin números, ni a quién hablarle, ni nada que hacer
+  const cerrar = '<button data-cerrar aria-label="Cerrar">✕</button>';
+  const cabecera = `<div class="cab"><div><p class="mut">${QUE[tipo(id)] || ''}</p><h2>${NAME(id)}</h2></div>${cerrar}</div>`;
+  return `${cabecera}<section data-t="Resumen"><p class="mut">${sinEseLugar(id)}</p></section>`;
+}
 const nombres = () => { const l = [['plaza', 'Todo el pueblo'], ['calle', 'Las calles'], ...Object.keys(Pb.LABEL).filter(k => tipo(k) && k !== 'plaza' && k !== 'ext').map(k => [k, Pb.LABEL[k]]), ...M.live(A).map(h => [h, A.a[h].n]), ...A.p.map(p => ['p' + p.id, p.fijo ? who(p) : `${who(p)}, ${p.age}`]), ...M.PLOTS.map((e, i) => ['lote' + i, `Lote ${i + 1}, ${Pb.lotUse(i)}`])]; return l; };
 $('q').onfocus = () => { $('ql').innerHTML = nombres().map(([, n]) => `<option value="${n}">`).join(''); };
 $('q').onchange = e => { const v = e.target.value.trim().toLowerCase(); if (!v) return; const l = nombres(), x = l.find(n => n[1].toLowerCase() === v) || l.find(n => n[1].toLowerCase().includes(v)); if (x) { cajon(false); abrir(x[0]); e.target.value = ''; $('ficha').focus({ preventScroll: true }); } else aviso('No encontré a nadie con ese nombre.'); };

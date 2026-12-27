@@ -6,7 +6,7 @@
   const h01 = (a, b = 0) => { const x = S(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
   // ───── qué hace cada quien a esta hora ─────
-  const E = window.Edificios, tipoL = id => W && W.sed && W.sed[id] && !W.sedc[id] ? window.Motor.rubro(W.sed[id]) : id, esEd = id => !!E.TIPO[tipoL(id)] && !!window.Pueblo.PLACES[id], tiene = id => (id = W && W.a[id] && W.a[id].lug || id, !!id) && (esEd(id) || !!(W && W.a[id] && W.a[id].k === 'hogar' && W.a[id].np)) ? id : null, quienes = () => esEd(casa) ? window.Pueblo.en(casa) : vecinos(casa), adentroDe = () => esEd(casa) ? window.Pueblo.en(casa) : window.Pueblo.dentro(casa); // en un edificio, los que están ahí a esta hora
+  const E = window.Edificios, tipoL = id => W && W.sed && W.sed[id] && !W.sedc[id] ? window.Motor.rubro(W.sed[id]) : id, esEd = id => !!E.TIPO[tipoL(id)] && !!window.Pueblo.PLACES[id] && !(W && ((W.a[id] && W.a[id].nunca) || window.Motor.sinLugar(W, id))), /* a un lugar que este pueblo no tiene no se entra */ tiene = id => (id = W && W.a[id] && W.a[id].lug || id, !!id) && (esEd(id) || !!(W && W.a[id] && W.a[id].k === 'hogar' && W.a[id].np)) ? id : null, quienes = () => esEd(casa) ? window.Pueblo.en(casa) : vecinos(casa), adentroDe = () => esEd(casa) ? window.Pueblo.en(casa) : window.Pueblo.dentro(casa); // en un edificio, los que están ahí a esta hora
   const trabaja = p => p.job && window.Motor.puesto(W, p) === casa, hacer = g => { if (!esEd(casa)) return toca(g.p); const l = trabaja(g.p); return { k: l ? 'trab' : 'vis', t: g.st && g.st.t || (l ? 'Trabajando' : 'Recién llega') }; };
   const vecinos = h => W.p.filter(p => p.h === h), corr = p => p.id * 7 % 17 * .035;
   function toca(p, h = window.Pueblo.hora) {

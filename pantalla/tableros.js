@@ -126,7 +126,7 @@ function tablero(id) {
     e('Recibió en el mes', 1, $$, 1, 1); e('Repartió en el mes', 2, $$, 1, 1); e('Fondo común', 4, $$, 1, 1); e('Hogares con ayuda en la semana', 3, nn, 3, 1); k('Personas en la comunidad', nf(A.p.filter(p => p.fe || p.job === 'igl').length)); k('Hogares en la comunidad', `${M.live(A).filter(x => A.a[x].cat).length} de ${M.live(A).length}`); k('Hogares que ayudó en el mes', nf(a.nay || 0)); if (A.fon) { k('Ponen en el fondo', nf(A.fon.put || 0)); k('Reciben del fondo', nf(A.fon.get || 0)); } k('Hogares que el sacerdote conoce', nf(M.live(A).filter(x => M.known(A, x)).length)); k('En caja', $$(a.dep));
   } else if (t === 'lote' || t === 'vaca') {
     const n = loteDe(id), f = rodeoDe(n), o = A.land.o[n], u = Pb.lotUse(n); if (t === 'vaca' || u === 'vacas') { c('Cabezas de ganado del pueblo', nf(h.herd), deH(x => x.herd), nn, 3); k('Cada animal vale', $$(M.headPrice(A))); const i = M.GOODS.findIndex(g => /Asado/.test(g.n)); c('Kilo de asado en el súper', $$(A.ps[i]), deH(x => x.gp[i]), $$, 1); } else c('Precio de un lote', $$(A.land.p), deH(x => x.lp), $$, 1);
-    k('Uso', cap(u)); k('La tierra es de', `<button class="lk" data-ir="${o}">${DU(o)}</button>`); k('Lo trabaja', `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`); k('Arriendo por mes', o === f ? 'No paga: es suyo' : $$(M.plotRent(A, n))); k('Rinde contra lo normal', pct(0)((A.yl[f] || 1) * (A.shock.sequia ? .4 : 1) * 100)); k('El lote vale', $$(A.land.p));
+    k('Uso', cap(u)); k('La tierra es de', `<button class="lk" data-ir="${o}">${DU(o)}</button>`); k('Lo trabaja', faltaLugar(f) ? 'Nadie' : `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`); if (!faltaLugar(f)) k('Arriendo por mes', o === f ? 'No paga: es suyo' : $$(M.plotRent(A, n))); k('Rinde contra lo normal', pct(0)((A.yl[f] || 1) * (A.shock.sequia ? .4 : 1) * 100)); k('El lote vale', $$(A.land.p));
   } else if (t === 'esc' || t === 'hosp' || t === 'comi') {
     const g = A.p.filter(p => p.job === 'gob' && M.place(p) === t), kids = A.p.filter(p => p.t === 'menor' && p.age >= 5).length; k('Personal', nf(g.length)); k('Sueldos por mes', $$(M.sum(g.map(p => p.w)))); { const ls = M.locales(A, t); if (ls.length > 1) ls.forEach((l, i) => k(l.centro ? 'En el centro' : M.PUBLICO[t] + ' de barrio ' + i, l.emp + ' de personal, para ' + l.casas + ' casas')); } if (t === 'esc') { k('Alumnos', nf(kids)); k('Alumnos por docente', g.length ? nf(kids / g.length) : 's/d'); c('Instrucción de quienes trabajan, de 0 a 100', nf(h.edu), deH(x => x.edu), nn, 3); }
     if (t === 'hosp') { c('Personas enfermas', nf(h.sick), deH(x => x.sick), nn, 3, 1); c('Esperando turno', nf(h.esp), deH(x => x.esp), nn, 3, 1); k('En tratamiento acá', nf(A.p.filter(p => p.tx && p.tx.at === 'hosp').length)); k('En tratamiento en la clínica', nf(A.p.filter(p => p.tx && p.tx.at === 'clin').length)); } if (t === 'comi') { c('Autos en el pueblo', nf(h.aut), deH(x => x.aut), nn, 3); k('Multa por andar sin seguro', A.r.sob + '% de control'); }
@@ -137,7 +137,41 @@ function tablero(id) {
   else if (t === 'plaza') {
     c('Producto del mes', $$(h.gdpR), deH(x => x.gdpR), $$, 1); c('Índice de precios', nf(h.cpi), deH(x => x.cpi), nn, 1); c('Desempleo', pct(0)(h.un), deH(x => x.un), pct(0), 2, 1); c('Sueldo promedio, a precios del comienzo', $$(h.wr), deH(x => x.wr), $$, 1); c('Dinero en cuentas', $$(h.m2), deH(x => x.m2), $$, 1); c('Desigualdad de ingresos (Gini)', nf(h.gini, 2), deH(x => x.gini * 100), v => nf(v / 100, 2), 2);
     c('Resultado del Estado', $$(h.res), deH(x => x.res), $$, 1, 1); c('Precio del dólar', TC(A.tc), deH(x => x.tc), TC, 1); k('Habitantes', nf(A.p.length)); k('Hogares', nf(M.live(A).length)); k('Empresas y bancos', nf([...M.firmas(A), ...M.BANKS].filter(f => !A.a[f].shut).length)); k('Puestos sin cubrir', nf(h.vac));
+    filasDeLoQueFalta(k);
   }
   return { T, K };
 }
 const estado = p => p.away ? 'De viaje' : p.tx ? `${p.tx.at ? 'En tratamiento en ' + (p.tx.at === 'hosp' ? 'el hospital' : 'la clínica') : 'Esperando turno'} por ${M.ILL[p.tx.k][0]}, faltan ${p.tx.n} semanas` : p.sick ? `${p.acc ? 'Recuperándose de un accidente' : 'Enfermedad'}, ${Math.ceil(p.sick / 30)} mes(es) más` : p.leave ? 'De licencia' : '';
+// ───── los lugares que el pueblo no tiene, y lo que se quiso comprar ahí desde que empezó la partida ─────
+const MONTO_QUE_SE_MUESTRA = .5; // menos que eso es un redondeo
+const NO_ES_UNA_COMPRA = /^Exporta|^Turis/; // lo que paga el exterior
+const NADIE_LO_INTENTA = ['telefonia', 'colectivo', 'clinica', 'seguros']; // sin ese lugar, las casas ni llegan a pagar: no queda anotado
+
+function comprasQueNoHubo(lugar) { // no cuenta sueldos, alquileres ni dividendos
+  const esCompra = concepto => concepto === 'Honorarios contables' || (!M.NOCOSA.test(concepto) && !NO_ES_UNA_COMPRA.test(concepto));
+  const pagos = Object.entries((A.nohay || {})[lugar] || {});
+  return M.sum(pagos.filter(([concepto]) => esCompra(concepto)).map(([, monto]) => monto));
+}
+
+function filasDeLoQueFalta(fila) {
+  const nombre = lugar => Pb.LABEL[lugar] || A.a[lugar].n;
+  const faltan = ((A.lug && A.lug.sin) || []).map(papel => M.PAPEL[papel]);
+  const conBarrio = lugar => nombre(lugar) + (hayEnBarrio(lugar) ? ' (hay en los barrios)' : '');
+  if (faltan.length) fila('Lugares que no hay', faltan.map(conBarrio).join(', '));
+
+  const cerrados = Object.keys(A.nohay || {}).filter(lugar => !faltan.includes(lugar));
+  for (const lugar of [...faltan, ...cerrados]) filaDeUnLugarQueFalta(fila, lugar, nombre(lugar), faltan.includes(lugar));
+}
+
+function filaDeUnLugarQueFalta(fila, lugar, nombre, nuncaEstuvo) {
+  const papel = M.papelDe(lugar);
+  // lo que vendía se trae de afuera por varios caminos y no queda anotado entero: se dice sin número
+  if (M.TRAE.has(papel)) return fila(`Lo que vendía ${low(nombre)}`, 'Se trae de afuera, si alcanza para pagarlo');
+
+  const monto = comprasQueNoHubo(lugar), sinLasCasas = NADIE_LO_INTENTA.includes(papel);
+  const titulo = `Se quiso comprar en ${low(nombre)}, desde que empezaste`;
+  if (monto > MONTO_QUE_SE_MUESTRA) {
+    return fila(titulo, `${$$(monto)}. No se consiguió${sinLasCasas ? '. No cuenta lo que habrían gastado las casas' : ''}`);
+  }
+  if (sinLasCasas && nuncaEstuvo) fila(titulo, 'No se mide: quien iba a gastar ahí ni lo intenta');
+}
