@@ -523,7 +523,7 @@ Object.assign(PANEL, {
       `<p>Si piden más de lo que hay, algo se tiene que mover. Por precio: sube hasta que alcanza, y compra quien puede pagarlo. Por cantidad: el precio no reacciona a lo que falta, y alguien se queda sin comprar. Los costos pasan al precio igual.</p><p class="mut">${B ? 'Los cambios son contra el otro mundo.' : 'Los cambios son contra tres meses atrás.'}</p><h3>Productos</h3><p class="mut">Todos a la vez</p>${todosAj('g')}${huecoVivo('g')}<h3>Servicios</h3><p class="mut">Todos a la vez</p>${todosAj('s')}${huecoVivo('s')}<p class="mut">La luz tiene tarifa del Estado: si elegís precio, lo que cuesta comprar energía afuera pasa a la factura. El agua no está porque su tarifa la fija el Estado.</p>`,
     din: {
       g: () => filasAj(Motor.AJUSTES_POSIBLES.goods()),
-      s: () => filasAj(Motor.AJUSTES_POSIBLES.serv().filter(f => !faltaLugar(f)).map(f => [f, Pueblo.LABEL[f] || A.a[f].n]))
+      s: () => filasAj(Motor.AJUSTES_POSIBLES.serv().filter(f => !faltaLugar(f) || hayEnBarrio(f)).map(f => [f, Pueblo.LABEL[f] || A.a[f].n]))
     }
   },
   gente: {
@@ -635,11 +635,10 @@ Object.assign(PANEL, {
         );
       },
       gr: () => {
-        if (!haySociosDelGrano()) return '<p class="mut">En este pueblo nadie vende o nadie compra el grano: no hay precio.</p>';
         const granos = A.bol.gr,
           semanal = semanas(granos.h.slice(-104), 100 / Motor.paridadDeExportacion(A)),
           puntos = Object.values({ 0: semanal })[0];
-        const hoy = `<p>Lo que la aceitera le paga hoy a la estancia: <b>${cifra((granos.p / Motor.paridadDeExportacion(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
+        const hoy = `<p>${haySociosDelGrano() ? 'Lo que la aceitera le paga hoy a la estancia' : 'El precio del grano hoy'}: <b>${cifra((granos.p / Motor.paridadDeExportacion(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
         const adelantado = granos.fwd
           ? ` La cosecha está vendida por adelantado: faltan ${granos.fwd.left} meses a ${cifra((granos.fwd.p / Motor.paridadDeExportacion(A)) * 100)}.`
           : '';
@@ -649,7 +648,7 @@ Object.assign(PANEL, {
             : '';
         const existencias = listaDeDatos([
           ['Granos guardados en los silos', cifra(A.silo)],
-          ['Un animal de la estancia', montoEnPesos(Motor.precioPorCabeza(A))]
+          ['Una cabeza de ganado', montoEnPesos(Motor.precioPorCabeza(A))]
         ]);
         return `${hoy}${adelantado}</p>${grafico}${existencias}`;
       },

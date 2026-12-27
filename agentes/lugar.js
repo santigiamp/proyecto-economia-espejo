@@ -166,6 +166,7 @@ function oracionDiceQueFalta(oracion, papel) {
 const oracionesDe = texto => String(texto).split(/[.;:!?\n]+/);
 const textoDiceQueFalta = (papel, texto) => oracionesDe(texto).some(oracion => oracionDiceQueFalta(oracion, papel));
 
+const traeNegacion = texto => NEGACIONES.some(frase => texto.includes(` ${frase} `));
 function ultimaNegacionVale(texto) {
   // de las negaciones que trae el texto, la última manda: en «sin súper, donde no falta banco» es «no falta», que dice que lo hay
   const palabras = llana(texto).trim().split(' ');
@@ -181,10 +182,12 @@ function citaQueNiega(cita, texto) {
   // «sin banco ni cine»: el «ni» sigue la negación que viene antes
   const buscada = llana(cita);
   if (buscada.trim().length < 3) return false;
-  const oracion = oracionesDe(texto).map(llana).find(una => una.includes(buscada));
-  if (!oracion) return false;
-  const antes = oracion.slice(0, oracion.indexOf(buscada) + 1);
-  if (buscada.startsWith(' ni ')) return ultimaNegacionVale(antes);
+  const oraciones = oracionesDe(texto).map(llana),
+    cual = oraciones.findIndex(una => una.includes(buscada));
+  if (cual < 0) return false;
+  const antes = oraciones[cual].slice(0, oraciones[cual].indexOf(buscada) + 1);
+  // «No hay banco. Ni cine.»: una oración que empieza con «ni» sigue a la anterior
+  if (buscada.startsWith(' ni ')) return ultimaNegacionVale(traeNegacion(antes) ? antes : `${oraciones[cual - 1] || ''} ${antes}`);
   const negacion = NEGACIONES.find(frase => buscada.startsWith(` ${frase} `));
   return Boolean(negacion) && ultimaNegacionVale(antes + negacion);
 }

@@ -791,7 +791,7 @@ const LISTA_DE_PALANCAS = [
     5,
     '%',
     30,
-    'El resto se cura con reposo y remedios. El tratamiento se hace en el hospital o en la clínica.'
+    'El resto se cura con reposo y remedios. El tratamiento se hace en un centro de salud.'
   ],
   [
     's_red',

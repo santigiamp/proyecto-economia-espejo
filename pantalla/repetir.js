@@ -361,12 +361,12 @@ function tablaDelHecho(cab, hechas, base) {
   const todas = () => [base, ...hechas.map(x => x[0])];
   return tablaAncha(cab, [
     ['Se enteraron', '', ...hechas.map(([c]) => cifraEntera(c.sup || 0))],
-    ['Casas que fueron al súper', ...todas().map(z => cifraEntera(z.o.casas))],
+    ['Casas que fueron a comprar', ...todas().map(z => cifraEntera(z.o.casas))],
     ...productos.map((i, j) => [
       `${Motor.PRODUCTOS_DEL_PUEBLO[i].n}, en ${Motor.PRODUCTOS_DEL_PUEBLO[i].u}`,
       ...todas().map(z => cifra(z.o.q[j], z.o.q[j] < 100 ? 1 : 0))
     ]),
-    ['Lo que vendió el súper', ...todas().map(z => montoEnPesos(z.o.x))]
+    ['Lo que se vendió', ...todas().map(z => montoEnPesos(z.o.x))]
   ]);
 }
 function tablaDeNumeros(cab, hechas, base, meses) {

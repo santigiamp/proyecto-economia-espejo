@@ -7,7 +7,7 @@
 const LEYES_DE_PRODUCTO = {
   max: ['Precio máximo', 'Nadie puede venderlo más caro en góndola.'],
   min: ['Precio mínimo', 'Nadie puede venderlo más barato en góndola.'],
-  sos: ['Precio sostén al productor', 'La distribuidora no puede pagarle menos al campo.'],
+  sos: ['Precio sostén al productor', 'Quien compra al por mayor no puede pagarle menos al campo.'],
   open: ['Apertura de importaciones', 'Se puede traer de afuera y compite con lo local.']
 };
 const LEYES_DE_REGLA = {

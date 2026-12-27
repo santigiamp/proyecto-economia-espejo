@@ -1522,12 +1522,12 @@ function actosDeCampo(agrega, id, queEs) {
     'Tierra',
     'vende',
     'Vender el lote',
-    `Hoy vale $ ${plataAbreviada(A.land.p)}. Lo sigue trabajando ${rodeo === 'estan' ? 'la estancia' : 'la cooperativa'}, que paga arriendo.`,
+    `Hoy vale $ ${plataAbreviada(A.land.p)}. ${faltaLugar(rodeo) ? 'No lo trabaja nadie.' : `Lo sigue trabajando ${rodeo === 'estan' ? 'la estancia' : 'la cooperativa'}, que paga arriendo.`}`,
     [
       campoOpciones('w', 'A quién', [
         ['ext', 'Un inversor de afuera'],
-        ...(dueño !== 'estan' ? [['estan', 'Estancia']] : []),
-        ...(dueño !== 'coop' ? [['coop', 'Cooperativa']] : []),
+        ...(dueño !== 'estan' && !faltaLugar('estan') ? [['estan', 'Estancia']] : []),
+        ...(dueño !== 'coop' && !faltaLugar('coop') ? [['coop', 'Cooperativa']] : []),
         ...otrosHogares(dueño)
       ])
     ],
@@ -1964,7 +1964,7 @@ function agregaTarifas(agrega) {
   agrega(
     'Tarifas y precios',
     'congela',
-    Motor.hayLey(A, 'rule', 'cong') || A.r.tope ? 'Dejar libres los precios del súper' : 'Congelar los precios del súper',
+    Motor.hayLey(A, 'rule', 'cong') || A.r.tope ? 'Dejar libres los precios de góndola' : 'Congelar los precios de góndola',
     'Congelado, ningún precio de la góndola puede subir.',
     0,
     () => {

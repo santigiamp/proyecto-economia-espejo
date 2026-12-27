@@ -34,7 +34,7 @@ const PLA = [
   ['ext', 'Resto del mundo']
 ];
 // reglas del Estado que hablan de un lugar que el pueblo puede no tener, con el papel de ese lugar
-const REGLA_SOBRE_LUGAR = { bol: 'colectivo', reg: 'combustible' };
+const REGLA_SOBRE_LUGAR = { bol: 'colectivo', reg: 'combustible', sob: 'seguros', cie: 'instituto' };
 const rigeAca = regla => !faltaLugar(Motor.PAPEL[REGLA_SOBRE_LUGAR[regla.id]]);
 const reglasDeLugaresQueHay = () => PLA.filter(([clave]) => !faltaLugar(clave));
 const textoDelValor = (regla, valor) =>
