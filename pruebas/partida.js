@@ -1,58 +1,61 @@
 /* Economía Espejo · pruebas del punto de partida: cada problema sale de lo que pasó antes, y la plata cierra igual. Uso: node pruebas/partida.js [semilla] */
 'use strict';
 const { abre, juez } = require('./carga.js'),
-  J = juez('Partida'),
-  s = +(process.argv[2] || 7);
-const nace = (n, d = 0) => {
-  const { M } = abre(s),
-    [ep, d1] = M.arranque(new Date(2026, 11, 24, 12));
-  M.ponFecha(ep);
-  const W = M.create(s, true, 'pais');
-  while (W.day < d1 + d) {
-    if (W.day < d1) M.previa(W, n, d1);
-    M.step(W);
+  prueba = juez('Partida'),
+  semilla = +(process.argv[2] || 7);
+const nace = (niveles, dias = 0) => {
+  const { M: motor } = abre(semilla),
+    [epoca, primerDia] = motor.arranque(new Date(2026, 11, 24, 12));
+  motor.ponFecha(epoca);
+  const W = motor.create(semilla, true, 'pais');
+  while (W.day < primerDia + dias) {
+    if (W.day < primerDia) motor.previa(W, niveles, primerDia);
+    motor.step(W);
     W.ev = [];
-    if (W.day === d1) M.previa(W, n, d1);
+    if (W.day === primerDia) motor.previa(W, niveles, primerDia);
   }
-  if (!d) M.doceJustos(W);
-  return [M, W, M.situacion(W)];
+  if (!dias) motor.doceJustos(W);
+  return [motor, W, motor.situacion(W)];
 };
-const [M, W0, e0] = nace({}),
-  nivel = k => ({ [k]: 2 }),
-  E = {};
-J.ve(
-  e0.un <= 3 && Math.abs(e0.sube) < 6 && e0.deuda < 1,
-  `semilla ${s}: el pueblo que anda, anda (${e0.un} sin trabajo, precios ${e0.sube.toFixed(1)}%, deuda ${e0.deuda.toFixed(0)})`
+const [motor, puebloBase, base] = nace({}),
+  nivel = caso => ({ [caso]: 2 }),
+  porCaso = {};
+prueba.ve(
+  base.un <= 3 && Math.abs(base.sube) < 6 && base.deuda < 1,
+  `semilla ${semilla}: el pueblo que anda, anda (${base.un} sin trabajo, precios ${base.sube.toFixed(1)}%, deuda ${base.deuda.toFixed(0)})`
 );
-for (const k in M.CONDS) {
-  const [N, W, e] = nace(nivel(k));
-  E[k] = e;
-  const a = Math.abs(N.audit(W));
-  J.ve(a < 1e-6, `semilla ${s}, ${k}: la plata cierra (${a.toExponential(1)})`);
-  J.ve(Object.values(e).every(Number.isFinite), `semilla ${s}, ${k}: todos los números existen`);
+for (const caso in motor.CONDS) {
+  const [motorCaso, W, situacion] = nace(nivel(caso));
+  porCaso[caso] = situacion;
+  const desvio = Math.abs(motorCaso.audit(W));
+  prueba.ve(desvio < 1e-6, `semilla ${semilla}, ${caso}: la plata cierra (${desvio.toExponential(1)})`);
+  prueba.ve(Object.values(situacion).every(Number.isFinite), `semilla ${semilla}, ${caso}: todos los números existen`);
 }
-J.ve(E.tra.un > 12, `semilla ${s}: falta trabajo (${E.tra.un} buscan de ${E.tra.act})`);
-J.ve(E.pre.sube > 6 && E.pre.sube > e0.sube + 6, `semilla ${s}: suben los precios (${E.pre.sube.toFixed(1)}% en tres meses)`);
-J.ve(E.dol.usd < e0.usd * 0.2, `semilla ${s}: casi no hay dólares (${E.dol.usd | 0} contra ${e0.usd | 0})`);
-J.ve(E.est.deuda > 5000, `semilla ${s}: el Estado debe (${E.est.deuda | 0})`);
-J.ve(E.cas.aho < e0.aho * 0.7, `semilla ${s}: las casas ahorraron poco (${E.cas.aho | 0} contra ${e0.aho | 0})`);
-J.ve(
-  E.mat.hela < e0.hela * 0.5 && E.mat.auto < e0.auto * 0.5 && E.mat.compu < e0.compu * 0.6,
-  `semilla ${s}: faltan cosas (de ${E.mat.casas} casas, ${E.mat.hela} heladeras, ${E.mat.compu} computadoras, ${E.mat.auto} autos)`
+prueba.ve(porCaso.tra.un > 12, `semilla ${semilla}: falta trabajo (${porCaso.tra.un} buscan de ${porCaso.tra.act})`);
+prueba.ve(
+  porCaso.pre.sube > 6 && porCaso.pre.sube > base.sube + 6,
+  `semilla ${semilla}: suben los precios (${porCaso.pre.sube.toFixed(1)}% en tres meses)`
+);
+prueba.ve(porCaso.dol.usd < base.usd * 0.2, `semilla ${semilla}: casi no hay dólares (${porCaso.dol.usd | 0} contra ${base.usd | 0})`);
+prueba.ve(porCaso.est.deuda > 5000, `semilla ${semilla}: el Estado debe (${porCaso.est.deuda | 0})`);
+prueba.ve(porCaso.cas.aho < base.aho * 0.7, `semilla ${semilla}: las casas ahorraron poco (${porCaso.cas.aho | 0} contra ${base.aho | 0})`);
+prueba.ve(
+  porCaso.mat.hela < base.hela * 0.5 && porCaso.mat.auto < base.auto * 0.5 && porCaso.mat.compu < base.compu * 0.6,
+  `semilla ${semilla}: faltan cosas (de ${porCaso.mat.casas} casas, ${porCaso.mat.hela} heladeras, ${porCaso.mat.compu} computadoras, ${porCaso.mat.auto} autos)`
 );
 {
-  const [N, W] = nace(M.PARTIDAS.find(p => p[0] === 'junto')[3]);
-  J.ve(Math.abs(N.audit(W)) < 1e-6, `semilla ${s}, todo junto: la plata cierra`);
+  const [motorJunto, W] = nace(motor.PARTIDAS.find(p => p[0] === 'junto')[3]);
+  prueba.ve(Math.abs(motorJunto.audit(W)) < 1e-6, `semilla ${semilla}, todo junto: la plata cierra`);
 }
 {
-  const [, , a] = nace(nivel('tra'));
-  J.ve(JSON.stringify(a) === JSON.stringify(E.tra), `semilla ${s}: el mismo punto de partida da siempre lo mismo`);
+  const [, , repetida] = nace(nivel('tra'));
+  prueba.ve(JSON.stringify(repetida) === JSON.stringify(porCaso.tra), `semilla ${semilla}: el mismo punto de partida da siempre lo mismo`);
 }
 {
-  const [, , a] = nace(nivel('mat'), 90);
-  J.ve(
-    a.hela > E.mat.hela + 5,
-    `semilla ${s}: a los tres meses las casas ya repusieron parte (${a.hela} heladeras, ${a.compu} computadoras, ${a.auto} autos)`
+  const [, , despues] = nace(nivel('mat'), 90);
+  prueba.ve(
+    despues.hela > porCaso.mat.hela + 5,
+    `semilla ${semilla}: a los tres meses las casas ya repusieron parte (${despues.hela} heladeras, ${despues.compu} computadoras, ${despues.auto} autos)`
   );
 }
-J.fin();
+prueba.fin();

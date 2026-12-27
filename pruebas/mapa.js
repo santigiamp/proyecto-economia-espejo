@@ -7,25 +7,26 @@
      node pruebas/mapa.js motor/pagos.js   qué define un archivo, qué toma de otros y quién lo usa
      node pruebas/mapa.js --revisa         nombres repetidos, cosas que nadie usa y nombres que no existen */
 'use strict';
-const cp = require('child_process'),
+const procesos = require('child_process'),
   fs = require('fs'),
   path = require('path');
 if (!process.execArgv.includes('--expose-internals'))
   process.exit(
-    cp.spawnSync(process.execPath, ['--expose-internals', '--no-warnings', __filename, ...process.argv.slice(2)], { stdio: 'inherit' })
-      .status
+    procesos.spawnSync(process.execPath, ['--expose-internals', '--no-warnings', __filename, ...process.argv.slice(2)], {
+      stdio: 'inherit'
+    }).status
   );
 let acorn, walk;
 try {
   acorn = require('internal/deps/acorn/acorn/dist/acorn');
   walk = require('internal/deps/acorn/acorn-walk/dist/walk');
-} catch (e) {
+} catch (error) {
   console.error('Esta versión de Node no trae el lector de JavaScript que usa el mapa.');
   process.exit(2);
 }
 
 const RAIZ = path.join(__dirname, '..'),
-  lee = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
+  lee = archivo => fs.readFileSync(path.join(RAIZ, archivo), 'utf8');
 const clasicos = [...lee('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !/^http/.test(f)),
   modulos = fs
     .readdirSync(path.join(RAIZ, 'tres'))
@@ -37,231 +38,248 @@ const DEF = new Map(),
   CAMPO = [],
   REP = []; // lo que se define arriba de todo en cada archivo, cada vez que se usa y cada dato que se lee o se escribe
 
-const nombres = p =>
-  !p
+const nombres = patron =>
+  !patron
     ? []
-    : p.type === 'Identifier'
-      ? [p]
-      : p.type === 'ObjectPattern'
-        ? p.properties.flatMap(x => nombres(x.type === 'RestElement' ? x.argument : x.value))
-        : p.type === 'ArrayPattern'
-          ? p.elements.flatMap(nombres)
-          : p.type === 'AssignmentPattern'
-            ? nombres(p.left)
-            : p.type === 'RestElement'
-              ? nombres(p.argument)
+    : patron.type === 'Identifier'
+      ? [patron]
+      : patron.type === 'ObjectPattern'
+        ? patron.properties.flatMap(x => nombres(x.type === 'RestElement' ? x.argument : x.value))
+        : patron.type === 'ArrayPattern'
+          ? patron.elements.flatMap(nombres)
+          : patron.type === 'AssignmentPattern'
+            ? nombres(patron.left)
+            : patron.type === 'RestElement'
+              ? nombres(patron.argument)
               : [];
-const esFn = n => /Function/.test(n.type),
-  hijos = function* (n) {
-    for (const k in n) {
-      if (k === 'type' || k === 'loc' || k === 'start' || k === 'end') continue;
-      const v = n[k];
-      if (Array.isArray(v)) {
-        for (const x of v) if (x && x.type) yield x;
-      } else if (v && v.type) yield v;
+const esFn = nodo => /Function/.test(nodo.type),
+  hijos = function* (nodo) {
+    for (const clave in nodo) {
+      if (clave === 'type' || clave === 'loc' || clave === 'start' || clave === 'end') continue;
+      const hijo = nodo[clave];
+      if (Array.isArray(hijo)) {
+        for (const x of hijo) if (x && x.type) yield x;
+      } else if (hijo && hijo.type) yield hijo;
     }
   };
 
 function declara(cuerpo, A, hondo) {
   // los nombres que nacen en un bloque
-  for (const n0 of cuerpo) {
-    const n = n0.type === 'ExportNamedDeclaration' && n0.declaration ? n0.declaration : n0,
-      exp = n !== n0;
-    if (n.type === 'VariableDeclaration') {
-      if (!hondo || n.kind === 'var') for (const d of n.declarations) for (const i of nombres(d.id)) A.set(i.name, { id: i, de: d, exp });
-    } else if (n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration') {
-      if (!hondo && n.id) A.set(n.id.name, { id: n.id, de: n, exp });
-    } else if (n.type === 'ImportDeclaration')
-      for (const s of n.specifiers)
-        A.set(s.local.name, { id: s.local, de: n, viene: s.imported ? s.imported.name : '*', desde: n.source.value });
+  for (const crudo of cuerpo) {
+    const nodo = crudo.type === 'ExportNamedDeclaration' && crudo.declaration ? crudo.declaration : crudo,
+      exp = nodo !== crudo;
+    if (nodo.type === 'VariableDeclaration') {
+      if (!hondo || nodo.kind === 'var')
+        for (const declarado of nodo.declarations) for (const i of nombres(declarado.id)) A.set(i.name, { id: i, de: declarado, exp });
+    } else if (nodo.type === 'FunctionDeclaration' || nodo.type === 'ClassDeclaration') {
+      if (!hondo && nodo.id) A.set(nodo.id.name, { id: nodo.id, de: nodo, exp });
+    } else if (nodo.type === 'ImportDeclaration')
+      for (const especificador of nodo.specifiers)
+        A.set(especificador.local.name, {
+          id: especificador.local,
+          de: nodo,
+          viene: especificador.imported ? especificador.imported.name : '*',
+          desde: nodo.source.value
+        });
   }
   return A;
 }
-function lector(f, mod) {
-  const t = lee(f),
-    raiz = acorn.parse(t, {
+// en los archivos que son una sola función que se llama a sí misma, lo de arriba es lo de adentro
+function cuerposQueSeLlamanSolos(cuerpo) {
+  const cuerpos = [];
+  for (const nodo of cuerpo) {
+    const expresiones =
+      nodo.type === 'VariableDeclaration'
+        ? nodo.declarations.map(d => d.init)
+        : nodo.type === 'ExpressionStatement'
+          ? [nodo.expression.type === 'AssignmentExpression' ? nodo.expression.right : nodo.expression]
+          : [];
+    for (let x of expresiones) {
+      while (x && x.type === 'UnaryExpression') x = x.argument;
+      if (x && x.type === 'CallExpression' && esFn(x.callee) && x.callee.body.type === 'BlockStatement') cuerpos.push(x.callee.body);
+    }
+  }
+  return cuerpos;
+}
+function anotaDefinicion({ archivo, mod }, nombre, declaracion, dentro) {
+  const x = {
+    n: nombre,
+    f: archivo,
+    l: declaracion.id.loc.start.line,
+    c: declaracion.id.loc.start.column,
+    dentro,
+    mod,
+    de: declaracion.de,
+    exp: declaracion.exp,
+    viene: declaracion.viene,
+    desde: declaracion.desde,
+    usos: []
+  };
+  if (declaracion.viene) return x;
+  if (!dentro && !mod && DEF.has(nombre) && DEF.get(nombre).some(y => !y.mod && !y.dentro)) REP.push(x);
+  (DEF.get(nombre) || DEF.set(nombre, []).get(nombre)).push(x);
+  return x;
+}
+function lector(archivo, mod) {
+  const texto = lee(archivo),
+    raiz = acorn.parse(texto, {
       ecmaVersion: 'latest',
       sourceType: mod ? 'module' : 'script',
       locations: true,
       allowAwaitOutsideFunction: true
     }),
     arriba = declara(raiz.body, new Map());
-  // en los archivos que son una sola función que se llama a sí misma, lo de arriba es lo de adentro
-  const caja = cuerpo => {
-    const l = [];
-    for (const n of cuerpo) {
-      const e =
-        n.type === 'VariableDeclaration'
-          ? n.declarations.map(d => d.init)
-          : n.type === 'ExpressionStatement'
-            ? [n.expression.type === 'AssignmentExpression' ? n.expression.right : n.expression]
-            : [];
-      for (let x of e) {
-        while (x && x.type === 'UnaryExpression') x = x.argument;
-        if (x && x.type === 'CallExpression' && esFn(x.callee) && x.callee.body.type === 'BlockStatement') l.push(x.callee.body);
-      }
-    }
-    return l;
-  };
   const propio = new Map();
-  for (const b of caja(raiz.body)) {
-    const M = declara(b.body, new Map());
-    propio.set(b, M);
+  for (const cuerpo of cuerposQueSeLlamanSolos(raiz.body)) {
+    const suyos = declara(cuerpo.body, new Map());
+    propio.set(cuerpo, suyos);
   }
-  const pon = (n, d, dentro) => {
-    const x = {
-      n,
-      f,
-      l: d.id.loc.start.line,
-      c: d.id.loc.start.column,
-      dentro,
-      mod,
-      de: d.de,
-      exp: d.exp,
-      viene: d.viene,
-      desde: d.desde,
-      usos: []
-    };
-    if (d.viene) return x;
-    if (!dentro && !mod && DEF.has(n) && DEF.get(n).some(y => !y.mod && !y.dentro)) REP.push(x);
-    (DEF.get(n) || DEF.set(n, []).get(n)).push(x);
-    return x;
-  };
-  const MIO = new Map();
-  for (const [n, d] of arriba) MIO.set(d, pon(n, d, false));
-  for (const M of propio.values()) for (const [n, d] of M) MIO.set(d, pon(n, d, true));
-  const anda = (n, A, quien, papa, llave) => {
-    // A: los nombres a la vista, del más cercano al más lejano
-    if (!n) return;
-    if (n.type === 'Identifier') {
-      let d;
-      for (const a of A) if ((d = a.get(n.name))) break;
-      if (d && d.id === n) return;
-      USO.push({
-        n: n.name,
-        f,
-        l: n.loc.start.line,
-        c: n.start,
-        t,
-        quien,
-        d: d ? MIO.get(d) : undefined,
-        local: !!d && !MIO.has(d),
-        escribe: papa && ((papa.type === 'AssignmentExpression' && papa.left === n) || papa.type === 'UpdateExpression'),
-        tipo: papa && papa.type === 'UnaryExpression' && papa.operator === 'typeof'
-      });
-      return;
-    }
-    if (n.type === 'MemberExpression') {
-      anda(n.object, A, quien, n);
-      if (n.computed) anda(n.property, A, quien, n);
-      if (!n.computed || (n.property.type === 'Literal' && typeof n.property.value === 'string')) {
-        const k = n.computed ? n.property.value : n.property.name;
-        CAMPO.push({
-          n: k,
-          de:
-            n.object.type === 'Identifier'
-              ? n.object.name
-              : n.object.type === 'MemberExpression' && n.object.object.type === 'Identifier' && n.object.object.name === 'window'
-                ? n.object.property.name
-                : '',
-          f,
-          l: n.loc.start.line,
-          c: n.property.start,
-          t,
-          quien,
-          escribe:
-            papa &&
-            ((papa.type === 'AssignmentExpression' && papa.left === n) ||
-              papa.type === 'UpdateExpression' ||
-              (papa.type === 'UnaryExpression' && papa.operator === 'delete'))
-        });
-      }
-      return;
-    }
-    if (n.type === 'Property' || n.type === 'PropertyDefinition' || n.type === 'MethodDefinition') {
-      if (n.computed) anda(n.key, A, quien, n);
-      else if (papa && papa.type === 'ObjectExpression')
-        CAMPO.push({
-          n: n.key.name || String(n.key.value),
-          de: '',
-          f,
-          l: n.loc.start.line,
-          c: n.key.start,
-          t,
-          quien,
-          escribe: true,
-          arma: true
-        });
-      anda(n.value, A, quien, n);
-      return;
-    }
-    if (
-      n.type === 'ImportDeclaration' ||
-      n.type === 'ExportSpecifier' ||
-      (n.type === 'LabeledStatement' && anda(n.body, A, quien, n)) ||
-      n.type === 'MetaProperty' ||
-      n.type === 'BreakStatement' ||
-      n.type === 'ContinueStatement'
-    )
-      return;
-    let B = A,
-      q = quien;
-    const abre = M => {
-      if (M.size) B = [M, ...B];
-    };
-    if (n.type === 'VariableDeclarator') {
-      for (const i of nombres(n.id)) {
-        for (const a of A) {
-          const d = a.get(i.name);
-          if (d && d.id === i && MIO.has(d)) {
-            q = MIO.get(d);
-            break;
-          }
-        }
-      }
-    } else if (n.type === 'FunctionDeclaration' && n.id) {
-      for (const a of A) {
-        const d = a.get(n.id.name);
-        if (d && d.id === n.id && MIO.has(d)) q = MIO.get(d);
-      }
-    }
-    if (esFn(n)) {
-      const M = new Map();
-      for (const p of n.params) for (const i of nombres(p)) M.set(i.name, { id: i });
-      if (n.type === 'FunctionExpression' && n.id) M.set(n.id.name, { id: n.id });
-      const vs = x => {
-        for (const h of hijos(x)) {
-          if (esFn(h)) continue;
-          if (h.type === 'VariableDeclaration' && h.kind === 'var')
-            for (const d of h.declarations) for (const i of nombres(d.id)) M.set(i.name, { id: i });
-          vs(h);
-        }
-      };
-      vs(n.body);
-      abre(M);
-    } else if (n.type === 'BlockStatement') abre(propio.get(n) || declara(n.body, new Map()));
-    else if (n.type === 'SwitchStatement')
-      abre(
-        declara(
-          n.cases.flatMap(c => c.consequent),
-          new Map()
-        )
-      );
-    else if (/^For/.test(n.type)) {
-      const i = n.init || n.left;
-      if (i && i.type === 'VariableDeclaration') abre(declara([i], new Map()));
-    } else if (n.type === 'CatchClause' && n.param) {
-      const M = new Map();
-      for (const i of nombres(n.param)) M.set(i.name, { id: i });
-      abre(M);
-    }
-    for (const h of hijos(n)) anda(h, B, q, n);
-  };
-  for (const n of raiz.body) anda(n, [arriba], null, raiz);
+  const MIO = new Map(),
+    lectura = { archivo, mod, texto, propio, MIO };
+  for (const [nombre, declaracion] of arriba) MIO.set(declaracion, anotaDefinicion(lectura, nombre, declaracion, false));
+  for (const suyos of propio.values())
+    for (const [nombre, declaracion] of suyos) MIO.set(declaracion, anotaDefinicion(lectura, nombre, declaracion, true));
+  for (const nodo of raiz.body) anda(lectura, nodo, [arriba], null, raiz);
 }
-for (const f of clasicos) lector(f, false);
-for (const f of sueltos) lector(f, true);
-for (const f of modulos) lector(f, true);
+function anotaUso({ archivo, texto, MIO }, nodo, A, quien, papa) {
+  let declaracion;
+  for (const alcance of A) if ((declaracion = alcance.get(nodo.name))) break;
+  if (declaracion && declaracion.id === nodo) return;
+  USO.push({
+    n: nodo.name,
+    f: archivo,
+    l: nodo.loc.start.line,
+    c: nodo.start,
+    t: texto,
+    quien,
+    d: declaracion ? MIO.get(declaracion) : undefined,
+    local: !!declaracion && !MIO.has(declaracion),
+    escribe: papa && ((papa.type === 'AssignmentExpression' && papa.left === nodo) || papa.type === 'UpdateExpression'),
+    tipo: papa && papa.type === 'UnaryExpression' && papa.operator === 'typeof'
+  });
+}
+function anotaDato(lectura, nodo, A, quien, papa) {
+  const { archivo, texto } = lectura;
+  anda(lectura, nodo.object, A, quien, nodo);
+  if (nodo.computed) anda(lectura, nodo.property, A, quien, nodo);
+  if (!nodo.computed || (nodo.property.type === 'Literal' && typeof nodo.property.value === 'string')) {
+    const clave = nodo.computed ? nodo.property.value : nodo.property.name;
+    CAMPO.push({
+      n: clave,
+      de:
+        nodo.object.type === 'Identifier'
+          ? nodo.object.name
+          : nodo.object.type === 'MemberExpression' && nodo.object.object.type === 'Identifier' && nodo.object.object.name === 'window'
+            ? nodo.object.property.name
+            : '',
+      f: archivo,
+      l: nodo.loc.start.line,
+      c: nodo.property.start,
+      t: texto,
+      quien,
+      escribe:
+        papa &&
+        ((papa.type === 'AssignmentExpression' && papa.left === nodo) ||
+          papa.type === 'UpdateExpression' ||
+          (papa.type === 'UnaryExpression' && papa.operator === 'delete'))
+    });
+  }
+}
+function anotaPropiedad(lectura, nodo, A, quien, papa) {
+  if (nodo.computed) anda(lectura, nodo.key, A, quien, nodo);
+  else if (papa && papa.type === 'ObjectExpression')
+    CAMPO.push({
+      n: nodo.key.name || String(nodo.key.value),
+      de: '',
+      f: lectura.archivo,
+      l: nodo.loc.start.line,
+      c: nodo.key.start,
+      t: lectura.texto,
+      quien,
+      escribe: true,
+      arma: true
+    });
+  anda(lectura, nodo.value, A, quien, nodo);
+}
+// de quién es lo que hay adentro de este nodo: si define algo anotado, de eso
+function quienDefine({ MIO }, nodo, A, quien) {
+  let quienNuevo = quien;
+  if (nodo.type === 'VariableDeclarator') {
+    for (const i of nombres(nodo.id)) {
+      for (const alcance of A) {
+        const declaracion = alcance.get(i.name);
+        if (declaracion && declaracion.id === i && MIO.has(declaracion)) {
+          quienNuevo = MIO.get(declaracion);
+          break;
+        }
+      }
+    }
+  } else if (nodo.type === 'FunctionDeclaration' && nodo.id) {
+    for (const alcance of A) {
+      const declaracion = alcance.get(nodo.id.name);
+      if (declaracion && declaracion.id === nodo.id && MIO.has(declaracion)) quienNuevo = MIO.get(declaracion);
+    }
+  }
+  return quienNuevo;
+}
+function nombresDeFuncion(nodo) {
+  const vistos = new Map();
+  for (const parametro of nodo.params) for (const i of nombres(parametro)) vistos.set(i.name, { id: i });
+  if (nodo.type === 'FunctionExpression' && nodo.id) vistos.set(nodo.id.name, { id: nodo.id });
+  const juntaLosVar = x => {
+    for (const hijo of hijos(x)) {
+      if (esFn(hijo)) continue;
+      if (hijo.type === 'VariableDeclaration' && hijo.kind === 'var')
+        for (const declarador of hijo.declarations) for (const i of nombres(declarador.id)) vistos.set(i.name, { id: i });
+      juntaLosVar(hijo);
+    }
+  };
+  juntaLosVar(nodo.body);
+  return vistos;
+}
+// los nombres que quedan a la vista dentro de este nodo, si abre alguno
+function nombresQueAbre({ propio }, nodo) {
+  if (esFn(nodo)) return nombresDeFuncion(nodo);
+  if (nodo.type === 'BlockStatement') return propio.get(nodo) || declara(nodo.body, new Map());
+  if (nodo.type === 'SwitchStatement')
+    return declara(
+      nodo.cases.flatMap(c => c.consequent),
+      new Map()
+    );
+  if (/^For/.test(nodo.type)) {
+    const i = nodo.init || nodo.left;
+    if (i && i.type === 'VariableDeclaration') return declara([i], new Map());
+  } else if (nodo.type === 'CatchClause' && nodo.param) {
+    const vistos = new Map();
+    for (const i of nombres(nodo.param)) vistos.set(i.name, { id: i });
+    return vistos;
+  }
+  return null;
+}
+// recorre el árbol anotando usos y datos. A: los nombres a la vista, del más cercano al más lejano
+function anda(lectura, nodo, A, quien, papa) {
+  if (!nodo) return;
+  if (nodo.type === 'Identifier') return anotaUso(lectura, nodo, A, quien, papa);
+  if (nodo.type === 'MemberExpression') return anotaDato(lectura, nodo, A, quien, papa);
+  if (nodo.type === 'Property' || nodo.type === 'PropertyDefinition' || nodo.type === 'MethodDefinition')
+    return anotaPropiedad(lectura, nodo, A, quien, papa);
+  if (
+    nodo.type === 'ImportDeclaration' ||
+    nodo.type === 'ExportSpecifier' ||
+    (nodo.type === 'LabeledStatement' && anda(lectura, nodo.body, A, quien, nodo)) ||
+    nodo.type === 'MetaProperty' ||
+    nodo.type === 'BreakStatement' ||
+    nodo.type === 'ContinueStatement'
+  )
+    return;
+  const quienNuevo = quienDefine(lectura, nodo, A, quien),
+    nuevos = nombresQueAbre(lectura, nodo),
+    B = nuevos && nuevos.size ? [nuevos, ...A] : A;
+  for (const hijo of hijos(nodo)) anda(lectura, hijo, B, quienNuevo, nodo);
+}
+for (const archivo of clasicos) lector(archivo, false);
+for (const archivo of sueltos) lector(archivo, true);
+for (const archivo of modulos) lector(archivo, true);
 
 const NAV = new Set(
   'window document localStorage indexedDB requestAnimationFrame Image FileReader Worker self importScripts location matchMedia innerWidth innerHeight devicePixelRatio addEventListener getComputedStyle HTMLElement history alert confirm prompt screen Option DOMParser XMLSerializer ResizeObserver IntersectionObserver Path2D OffscreenCanvas arguments undefined postMessage onmessage createImageBitmap HTMLCanvasElement ImageData scrollTo claude MutationObserver WorkerGlobalScope cancelAnimationFrame requestIdleCallback Element Node visualViewport'.split(
@@ -270,11 +288,11 @@ const NAV = new Set(
 ); // lo que pone el navegador
 
 // ───── cada uso, con lo que nombra ─────
-const libre = n => (DEF.get(n) || []).find(d => !d.mod && !d.dentro),
-  deMod = (f, n) => (DEF.get(n) || []).find(d => d.f === f && !d.dentro),
-  NO = new Map();
+const libre = nombre => (DEF.get(nombre) || []).find(d => !d.mod && !d.dentro),
+  deMod = (archivo, nombre) => (DEF.get(nombre) || []).find(d => d.f === archivo && !d.dentro),
+  sinDefinir = new Map();
 const EXP = new Map();
-for (const [o, f] of [
+for (const [objeto, patron] of [
   ['Motor', /^motor\//],
   ['M', /^motor\//],
   ['Pueblo', /^pueblo\/pueblo/],
@@ -283,165 +301,172 @@ for (const [o, f] of [
   ['Edificios', /^pueblo\/edificios/],
   ['Ficha', /^motor\/ficha/]
 ])
-  EXP.set(o, f);
-const une = (u, d) => {
-  if (d && d !== u.quien) d.usos.push(u);
-  u.va = d;
+  EXP.set(objeto, patron);
+const une = (uso, definicion) => {
+  if (definicion && definicion !== uso.quien) definicion.usos.push(uso);
+  uso.va = definicion;
 };
-for (const u of USO) {
-  if (u.local) continue;
-  let d = u.d;
-  if (d && d.viene) d = d.viene === '*' ? null : deMod(path.posix.join('tres', d.desde), d.viene);
-  else if (!d) d = libre(u.n);
-  if (!d && !u.d && !u.tipo && !(u.n in globalThis)) (NO.get(u.n) || NO.set(u.n, []).get(u.n)).push(u);
-  une(u, d);
+for (const uso of USO) {
+  if (uso.local) continue;
+  let definicion = uso.d;
+  if (definicion && definicion.viene)
+    definicion = definicion.viene === '*' ? null : deMod(path.posix.join('tres', definicion.desde), definicion.viene);
+  else if (!definicion) definicion = libre(uso.n);
+  if (!definicion && !uso.d && !uso.tipo && !(uso.n in globalThis))
+    (sinDefinir.get(uso.n) || sinDefinir.set(uso.n, []).get(uso.n)).push(uso);
+  une(uso, definicion);
 }
-for (const c of CAMPO)
-  if (c.de && EXP.has(c.de)) {
-    const l = (DEF.get(c.n) || []).filter(d => EXP.get(c.de).test(d.f) && !d.viene);
-    if (l.length === 1) une(c, l[0]);
-    else if (l.length) une(c, l.find(d => !d.dentro) || l[0]);
+for (const campo of CAMPO)
+  if (campo.de && EXP.has(campo.de)) {
+    const candidatas = (DEF.get(campo.n) || []).filter(d => EXP.get(campo.de).test(d.f) && !d.viene);
+    if (candidatas.length === 1) une(campo, candidatas[0]);
+    else if (candidatas.length) une(campo, candidatas.find(d => !d.dentro) || candidatas[0]);
   }
 
 // ───── lo que se muestra ─────
-const di = s => console.log(s),
-  donde = u => `${u.f}:${u.l}`,
-  trozo = u => {
-    const a = Math.max(0, u.c - 45),
-      s = u.t.slice(a, u.c + u.n.length + 55).replace(/\s+/g, ' ');
-    return s;
+const dice = texto => console.log(texto),
+  donde = uso => `${uso.f}:${uso.l}`,
+  trozo = uso => {
+    const desde = Math.max(0, uso.c - 45),
+      pedazo = uso.t.slice(desde, uso.c + uso.n.length + 55).replace(/\s+/g, ' ');
+    return pedazo;
   },
-  junta = l => {
-    const G = new Map();
-    for (const u of l) {
-      const k = u.quien ? u.quien.n + '\0' + donde(u.quien) : '\0' + u.f;
-      (G.get(k) || G.set(k, []).get(k)).push(u);
+  junta = usos => {
+    const grupos = new Map();
+    for (const uso of usos) {
+      const clave = uso.quien ? uso.quien.n + '\0' + donde(uso.quien) : '\0' + uso.f;
+      (grupos.get(clave) || grupos.set(clave, []).get(clave)).push(uso);
     }
-    return [...G].map(([k, us]) => ({ q: us[0].quien, us }));
+    return [...grupos].map(([k, us]) => ({ q: us[0].quien, us }));
   };
-const nom = q => (q ? `${q.n} (${donde(q)})` : 'suelto en el archivo');
-function pinta(l, tope = 40) {
-  const G = junta(l);
-  for (const g of G.slice(0, tope))
-    di(`  ${g.q ? nom(g.q) : 'suelto en ' + g.us[0].f}${g.us.length > 1 ? `, ${g.us.length} veces` : ''}\n      …${trozo(g.us[0])}…`);
-  if (G.length > tope) di(`  y ${G.length - tope} más`);
+const nom = quien => (quien ? `${quien.n} (${donde(quien)})` : 'suelto en el archivo');
+function pinta(usos, tope = 40) {
+  const grupos = junta(usos);
+  for (const grupo of grupos.slice(0, tope))
+    dice(
+      `  ${grupo.q ? nom(grupo.q) : 'suelto en ' + grupo.us[0].f}${grupo.us.length > 1 ? `, ${grupo.us.length} veces` : ''}\n      …${trozo(grupo.us[0])}…`
+    );
+  if (grupos.length > tope) dice(`  y ${grupos.length - tope} más`);
 }
 
 function fronteras() {
   // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan; la copia que corre aparte abre los mismos archivos
-  const o = new Set(),
-    motor = f => f.startsWith('motor/'),
+  const faltas = new Set(),
+    motor = archivo => archivo.startsWith('motor/'),
     DOM = /^(document|window|localStorage|fetch|navigator|location)$/,
     TAG = /<\/?(p|b|div|button|form|h[1-6]|li|ul|small|span|label|input|textarea|select|dl|dt|dd|pre)\b[^>]*>/;
-  for (const u of USO) {
-    if (motor(u.f) && u.va && !motor(u.va.f)) o.add(`${donde(u)}: el motor usa «${u.n}», que es de ${u.va.f}`);
-    if (motor(u.f) && !u.va && !u.local && DOM.test(u.n)) o.add(`${donde(u)}: el motor usa «${u.n}», que es del navegador`);
+  for (const uso of USO) {
+    if (motor(uso.f) && uso.va && !motor(uso.va.f)) faltas.add(`${donde(uso)}: el motor usa «${uso.n}», que es de ${uso.va.f}`);
+    if (motor(uso.f) && !uso.va && !uso.local && DOM.test(uso.n))
+      faltas.add(`${donde(uso)}: el motor usa «${uso.n}», que es del navegador`);
   }
-  for (const f of clasicos.filter(f => f.startsWith('agentes/')))
-    lee(f)
+  for (const archivo of clasicos.filter(f => f.startsWith('agentes/')))
+    lee(archivo)
       .split('\n')
-      .forEach((l, i) => {
-        const m = TAG.exec(l) || /\$\('|\bdocument\./.exec(l);
-        if (m) o.add(`${f}:${i + 1}: los agentes no dibujan («${m[0].slice(0, 40)}»)`);
+      .forEach((renglon, i) => {
+        const hallado = TAG.exec(renglon) || /\$\('|\bdocument\./.exec(renglon);
+        if (hallado) faltas.add(`${archivo}:${i + 1}: los agentes no dibujan («${hallado[0].slice(0, 40)}»)`);
       });
   const A = clasicos.filter(motor).join(),
     B = [...(/importScripts\(\s*\.\.\.\[([^\]]+)\]/.exec(lee('pantalla/futuros.js')) || ['', ''])[1].matchAll(/'([^']+)'/g)]
       .map(m => 'motor/' + m[1] + '.js')
       .join();
-  if (A !== B) o.add('index.html y pantalla/futuros.js no abren los mismos archivos del motor, en el mismo orden');
-  return [...o];
+  if (A !== B) faltas.add('index.html y pantalla/futuros.js no abren los mismos archivos del motor, en el mismo orden');
+  return [...faltas];
 }
 const [que, hondo] = process.argv.slice(2);
-if (!que || que === '--ayuda') di(fs.readFileSync(__filename, 'utf8').split('*/')[0].slice(3));
+if (!que || que === '--ayuda') dice(fs.readFileSync(__filename, 'utf8').split('*/')[0].slice(3));
 else if (que === '--revisa') {
   const nadie = [...DEF.values()].flat().filter(d => !d.usos.length && !d.viene && !d.exp),
     enVentana = new Set(CAMPO.filter(c => c.de === 'window' && c.escribe).map(c => c.n)),
-    falta = [...NO].filter(([n]) => !NAV.has(n) && !enVentana.has(n));
-  di(`Nombres repetidos entre archivos que comparten todo: ${REP.length ? '' : 'ninguno'}`);
-  for (const r of REP)
-    di(
-      `  ${r.n}: ${DEF.get(r.n)
+    falta = [...sinDefinir].filter(([n]) => !NAV.has(n) && !enVentana.has(n));
+  dice(`Nombres repetidos entre archivos que comparten todo: ${REP.length ? '' : 'ninguno'}`);
+  for (const repetido of REP)
+    dice(
+      `  ${repetido.n}: ${DEF.get(repetido.n)
         .filter(d => !d.mod && !d.dentro)
         .map(donde)
         .join(', ')}`
     );
-  di(`\nNombres que se usan y no están en ningún lado: ${falta.length ? '' : 'ninguno'}`);
-  for (const [n, l] of falta) di(`  ${n}: ${[...new Set(l.map(donde))].slice(0, 5).join(', ')}`);
-  di(`\nCosas que nadie usa (${nadie.length}):`);
-  for (const d of nadie) di(`  ${d.n} (${donde(d)})`);
-  const F = fronteras();
-  di(`\nFronteras entre las partes: ${F.length ? '' : 'todas en orden'}`);
-  for (const x of F) di('  ' + x);
-  process.exitCode = REP.length || falta.length || F.length ? 1 : 0;
+  dice(`\nNombres que se usan y no están en ningún lado: ${falta.length ? '' : 'ninguno'}`);
+  for (const [nombre, usos] of falta) dice(`  ${nombre}: ${[...new Set(usos.map(donde))].slice(0, 5).join(', ')}`);
+  dice(`\nCosas que nadie usa (${nadie.length}):`);
+  for (const definicion of nadie) dice(`  ${definicion.n} (${donde(definicion)})`);
+  const cruces = fronteras();
+  dice(`\nFronteras entre las partes: ${cruces.length ? '' : 'todas en orden'}`);
+  for (const x of cruces) dice('  ' + x);
+  process.exitCode = REP.length || falta.length || cruces.length ? 1 : 0;
 } else if (que[0] === '.') {
-  const k = que.slice(1),
-    l = CAMPO.filter(c => c.n === k);
-  if (!l.length) {
-    di(`Nadie usa «${que}».`);
+  const dato = que.slice(1),
+    campos = CAMPO.filter(c => c.n === dato);
+  if (!campos.length) {
+    dice(`Nadie usa «${que}».`);
     process.exit(1);
   }
-  const e = l.filter(c => c.escribe),
-    r = l.filter(c => !c.escribe);
-  di(`${que}: se escribe ${e.length} veces y se lee ${r.length}.\n\nLo escriben:`);
-  pinta(e);
-  di('\nLo leen:');
-  pinta(r);
+  const escritos = campos.filter(c => c.escribe),
+    leidos = campos.filter(c => !c.escribe);
+  dice(`${que}: se escribe ${escritos.length} veces y se lee ${leidos.length}.\n\nLo escriben:`);
+  pinta(escritos);
+  dice('\nLo leen:');
+  pinta(leidos);
 } else if (/\.js$/.test(que)) {
-  const D = [...DEF.values()].flat().filter(d => d.f === que && !d.viene);
-  if (!D.length) {
-    di(`No está «${que}».`);
+  const definidas = [...DEF.values()].flat().filter(d => d.f === que && !d.viene);
+  if (!definidas.length) {
+    dice(`No está «${que}».`);
     process.exit(1);
   }
-  const T = USO.concat(CAMPO),
+  const todos = USO.concat(CAMPO),
     toma = new Map(),
-    da = new Map();
-  for (const u of T) {
-    if (!u.va) continue;
-    if (u.f === que && u.va.f !== que) (toma.get(u.va.f) || toma.set(u.va.f, new Set()).get(u.va.f)).add(u.va.n);
-    if (u.f !== que && u.va.f === que) (da.get(u.f) || da.set(u.f, new Set()).get(u.f)).add(u.va.n);
+    dan = new Map();
+  for (const uso of todos) {
+    if (!uso.va) continue;
+    if (uso.f === que && uso.va.f !== que) (toma.get(uso.va.f) || toma.set(uso.va.f, new Set()).get(uso.va.f)).add(uso.va.n);
+    if (uso.f !== que && uso.va.f === que) (dan.get(uso.f) || dan.set(uso.f, new Set()).get(uso.f)).add(uso.va.n);
   }
-  di(`${que} define ${D.length} cosas:`);
-  for (const d of D) di(`  ${d.n} (línea ${d.l}), la usan ${junta(d.usos).length}`);
-  const v = M => {
-    for (const [f, s] of [...M].sort((a, b) => b[1].size - a[1].size)) di(`  ${f}: ${[...s].join(', ')}`);
+  dice(`${que} define ${definidas.length} cosas:`);
+  for (const definicion of definidas) dice(`  ${definicion.n} (línea ${definicion.l}), la usan ${junta(definicion.usos).length}`);
+  const muestraGrupos = grupos => {
+    for (const [archivo, nombres] of [...grupos].sort((a, b) => b[1].size - a[1].size)) dice(`  ${archivo}: ${[...nombres].join(', ')}`);
   };
-  di('\nToma de otros:');
-  v(toma);
-  di('\nLo usan:');
-  v(da);
+  dice('\nToma de otros:');
+  muestraGrupos(toma);
+  dice('\nLo usan:');
+  muestraGrupos(dan);
 } else {
-  const l = (DEF.get(que) || []).filter(d => !d.viene);
-  if (!l.length) {
-    const c = CAMPO.filter(c => c.n === que).length;
-    di(`No hay nada llamado «${que}» arriba de todo en ningún archivo.${c ? ` Es un dato que se usa ${c} veces: probá «.${que}».` : ''}`);
+  const definiciones = (DEF.get(que) || []).filter(d => !d.viene);
+  if (!definiciones.length) {
+    const veces = CAMPO.filter(c => c.n === que).length;
+    dice(
+      `No hay nada llamado «${que}» arriba de todo en ningún archivo.${veces ? ` Es un dato que se usa ${veces} veces: probá «.${que}».` : ''}`
+    );
     process.exit(1);
   }
-  for (const d of l) {
-    di(`${d.n}, en ${donde(d)}${d.dentro ? ' (adentro de una función que la encierra)' : ''}`);
-    const p = new Set(
+  for (const definicion of definiciones) {
+    dice(`${definicion.n}, en ${donde(definicion)}${definicion.dentro ? ' (adentro de una función que la encierra)' : ''}`);
+    const usa = new Set(
       USO.concat(CAMPO)
-        .filter(u => u.quien === d && u.va && u.va !== d)
+        .filter(u => u.quien === definicion && u.va && u.va !== definicion)
         .map(u => u.va)
     );
-    if (p.size) di(`Usa: ${[...p].map(x => x.n + (x.f === d.f ? '' : ` (${x.f})`)).join(', ')}`);
-    di(`La usan (${junta(d.usos).length}):`);
-    pinta(d.usos);
+    if (usa.size) dice(`Usa: ${[...usa].map(x => x.n + (x.f === definicion.f ? '' : ` (${x.f})`)).join(', ')}`);
+    dice(`La usan (${junta(definicion.usos).length}):`);
+    pinta(definicion.usos);
     if (+hondo > 1) {
-      const ya = new Set([d]);
-      let ola = [d];
+      const vistas = new Set([definicion]);
+      let ola = [definicion];
       for (let i = 1; i <= +hondo && ola.length; i++) {
-        const s = new Set();
+        const siguientes = new Set();
         for (const x of ola)
           if (!EXP.has(x.n))
-            for (const u of x.usos)
-              if (u.quien && !ya.has(u.quien)) {
-                ya.add(u.quien);
-                s.add(u.quien);
+            for (const uso of x.usos)
+              if (uso.quien && !vistas.has(uso.quien)) {
+                vistas.add(uso.quien);
+                siguientes.add(uso.quien);
               }
-        ola = [...s];
-        if (ola.length) di(`\nA ${i} ${i > 1 ? 'pasos' : 'paso'}: ${ola.map(x => `${x.n} (${x.f})`).join(', ')}`);
+        ola = [...siguientes];
+        if (ola.length) dice(`\nA ${i} ${i > 1 ? 'pasos' : 'paso'}: ${ola.map(x => `${x.n} (${x.f})`).join(', ')}`);
       }
     }
-    di('');
+    dice('');
   }
 }

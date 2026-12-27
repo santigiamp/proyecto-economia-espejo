@@ -4,67 +4,72 @@
 'use strict';
 const fs = require('fs'),
   { abre } = require('./carga.js'),
-  f = process.argv[2];
-if (!f) {
+  archivo = process.argv[2];
+if (!archivo) {
   console.log('Uso: node pruebas/repite.js archivo.json');
   process.exit(1);
 }
-let o;
+let guardado;
 try {
-  o = JSON.parse(fs.readFileSync(f, 'utf8'));
-} catch (e) {
-  console.log('Ese archivo no se pudo leer: ' + e.message);
+  guardado = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+} catch (error) {
+  console.log('Ese archivo no se pudo leer: ' + error.message);
   process.exit(1);
 }
-if (o.juego !== 'Economía Espejo' || !o.con || !o.sin || !Array.isArray(o.corridas)) {
+if (guardado.juego !== 'Economía Espejo' || !guardado.con || !guardado.sin || !Array.isArray(guardado.corridas)) {
   console.log('Ese archivo no es un experimento de este juego.');
   process.exit(1);
 }
-const { M } = abre(7),
-  c = o.corridas.find(z => z.como === 'reglas' && z.fin),
-  $ = x => '$ ' + Math.round(x * M.PESO).toLocaleString('es'),
-  limpio = t => String(t).replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
-M.ponFecha(o.con.ep);
+const { M: motor } = abre(7),
+  conReglas = guardado.corridas.find(z => z.como === 'reglas' && z.fin),
+  $ = x => '$ ' + Math.round(x * motor.PESO).toLocaleString('es'),
+  limpio = texto => String(texto).replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
+motor.ponFecha(guardado.con.ep);
 const corre = (W, fin) => {
     let peor = 0;
     W = structuredClone(W);
-    M.completa(W, W);
+    motor.completa(W, W);
     while (W.day < fin) {
-      M.step(W);
+      motor.step(W);
       W.ev = [];
-      peor = Math.max(peor, Math.abs(M.audit(W)));
+      peor = Math.max(peor, Math.abs(motor.audit(W)));
     }
     return [W, peor];
   },
-  ce = (x, y) => Math.abs((x || 0) - (y || 0)) <= 1e-6 * Math.max(1, Math.abs(x || 0)) + 1e-4;
-console.log(
-  `${limpio(o.n)}\n${o.con.p.length} personas, ${o.corridas[0].fin - o.con.day} días, ${o.corridas.length} ${o.corridas.length > 1 ? 'corridas' : 'corrida'} en el archivo\n`
-);
+  casiIgual = (x, y) => Math.abs((x || 0) - (y || 0)) <= 1e-6 * Math.max(1, Math.abs(x || 0)) + 1e-4;
+const nombreDelExperimento = limpio(guardado.n),
+  personas = guardado.con.p.length,
+  dias = guardado.corridas[0].fin - guardado.con.day,
+  corridas = guardado.corridas.length;
+console.log(`${nombreDelExperimento}\n${personas} personas, ${dias} días, ${corridas} ${corridas > 1 ? 'corridas' : 'corrida'} en el archivo\n`);
 let mal = 0;
-const mira = (t, W0, z) => {
+const mira = (titulo, partida, z) => {
   if (!z) {
-    console.log(`${t}: el archivo no trae esa corrida`);
+    console.log(`${titulo}: el archivo no trae esa corrida`);
     return;
   }
-  const [W, peor] = corre(W0, z.fin),
-    d = Object.keys(z.cta).filter(k => !W.a[k] || !ce(W.a[k].dep, z.cta[k])),
-    m = z.m.filter(h => {
-      const q = W.hist.find(x => x.m === h.m);
-      return !q || Object.keys(h).some(k => !ce(h[k], q[k]));
+  const [W, peor] = corre(partida, z.fin),
+    distintas = Object.keys(z.cta).filter(k => !W.a[k] || !casiIgual(W.a[k].dep, z.cta[k])),
+    meses = z.m.filter(mes => {
+      const mismo = W.hist.find(x => x.m === mes.m);
+      return !mismo || Object.keys(mes).some(k => !casiIgual(mes[k], mismo[k]));
     });
-  if (d.length || m.length) mal = 1;
-  console.log(
-    `${t}: ${d.length || m.length ? `NO dio lo mismo (${d.length} de ${Object.keys(z.cta).length} cuentas y ${m.length} de ${z.m.length} meses distintos)` : `dio lo mismo en ${Object.keys(z.cta).length} cuentas y ${z.m.length} ${z.m.length === 1 ? 'mes' : 'meses'}`}. Mayor desvío de las cuentas: ${(peor * M.PESO).toExponential(1)} pesos`
-  );
+  if (distintas.length || meses.length) mal = 1;
+  const cuentas = Object.keys(z.cta).length,
+    veredicto =
+      distintas.length || meses.length
+        ? `NO dio lo mismo (${distintas.length} de ${cuentas} cuentas y ${meses.length} de ${z.m.length} meses distintos)`
+        : `dio lo mismo en ${cuentas} cuentas y ${z.m.length} ${z.m.length === 1 ? 'mes' : 'meses'}`;
+  console.log(`${titulo}: ${veredicto}. Mayor desvío de las cuentas: ${(peor * motor.PESO).toExponential(1)} pesos`);
   return W;
 };
-const S = mira('Sin el cambio', o.sin, o.base),
-  C = mira('Con el cambio y las reglas del juego', o.con, c);
-if (S && C && S.hist.length && C.hist.length) {
-  const a = S.hist.at(-1),
-    b = C.hist.at(-1);
+const sinCambio = mira('Sin el cambio', guardado.sin, guardado.base),
+  conCambio = mira('Con el cambio y las reglas del juego', guardado.con, conReglas);
+if (sinCambio && conCambio && sinCambio.hist.length && conCambio.hist.length) {
+  const mesSin = sinCambio.hist.at(-1),
+    mesCon = conCambio.hist.at(-1);
   console.log(
-    `\nÚltimo mes cerrado, sin el cambio y con él\n  Producto: ${$(a.gdpR)} y ${$(b.gdpR)}\n  Desempleo: ${a.un.toFixed(1)}% y ${b.un.toFixed(1)}%\n  Precios (índice): ${a.cpi.toFixed(1)} y ${b.cpi.toFixed(1)}`
+    `\nÚltimo mes cerrado, sin el cambio y con él\n  Producto: ${$(mesSin.gdpR)} y ${$(mesCon.gdpR)}\n  Desempleo: ${mesSin.un.toFixed(1)}% y ${mesCon.un.toFixed(1)}%\n  Precios (índice): ${mesSin.cpi.toFixed(1)} y ${mesCon.cpi.toFixed(1)}`
   );
 }
 process.exitCode = mal;

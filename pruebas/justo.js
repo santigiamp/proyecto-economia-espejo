@@ -8,227 +8,239 @@
 'use strict';
 const vm = require('vm'),
   { abre, juez } = require('./carga.js'),
-  J = juez('Falta de redondeo'),
+  informe = juez('Falta de redondeo'),
   ARG = process.argv.slice(2),
   pos = [],
-  op = {};
+  opciones = {};
 for (let i = 0; i < ARG.length; i++)
-  if (['--gente', '--sin', '--dias'].includes(ARG[i])) op[ARG[i].slice(2)] = ARG[++i];
-  else if (ARG[i].startsWith('--')) op[ARG[i].slice(2)] = 1;
+  if (['--gente', '--sin', '--dias'].includes(ARG[i])) opciones[ARG[i].slice(2)] = ARG[++i];
+  else if (ARG[i].startsWith('--')) opciones[ARG[i].slice(2)] = 1;
   else pos.push(ARG[i]);
-const s = +(pos[0] || 7),
-  GENTE = +op.gente || 0,
-  DIAS = +op.dias || 365,
-  { M, c } = abre(s),
-  PAPEL = vm.runInContext('PAPEL', c),
-  SIN = (op.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k)),
-  I = vm.runInContext('({ pay, fund: reunePlata, stash })', c);
-const T = `semilla ${s}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, sin ${SIN.join(', ')}` : ''}`,
-  [ep, D1] = M.arranque(new Date(2026, 11, 24, 12));
-M.ponFecha(ep);
-const W = M.create(s, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) }),
+const semilla = +(pos[0] || 7),
+  GENTE = +opciones.gente || 0,
+  DIAS = +opciones.dias || 365,
+  { M: Motor, c: contexto } = abre(semilla),
+  PAPEL = vm.runInContext('PAPEL', contexto),
+  SIN = (opciones.sin || '').split(',').filter(k => Object.hasOwn(PAPEL, k)),
+  internas = vm.runInContext('({ pay, fund: reunePlata, stash })', contexto);
+const titulo = `semilla ${semilla}${GENTE ? `, ${GENTE} personas` : ''}${SIN.length ? `, sin ${SIN.join(', ')}` : ''}`,
+  [fecha, PRIMER_DIA] = Motor.arranque(new Date(2026, 11, 24, 12));
+Motor.ponFecha(fecha);
+const W = Motor.create(semilla, true, 'pais', { ...(SIN.length ? { sin: SIN } : {}), ...(GENTE ? { gente: GENTE } : {}) }),
   CRED = /^(Préstamo nuevo|Pago con tarjeta)$/,
-  DE1 = e => CRED.test(e.k) && e.x < 1 + 2e-6; // un crédito «de 1»: lo que salía cuando faltaba un redondeo
+  DE1 = pago => CRED.test(pago.k) && pago.x < 1 + 2e-6; // un crédito «de 1»: lo que salía cuando faltaba un redondeo
+// qué cambió en un ensayo en el que no tenía que moverse nada
+const seMovio = ({ quieto, deu, cash }) => (quieto ? '' : `algo se movió (deuda ${deu >= 0 ? '+' : ''}${deu}, billetes ${-cash}); `);
+// las primeras fallas de una lista, y cuántas quedan sin mostrar
+const primeras = (lista, cuantas) => {
+  if (!lista.length) return '';
+  const resto = lista.length > cuantas ? ` · y ${lista.length - cuantas} más` : '';
+  return ' · ' + lista.slice(0, cuantas).join(' · ') + resto;
+};
 // ───────── (2) el pueblo, día por día, desde que se crea ─────────
-const Z = { de1: [], cred: 0, peor: 0, dpeor: 0, min: 0, quien: '', dmin: 0, rojo: {} };
-let E = null;
-const dia = Q => {
-    Q.log = true;
-    Q.ev = [];
-    Q.tx = [];
-    M.step(Q);
-    const ev = Q.ev;
-    Q.ev = [];
-    Q.tx = [];
-    return ev;
+const visto = { de1: [], cred: 0, peor: 0, dpeor: 0, min: 0, quien: '', dmin: 0, rojo: {} };
+let alEmpezar = null;
+const dia = copia => {
+    copia.log = true;
+    copia.ev = [];
+    copia.tx = [];
+    Motor.step(copia);
+    const pagos = copia.ev;
+    copia.ev = [];
+    copia.tx = [];
+    return pagos;
   },
-  FIN = op.corto ? D1 : D1 + DIAS;
+  FIN = opciones.corto ? PRIMER_DIA : PRIMER_DIA + DIAS;
 while (W.day < FIN) {
-  const ev = dia(W);
-  if (W.day === D1) {
-    M.doceJustos(W);
-    E = structuredClone(W);
+  const pagos = dia(W);
+  if (W.day === PRIMER_DIA) {
+    Motor.doceJustos(W);
+    alEmpezar = structuredClone(W);
   }
-  for (const e of ev)
-    if (CRED.test(e.k)) {
-      Z.cred++;
-      if (DE1(e)) Z.de1.push(`${e.t} el día ${W.day}${W.day < D1 ? ' (antes de empezar la partida)' : ''}: «${e.k}» de ${e.x}`);
+  for (const pago of pagos)
+    if (CRED.test(pago.k)) {
+      visto.cred++;
+      if (DE1(pago))
+        visto.de1.push(`${pago.t} el día ${W.day}${W.day < PRIMER_DIA ? ' (antes de empezar la partida)' : ''}: «${pago.k}» de ${pago.x}`);
     }
-  const a = Math.abs(M.audit(W));
-  if (!(a <= Z.peor)) {
-    Z.peor = a;
-    Z.dpeor = W.day;
+  const desvio = Math.abs(Motor.audit(W));
+  if (!(desvio <= visto.peor)) {
+    visto.peor = desvio;
+    visto.dpeor = W.day;
   }
   for (const id in W.a) {
-    const d = W.a[id].dep;
-    if (d < Z.min) {
-      Z.min = d;
-      Z.quien = id;
-      Z.dmin = W.day;
+    const saldo = W.a[id].dep;
+    if (saldo < visto.min) {
+      visto.min = saldo;
+      visto.quien = id;
+      visto.dmin = W.day;
     }
-    if (d < -1e-6 && !Z.rojo[id]) Z.rojo[id] = `${id} con ${d.toFixed(6)} el día ${W.day}`;
+    if (saldo < -1e-6 && !visto.rojo[id]) visto.rojo[id] = `${id} con ${saldo.toFixed(6)} el día ${W.day}`;
   }
 }
-if (!E) E = structuredClone(W);
-const rojo = Object.values(Z.rojo),
-  TR = `${T}: desde que se crea el pueblo hasta ${op.corto ? 'empezar la partida' : `${DIAS} días después de empezar la partida`} (${W.day} días)`;
-J.ve(
-  !Z.de1.length,
-  `${TR}, nadie sacó la tarjeta ni pidió un préstamo «de 1» por una falta de redondeo (hubo ${Z.cred} préstamos y pagos con tarjeta de verdad)${Z.de1.length ? ' · ' + Z.de1.slice(0, 4).join(' · ') + (Z.de1.length > 4 ? ` · y ${Z.de1.length - 4} más` : '') : ''}`
+if (!alEmpezar) alEmpezar = structuredClone(W);
+const rojo = Object.values(visto.rojo),
+  tramo = `${titulo}: desde que se crea el pueblo hasta ${opciones.corto ? 'empezar la partida' : `${DIAS} días después de empezar la partida`} (${W.day} días)`;
+informe.ve(
+  !visto.de1.length,
+  `${tramo}, nadie sacó la tarjeta ni pidió un préstamo «de 1» por una falta de redondeo (hubo ${visto.cred} préstamos y pagos con tarjeta de verdad)${primeras(visto.de1, 4)}`
 );
-J.ve(
-  !rojo.length && Z.peor < 1e-6,
-  `${TR}, ninguna cuenta quedó bajo cero más allá del redondeo y la plata cerró todos los días (la cuenta más baja, ${Z.min.toExponential(1)}${Z.quien ? ` de ${Z.quien} el día ${Z.dmin}` : ''}; peor desvío ${Z.peor.toExponential(1)} el día ${Z.dpeor})${rojo.length ? ' · ' + rojo.slice(0, 4).join(' · ') + (rojo.length > 4 ? ` · y ${rojo.length - 4} más` : '') : ''}`
+const deQuien = visto.quien ? ` de ${visto.quien} el día ${visto.dmin}` : '';
+informe.ve(
+  !rojo.length && visto.peor < 1e-6,
+  `${tramo}, ninguna cuenta quedó bajo cero más allá del redondeo y la plata cerró todos los días (la cuenta más baja, ${visto.min.toExponential(1)}${deQuien}; peor desvío ${visto.peor.toExponential(1)} el día ${visto.dpeor})${primeras(rojo, 4)}`
 );
-if (!Z.cred) {
-  console.log(`      ${T}: no se probó, en todo ese tiempo nadie usó la tarjeta ni pidió un préstamo`);
+if (!visto.cred) {
+  console.log(`      ${titulo}: no se probó, en todo ese tiempo nadie usó la tarjeta ni pidió un préstamo`);
   process.exitCode = 3;
 }
 // ───────── (1) juntar la plata para un pago, con una falta de cada tamaño ─────────
 {
   const ids = [
-      ...M.hogares(E)
-        .filter(h => E.a[h].np > 0 && h !== 'h19' && !E.a[h].shut)
+      ...Motor.hogares(alEmpezar)
+        .filter(h => alEmpezar.a[h].np > 0 && h !== 'h19' && !alEmpezar.a[h].shut)
         .slice(0, 24),
-      ...M.firmas(E).filter(f => !E.a[f].shut)
+      ...Motor.firmas(alEmpezar).filter(f => !alEmpezar.a[f].shut)
     ],
     REDONDEO = [0, 1e-13, 1e-11, 1e-9],
     VERDAD = [0.02, 0.6, 3, 40],
     GRIS = [1e-8, 1e-7, 5e-7, 2e-6, 1e-5, 1e-3];
-  const sello = Q => JSON.stringify([Q.a, Q.newCred, Q.ev.length, Q.tx.length]),
-    prueba = (id, g, bil) => {
-      const Q = structuredClone(E),
-        a = Q.a[id];
-      if (bil && a.k === 'hogar' && a.dep > 2) I.stash(Q, id, a.dep / 2);
-      /* bil: con la mitad de su plata en billetes guardados */ const D = a.dep;
-      let x = D + g;
-      if (!(x > D)) x = D + Math.max(Math.abs(D) * 2.3e-16, 5e-324) * 1;
-      if (!(x > D)) x = D * (1 + 4.5e-16);
-      const b0 = { deu: a.loan + (a.card || 0), cash: a.cash || 0 },
-        antes = sello(Q),
-        r = I.fund(Q, id, x),
-        quieto = sello(Q) === antes;
+  const sello = copia => JSON.stringify([copia.a, copia.newCred, copia.ev.length, copia.tx.length]),
+    prueba = (id, falta, conBilletes) => {
+      const copia = structuredClone(alEmpezar),
+        cuenta = copia.a[id];
+      if (conBilletes && cuenta.k === 'hogar' && cuenta.dep > 2) internas.stash(copia, id, cuenta.dep / 2);
+      /* conBilletes: con la mitad de su plata en billetes guardados */ const tenia = cuenta.dep;
+      let x = tenia + falta;
+      if (!(x > tenia)) x = tenia + Math.max(Math.abs(tenia) * 2.3e-16, 5e-324) * 1;
+      if (!(x > tenia)) x = tenia * (1 + 4.5e-16);
+      const antesDeJuntar = { deu: cuenta.loan + (cuenta.card || 0), cash: cuenta.cash || 0 },
+        antes = sello(copia),
+        junto = internas.fund(copia, id, x),
+        quieto = sello(copia) === antes;
       return {
-        Q,
-        a,
-        D,
+        Q: copia,
+        a: cuenta,
+        D: tenia,
         x,
-        falta: x - D,
-        r,
+        falta: x - tenia,
+        r: junto,
         quieto,
-        deu: a.loan + (a.card || 0) - b0.deu,
-        cash: b0.cash - (a.cash || 0),
-        aud: Math.abs(M.audit(Q))
+        deu: cuenta.loan + (cuenta.card || 0) - antesDeJuntar.deu,
+        cash: antesDeJuntar.cash - (cuenta.cash || 0),
+        aud: Math.abs(Motor.audit(copia))
       };
     };
   // de redondeo: no cambia nada en el pueblo, y pagando lo que juntó queda en cero, no debajo
   {
     const mal = [];
-    let n = 0,
+    let pruebas = 0,
       conCash = 0,
       peorPago = 0;
     for (const id of ids)
-      for (const bil of [0, 1])
-        for (const g of REDONDEO) {
-          if (bil && E.a[id].k !== 'hogar') continue;
-          const t = prueba(id, g, bil);
-          n++;
-          if (t.a.cash > 0) conCash++;
-          let d1 = 0,
-            d2 = 0;
-          if (t.r > 0.005) {
-            const Q2 = structuredClone(t.Q);
-            I.pay(t.Q, id, 'gob', t.r, 'Prueba: paga lo que juntó');
-            d1 = t.Q.a[id].dep;
-            I.pay(Q2, id, 'gob', t.x, 'Prueba: paga el pago entero');
-            d2 = Q2.a[id].dep;
-            peorPago = Math.min(peorPago, d1, d2);
+      for (const conBilletes of [0, 1])
+        for (const falta of REDONDEO) {
+          if (conBilletes && alEmpezar.a[id].k !== 'hogar') continue;
+          const ensayo = prueba(id, falta, conBilletes);
+          pruebas++;
+          if (ensayo.a.cash > 0) conCash++;
+          let conLoJuntado = 0,
+            conElEntero = 0;
+          if (ensayo.r > 0.005) {
+            const otraCopia = structuredClone(ensayo.Q);
+            internas.pay(ensayo.Q, id, 'gob', ensayo.r, 'Prueba: paga lo que juntó');
+            conLoJuntado = ensayo.Q.a[id].dep;
+            internas.pay(otraCopia, id, 'gob', ensayo.x, 'Prueba: paga el pago entero');
+            conElEntero = otraCopia.a[id].dep;
+            peorPago = Math.min(peorPago, conLoJuntado, conElEntero);
           }
-          if (!t.quieto || !(t.r <= t.x) || !(t.r >= t.D - 1e-12) || d1 < -1e-12 || d2 < -1e-6)
+          if (!ensayo.quieto || !(ensayo.r <= ensayo.x) || !(ensayo.r >= ensayo.D - 1e-12) || conLoJuntado < -1e-12 || conElEntero < -1e-6)
             mal.push(
-              `${id}, con ${t.D} y una falta de ${t.falta.toExponential(1)}: ${t.quieto ? '' : `algo se movió (deuda ${t.deu >= 0 ? '+' : ''}${t.deu}, billetes ${-t.cash}); `}juntó ${t.r}; después de pagar quedó con ${d1} o ${d2}`
+              `${id}, con ${ensayo.D} y una falta de ${ensayo.falta.toExponential(1)}: ${seMovio(ensayo)}juntó ${ensayo.r}; después de pagar quedó con ${conLoJuntado} o ${conElEntero}`
             );
         }
-    J.ve(
-      n > 0 && !mal.length,
-      `${T}: con una falta de redondeo (de una cuenta de computadora a 1e-9) nadie saca la tarjeta, pide un préstamo ni toca sus billetes: en ${n} pruebas con ${ids.length} casas y empresas (${conCash} con billetes guardados) no se movió nada en el pueblo, y después de pagar la cuenta más baja quedó en ${peorPago.toExponential(1)}${mal.length ? ' · ' + mal.slice(0, 3).join(' · ') + (mal.length > 3 ? ` · y ${mal.length - 3} más` : '') : ''}`
+    informe.ve(
+      pruebas > 0 && !mal.length,
+      `${titulo}: con una falta de redondeo (de una cuenta de computadora a 1e-9) nadie saca la tarjeta, pide un préstamo ni toca sus billetes: en ${pruebas} pruebas con ${ids.length} casas y empresas (${conCash} con billetes guardados) no se movió nada en el pueblo, y después de pagar la cuenta más baja quedó en ${peorPago.toExponential(1)}${primeras(mal, 3)}`
     );
   }
   // de verdad: quien puede, junta la plata (billetes, tarjeta o préstamo) y le alcanza; la deuda nueva y los billetes usados cubren lo que faltaba
   {
     const mal = [];
-    let n = 0,
+    let pruebas = 0,
       cubrio = 0,
       nada = 0,
       parte = 0,
       peor = 0;
     const por = {};
     for (const id of ids)
-      for (const bil of [0, 1])
-        for (const g of VERDAD) {
-          if (bil && E.a[id].k !== 'hogar') continue;
-          const t = prueba(id, g, bil);
-          n++;
-          peor = Math.max(peor, t.aud);
-          const ok = t.r >= t.x - 1e-9;
-          if (ok) {
+      for (const conBilletes of [0, 1])
+        for (const falta of VERDAD) {
+          if (conBilletes && alEmpezar.a[id].k !== 'hogar') continue;
+          const ensayo = prueba(id, falta, conBilletes);
+          pruebas++;
+          peor = Math.max(peor, ensayo.aud);
+          const alcanzo = ensayo.r >= ensayo.x - 1e-9;
+          if (alcanzo) {
             cubrio++;
-            por[g] = (por[g] || 0) + 1;
-            if (!(t.a.dep >= t.x - 1e-9) || !(t.deu + t.cash >= t.falta - 1e-9) || t.quieto)
+            por[falta] = (por[falta] || 0) + 1;
+            if (!(ensayo.a.dep >= ensayo.x - 1e-9) || !(ensayo.deu + ensayo.cash >= ensayo.falta - 1e-9) || ensayo.quieto)
               mal.push(
-                `${id}, con una falta de ${g}: dice que juntó ${t.r} de ${t.x} con ${t.a.dep} en la cuenta (deuda nueva ${t.deu}, billetes usados ${t.cash})`
+                `${id}, con una falta de ${falta}: dice que juntó ${ensayo.r} de ${ensayo.x} con ${ensayo.a.dep} en la cuenta (deuda nueva ${ensayo.deu}, billetes usados ${ensayo.cash})`
               );
-          } else if (t.quieto) nada++;
+          } else if (ensayo.quieto) nada++;
           else {
             parte++;
-            if (!(t.a.dep >= t.D - 1e-9))
-              mal.push(`${id}, con una falta de ${g}: quedó con menos de lo que tenía (${t.a.dep} y tenía ${t.D})`);
+            if (!(ensayo.a.dep >= ensayo.D - 1e-9))
+              mal.push(`${id}, con una falta de ${falta}: quedó con menos de lo que tenía (${ensayo.a.dep} y tenía ${ensayo.D})`);
           }
-          if (t.a.dep < -1e-9) mal.push(`${id} quedó bajo cero: ${t.a.dep}`);
+          if (ensayo.a.dep < -1e-9) mal.push(`${id} quedó bajo cero: ${ensayo.a.dep}`);
         }
     if (!cubrio) {
-      console.log(`      ${T}: no se probó la falta de verdad: nadie pudo juntar plata (¿no hay crédito en este pueblo?)`);
+      console.log(`      ${titulo}: no se probó la falta de verdad: nadie pudo juntar plata (¿no hay crédito en este pueblo?)`);
       process.exitCode = 3;
-    } else
-      J.ve(
+    } else {
+      const porTamaño = VERDAD.map(g => `${g}: ${por[g] || 0}`).join(', ');
+      informe.ve(
         !mal.length && peor < 1e-6 && VERDAD.every(g => por[g] > 0),
-        `${T}: con una falta de verdad (${VERDAD.join(', ')}) sí: en ${n} pruebas, ${cubrio} veces juntó la plata con billetes, tarjeta o préstamo y le alcanzó, ${parte} juntó una parte y ${nada} no tenía de dónde (por tamaño de la falta: ${VERDAD.map(g => `${g}: ${por[g] || 0}`).join(', ')}); la plata cierra (${peor.toExponential(1)})${mal.length ? ' · ' + mal.slice(0, 3).join(' · ') + (mal.length > 3 ? ` · y ${mal.length - 3} más` : '') : ''}`
+        `${titulo}: con una falta de verdad (${VERDAD.join(', ')}) sí: en ${pruebas} pruebas, ${cubrio} veces juntó la plata con billetes, tarjeta o préstamo y le alcanzó, ${parte} juntó una parte y ${nada} no tenía de dónde (por tamaño de la falta: ${porTamaño}); la plata cierra (${peor.toExponential(1)})${primeras(mal, 3)}`
       );
+    }
   }
   // entre el redondeo y un centavo: se cuenta, como dato
   console.log(
-    `      ${T}: entre medio, como dato (cuántas de 16 casas piden crédito o tocan billetes): ` +
-      GRIS.map(g => `falta de ${g}: ${ids.slice(0, 16).filter(id => !prueba(id, g).quieto).length}`).join(' · ')
+    `      ${titulo}: entre medio, como dato (cuántas de 16 casas piden crédito o tocan billetes): ` +
+      GRIS.map(falta => `falta de ${falta}: ${ids.slice(0, 16).filter(id => !prueba(id, falta).quieto).length}`).join(' · ')
   );
-  if (op.todo)
-    for (const g of [1e-13, 1e-5, 0.6]) {
-      const t = prueba(ids[0], g);
+  if (opciones.todo)
+    for (const falta of [1e-13, 1e-5, 0.6]) {
+      const ensayo = prueba(ids[0], falta);
       console.log(
-        `      ${ids[0]}, con ${t.D} y una falta de ${g}: juntó ${t.r} de ${t.x}; deuda nueva ${t.deu}, billetes usados ${t.cash}, ${t.quieto ? 'nada se movió' : 'algo se movió'}`
+        `      ${ids[0]}, con ${ensayo.D} y una falta de ${falta}: juntó ${ensayo.r} de ${ensayo.x}; deuda nueva ${ensayo.deu}, billetes usados ${ensayo.cash}, ${ensayo.quieto ? 'nada se movió' : 'algo se movió'}`
       );
     }
   {
-    const ev = [
+    const pagos = [
         { k: 'Préstamo nuevo', x: 1, t: 'luz' },
         { k: 'Préstamo nuevo', x: 1.0000000000001, t: 'h3' },
         { k: 'Préstamo nuevo', x: 1.5, t: 'h3' },
         { k: 'Compra en el súper', x: 1, t: 'h3' }
       ],
-      Q = structuredClone(E),
+      copia = structuredClone(alEmpezar),
       id = ids[0],
-      antes = JSON.stringify(Q);
-    Q.a[id].loan += 1;
-    Q.a[id].dep += 1;
-    Q.a[Q.a[id].bank].loans += 1;
-    Q.a[Q.a[id].bank].deps += 1;
-    J.ve(
-      ev.filter(DE1).length === 2 && JSON.stringify(Q) !== antes && Math.abs(M.audit(Q)) < 1e-6,
+      antes = JSON.stringify(copia);
+    copia.a[id].loan += 1;
+    copia.a[id].dep += 1;
+    copia.a[copia.a[id].bank].loans += 1;
+    copia.a[copia.a[id].bank].deps += 1;
+    informe.ve(
+      pagos.filter(DE1).length === 2 && JSON.stringify(copia) !== antes && Math.abs(Motor.audit(copia)) < 1e-6,
       '(control) si alguien pidiera un préstamo de 1 por un redondeo, la prueba lo vería, aunque la plata siga cerrando'
     );
   }
 }
 {
-  const sp = process.exitCode === 3;
-  J.fin();
-  if (sp && !process.exitCode) process.exitCode = 3;
+  const sinProbar = process.exitCode === 3;
+  informe.fin();
+  if (sinProbar && !process.exitCode) process.exitCode = 3;
 }

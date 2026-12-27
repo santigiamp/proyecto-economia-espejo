@@ -2,10 +2,10 @@
    Las eligió y las armó una persona con ayuda de una IA: dice qué puede el motor, no si la IA del juego lo va a encontrar sola. Uso: node pruebas/situaciones.js [semilla] */
 'use strict';
 const { abre, pueblo, juez } = require('./carga.js'),
-  J = juez('Situaciones'),
-  s = +(process.argv[2] || 7),
-  { M } = abre(s),
-  W0 = pueblo(M, s),
+  prueba = juez('Situaciones'),
+  semilla = +(process.argv[2] || 7),
+  { M: motor } = abre(semilla),
+  puebloBase = pueblo(motor, semilla),
   TODA = [0, 1, 2, 3, 4, 5, 6];
 const FALTA = {
   // las piezas generales que faltan
@@ -17,7 +17,7 @@ const FALTA = {
   uso: 'Permitir o prohibir el uso de una cosa'
 };
 // [qué pasa, quién se entera, días, piezas de hoy, qué falta]. Sin piezas ni faltantes: es solo algo que se sabe, y alcanza
-const S = [
+const casos = [
   ['Durante tres días no salen los colectivos.', 'todos', 3, [{ v: 'cierra', a: ['trans'], d: TODA }], []],
   ['Corre el rumor de que el Banco Sur no va a poder devolver los depósitos.', 'todos', 7, [], []],
   [
@@ -74,38 +74,38 @@ const S = [
 ];
 const foto = W =>
     JSON.stringify([
-      M.hogaresHabitados(W).map(h => Math.round(W.a[h].dep)),
+      motor.hogaresHabitados(W).map(h => Math.round(W.a[h].dep)),
       Object.keys(W.a)
         .filter(k => !/^h\d/.test(k))
         .map(k => Math.round(W.a[k].dep || 0))
     ]),
-  corre = (W, n) => {
-    for (let i = 0; i < n; i++) {
-      M.step(W);
+  corre = (W, dias) => {
+    for (let i = 0; i < dias; i++) {
+      motor.step(W);
       W.ev = [];
     }
     return W;
   },
-  C = { entera: 0, parte: 0, no: 0 },
-  F = {};
+  comoSeArman = { entera: 0, parte: 0, no: 0 },
+  vecesQueFalta = {};
 const sin = {}; // el mismo pueblo sin nada, una vez por cada duración
-for (const [txt, ve, dias, ef, falta] of S) {
-  const W = structuredClone(W0),
-    reg = ef.map(e => M.revisa(W, e)),
+for (const [txt, quienes, dias, efectos, falta] of casos) {
+  const W = structuredClone(puebloBase),
+    reg = efectos.map(e => motor.revisa(W, e)),
     mal = reg.filter(r => typeof r === 'string'),
-    puerta = !['todos', 'les'].includes(ve),
-    n = ef.length ? 32 : Math.min(dias + 2, 32),
-    /* un mes entero: hay cosas que se cobran una sola vez por mes */ k = falta.length ? (ef.length ? 'parte' : 'no') : 'entera';
-  C[k]++;
-  for (const f of falta) F[f] = (F[f] || 0) + 1;
-  const ok =
+    puerta = !['todos', 'les'].includes(quienes),
+    corridos = efectos.length ? 32 : Math.min(dias + 2, 32),
+    /* un mes entero: hay cosas que se cobran una sola vez por mes */ clase = falta.length ? (efectos.length ? 'parte' : 'no') : 'entera';
+  comoSeArman[clase]++;
+  for (const pieza of falta) vecesQueFalta[pieza] = (vecesQueFalta[pieza] || 0) + 1;
+  const ocurrio =
     !mal.length &&
-    M.ocurre(W, {
+    motor.ocurre(W, {
       tit: txt.slice(0, 60),
       txt,
-      ve: puerta ? 'puerta' : ve,
-      lu: puerta ? ve : '',
-      a: ve === 'les' ? ['h1'] : [],
+      ve: puerta ? 'puerta' : quienes,
+      lu: puerta ? quienes : '',
+      a: quienes === 'les' ? ['h1'] : [],
       dias,
       reg,
       paso: W.p
@@ -113,52 +113,59 @@ for (const [txt, ve, dias, ef, falta] of S) {
         .slice(0, 20)
         .map(p => p.id)
     });
-  corre(W, n);
-  if (ef.length && !sin[n]) sin[n] = foto(corre(structuredClone(W0), n));
+  corre(W, corridos);
+  if (efectos.length && !sin[corridos]) sin[corridos] = foto(corre(structuredClone(puebloBase), corridos));
   const sabe = Object.keys(W.he ? W.he.v : {}).length,
-    cambia = !ef.length || foto(W) !== sin[n],
-    cierra = Math.abs(M.audit(W)) < 1e-6;
-  J.ve(
-    ok && sabe > 0 && cambia && cierra,
-    `${{ entera: 'se arma  ', parte: 'en parte ', no: 'solo se cuenta' }[k]} · ${txt}${falta.length ? ` Falta: ${falta.join(', ')}.` : ''}${mal.length ? ` (${mal.join('; ')})` : ''}${ok ? '' : ' (no ocurre)'}${sabe ? '' : ' (no se entera nadie)'}${cambia ? '' : ' (no cambia nada)'}${cierra ? '' : ' (la plata no cierra)'}`
+    cambia = !efectos.length || foto(W) !== sin[corridos],
+    cierra = Math.abs(motor.audit(W)) < 1e-6;
+  const comoSale = { entera: 'se arma  ', parte: 'en parte ', no: 'solo se cuenta' }[clase],
+    loQueFalta = falta.length ? ` Falta: ${falta.join(', ')}.` : '',
+    rechazos = mal.length ? ` (${mal.join('; ')})` : '',
+    avisoOcurre = ocurrio ? '' : ' (no ocurre)',
+    avisoSabe = sabe ? '' : ' (no se entera nadie)',
+    avisoCambia = cambia ? '' : ' (no cambia nada)',
+    avisoCierra = cierra ? '' : ' (la plata no cierra)';
+  prueba.ve(
+    ocurrio && sabe > 0 && cambia && cierra,
+    `${comoSale} · ${txt}${loQueFalta}${rechazos}${avisoOcurre}${avisoSabe}${avisoCambia}${avisoCierra}`
   );
 }
-J.ve(
-  S.length === 20 && S.every(x => x[4].every(f => FALTA[f])),
-  `son veinte: ${C.entera} se arman enteras, ${C.parte} en parte y ${C.no} solo se pueden contar`
+prueba.ve(
+  casos.length === 20 && casos.every(x => x[4].every(f => FALTA[f])),
+  `son veinte: ${comoSeArman.entera} se arman enteras, ${comoSeArman.parte} en parte y ${comoSeArman.no} solo se pueden contar`
 );
 {
   // cerrar unos días saca lo de esos días, caiga cuando caiga
   const pierde = tarde => {
-      const A = corre(structuredClone(W0), tarde),
+      const A = corre(structuredClone(puebloBase), tarde),
         B = structuredClone(A);
-      M.ocurre(A, { tit: 'x', txt: 'x', ve: 'todos', a: [], dias: 3, reg: [M.revisa(A, { v: 'cierra', a: ['trans'], d: TODA })] });
+      motor.ocurre(A, { tit: 'x', txt: 'x', ve: 'todos', a: [], dias: 3, reg: [motor.revisa(A, { v: 'cierra', a: ['trans'], d: TODA })] });
       const cobros = W => {
-          const t = [];
-          let u = v(W);
+          const cobrados = [];
+          let anterior = boletos(W);
           for (let i = 0; i < 32; i++) {
             corre(W, 1);
-            const x = v(W);
-            if (x > u + 1) t.push(x - u);
-            u = x;
+            const x = boletos(W);
+            if (x > anterior + 1) cobrados.push(x - anterior);
+            anterior = x;
           }
-          return t;
+          return cobrados;
         },
-        v = W => W.flu.trans.in['Boletos de colectivo'] || 0;
-      const a = cobros(A),
-        b = cobros(B);
-      return b.reduce((s, y, i) => s + 1 - (a[i] || 0) / y, 0);
+        boletos = W => W.flu.trans.in['Boletos de colectivo'] || 0;
+      const conCierre = cobros(A),
+        sinCierre = cobros(B);
+      return sinCierre.reduce((s, y, i) => s + 1 - (conCierre[i] || 0) / y, 0);
     },
     x = [0, 5, 10, 15].map(pierde);
-  J.ve(
+  prueba.ve(
     x.every(v => v > 0.06 && v < 0.15),
     `cerrar tres días saca cerca de un décimo de los boletos del mes, caiga cuando caiga (${x.map(v => (v * 100).toFixed(1) + '%').join(', ')})`
   );
-  J.ve(
-    typeof M.revisa(W0, { v: 'pago', de: ['gob'], a: ['hogares'], u: '%', x: 10, m: 'paga:arcoíris', s: 'cobra' }) === 'string',
+  prueba.ve(
+    typeof motor.revisa(puebloBase, { v: 'pago', de: ['gob'], a: ['hogares'], u: '%', x: 10, m: 'paga:arcoíris', s: 'cobra' }) === 'string',
     'un pago que nadie hace no se acepta en silencio'
   );
 }
 console.log('\nQué piezas faltan, y en cuántas:');
-for (const [f, n] of Object.entries(F).sort((a, b) => b[1] - a[1])) console.log(`  ${n}  ${FALTA[f]}`);
-J.fin();
+for (const [pieza, cantidad] of Object.entries(vecesQueFalta).sort((a, b) => b[1] - a[1])) console.log(`  ${cantidad}  ${FALTA[pieza]}`);
+prueba.fin();

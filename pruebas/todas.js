@@ -6,8 +6,8 @@ const { spawn } = require('child_process'),
   path = require('path'),
   { RAIZ, scripts } = require('./carga.js'),
   TODO = process.argv.includes('--todo'),
-  t0 = Date.now();
-const L = [
+  comienzo = Date.now();
+const PRUEBAS = [
     ['mapa.js', '--revisa'],
     ['lugar.js'],
     ['motor.js', '7'],
@@ -49,21 +49,21 @@ const L = [
     ['faltanmas.js', '23']
   ],
   SOLAS = [['pantalla.js'], ['faltan.js', '--pantalla'], ['faltanmas.js', '--pantalla']],
-  uno = (a, ops = []) =>
-    new Promise(r => {
-      const p = spawn(process.execPath, [...ops, ...a], { cwd: RAIZ });
-      let s = '';
-      p.stdout.on('data', d => {
-        s += d;
+  uno = (argumentos, ops = []) =>
+    new Promise(sigue => {
+      const proceso = spawn(process.execPath, [...ops, ...argumentos], { cwd: RAIZ });
+      let salida = '';
+      proceso.stdout.on('data', d => {
+        salida += d;
       });
-      p.stderr.on('data', d => {
-        s += d;
+      proceso.stderr.on('data', d => {
+        salida += d;
       });
-      p.on('close', c => r([c, s]));
+      proceso.on('close', c => sigue([c, salida]));
     });
 (async () => {
   let mal = 0;
-  const js = [
+  const archivos = [
     ...scripts(),
     'pantalla/futuros.js',
     ...fs
@@ -72,35 +72,35 @@ const L = [
       .map(f => 'tres/' + f)
   ];
   await Promise.all(
-    js.map(async f => {
-      const [c, s] = f.startsWith('tres/')
-        ? await new Promise(r => {
-            const p = spawn(process.execPath, ['--check', '--input-type=module'], { cwd: RAIZ });
-            let e = '';
-            p.stderr.on('data', d => {
-              e += d;
+    archivos.map(async archivo => {
+      const [codigo, salida] = archivo.startsWith('tres/')
+        ? await new Promise(sigue => {
+            const proceso = spawn(process.execPath, ['--check', '--input-type=module'], { cwd: RAIZ });
+            let errores = '';
+            proceso.stderr.on('data', d => {
+              errores += d;
             });
-            p.on('close', c => r([c, e]));
-            fs.createReadStream(path.join(RAIZ, f)).pipe(p.stdin);
+            proceso.on('close', c => sigue([c, errores]));
+            fs.createReadStream(path.join(RAIZ, archivo)).pipe(proceso.stdin);
           })
-        : await uno([f], ['--check']);
-      if (c) {
+        : await uno([archivo], ['--check']);
+      if (codigo) {
         mal++;
-        console.log(`MAL  ${f}\n${s}`);
+        console.log(`MAL  ${archivo}\n${salida}`);
       }
     })
   );
-  console.log(`${js.length} archivos leídos`);
-  const corre = async a => {
-    const [c, s] = await uno(['pruebas/' + a[0], ...a.slice(1)]);
-    if (c && c !== 3) mal++;
-    const l = s.trim().split('\n');
-    console.log(
-      `\n${c === 3 ? 'SIN PROBAR' : c ? 'MAL ' : 'bien'}  ${a.join(' ')}\n${(TODO || (c === 1 && a[0] === 'mapa.js') ? l : l.filter(x => /^MAL|Error|no se probó/.test(x))).join('\n')}`.trimEnd()
-    );
+  console.log(`${archivos.length} archivos leídos`);
+  const corre = async orden => {
+    const [codigo, salida] = await uno(['pruebas/' + orden[0], ...orden.slice(1)]);
+    if (codigo && codigo !== 3) mal++;
+    const renglones = salida.trim().split('\n');
+    const comoSalio = codigo === 3 ? 'SIN PROBAR' : codigo ? 'MAL ' : 'bien',
+      aMostrar = TODO || (codigo === 1 && orden[0] === 'mapa.js') ? renglones : renglones.filter(x => /^MAL|Error|no se probó/.test(x));
+    console.log(`\n${comoSalio}  ${orden.join(' ')}\n${aMostrar.join('\n')}`.trimEnd());
   };
-  await Promise.all(L.map(corre));
-  for (const a of SOLAS) await corre(a);
-  console.log(`\n${mal ? `Hay ${mal} mal` : 'Todo bien'}, en ${Math.round((Date.now() - t0) / 1000)} segundos`);
+  await Promise.all(PRUEBAS.map(corre));
+  for (const sola of SOLAS) await corre(sola);
+  console.log(`\n${mal ? `Hay ${mal} mal` : 'Todo bien'}, en ${Math.round((Date.now() - comienzo) / 1000)} segundos`);
   process.exitCode = mal ? 1 : 0;
 })();

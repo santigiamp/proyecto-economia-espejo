@@ -7,50 +7,50 @@
 'use strict';
 const vm = require('vm'),
   { abre, juez } = require('./carga.js'),
-  J = juez('Leyes sobre lugares que no hay'),
+  prueba = juez('Leyes sobre lugares que no hay'),
   ARG = process.argv.slice(2),
-  s = +(ARG.find(x => /^\d+$/.test(x)) || 7),
+  semilla = +(ARG.find(x => /^\d+$/.test(x)) || 7),
   TODO = ARG.includes('--todo'),
   VER = ARG.includes('--ver') ? ARG[ARG.indexOf('--ver') + 1] : null;
-const { M, c } = abre(s),
-  PAPEL = vm.runInContext('PAPEL', c),
-  [ep] = M.arranque(new Date(2026, 11, 24, 12));
-M.ponFecha(ep);
+const { M: motor, c: contexto } = abre(semilla),
+  PAPEL = vm.runInContext('PAPEL', contexto),
+  [epoca] = motor.arranque(new Date(2026, 11, 24, 12));
+motor.ponFecha(epoca);
 const nace = (sin, gente, dias = 0) => {
-    const W = M.create(s, true, 'pais', { ...(sin && sin.length ? { sin } : {}), ...(gente ? { gente } : {}) });
+    const W = motor.create(semilla, true, 'pais', { ...(sin && sin.length ? { sin } : {}), ...(gente ? { gente } : {}) });
     for (let i = 0; i < dias; i++) {
-      M.step(W);
+      motor.step(W);
       W.ev = [];
     }
     return W;
   },
-  T7 = [0, 1, 2, 3, 4, 5, 6];
-// reglas que nombran al lugar f, en cada sitio donde una regla puede nombrar a alguien
-const con = f => [
-  { v: 'cierra', a: [f], d: T7 },
-  { v: 'cierra', a: f, d: [0] },
-  { v: 'pago', de: ['gob'], a: [f], u: '$', x: 5e6, n: 'mes' },
-  { v: 'pago', de: [f], a: ['hogares'], u: '$', x: 5e4, n: 'mes' },
-  { v: 'pago', de: f, a: ['gob'], u: '%', x: 5, m: 'ventas', s: 'paga' },
-  { v: 'deuda', a: [f], x: 50 },
-  { v: 'tecnica', a: [f], c: 'rinde', x: 50, queda: 1 },
-  { v: 'capacidad', a: [f], x: 50 },
-  { v: 'jornada', a: [f], x: 80 },
-  { v: 'sueldo', a: [f], c: 'piso', x: 900000 },
-  { v: 'empleo', a: [f], c: 'nodespide' },
-  { v: 'empleo', a: [f], c: 'suma', x: 2 },
-  { v: 'precio', a: [f], c: 'congela' },
-  { v: 'precio', a: [f], c: 'cambia', x: -10 },
-  { v: 'pierde', a: [f], g: ['todos'], x: 50 },
-  { v: 'tope', a: [f], c: 'tierras', x: 1, pc: 50, para: 'gob' },
-  { v: 'prod', g: ['todos'], c: 'impuesto', x: 10, a: [f] },
-  { v: 'tiene', c: 'celular', a: [f], x: 50 }
+  todaLaSemana = [0, 1, 2, 3, 4, 5, 6];
+// reglas que nombran a un lugar, en cada sitio donde una regla puede nombrar a alguien
+const con = lugar => [
+  { v: 'cierra', a: [lugar], d: todaLaSemana },
+  { v: 'cierra', a: lugar, d: [0] },
+  { v: 'pago', de: ['gob'], a: [lugar], u: '$', x: 5e6, n: 'mes' },
+  { v: 'pago', de: [lugar], a: ['hogares'], u: '$', x: 5e4, n: 'mes' },
+  { v: 'pago', de: lugar, a: ['gob'], u: '%', x: 5, m: 'ventas', s: 'paga' },
+  { v: 'deuda', a: [lugar], x: 50 },
+  { v: 'tecnica', a: [lugar], c: 'rinde', x: 50, queda: 1 },
+  { v: 'capacidad', a: [lugar], x: 50 },
+  { v: 'jornada', a: [lugar], x: 80 },
+  { v: 'sueldo', a: [lugar], c: 'piso', x: 900000 },
+  { v: 'empleo', a: [lugar], c: 'nodespide' },
+  { v: 'empleo', a: [lugar], c: 'suma', x: 2 },
+  { v: 'precio', a: [lugar], c: 'congela' },
+  { v: 'precio', a: [lugar], c: 'cambia', x: -10 },
+  { v: 'pierde', a: [lugar], g: ['todos'], x: 50 },
+  { v: 'tope', a: [lugar], c: 'tierras', x: 1, pc: 50, para: 'gob' },
+  { v: 'prod', g: ['todos'], c: 'impuesto', x: 10, a: [lugar] },
+  { v: 'tiene', c: 'celular', a: [lugar], x: 50 }
 ];
 // las mismas, pero junto a alguien que sí está
-const mezcla = f => [
-  { v: 'cierra', a: ['bn', f], d: [0] },
-  { v: 'pago', de: ['hogares'], a: ['gob', f], u: '$', x: 1000, n: 'mes' },
-  { v: 'pago', de: ['gob', f], a: ['hogares'], u: '$', x: 1000, n: 'mes' }
+const mezcla = lugar => [
+  { v: 'cierra', a: ['bn', lugar], d: [0] },
+  { v: 'pago', de: ['hogares'], a: ['gob', lugar], u: '$', x: 1000, n: 'mes' },
+  { v: 'pago', de: ['gob', lugar], a: ['hogares'], u: '$', x: 1000, n: 'mes' }
 ];
 // reglas que no nombran ningún lugar de los que pueden faltar
 const SINL = [
@@ -67,7 +67,7 @@ const SINL = [
   { v: 'sueldo', a: ['empresas'], c: 'piso', x: 900000 },
   { v: 'sueldo', a: ['patrones'], c: 'sube', x: 10 },
   { v: 'cierra', a: ['comercios'], d: [0] },
-  { v: 'cierra', a: ['empresas'], d: T7 },
+  { v: 'cierra', a: ['empresas'], d: todaLaSemana },
   { v: 'cierra', a: ['bancos'], d: [6] },
   { v: 'cierra', a: ['igl'], d: [1] },
   { v: 'deuda', a: ['hogares'], x: 50 },
@@ -89,27 +89,35 @@ const SINL = [
 ];
 const j = x => JSON.stringify(x),
   loDice = z => typeof z === 'string' && /en este pueblo no hay \S/.test(z),
-  ej = l => (l.length ? ' · ' + (TODO ? l : l.slice(0, 3)).join(' · ') + (!TODO && l.length > 3 ? ` · y ${l.length - 3} más` : '') : '');
-const W0 = nace(),
-  DEL = Object.keys(PAPEL).filter(k => W0.a[PAPEL[k]]),
-  EST = Object.keys(PAPEL).filter(k => !W0.a[PAPEL[k]]); // DEL: los que tienen cuenta propia; EST: los lugares del Estado
+  ejemplos = lista =>
+    lista.length
+      ? ' · ' + (TODO ? lista : lista.slice(0, 3)).join(' · ') + (!TODO && lista.length > 3 ? ` · y ${lista.length - 3} más` : '')
+      : '';
+const entero = nace(),
+  DEL = Object.keys(PAPEL).filter(k => entero.a[PAPEL[k]]),
+  EST = Object.keys(PAPEL).filter(k => !entero.a[PAPEL[k]]); // DEL: los que tienen cuenta propia; EST: los lugares del Estado
 
 if (ARG.includes('--vuelca')) {
-  for (const [t, W] of [
-    ['comienzo', W0],
+  for (const [momento, W] of [
+    ['comienzo', entero],
     ['a los 40 días', nace([], 0, 40)],
     ['400 personas', nace([], 400)]
   ])
-    for (const k of Object.keys(PAPEL))
-      for (const r of [...con(PAPEL[k]), ...mezcla(PAPEL[k]), ...(k === 'super' ? SINL : []), { v: 'oferta', g: [12, 13], x: 30 }])
-        console.log(`${t} · ${j(r)} → ${j(M.revisa(W, r))}`);
+    for (const papel of Object.keys(PAPEL))
+      for (const regla of [
+        ...con(PAPEL[papel]),
+        ...mezcla(PAPEL[papel]),
+        ...(papel === 'super' ? SINL : []),
+        { v: 'oferta', g: [12, 13], x: 30 }
+      ])
+        console.log(`${momento} · ${j(regla)} → ${j(motor.revisa(W, regla))}`);
   process.exit(0);
 }
 if (VER) {
   const W = nace([VER]),
-    f = PAPEL[VER];
-  for (const r of [...con(f), ...mezcla(f), ...SINL])
-    console.log(`${j(r)}\n      sin ${VER}: ${j(M.revisa(W, r))}\n      con todo: ${j(M.revisa(W0, r))}`);
+    lugar = PAPEL[VER];
+  for (const regla of [...con(lugar), ...mezcla(lugar), ...SINL])
+    console.log(`${j(regla)}\n      sin ${VER}: ${j(motor.revisa(W, regla))}\n      con todo: ${j(motor.revisa(entero, regla))}`);
   process.exit(0);
 }
 
@@ -119,113 +127,114 @@ const calla = { DEL: [], EST: [] },
   otras = [],
   sigue = [],
   cambia = [];
-let n1 = 0,
-  n2 = 0,
-  n3 = 0;
-for (const k of Object.keys(PAPEL)) {
-  const f = PAPEL[k],
-    W = nace([k]),
-    g = DEL.includes(k) ? 'DEL' : 'EST';
-  for (const r of [...con(f), ...mezcla(f)]) {
-    n1++;
-    const z = M.revisa(W, r);
-    if (!loDice(z)) calla[g].push(`sin ${k}, ${j(r)} → ${j(z)}`);
-    else if (!(W0.a[f] ? z.includes(String(W0.a[f].n).toLowerCase()) : z.includes(k))) nombre.push(`sin ${k}: «${z}»`);
+let conLugar = 0,
+  deOtro = 0,
+  sinNombrar = 0;
+for (const papel of Object.keys(PAPEL)) {
+  const lugar = PAPEL[papel],
+    W = nace([papel]),
+    grupo = DEL.includes(papel) ? 'DEL' : 'EST';
+  for (const regla of [...con(lugar), ...mezcla(lugar)]) {
+    conLugar++;
+    const z = motor.revisa(W, regla);
+    if (!loDice(z)) calla[grupo].push(`sin ${papel}, ${j(regla)} → ${j(z)}`);
+    else if (!(entero.a[lugar] ? z.includes(String(entero.a[lugar].n).toLowerCase()) : z.includes(papel)))
+      nombre.push(`sin ${papel}: «${z}»`);
   }
-  const otro = PAPEL[DEL.find(q => q !== k)];
-  for (const r of con(otro)) {
-    n2++;
-    const z = M.revisa(W, r),
-      z0 = M.revisa(W0, r);
-    if (j(z) !== j(z0)) otras.push(`sin ${k}, ${j(r)} → ${j(z)} (con todo, ${j(z0)})`);
+  const otro = PAPEL[DEL.find(q => q !== papel)];
+  for (const regla of con(otro)) {
+    deOtro++;
+    const z = motor.revisa(W, regla),
+      esperado = motor.revisa(entero, regla);
+    if (j(z) !== j(esperado)) otras.push(`sin ${papel}, ${j(regla)} → ${j(z)} (con todo, ${j(esperado)})`);
   } /* nombrar a otro lugar, que sí está, da lo de siempre */
-  for (const r of SINL) {
-    n3++;
-    const z = M.revisa(W, r),
-      z0 = M.revisa(W0, r);
-    if (j(z) !== j(z0)) cambia.push(`sin ${k}, ${j(r)} → ${j(z)} (con todo, ${j(z0)})`);
+  for (const regla of SINL) {
+    sinNombrar++;
+    const z = motor.revisa(W, regla),
+      esperado = motor.revisa(entero, regla);
+    if (j(z) !== j(esperado)) cambia.push(`sin ${papel}, ${j(regla)} → ${j(z)} (con todo, ${j(esperado)})`);
   }
 }
-J.ve(
+prueba.ve(
   !calla.DEL.length,
-  `semilla ${s}: una regla que nombra una empresa que el pueblo no tiene avisa que ahí no la hay (${DEL.length} lugares, ${DEL.length * (con('x').length + 3)} reglas)${ej(calla.DEL)}`
+  `semilla ${semilla}: una regla que nombra una empresa que el pueblo no tiene avisa que ahí no la hay (${DEL.length} lugares, ${DEL.length * (con('x').length + 3)} reglas)${ejemplos(calla.DEL)}`
 );
-J.ve(
+prueba.ve(
   !calla.EST.length,
-  `semilla ${s}: una regla que nombra un lugar del Estado que el pueblo no tiene (${EST.join(', ')}) avisa que ahí no lo hay (${calla.EST.length} de ${EST.length * (con('x').length + 3)} no lo dicen)${ej(calla.EST)}`
+  `semilla ${semilla}: una regla que nombra un lugar del Estado que el pueblo no tiene (${EST.join(', ')}) avisa que ahí no lo hay (${calla.EST.length} de ${EST.length * (con('x').length + 3)} no lo dicen)${ejemplos(calla.EST)}`
 );
-J.ve(!nombre.length, `semilla ${s}: el aviso nombra al lugar que falta${ej(nombre)}`);
-J.ve(
+prueba.ve(!nombre.length, `semilla ${semilla}: el aviso nombra al lugar que falta${ejemplos(nombre)}`);
+prueba.ve(
   !otras.length,
-  `semilla ${s}: en ese mismo pueblo, las reglas sobre otro lugar que sí está contestan lo mismo que en el pueblo con todo (${n2} reglas)${ej(otras)}`
+  `semilla ${semilla}: en ese mismo pueblo, las reglas sobre otro lugar que sí está contestan lo mismo que en el pueblo con todo (${deOtro} reglas)${ejemplos(otras)}`
 );
-J.ve(
+prueba.ve(
   !cambia.length,
-  `semilla ${s}: las reglas que no nombran ningún lugar contestan lo mismo que en el pueblo con todo (${n3} reglas en ${Object.keys(PAPEL).length} pueblos)${ej(cambia)}`
+  `semilla ${semilla}: las reglas que no nombran ningún lugar contestan lo mismo que en el pueblo con todo (${sinNombrar} reglas en ${Object.keys(PAPEL).length} pueblos)${ejemplos(cambia)}`
 );
 
 // 2 · el pueblo que tiene todo: nombrar un lugar no es motivo de rechazo
 {
   const mal = [],
-    no = [];
-  let n = 0;
-  for (const k of DEL) {
-    const f = PAPEL[k];
-    for (const r of [...con(f), ...mezcla(f)]) {
-      n++;
-      const z = M.revisa(W0, r);
-      if (loDice(z)) mal.push(`${j(r)} → ${j(z)}`);
+    rechazadas = [];
+  let cantidad = 0;
+  for (const papel of DEL) {
+    const lugar = PAPEL[papel];
+    for (const regla of [...con(lugar), ...mezcla(lugar)]) {
+      cantidad++;
+      const z = motor.revisa(entero, regla);
+      if (loDice(z)) mal.push(`${j(regla)} → ${j(z)}`);
     }
-    for (const r of [
-      { v: 'cierra', a: [f], d: T7 },
-      { v: 'pago', de: ['gob'], a: [f], u: '$', x: 5e6, n: 'mes' },
-      { v: 'pago', de: [f], a: ['hogares'], u: '$', x: 5e4, n: 'mes' },
-      { v: 'tecnica', a: [f], c: 'rinde', x: 50, queda: 1 },
-      { v: 'cierra', a: ['bn', f], d: [0] }
+    for (const regla of [
+      { v: 'cierra', a: [lugar], d: todaLaSemana },
+      { v: 'pago', de: ['gob'], a: [lugar], u: '$', x: 5e6, n: 'mes' },
+      { v: 'pago', de: [lugar], a: ['hogares'], u: '$', x: 5e4, n: 'mes' },
+      { v: 'tecnica', a: [lugar], c: 'rinde', x: 50, queda: 1 },
+      { v: 'cierra', a: ['bn', lugar], d: [0] }
     ]) {
-      const z = M.revisa(W0, r);
-      if (typeof z === 'string') no.push(`${j(r)} → ${j(z)}`);
+      const z = motor.revisa(entero, regla);
+      if (typeof z === 'string') rechazadas.push(`${j(regla)} → ${j(z)}`);
     }
   }
-  J.ve(
+  prueba.ve(
     !mal.length,
-    `semilla ${s}: en el pueblo que tiene todo, ninguna regla recibe el aviso de que falta un lugar (${n} reglas)${ej(mal)}`
+    `semilla ${semilla}: en el pueblo que tiene todo, ninguna regla recibe el aviso de que falta un lugar (${cantidad} reglas)${ejemplos(mal)}`
   );
-  J.ve(
-    !no.length,
-    `semilla ${s}: y cerrarlo, pagarle, cobrarle o cambiarle la técnica a cada lugar se sigue aceptando (${DEL.length * 5} reglas)${ej(no)}`
+  prueba.ve(
+    !rechazadas.length,
+    `semilla ${semilla}: y cerrarlo, pagarle, cobrarle o cambiarle la técnica a cada lugar se sigue aceptando (${DEL.length * 5} reglas)${ejemplos(rechazadas)}`
   );
 }
 
 // 3 · una cosa que se llama igual que un lugar no es ese lugar
 {
   const mal = [];
-  for (const [k, cosa] of [
+  for (const [papel, cosa] of [
     ['telefonia', 'tele'],
     ['ropa', 'ropa']
   ]) {
-    const r = { v: 'tiene', c: cosa, a: ['hogares'], x: 80 },
-      z = M.revisa(nace([k]), r),
-      z0 = M.revisa(W0, r);
-    if (j(z) !== j(z0)) mal.push(`sin ${k}, ${j(r)} → ${j(z)} (con todo, ${j(z0)})`);
+    const regla = { v: 'tiene', c: cosa, a: ['hogares'], x: 80 },
+      z = motor.revisa(nace([papel]), regla),
+      esperado = motor.revisa(entero, regla);
+    if (j(z) !== j(esperado)) mal.push(`sin ${papel}, ${j(regla)} → ${j(z)} (con todo, ${j(esperado)})`);
   }
-  J.ve(
+  prueba.ve(
     !mal.length,
-    `semilla ${s}: «casi todos tienen tele» o «tienen ropa» no nombran a un lugar: contestan lo mismo aunque falte el lugar que se llama así${ej(mal)}`
+    `semilla ${semilla}: «casi todos tienen tele» o «tienen ropa» no nombran a un lugar: contestan lo mismo aunque falte el lugar que se llama así${ejemplos(mal)}`
   );
 }
 
 // 4 · una regla que es del súper sin nombrarlo
 {
   const W = nace(['super']),
-    r = { v: 'oferta', g: [12, 13], x: 30 },
-    z = M.revisa(W, r);
-  J.ve(loDice(z), `semilla ${s}: una oferta del súper, en un pueblo sin súper, avisa que no hay súper (contesta ${j(z)})`);
-  J.ve(typeof M.revisa(W0, r) === 'object', `semilla ${s}: y donde hay súper, la oferta se acepta`);
+    regla = { v: 'oferta', g: [12, 13], x: 30 },
+    z = motor.revisa(W, regla);
+  prueba.ve(loDice(z), `semilla ${semilla}: una oferta del súper, en un pueblo sin súper, avisa que no hay súper (contesta ${j(z)})`);
+  prueba.ve(typeof motor.revisa(entero, regla) === 'object', `semilla ${semilla}: y donde hay súper, la oferta se acepta`);
 }
 
 // 5 · varios a la vez, 400 personas, y con el pueblo ya andando
-for (const [t, sin, gente, dias] of [
+for (const [titulo, sin, gente, dias] of [
   ['sin taller, súper, inmobiliaria ni electro, a los 40 días', ['taller', 'super', 'inmobiliaria', 'electro'], 0, 40],
   ['400 personas sin taller, seguros ni súper', ['taller', 'seguros', 'super'], 400, 0],
   ['sin ninguno de los 25', Object.keys(PAPEL), 0, 0]
@@ -235,54 +244,54 @@ for (const [t, sin, gente, dias] of [
     calla = [],
     otras = [],
     cam = [];
-  let n = 0;
-  for (const k of Object.keys(PAPEL)) {
-    const f = PAPEL[k];
-    if (sin.includes(k)) {
-      for (const r of [...con(f), ...mezcla(f)]) {
-        n++;
-        const z = M.revisa(W, r);
-        if (!loDice(z)) calla.push(`${j(r)} → ${j(z)}`);
+  let cantidad = 0;
+  for (const papel of Object.keys(PAPEL)) {
+    const lugar = PAPEL[papel];
+    if (sin.includes(papel)) {
+      for (const regla of [...con(lugar), ...mezcla(lugar)]) {
+        cantidad++;
+        const z = motor.revisa(W, regla);
+        if (!loDice(z)) calla.push(`${j(regla)} → ${j(z)}`);
       }
     } else
-      for (const r of con(f)) {
-        const z = M.revisa(W, r),
-          z0 = M.revisa(B, r);
-        if (j(z) !== j(z0)) otras.push(`${j(r)} → ${j(z)} (con todo, ${j(z0)})`);
+      for (const regla of con(lugar)) {
+        const z = motor.revisa(W, regla),
+          esperado = motor.revisa(B, regla);
+        if (j(z) !== j(esperado)) otras.push(`${j(regla)} → ${j(z)} (con todo, ${j(esperado)})`);
       }
   }
-  for (const r of SINL) {
-    const z = M.revisa(W, r),
-      z0 = M.revisa(B, r);
-    if (j(z) !== j(z0)) cam.push(`${j(r)} → ${j(z)} (con todo, ${j(z0)})`);
+  for (const regla of SINL) {
+    const z = motor.revisa(W, regla),
+      esperado = motor.revisa(B, regla);
+    if (j(z) !== j(esperado)) cam.push(`${j(regla)} → ${j(z)} (con todo, ${j(esperado)})`);
   }
-  J.ve(
+  prueba.ve(
     !calla.length && !otras.length && !cam.length,
-    `semilla ${s}, ${t}: avisa por cada lugar que falta, también los del Estado (${n} reglas), y lo demás contesta lo mismo que en el pueblo con todo${ej([...calla, ...otras, ...cam])}`
+    `semilla ${semilla}, ${titulo}: avisa por cada lugar que falta, también los del Estado (${cantidad} reglas), y lo demás contesta lo mismo que en el pueblo con todo${ejemplos([...calla, ...otras, ...cam])}`
   );
 }
 
 // control: la prueba puede fallar
 // El motor sabe que un lugar falta por dos caminos (la ficha del pueblo y la marca en la cuenta del lugar). Con uno solo borrado tiene que seguir avisando; con los dos, calla, y eso es lo que esta prueba cuenta como falla
 {
-  const callan = (W, f) => [...con(f), ...mezcla(f)].filter(r => !loDice(M.revisa(W, r))).length,
-    olvida = (W, k, ficha, marca) => {
-      if (ficha) W.lug = { ...W.lug, sin: W.lug.sin.filter(q => q !== k) };
-      if (marca && W.a[PAPEL[k]]) delete W.a[PAPEL[k]].nunca;
+  const callan = (W, lugar) => [...con(lugar), ...mezcla(lugar)].filter(r => !loDice(motor.revisa(W, r))).length,
+    olvida = (W, papel, ficha, marca) => {
+      if (ficha) W.lug = { ...W.lug, sin: W.lug.sin.filter(q => q !== papel) };
+      if (marca && W.a[PAPEL[papel]]) delete W.a[PAPEL[papel]].nunca;
       return W;
     },
-    N = con('x').length + 3;
-  const a = callan(olvida(nace(['taller']), 'taller', 1, 0), PAPEL.taller),
-    b = callan(olvida(nace(['taller']), 'taller', 0, 1), PAPEL.taller),
-    d = callan(olvida(nace(['taller']), 'taller', 1, 1), PAPEL.taller),
-    e = callan(olvida(nace(['escuela']), 'escuela', 1, 1), PAPEL.escuela);
-  J.ve(
-    a === 0 && b === 0,
-    `semilla ${s}: si el pueblo guardado perdió una de las dos señas de que no hay taller, igual avisa (callan ${a} y ${b} de ${N} reglas)`
+    todas = con('x').length + 3;
+  const sinFicha = callan(olvida(nace(['taller']), 'taller', 1, 0), PAPEL.taller),
+    sinMarca = callan(olvida(nace(['taller']), 'taller', 0, 1), PAPEL.taller),
+    sinNinguna = callan(olvida(nace(['taller']), 'taller', 1, 1), PAPEL.taller),
+    sinEscuela = callan(olvida(nace(['escuela']), 'escuela', 1, 1), PAPEL.escuela);
+  prueba.ve(
+    sinFicha === 0 && sinMarca === 0,
+    `semilla ${semilla}: si el pueblo guardado perdió una de las dos señas de que no hay taller, igual avisa (callan ${sinFicha} y ${sinMarca} de ${todas} reglas)`
   );
-  J.ve(
-    d === N && e === N,
-    `(control) si el motor dejara de saber que no hay taller, o que no hay escuela, la prueba lo vería: callarían ${d} y ${e} de ${N} reglas`
+  prueba.ve(
+    sinNinguna === todas && sinEscuela === todas,
+    `(control) si el motor dejara de saber que no hay taller, o que no hay escuela, la prueba lo vería: callarían ${sinNinguna} y ${sinEscuela} de ${todas} reglas`
   );
 }
-J.fin();
+prueba.fin();

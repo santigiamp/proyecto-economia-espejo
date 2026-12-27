@@ -1,194 +1,205 @@
 /* Economía Espejo · Los lugares de barrio: que con más gente se abran lugares de trabajo y no solo casas; que los negocios tengan dueño, caja y libros propios; que cada lugar tenga su gente y sus clientes; que se pueda abrir y cerrar uno con la partida en marcha; que la plata cierre y que una copia del pueblo dé lo mismo. Uso: node pruebas/locales.js [personas] [semilla] */
 'use strict';
 const { abre, pueblo, juez } = require('./carga.js'),
-  J = juez('Locales'),
-  n = +(process.argv[2] || 600),
-  s = +(process.argv[3] || 7);
-const arma = (g, mapa) => {
-  const { M, w } = mapa ? abre(s, 'pueblo/figuras.js', 'pueblo/pueblo.js') : abre(s);
-  return { M, w, W: pueblo(M, s, g ? { gente: g } : undefined) };
+  informe = juez('Locales'),
+  personas = +(process.argv[2] || 600),
+  semilla = +(process.argv[3] || 7);
+const arma = (gente, mapa) => {
+  const { M: Motor, w: ventana } = mapa ? abre(semilla, 'pueblo/figuras.js', 'pueblo/pueblo.js') : abre(semilla);
+  return { M: Motor, w: ventana, W: pueblo(Motor, semilla, gente ? { gente: gente } : undefined) };
 };
-const foto = (M, W) =>
-  JSON.stringify([W.sed, W.sedc, W.neg, W.p.map(p => p.sd || 0), M.locales(W).map(l => [l.id, l.emp, l.casas, Math.round(l.mes)])]);
+const foto = (Motor, W) =>
+  JSON.stringify([W.sed, W.sedc, W.neg, W.p.map(p => p.sd || 0), Motor.locales(W).map(l => [l.id, l.emp, l.casas, Math.round(l.mes)])]);
 {
-  const { M, W } = arma(0, 1);
-  J.ve(
+  const { M: Motor, W } = arma(0, 1);
+  informe.ve(
     !Object.keys(W.sed).length &&
       !W.neg.length &&
-      !M.locales(W).length &&
-      M.firmas(W) === M.FIRMS &&
-      W.p.every(p => !p.job || M.puesto(W, p) === M.place(p)),
+      !Motor.locales(W).length &&
+      Motor.firmas(W) === Motor.FIRMS &&
+      W.p.every(p => !p.job || Motor.puesto(W, p) === Motor.place(p)),
     'el pueblo del comienzo no abre ningún lugar: cada uno trabaja donde siempre y las empresas son las de siempre'
   );
 }
-const { M, W, w } = arma(n, 1),
-  clave = p => (p.job === 'gob' ? M.place(p) : p.job),
-  ab = Object.keys(W.sed).filter(id => !W.sedc[id]),
-  casas = M.hogaresHabitados(W).filter(h => W.a[h].np && !W.a[h].lot),
-  rub = [...new Set(Object.values(W.sed).map(M.rubro))],
-  pub = rub.filter(r => M.PUBLICO[r]),
-  deRubro = r => (M.PUBLICO[r] ? [r] : M.delRubro(W, r)),
-  lug = r => deRubro(r).flatMap(f => M.locales(W, f));
-J.ve(
-  ab.length >= 3 && ab.length <= M.LOCS && Object.values(W.sed).every(f => M.PUBLICO[f] || (M.BARRIAL[M.rubro(f)] && W.a[f])),
-  `con ${W.p.length} personas hay ${ab.length} lugares abiertos en los barrios, de ${rub.length} clases: ${W.neg.length} negocios con dueño, ${ab.filter(id => M.PUBLICO[W.sed[id]]).length} del Estado y ${ab.filter(id => M.BARRIAL[W.sed[id]]).length} locales de empresas del centro`
+const { M: Motor, W, w: ventana } = arma(personas, 1),
+  clave = persona => (persona.job === 'gob' ? Motor.place(persona) : persona.job),
+  abiertos = Object.keys(W.sed).filter(id => !W.sedc[id]),
+  casas = Motor.hogaresHabitados(W).filter(h => W.a[h].np && !W.a[h].lot),
+  rubros = [...new Set(Object.values(W.sed).map(Motor.rubro))],
+  publicos = rubros.filter(r => Motor.PUBLICO[r]),
+  deRubro = rubro => (Motor.PUBLICO[rubro] ? [rubro] : Motor.delRubro(W, rubro)),
+  localesDelRubro = rubro => deRubro(rubro).flatMap(f => Motor.locales(W, f));
+const delEstado = abiertos.filter(id => Motor.PUBLICO[W.sed[id]]).length,
+  delCentro = abiertos.filter(id => Motor.BARRIAL[W.sed[id]]).length;
+informe.ve(
+  abiertos.length >= 3 &&
+    abiertos.length <= Motor.LOCS &&
+    Object.values(W.sed).every(f => Motor.PUBLICO[f] || (Motor.BARRIAL[Motor.rubro(f)] && W.a[f])),
+  `con ${W.p.length} personas hay ${abiertos.length} lugares abiertos en los barrios, de ${rubros.length} clases: ${W.neg.length} negocios con dueño, ${delEstado} del Estado y ${delCentro} locales de empresas del centro`
 );
-J.ve(
+informe.ve(
   Object.keys(W.sed).every(id => W.sedx && W.sedx[id]),
   'el pueblo sabe dónde queda cada lugar'
 );
-J.ve(
+informe.ve(
   W.neg.length >= 1 &&
-    Object.values(W.sed).filter(f => M.PROPIO.includes(M.rubro(f))).length >= 2 &&
-    W.neg.every(f => {
-      const a = W.a[f],
-        o = Object.keys(W.own[f]).filter(h => h !== 'ext');
+    Object.values(W.sed).filter(f => Motor.PROPIO.includes(Motor.rubro(f))).length >= 2 &&
+    W.neg.every(negocio => {
+      const cuenta = W.a[negocio],
+        dueños = Object.keys(W.own[negocio]).filter(h => h !== 'ext');
       return (
-        a.k === 'empresa' &&
-        W.sed[a.lug] === f &&
-        o.length >= 1 &&
-        o.every(h => W.a[h].k === 'hogar') &&
-        W.px[f] > 0 &&
-        W.lib[f] &&
-        W.flu[f] &&
-        M.sitio(W, f) === a.lug &&
-        M.PROPIO.includes(M.rubro(f))
+        cuenta.k === 'empresa' &&
+        W.sed[cuenta.lug] === negocio &&
+        dueños.length >= 1 &&
+        dueños.every(h => W.a[h].k === 'hogar') &&
+        W.px[negocio] > 0 &&
+        W.lib[negocio] &&
+        W.flu[negocio] &&
+        Motor.sitio(W, negocio) === cuenta.lug &&
+        Motor.PROPIO.includes(Motor.rubro(negocio))
       );
     }),
   'cada negocio de barrio es una empresa aparte: tiene su local, su dueño, su precio y sus libros (se abrieron dos o más; alguno pudo cerrar por pérdidas en el año de antes)'
 );
-J.ve(
-  W.p.every(p => {
-    if (!p.job) return true;
-    const z = M.puesto(W, p);
-    return z === M.place(p) || (ab.includes(z) && W.sed[z] === clave(p));
+informe.ve(
+  W.p.every(persona => {
+    if (!persona.job) return true;
+    const z = Motor.puesto(W, persona);
+    return z === Motor.place(persona) || (abiertos.includes(z) && W.sed[z] === clave(persona));
   }),
   'cada uno tiene su lugar de trabajo: el de siempre, su negocio o un lugar abierto de su empresa o de su oficio'
 );
-J.ve(
-  rub.every(
-    r =>
-      M.sum(lug(r).map(l => l.emp)) === W.p.filter(p => p.job && deRubro(r).includes(clave(p))).length &&
-      M.sum(lug(r).map(l => l.casas)) === casas.length
+informe.ve(
+  rubros.every(
+    rubro =>
+      Motor.sum(localesDelRubro(rubro).map(l => l.emp)) === W.p.filter(p => p.job && deRubro(rubro).includes(clave(p))).length &&
+      Motor.sum(localesDelRubro(rubro).map(l => l.casas)) === casas.length
   ),
   'entre todos los lugares de cada rubro suman a todos los que trabajan de eso, y cada casa va a uno solo'
 );
-J.ve(
-  pub.length >= 1 &&
-    pub.every(r =>
-      M.locales(W, r)
+informe.ve(
+  publicos.length >= 1 &&
+    publicos.every(rubro =>
+      Motor.locales(W, rubro)
         .filter(l => !l.centro)
         .every(l => l.emp >= 1)
     ),
-  `los lugares del Estado en los barrios tienen su gente (${pub.map(r => M.PUBLICO[r].toLowerCase()).join(', ')})`
+  `los lugares del Estado en los barrios tienen su gente (${publicos.map(r => Motor.PUBLICO[r].toLowerCase()).join(', ')})`
 );
 {
-  const lej = Object.keys(W.sed).filter(id => !W.sedc[id] && casas.some(h => M.localDe(W, M.rubro(W.sed[id]), h) === id)).length;
-  J.ve(lej >= ab.length * 0.7, `a ${lej} de los ${ab.length} lugares va alguna casa`);
+  const conClientes = Object.keys(W.sed).filter(
+    id => !W.sedc[id] && casas.some(h => Motor.localDe(W, Motor.rubro(W.sed[id]), h) === id)
+  ).length;
+  informe.ve(conClientes >= abiertos.length * 0.7, `a ${conClientes} de los ${abiertos.length} lugares va alguna casa`);
 }
 {
-  for (let d = 0; d < 7; d++) M.step(W);
-  const c = W.tx.filter(
+  for (let dia = 0; dia < 7; dia++) Motor.step(W);
+  const compras = W.tx.filter(
       x =>
         W.a[x.f].k === 'hogar' &&
         W.a[x.t].k === 'empresa' &&
-        M.PROPIO.includes(M.rubro(x.t)) &&
+        Motor.PROPIO.includes(Motor.rubro(x.t)) &&
         !/^(Aporte|Sueldo|Compra de acciones)/.test(x.k)
     ),
-    mal = c.filter(x => x.t !== M.negocio(W, M.rubro(x.t), x.f));
+    mal = compras.filter(x => x.t !== Motor.negocio(W, Motor.rubro(x.t), x.f));
   W.ev = [];
-  J.ve(
-    c.some(x => x.t !== M.rubro(x.t)) && !mal.length,
-    `lo que una casa compra en un rubro de barrio entra en la caja del negocio que le queda más cerca (${c.length} compras de una semana${mal.length ? '; mal: ' + [...new Set(mal.map(x => x.k + ' a ' + x.t))].join(', ') : ''})`
+  informe.ve(
+    compras.some(x => x.t !== Motor.rubro(x.t)) && !mal.length,
+    `lo que una casa compra en un rubro de barrio entra en la caja del negocio que le queda más cerca (${compras.length} compras de una semana${mal.length ? '; mal: ' + [...new Set(mal.map(x => x.k + ' a ' + x.t))].join(', ') : ''})`
   );
 }
 {
-  const c0 = foto(M, W),
-    C = JSON.parse(JSON.stringify(W));
-  for (let d = 0; d < 62; d++) {
-    M.step(W);
+  const antes = foto(Motor, W),
+    copia = JSON.parse(JSON.stringify(W));
+  for (let dia = 0; dia < 62; dia++) {
+    Motor.step(W);
     W.ev = [];
-    M.step(C);
-    C.ev = [];
+    Motor.step(copia);
+    copia.ev = [];
   }
-  J.ve(
-    c0 !== foto(M, W) && foto(M, W) === foto(M, C),
+  informe.ve(
+    antes !== foto(Motor, W) && foto(Motor, W) === foto(Motor, copia),
     'una copia del pueblo, dos meses después, tiene los mismos lugares, la misma gente en cada uno y las mismas ventas'
   );
-  J.ve(Math.abs(M.audit(W)) < 1e-6 && Math.abs(M.audit(C)) < 1e-6, 'la plata cierra');
-  const v = M.locales(W, 'super');
-  J.ve(
-    v.length < 2 || (M.sum(v.map(l => l.antes)) > 0 && v.filter(l => l.antes > 0).length > 1),
+  informe.ve(Math.abs(Motor.audit(W)) < 1e-6 && Math.abs(Motor.audit(copia)) < 1e-6, 'la plata cierra');
+  const ventas = Motor.locales(W, 'super');
+  informe.ve(
+    ventas.length < 2 || (Motor.sum(ventas.map(l => l.antes)) > 0 && ventas.filter(l => l.antes > 0).length > 1),
     'lo que se vende queda anotado en el local donde se compró'
   );
-  const vivos = W.neg.filter(f => M.empleadosDe(W, f).length);
-  J.ve(
-    vivos.length >= 1 && vivos.every(f => W.a[f].rev > 0 && (W.prev[f].out.Sueldo || 0) > 0 && (W.locu[W.a[f].lug] || 0) > 0),
+  const vivos = W.neg.filter(f => Motor.empleadosDe(W, f).length);
+  informe.ve(
+    vivos.length >= 1 &&
+      vivos.every(negocio => W.a[negocio].rev > 0 && (W.prev[negocio].out.Sueldo || 0) > 0 && (W.locu[W.a[negocio].lug] || 0) > 0),
     `los ${vivos.length} negocios con gente vendieron y pagaron sueldos ese mes`
   );
-  J.ve(
-    M.cerrados(W).every(
-      c =>
-        !M.locales(W).some(l => l.id === c.id) &&
-        !W.p.some(p => M.puesto(W, p) === c.id) &&
-        !casas.some(h => M.localDe(W, M.rubro(c.f), h) === c.id)
+  informe.ve(
+    Motor.cerrados(W).every(
+      cerrado =>
+        !Motor.locales(W).some(l => l.id === cerrado.id) &&
+        !W.p.some(p => Motor.puesto(W, p) === cerrado.id) &&
+        !casas.some(h => Motor.localDe(W, Motor.rubro(cerrado.f), h) === cerrado.id)
     ),
-    `en un lugar cerrado no trabaja ni compra nadie (cerraron ${M.cerrados(W).length})`
+    `en un lugar cerrado no trabaja ni compra nadie (cerraron ${Motor.cerrados(W).length})`
   );
 }
 {
-  let L = M.lotesLibres(W)[0],
+  let lote = Motor.lotesLibres(W)[0],
     cerro = null;
-  if (!L && W.neg.length) {
+  if (!lote && W.neg.length) {
     cerro = W.neg[0];
-    M.cierraNegocio(W, cerro);
-    L = M.lotesLibres(W)[0];
+    Motor.cierraNegocio(W, cerro);
+    lote = Motor.lotesLibres(W)[0];
   }
-  J.ve(
+  informe.ve(
     !cerro ||
       (W.a[cerro].shut &&
         !W.neg.includes(cerro) &&
-        !M.empleadosDe(W, cerro).length &&
+        !Motor.empleadosDe(W, cerro).length &&
         W.a[cerro].dep < 1e-6 &&
-        Math.abs(M.audit(W)) < 1e-6),
+        Math.abs(Motor.audit(W)) < 1e-6),
     'al cerrar un negocio su gente queda buscando trabajo, la caja vuelve al dueño y la plata cierra'
   );
-  const h = casas.slice().sort((a, b) => W.a[b].dep - W.a[a].dep)[0],
-    d0 = W.a[h].dep,
-    K = M.capitalNeg(W, 'pelu'),
-    id = L && M.abreNegocio(W, h, 'pelu', L),
+  const casa = casas.slice().sort((a, b) => W.a[b].dep - W.a[a].dep)[0],
+    plataAntes = W.a[casa].dep,
+    capital = Motor.capitalNeg(W, 'pelu'),
+    id = lote && Motor.abreNegocio(W, casa, 'pelu', lote),
     pobre = casas.slice().sort((a, b) => W.a[a].dep - W.a[b].dep)[0];
-  J.ve(
+  informe.ve(
     id &&
       W.neg.includes(id) &&
-      W.sed[L] === id &&
-      !W.sedc[L] &&
-      W.own[id][h] === 1 &&
-      Math.abs(d0 - W.a[h].dep - K) < 1e-6 &&
-      Math.abs(W.a[id].dep - K) < 1e-6 &&
-      W.a[id].op + M.empleadosDe(W, id).length === 2 &&
+      W.sed[lote] === id &&
+      !W.sedc[lote] &&
+      W.own[id][casa] === 1 &&
+      Math.abs(plataAntes - W.a[casa].dep - capital) < 1e-6 &&
+      Math.abs(W.a[id].dep - capital) < 1e-6 &&
+      W.a[id].op + Motor.empleadosDe(W, id).length === 2 &&
       W.lib[id] &&
-      Math.abs(M.audit(W)) < 1e-6,
+      Math.abs(Motor.audit(W)) < 1e-6,
     'una casa abre un negocio en un local libre: pone la plata, queda como dueña y sale a buscar gente'
   );
-  J.ve(
-    !M.abreNegocio(W, h, 'pelu', L) &&
-      !M.abreNegocio(W, pobre, 'bar') === (W.a[pobre].dep - (W.a[pobre].fijo || 0) < M.capitalNeg(W, 'bar') || !M.lotesLibres(W).length) &&
-      !M.abreNegocio(W, h, 'super'),
+  informe.ve(
+    !Motor.abreNegocio(W, casa, 'pelu', lote) &&
+      !Motor.abreNegocio(W, pobre, 'bar') ===
+        (W.a[pobre].dep - (W.a[pobre].fijo || 0) < Motor.capitalNeg(W, 'bar') || !Motor.lotesLibres(W).length) &&
+      !Motor.abreNegocio(W, casa, 'super'),
     'no se abre en un local ocupado, sin la plata o en un rubro que no es de barrio'
   );
-  for (let d = 0; d < 45; d++) {
-    M.step(W);
+  for (let dia = 0; dia < 45; dia++) {
+    Motor.step(W);
     W.ev = [];
   }
-  J.ve(
-    id && Math.abs(M.audit(W)) < 1e-6 && (W.a[id].shut || W.a[id].rev > 0 || !M.empleadosDe(W, id).length),
+  informe.ve(
+    id && Math.abs(Motor.audit(W)) < 1e-6 && (W.a[id].shut || W.a[id].rev > 0 || !Motor.empleadosDe(W, id).length),
     'el negocio nuevo entra en las cuentas de todos los días: un mes y medio después la plata sigue cerrando'
   );
 }
 {
-  const a = arma(n, 0),
-    b = arma(n, 0);
-  J.ve(Object.keys(a.W.sed).length > 0 && foto(a.M, a.W) === foto(b.M, b.W), 'sin mapa también se arman, y la misma semilla da lo mismo');
+  const uno = arma(personas, 0),
+    otro = arma(personas, 0);
+  informe.ve(
+    Object.keys(uno.W.sed).length > 0 && foto(uno.M, uno.W) === foto(otro.M, otro.W),
+    'sin mapa también se arman, y la misma semilla da lo mismo'
+  );
 }
-J.fin();
+informe.fin();

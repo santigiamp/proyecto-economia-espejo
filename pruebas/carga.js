@@ -11,48 +11,48 @@ exports.scripts = () =>
     .filter(f => !/^http/.test(f));
 exports.abre = (semilla = 7, ...mas) => {
   // mas: qué archivos de pueblo/ se suman al motor
-  let s = semilla * 7919 + 1;
-  const M = Object.create(null);
-  for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k];
-  M.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const w = {},
-    c = { window: w, console, Math: M, Intl, Date, performance, setTimeout, structuredClone };
-  c.globalThis = c;
-  vm.createContext(c);
-  const corre = f => vm.runInContext(fs.readFileSync(path.join(RAIZ, f), 'utf8'), c, { filename: f }),
-    l = exports.scripts();
+  let azar = semilla * 7919 + 1;
+  const matematica = Object.create(null);
+  for (const clave of Object.getOwnPropertyNames(Math)) matematica[clave] = Math[clave];
+  matematica.random = () => (azar = (azar * 16807) % 2147483647) / 2147483647;
+  const ventana = {},
+    contexto = { window: ventana, console, Math: matematica, Intl, Date, performance, setTimeout, structuredClone };
+  contexto.globalThis = contexto;
+  vm.createContext(contexto);
+  const corre = archivo => vm.runInContext(fs.readFileSync(path.join(RAIZ, archivo), 'utf8'), contexto, { filename: archivo }),
+    scripts = exports.scripts();
   vm.runInContext(
-    l
+    scripts
       .filter(f => f.startsWith('motor/'))
       .map(f => fs.readFileSync(path.join(RAIZ, f), 'utf8'))
       .join('\n;\n') + '\n;window.Motor = Motor;',
-    c,
+    contexto,
     { filename: 'motor' }
   );
-  c.Motor = w.Motor;
-  for (const f of l.filter(f => mas.includes(f))) {
-    corre(f);
-    for (const k in w) if (!(k in c)) c[k] = w[k];
+  contexto.Motor = ventana.Motor;
+  for (const archivo of scripts.filter(f => mas.includes(f))) {
+    corre(archivo);
+    for (const clave in ventana) if (!(clave in contexto)) contexto[clave] = ventana[clave];
   }
-  return { w, c, M: w.Motor };
+  return { w: ventana, c: contexto, M: ventana.Motor };
 };
-exports.pueblo = (M, semilla, L) => {
-  const [ep, d1] = M.arranque(new Date(2026, 11, 24, 12));
-  M.ponFecha(ep);
-  const W = M.create(semilla, true, 'pais', L);
-  while (W.day < d1) {
-    M.step(W);
+exports.pueblo = (Motor, semilla, opciones) => {
+  const [fecha, primerDia] = Motor.arranque(new Date(2026, 11, 24, 12));
+  Motor.ponFecha(fecha);
+  const W = Motor.create(semilla, true, 'pais', opciones);
+  while (W.day < primerDia) {
+    Motor.step(W);
     W.ev = [];
   }
-  M.doceJustos(W);
+  Motor.doceJustos(W);
   return W;
 }; // el pueblo del día en que empieza la partida
 exports.juez = nombre => {
   let mal = 0;
   return {
-    ve(ok, t) {
-      if (!ok) mal++;
-      console.log(`${ok ? 'bien' : 'MAL '}  ${t}`);
+    ve(cumple, texto) {
+      if (!cumple) mal++;
+      console.log(`${cumple ? 'bien' : 'MAL '}  ${texto}`);
     },
     fin() {
       console.log(mal ? `${nombre}: ${mal} mal` : `${nombre}: todo bien`);
