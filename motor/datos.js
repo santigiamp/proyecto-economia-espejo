@@ -560,8 +560,8 @@ const FAMILIES = [
     ]
   ],
   // al oeste, sobre la ruta: campo del Estado hasta que alguien abre un barrio (barrio.js)
-  ...['h53', 'h54', 'h55', 'h56', 'h57', 'h58', 'h59', 'h60', 'h61', 'h62', 'h63', 'h64'].map(h => [
-    h,
+  ...['h53', 'h54', 'h55', 'h56', 'h57', 'h58', 'h59', 'h60', 'h61', 'h62', 'h63', 'h64'].map(casa => [
+    casa,
     '',
     'bn',
     { dep: 0, prop: 'gob', niv: 'medio', lot: 3 },
@@ -638,7 +638,8 @@ const LARGOS = new Set([
     'Matilde'
   ]),
   CORTOS = new Set(['Bautista', 'Luca', 'Joshua', 'Elías']); // para saber quién es mujer por el nombre
-const mujer = p => (p.mu !== undefined ? !!p.mu : LARGOS.has(p.n) || (/a$/.test(p.n) && !CORTOS.has(p.n)));
+const mujer = persona =>
+  persona.mu !== undefined ? !!persona.mu : LARGOS.has(persona.n) || (/a$/.test(persona.n) && !CORTOS.has(persona.n));
 const FIRMS = Object.keys(NODES).filter(k => NODES[k][0] === 'empresa'),
   BANKS = ['bn', 'bs'],
   HOGARES_INICIALES = FAMILIES.map(f => f[0]),
@@ -815,7 +816,8 @@ const INS = {
   dist: [['Envases', 0.005, 'ext']]
 };
 const MATS = [];
-for (const f in INS) for (const [n, , p] of INS[f]) if (!MATS.some(m => m[0] === n)) MATS.push([n, p]); // lista única: [insumo, quién lo provee en el pueblo]
+for (const empresa in INS)
+  for (const [insumo, , proveedor] of INS[empresa]) if (!MATS.some(m => m[0] === insumo)) MATS.push([insumo, proveedor]); // lista única: [insumo, quién lo provee en el pueblo]
 const HOUSE = 20500,
   KAS = { alto: 1.9, medio: 1, bajo: 0.6, campo: 0.8, country: 2.6, villa: 0.2 }; // lo que cuesta construir una casa y cuánto vale cada tipo comparada con una común
 const PRICED = Object.keys(DATOS_DE_EMPRESA).filter(f => DATOS_DE_EMPRESA[f].w),
@@ -841,18 +843,18 @@ const RISK = {
   trans: 0.002
 }; // accidentes por trabajador y por mes, sin medidas de seguridad ni descuidos
 // dónde trabaja cada empleado público
-const place = p =>
-  p.job !== 'gob'
-    ? p.job
-    : /Maestr/.test(p.pos)
+const place = persona =>
+  persona.job !== 'gob'
+    ? persona.job
+    : /Maestr/.test(persona.pos)
       ? 'esc'
-      : /Enferm|Médic/.test(p.pos)
+      : /Enferm|Médic/.test(persona.pos)
         ? 'hosp'
-        : /Polic/.test(p.pos)
+        : /Polic/.test(persona.pos)
           ? 'comi'
-          : /Censista/.test(p.pos)
+          : /Censista/.test(persona.pos)
             ? 'censo'
-            : /Investig/.test(p.pos)
+            : /Investig/.test(persona.pos)
               ? 'inst'
               : 'gob';
 const PUB = [

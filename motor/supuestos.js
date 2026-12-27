@@ -1103,7 +1103,18 @@ const LEVERS = [
   ['wgn', 'ext', 'Precio internacional del gas', 30, 400, 5, '%', 100, 'Todo el gas llega en barco y se paga en dólares.'],
   ['wex', 'ext', 'Precio internacional del petróleo', 20, 250, 5, '%', 100, '100 es el precio inicial.'],
   ['wal', 'ext', 'Precio internacional de alimentos', 40, 250, 5, '%', 100, '100 es el precio inicial.']
-].map(([id, a, l, min, max, st, u, def, h, sc]) => ({ id, a, l, min, max, st, u, def, h, sc }));
+].map(([id, area, titulo, min, max, paso, unidad, def, ayuda, alcance]) => ({
+  id,
+  a: area,
+  l: titulo,
+  min,
+  max,
+  st: paso,
+  u: unidad,
+  def,
+  h: ayuda,
+  sc: alcance
+}));
 // a quién se le puede aplicar una regla distinta
 const SCOPES = {
   hh: HOGARES_INICIALES, // las casas del pueblo del comienzo; para saber si algo es una casa de este lugar, usar `esDe`
@@ -1112,37 +1123,38 @@ const SCOPES = {
   emp: [...FIRMS, 'gob', ...BANKS]
 };
 const GROUPS = {
-  inquilinos: ['Hogares que alquilan', (W, a) => !!W.a[a].alq],
-  duenos: ['Hogares dueños de empresas', (W, a) => [...firmas(W), ...BANKS].some(f => W.own[f][a] > 0.2)],
-  country: ['Hogares del country', (W, a) => W.a[a].niv === 'country'],
-  villa: ['Hogares de la villa', (W, a) => W.a[a].niv === 'villa'],
-  rurales: ['Hogares del campo', (W, a) => W.a[a].niv === 'campo'],
-  mayores: ['Hogares con jubilados', (W, a) => deCasa(W, a).some(p => p.t === 'jubilado')],
-  hijos: ['Hogares con menores', (W, a) => deCasa(W, a).some(p => p.t === 'menor')],
-  desoc: ['Hogares con desocupados', (W, a) => deCasa(W, a).some(p => p.t === 'activo' && !p.job)]
+  inquilinos: ['Hogares que alquilan', (W, casa) => !!W.a[casa].alq],
+  duenos: ['Hogares dueños de empresas', (W, casa) => [...firmas(W), ...BANKS].some(f => W.own[f][casa] > 0.2)],
+  country: ['Hogares del country', (W, casa) => W.a[casa].niv === 'country'],
+  villa: ['Hogares de la villa', (W, casa) => W.a[casa].niv === 'villa'],
+  rurales: ['Hogares del campo', (W, casa) => W.a[casa].niv === 'campo'],
+  mayores: ['Hogares con jubilados', (W, casa) => deCasa(W, casa).some(p => p.t === 'jubilado')],
+  hijos: ['Hogares con menores', (W, casa) => deCasa(W, casa).some(p => p.t === 'menor')],
+  desoc: ['Hogares con desocupados', (W, casa) => deCasa(W, casa).some(p => p.t === 'activo' && !p.job)]
 };
 // valor de una regla para un actor: primero la suya, después la de su grupo, después la general
-function reglaPara(W, id, a) {
-  if (a === FIJA && (id === 'vic' || id === 'sol')) return id === 'vic' ? 0 : Math.max(2, W.r.sol);
-  const o = W.ov[id];
-  if (!o || !a) return W.r[id];
-  if (o[a] !== undefined) return o[a];
-  if (W.a[a].k === 'hogar') for (const g in GROUPS) if (o[g] !== undefined && GROUPS[g][1](W, a)) return o[g];
+function reglaPara(W, id, agente) {
+  if (agente === FIJA && (id === 'vic' || id === 'sol')) return id === 'vic' ? 0 : Math.max(2, W.r.sol);
+  const propias = W.ov[id];
+  if (!propias || !agente) return W.r[id];
+  if (propias[agente] !== undefined) return propias[agente];
+  if (W.a[agente].k === 'hogar')
+    for (const grupo in GROUPS) if (propias[grupo] !== undefined && GROUPS[grupo][1](W, agente)) return propias[grupo];
   return W.r[id];
 }
-function setRule(W, id, v, a) {
-  if (!a) {
-    W.r[id] = v;
+function setRule(W, id, valor, agente) {
+  if (!agente) {
+    W.r[id] = valor;
     return;
   }
-  if (v === null) {
+  if (valor === null) {
     if (W.ov[id]) {
-      delete W.ov[id][a];
+      delete W.ov[id][agente];
       if (!Object.keys(W.ov[id]).length) delete W.ov[id];
     }
     return;
   }
-  (W.ov[id] = W.ov[id] || {})[a] = v;
+  (W.ov[id] = W.ov[id] || {})[agente] = valor;
 }
 // Qué gobierno manejás: define qué se decide y se cobra adentro del pueblo y qué viene de afuera.
 // [nombre, qué manejás, qué viene de afuera, reglas que se deciden afuera, cómo se llama el afuera]
@@ -1219,8 +1231,8 @@ const BORDERS = {
 
 // ───────── números fijos ─────────
 // Los que no son una regla del pueblo pero igual deciden resultados. El motor los lee de acá y el juego los muestra en «Supuestos y fuentes». Todos son elegidos, no medidos, salvo donde se aclara.
-const esDe = (sc, id) => (sc === 'hh' ? /^h\d+$/.test(id) : !!SCOPES[sc] && SCOPES[sc].includes(id)),
-  deSc = (W, sc) => (sc === 'hh' ? hogares(W) : SCOPES[sc]); // si algo es de ese grupo, y quiénes son en este pueblo
+const esDe = (alcance, id) => (alcance === 'hh' ? /^h\d+$/.test(id) : !!SCOPES[alcance] && SCOPES[alcance].includes(id)),
+  deSc = (W, alcance) => (alcance === 'hh' ? hogares(W) : SCOPES[alcance]); // si algo es de ese grupo, y quiénes son en este pueblo
 const FIJOS = [
   // tema, [clave, valor, nombre, cómo se lee, por qué o qué hace]
   [

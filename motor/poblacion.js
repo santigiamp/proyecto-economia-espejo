@@ -19,7 +19,7 @@ const CASAS = [
 //   sin: qué papeles no cumple nadie (['taller', 'seguros']). Ese lugar no abre nunca: para el motor es una empresa cerrada, igual que una que cerró jugando.
 //   gente: cuántas personas viven. vive: de qué vive el lugar, cada rubro con cuántas veces lo común pesa (campo: 3 es el triple; 0, nada). parejo: qué tan parecido arranca cada uno, de 0 a 100; 50 es como el pueblo del comienzo
 const LOTES = 368,
-  LOTE = k => ['bajo', 'medio', 'medio', 'alto', 'medio', 'bajo', 'medio', 'medio', 'bajo', 'medio'][k % 10]; // cuántas casas más entran en el mapa y de qué tipo es cada una, de la más cercana a la más lejana. Dónde queda cada lote lo sabe el mapa (pueblo.js)
+  LOTE = numero => ['bajo', 'medio', 'medio', 'alto', 'medio', 'bajo', 'medio', 'medio', 'bajo', 'medio'][numero % 10]; // cuántas casas más entran en el mapa y de qué tipo es cada una, de la más cercana a la más lejana. Dónde queda cada lote lo sabe el mapa (pueblo.js)
 const HOGARES = [
   ['pareja', 2],
   ['hijos', 4.6],
@@ -33,16 +33,16 @@ const PAREJO = [
   [2, 4, 3, 1],
   [0.3, 5, 4.5, 0.2]
 ]; // cuántas familias hay de cada nivel si arranca muy desparejo, como el comienzo o muy parejo
-function lugar(L) {
+function lugar(ficha) {
   // completa y revisa una ficha: acepta solo un número, y nunca deja algo fuera de lo que el motor aguanta
-  const z = typeof L === 'number' || !L ? { gente: L || 0 } : L,
+  const z = typeof ficha === 'number' || !ficha ? { gente: ficha || 0 } : ficha,
     vive = {};
-  for (const k in RUBROS) {
-    const x = aNumero((z.vive || {})[k]);
-    vive[k] = Number.isFinite(x) ? clamp(x, 0, 10) : 1;
+  for (const rubro in RUBROS) {
+    const x = aNumero((z.vive || {})[rubro]);
+    vive[rubro] = Number.isFinite(x) ? clamp(x, 0, 10) : 1;
   }
-  if (!Object.values(vive).some(x => x > 0)) for (const k in vive) vive[k] = 1;
-  const cos = enLista(z.cosas)
+  if (!Object.values(vive).some(x => x > 0)) for (const rubro in vive) vive[rubro] = 1;
+  const cosas = enLista(z.cosas)
     .map(limpiaCosa)
     .filter(c => typeof c === 'object')
     .slice(0, 12)
@@ -52,95 +52,123 @@ function lugar(L) {
     gente: clamp(Math.round(aNumero(z.gente) || GENTE0), GENTE0, 1000),
     vive,
     parejo: Number.isFinite(aNumero(z.parejo)) ? clamp(aNumero(z.parejo), 0, 100) : 50,
-    ...(cos.length ? { cosas: cos } : {}),
+    ...(cosas.length ? { cosas } : {}),
     ...(sin.length ? { sin } : {})
   };
 }
-function vecinosNuevos(n, s, L) {
-  // n personas más, en familias
-  const az = Ficha.az,
-    R = [],
-    sorteo = (q, l) => {
-      let u = az(s, q) * l.reduce((t, x) => t + x[1], 0);
-      for (const x of l) if ((u -= x[1]) < 0) return x[0];
-      return l.at(-1)[0];
-    },
-    rubro = e => Object.keys(RUBROS).find(k => RUBROS[k].includes(e)),
-    OF = OFICIOS.map(o => [o, L.vive[rubro(o[0])] === undefined ? 1 : L.vive[rubro(o[0])]]);
-  const w = L.parejo / 50,
-    NV = PAREJO[1].map((x, i) => [i, w < 1 ? PAREJO[0][i] * (1 - w) + x * w : x * (2 - w) + PAREJO[2][i] * (w - 1)]),
-    ya = new Set(FAMILIES.flatMap(f => f[4].map(p => p[0] + ' ' + f[1])));
-  let t = 0;
-  const n0 = Math.max(...FAMILIES.map(f => +f[0].slice(1))) + 1,
-    queda = { bajo: [], medio: [], alto: [] };
-  for (let k = 0; k < LOTES; k++) queda[LOTE(k)].push('h' + (n0 + k));
-  for (let i = 0; t < n; i++) {
-    if (R.length === LOTES) break; // no entra más gente en este mapa
-    const F = Ficha.familia(s, 'nac' + i, { ya, nv: sorteo('nv' + i, NV), tipo: sorteo('ti' + i, HOGARES) }),
-      k = 'casa' + i,
-      C = CASAS[F.nv],
-      uno = (q, l) => l[Math.floor(az(s, k + q) * l.length)],
-      cerca = z => (queda[z].length ? +queda[z][0].slice(1) : 1e9),
-      c0 = Math.min(...C[0].map(cerca)),
-      niv = C[0].find(z => cerca(z) < c0 + 12),
-      /* la casa que busca, salvo que haya otra bastante más cerca: así el pueblo se llena parejo y no deja manzanas salteadas */ G =
-        F.l.slice(0, Math.max(1, n - t));
-    const gente = G.map((p, j) => {
-      const q = k + '_' + j,
-        base = [p.n, p.edad],
-        mas = { fi: p.f, ge: p.ge, mu: p.mu, pa: p.pa.filter(x => x < G.length) };
-      if (p.edad < 18 || p.edad >= 65) return [...base, undefined, 0, undefined, mas];
-      const u = az(s, q + 'tr');
-      if (u > 0.95) return [...base, false, 0, 'Se ocupa de la casa', mas];
-      if (u > 0.9) return [...base, null, 0, undefined, mas];
-      const quiere = 330 + F.nv * 95,
-        T = [0, 1, 2].map(z => sorteo(q + 'of' + z, OF)).sort((a, b) => Math.abs(a[1] - quiere) - Math.abs(b[1] - quiere))[0];
-      return [...base, T[0], Math.round((T[1] * (0.9 + 0.2 * az(s, q + 'su'))) / 10) * 10, T[2], mas];
-    });
-    const b = G.findIndex(p => p.rol === 'b'),
-      alq = az(s, k + 'al') * 100 < C[3];
-    t += G.length;
-    R.push([
-      queda[niv].shift(),
-      F.ap,
-      az(s, k + 'ba') < 0.5 ? BANKS[0] : BANKS[1],
-      {
-        dep: Math.round(C[1] * (0.5 + az(s, k + 'de'))),
-        niv,
-        dur: uno('du', C[2]),
-        ...(alq ? { alq: PAPEL.inmobiliaria, am: F.nv ? 0.8 : 0.6 } : {}),
-        ...(b > 0 ? { par: [0, b] } : {})
-      },
-      gente
-    ]);
-  }
-  return R;
+function sorteaPorPeso(semilla, que, opciones) {
+  // opciones: [cosa, peso]
+  let resto = Ficha.az(semilla, que) * opciones.reduce((t, x) => t + x[1], 0);
+  for (const x of opciones) if ((resto -= x[1]) < 0) return x[0];
+  return opciones.at(-1)[0];
 }
-const lugaresSin = L => new Set((L.sin || []).map(k => PAPEL[k])); // los lugares que no hay, por su nombre de cuenta
-const sinEllos = (l, F) =>
-  !F.size
-    ? l
-    : l.map(([id, n, b, o, pp]) => {
-        o = { ...o };
-        if (F.has(o.alq)) {
-          delete o.alq;
-          delete o.am;
+function oficiosSegunVive(ficha) {
+  const rubro = empresa => Object.keys(RUBROS).find(k => RUBROS[k].includes(empresa));
+  return OFICIOS.map(o => [o, ficha.vive[rubro(o[0])] === undefined ? 1 : ficha.vive[rubro(o[0])]]);
+}
+function nivelesSegunParejo(parejo) {
+  const igualdad = parejo / 50;
+  return PAREJO[1].map((x, i) => [
+    i,
+    igualdad < 1 ? PAREJO[0][i] * (1 - igualdad) + x * igualdad : x * (2 - igualdad) + PAREJO[2][i] * (igualdad - 1)
+  ]);
+}
+function lotesPorNivel() {
+  const primera = Math.max(...FAMILIES.map(f => +f[0].slice(1))) + 1,
+    queda = { bajo: [], medio: [], alto: [] };
+  for (let lote = 0; lote < LOTES; lote++) queda[LOTE(lote)].push('h' + (primera + lote));
+  return queda;
+}
+function eligeNivelDeCasa(queda, preferidos) {
+  // la casa que busca, salvo que haya otra bastante más cerca: así el pueblo se llena parejo y no deja manzanas salteadas
+  const primeroLibre = z => (queda[z].length ? +queda[z][0].slice(1) : 1e9),
+    masCerca = Math.min(...preferidos.map(primeroLibre));
+  return preferidos.find(z => primeroLibre(z) < masCerca + 12);
+}
+function armaVecino(semilla, quienEs, persona, familia, oficios, integrantes) {
+  // [nombre, edad, lugar de trabajo, sueldo, puesto, extra], como en FAMILIES
+  const base = [persona.n, persona.edad],
+    extra = { fi: persona.f, ge: persona.ge, mu: persona.mu, pa: persona.pa.filter(x => x < integrantes) };
+  if (persona.edad < 18 || persona.edad >= 65) return [...base, undefined, 0, undefined, extra];
+  const suerte = Ficha.az(semilla, quienEs + 'tr');
+  if (suerte > 0.95) return [...base, false, 0, 'Se ocupa de la casa', extra];
+  if (suerte > 0.9) return [...base, null, 0, undefined, extra];
+  const quiere = 330 + familia.nv * 95,
+    trabajo = [0, 1, 2]
+      .map(z => sorteaPorPeso(semilla, quienEs + 'of' + z, oficios))
+      .sort((a, b) => Math.abs(a[1] - quiere) - Math.abs(b[1] - quiere))[0];
+  return [...base, trabajo[0], Math.round((trabajo[1] * (0.9 + 0.2 * Ficha.az(semilla, quienEs + 'su'))) / 10) * 10, trabajo[2], extra];
+}
+function armaCasaNueva(semilla, clave, familia, integrantes, oficios, queda) {
+  // ocupa un lote de `queda`
+  const azar = Ficha.az,
+    comoVive = CASAS[familia.nv],
+    alguno = (que, opciones) => opciones[Math.floor(azar(semilla, clave + que) * opciones.length)],
+    niv = eligeNivelDeCasa(queda, comoVive[0]);
+  const gente = integrantes.map((persona, j) => armaVecino(semilla, clave + '_' + j, persona, familia, oficios, integrantes.length));
+  const pareja = integrantes.findIndex(p => p.rol === 'b'),
+    alquila = azar(semilla, clave + 'al') * 100 < comoVive[3];
+  return [
+    queda[niv].shift(),
+    familia.ap,
+    azar(semilla, clave + 'ba') < 0.5 ? BANKS[0] : BANKS[1],
+    {
+      dep: Math.round(comoVive[1] * (0.5 + azar(semilla, clave + 'de'))),
+      niv,
+      dur: alguno('du', comoVive[2]),
+      ...(alquila ? { alq: PAPEL.inmobiliaria, am: familia.nv ? 0.8 : 0.6 } : {}),
+      ...(pareja > 0 ? { par: [0, pareja] } : {})
+    },
+    gente
+  ];
+}
+function vecinosNuevos(cuantos, semilla, ficha) {
+  // `cuantos` personas más, en familias
+  const casas = [],
+    oficios = oficiosSegunVive(ficha),
+    niveles = nivelesSegunParejo(ficha.parejo),
+    usados = new Set(FAMILIES.flatMap(f => f[4].map(p => p[0] + ' ' + f[1]))),
+    queda = lotesPorNivel();
+  let sumados = 0;
+  for (let i = 0; sumados < cuantos; i++) {
+    if (casas.length === LOTES) break; // no entra más gente en este mapa
+    const familia = Ficha.familia(semilla, 'nac' + i, {
+        ya: usados,
+        nv: sorteaPorPeso(semilla, 'nv' + i, niveles),
+        tipo: sorteaPorPeso(semilla, 'ti' + i, HOGARES)
+      }),
+      integrantes = familia.l.slice(0, Math.max(1, cuantos - sumados));
+    casas.push(armaCasaNueva(semilla, 'casa' + i, familia, integrantes, oficios, queda));
+    sumados += integrantes.length;
+  }
+  return casas;
+}
+const lugaresSin = ficha => new Set((ficha.sin || []).map(k => PAPEL[k])); // los lugares que no hay, por su nombre de cuenta
+const sinEllos = (lista, faltan) =>
+  !faltan.size
+    ? lista
+    : lista.map(([id, apellido, banco, datos, gente]) => {
+        datos = { ...datos };
+        if (faltan.has(datos.alq)) {
+          delete datos.alq;
+          delete datos.am;
         }
-        if (F.has(o.prop)) o.prop = 'gob'; // sin quien alquile casas, cada familia es dueña de la suya y las vacías son del Estado
+        if (faltan.has(datos.prop)) datos.prop = 'gob'; // sin quien alquile casas, cada familia es dueña de la suya y las vacías son del Estado
         return [
           id,
-          n,
-          b,
-          o,
-          pp.map(p =>
-            p[2] && F.has(p[2] === 'gob' ? place({ job: 'gob', pos: p[4] || '' }) : p[2])
-              ? [p[0], p[1], null, 0, undefined, ...p.slice(5)]
-              : p
+          apellido,
+          banco,
+          datos,
+          gente.map(persona =>
+            persona[2] && faltan.has(persona[2] === 'gob' ? place({ job: 'gob', pos: persona[4] || '' }) : persona[2])
+              ? [persona[0], persona[1], null, 0, undefined, ...persona.slice(5)]
+              : persona
           )
         ];
       }); // quien trabajaba en un lugar que no hay, también si es del Estado, empieza buscando trabajo
-const sinLugar = (W, k) => !!(W.lug && W.lug.sin && W.lug.sin.some(q => PAPEL[q] === k)); // ¿ese lugar no existe en este pueblo?
+const sinLugar = (W, papel) => !!(W.lug && W.lug.sin && W.lug.sin.some(q => PAPEL[q] === papel)); // ¿ese lugar no existe en este pueblo?
 const puestos = W => (W.lug && W.lug.sin ? PUB.filter(x => !sinLugar(W, x[0])) : PUB); // los oficios del Estado que hay acá
 const casera = W => (hay(W, PAPEL.inmobiliaria) ? PAPEL.inmobiliaria : 'gob'); // quién se queda con una casa que nadie habita
-const censo0 = (L, s) => sinEllos(L.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(L.gente - GENTE0, s, L)] : FAMILIES, lugaresSin(L)); // la lista de casas de ese lugar
+const censo0 = (ficha, semilla) =>
+  sinEllos(ficha.gente > GENTE0 ? [...FAMILIES, ...vecinosNuevos(ficha.gente - GENTE0, semilla, ficha)] : FAMILIES, lugaresSin(ficha)); // la lista de casas de ese lugar
 const talla = W => W.esc || 1; // cuántas veces más grande que el pueblo del comienzo

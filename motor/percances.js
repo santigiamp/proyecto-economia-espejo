@@ -2,246 +2,293 @@
 'use strict';
 
 // ───────── autos, seguros y siniestros ─────────
-const fija = (W, k) => {
-  let h = W.seed ^ 77;
-  for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  h ^= h >>> 15;
-  h = Math.imul(h, 2246822507);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+const fija = (W, clave) => {
+  let huella = W.seed ^ 77;
+  for (const letra of clave) huella = Math.imul(huella ^ letra.charCodeAt(0), 16777619);
+  huella ^= huella >>> 15;
+  huella = Math.imul(huella, 2246822507);
+  return ((huella ^ (huella >>> 13)) >>> 0) / 4294967296;
 }; // un rasgo de cada hogar que no cambia
-const autoAnda = a => !!a.dur.auto && !(a.da > 1); // tiene auto y anda
+const autoAnda = cuenta => !!cuenta.dur.auto && !(cuenta.da > 1); // tiene auto y anda
 const COVER = ['Sin seguro', 'Contra terceros', 'Todo riesgo'];
-function cover(W, a) {
+function cover(W, cuenta) {
   // qué seguro lleva el auto: lo que se eligió a mano, o lo que decide según su bolsillo y el control
-  if (!a.dur.auto || !hay(W, PAPEL.seguros)) return 0;
-  if (a.cb !== undefined && a.cb !== null) return a.cb;
-  const u = fija(W, 'seg' + a.id),
-    f = a.fijo || 400;
-  return a.dep > f * (2.2 + 2.6 * u) ? 2 : u * 100 < W.r.sob || (a.dep > f && a.cov > 0.95) ? 1 : 0;
+  if (!cuenta.dur.auto || !hay(W, PAPEL.seguros)) return 0;
+  if (cuenta.cb !== undefined && cuenta.cb !== null) return cuenta.cb;
+  const sorteo = fija(W, 'seg' + cuenta.id),
+    gastoFijo = cuenta.fijo || 400;
+  return cuenta.dep > gastoFijo * (2.2 + 2.6 * sorteo)
+    ? 2
+    : sorteo * 100 < W.r.sob || (cuenta.dep > gastoFijo && cuenta.cov > 0.95)
+      ? 1
+      : 0;
 }
 const tarifa = W => ((W.px[PAPEL.seguros] * W.r.tar) / 100) * (W.a[PAPEL.seguros].tar || 1);
-const carQ = (W, a) => (W.a[PAPEL.seguros].shut ? 0 : [0, 12, 28][cover(W, a)] * tarifa(W));
-const homeS = (W, a) =>
-  a.ch !== undefined && a.ch !== null
-    ? !!a.ch
-    : a.prop === a.id && !!a.np && !a.lot && (a.hipo > 1 || a.dep > (a.fijo || 400) * (1.4 + 2 * fija(W, 'cas' + a.id)));
-const homeQ = (W, a) => (W.a[PAPEL.seguros].shut || !homeS(W, a) ? 0 : 8 * (KAS[a.niv] || 1) * tarifa(W));
-function claim(W, id, x, why) {
+const carQ = (W, cuenta) => (W.a[PAPEL.seguros].shut ? 0 : [0, 12, 28][cover(W, cuenta)] * tarifa(W));
+const homeS = (W, cuenta) =>
+  cuenta.ch !== undefined && cuenta.ch !== null
+    ? !!cuenta.ch
+    : cuenta.prop === cuenta.id &&
+      !!cuenta.np &&
+      !cuenta.lot &&
+      (cuenta.hipo > 1 || cuenta.dep > (cuenta.fijo || 400) * (1.4 + 2 * fija(W, 'cas' + cuenta.id)));
+const homeQ = (W, cuenta) => (W.a[PAPEL.seguros].shut || !homeS(W, cuenta) ? 0 : 8 * (KAS[cuenta.niv] || 1) * tarifa(W));
+function claim(W, id, x, motivo) {
   // paga lo que puede; lo que no llega a cubrir queda en espera
   const A = W.a[PAPEL.seguros];
   if (A.shut || !(x > 0.5)) return 0;
-  const r = pay(W, 'ext', PAPEL.seguros, (x * W.r.rea) / 100, 'Reaseguro cobrado');
-  W.exp += r;
-  const y = pay(W, PAPEL.seguros, id, reunePlata(W, PAPEL.seguros, x), 'Siniestro pagado', why);
-  A.sq = (A.sq || 0) + y - r;
+  const reaseguro = pay(W, 'ext', PAPEL.seguros, (x * W.r.rea) / 100, 'Reaseguro cobrado');
+  W.exp += reaseguro;
+  const y = pay(W, PAPEL.seguros, id, reunePlata(W, PAPEL.seguros, x), 'Siniestro pagado', motivo);
+  A.sq = (A.sq || 0) + y - reaseguro;
   if (y < x - 1) {
     if (!W.pend.length)
       news(W, PAPEL.seguros, 'A la Aseguradora no le alcanza la plata para pagar todos los siniestros: quedan reclamos en espera.', 'mal');
-    W.pend.push({ h: id, x: x - y, w: why });
+    W.pend.push({ h: id, x: x - y, w: motivo });
   }
   return y;
+}
+const cobraPatente = (W, casa) => {
+  const cuenta = W.a[casa];
+  if (cuenta.dur.auto) pay(W, casa, 'gob', Math.min(reglaPara(W, 'pat', casa) * W.gIdx, cuenta.dep * 0.2), 'Patente del auto');
+};
+function aseguraEmpresas(W) {
+  // devuelve lo que entró en primas
+  const A = W.a[PAPEL.seguros];
+  let primas = 0;
+  for (const empresa of [...firmas(W), ...BANKS]) {
+    const cuenta = W.a[empresa];
+    if (cuenta.shut || empresa === PAPEL.seguros) continue;
+    cuenta.asg = !tieneCuentaPropia(cuenta) || cuenta.dep > cuenta.costM * 0.15;
+    if (!cuenta.asg) continue;
+    const x =
+        (((0.0045 + (FALLAS_DE_MAS[empresa] || 0)) * (tieneCuentaPropia(cuenta) ? cuenta.costM : 6000) +
+          0.02 * sum(empleadosDe(W, empresa).map(p => p.w))) *
+          (W.a[PAPEL.seguros].tar || 1) *
+          W.r.tar) /
+        100,
+      y = pay(W, empresa, PAPEL.seguros, tieneCuentaPropia(cuenta) ? Math.min(x, cuenta.dep * 0.2) : x, 'Seguros de la empresa');
+    A.iva += (y * W.r.iva) / (100 + W.r.iva);
+    primas += y;
+  }
+  return primas;
+}
+function aseguraHogares(W, primas) {
+  // suma sobre lo que ya entró de las empresas y devuelve el total
+  for (const casa of hogaresHabitados(W)) {
+    const cuenta = W.a[casa],
+      x = poliza(W, cuenta);
+    if (x) primas += vendeAlHogar(W, casa, PAPEL.seguros, Math.min(x, cuenta.dep * 0.3), 'Seguros del hogar y del auto');
+    cobraPatente(W, casa);
+  }
+  return primas;
+}
+function ajustaTarifa(W, primas) {
+  // cubre sus gastos, el promedio de siniestros y repone reservas
+  const A = W.a[PAPEL.seguros];
+  const gastos = 1.35 * sum(empleadosDe(W, PAPEL.seguros).map(p => p.w)) + A.sm * 0.06,
+    suba =
+      ((1.15 * gastos) / 0.85 / Math.max(1, primas / (1 + W.r.iva / 100))) *
+      clamp(1 + 0.04 * (4 - (A.dep - A.iva) / Math.max(1, gastos)), 0.85, 1.3);
+  A.tar = clamp((A.tar || 1) * (1 + 0.12 * clamp(suba - 1, -0.4, 1)), 0.6, 3);
+}
+function paganReclamosEnEspera(W) {
+  const A = W.a[PAPEL.seguros];
+  while (W.pend.length && A.dep > A.costM) {
+    const reclamo = W.pend[0],
+      y = W.a[reclamo.h].shut
+        ? reclamo.x
+        : pay(W, PAPEL.seguros, reclamo.h, Math.min(reclamo.x, A.dep - A.costM), 'Siniestro pagado', reclamo.w);
+    reclamo.x -= y;
+    if (reclamo.x > 1) break;
+    W.pend.shift();
+  }
 }
 function insure(W) {
   // el día del vencimiento de las pólizas
   const A = W.a[PAPEL.seguros];
-  let q = 0;
   if (A.shut) {
-    for (const h of hogaresHabitados(W)) {
-      const a = W.a[h];
-      if (a.dur.auto) pay(W, h, 'gob', Math.min(reglaPara(W, 'pat', h) * W.gIdx, a.dep * 0.2), 'Patente del auto');
-    }
+    // sin aseguradora no hay pólizas, pero la patente se paga igual
+    for (const casa of hogaresHabitados(W)) cobraPatente(W, casa);
     return;
   }
-  /* sin aseguradora no hay pólizas, pero la patente se paga igual */ for (const f of [...firmas(W), ...BANKS]) {
-    const a = W.a[f];
-    if (a.shut || f === PAPEL.seguros) continue;
-    a.asg = !tieneCuentaPropia(a) || a.dep > a.costM * 0.15;
-    if (!a.asg) continue;
-    const x =
-        (((0.0045 + (FALLAS_DE_MAS[f] || 0)) * (tieneCuentaPropia(a) ? a.costM : 6000) + 0.02 * sum(empleadosDe(W, f).map(p => p.w))) *
-          (W.a[PAPEL.seguros].tar || 1) *
-          W.r.tar) /
-        100,
-      y = pay(W, f, PAPEL.seguros, tieneCuentaPropia(a) ? Math.min(x, a.dep * 0.2) : x, 'Seguros de la empresa');
-    A.iva += (y * W.r.iva) / (100 + W.r.iva);
-    q += y;
-  }
-  for (const h of hogaresHabitados(W)) {
-    const a = W.a[h],
-      x = poliza(W, a);
-    if (x) q += vendeAlHogar(W, h, PAPEL.seguros, Math.min(x, a.dep * 0.3), 'Seguros del hogar y del auto');
-    if (a.dur.auto) pay(W, h, 'gob', Math.min(reglaPara(W, 'pat', h) * W.gIdx, a.dep * 0.2), 'Patente del auto');
-  }
-  A.pq = (A.pq || 0) * 0.94 + q;
+  const primas = aseguraHogares(W, aseguraEmpresas(W));
+  A.pq = (A.pq || 0) * 0.94 + primas;
   A.sm = (A.sm || 0) * 0.94 + (A.sq || 0);
   A.sqm = (A.sqm || 0) * 0.6 + 0.4 * (A.sq || 0);
   A.sq = 0;
-  const c = pay(W, PAPEL.seguros, 'ext', dolaresDisponibles(W, Math.min(((q * W.r.rea) / 100) * 0.8, A.dep)), 'Reaseguro pagado');
-  W.imp += c;
-  {
-    const g = 1.35 * sum(empleadosDe(W, PAPEL.seguros).map(p => p.w)) + A.sm * 0.06,
-      need =
-        ((1.15 * g) / 0.85 / Math.max(1, q / (1 + W.r.iva / 100))) * clamp(1 + 0.04 * (4 - (A.dep - A.iva) / Math.max(1, g)), 0.85, 1.3);
-    A.tar = clamp((A.tar || 1) * (1 + 0.12 * clamp(need - 1, -0.4, 1)), 0.6, 3);
-  } // cubre sus gastos, el promedio de siniestros y repone reservas
-  while (W.pend.length && A.dep > A.costM) {
-    const p = W.pend[0],
-      y = W.a[p.h].shut ? p.x : pay(W, PAPEL.seguros, p.h, Math.min(p.x, A.dep - A.costM), 'Siniestro pagado', p.w);
-    p.x -= y;
-    if (p.x > 1) break;
-    W.pend.shift();
-  }
+  const reasegurado = pay(
+    W,
+    PAPEL.seguros,
+    'ext',
+    dolaresDisponibles(W, Math.min(((primas * W.r.rea) / 100) * 0.8, A.dep)),
+    'Reaseguro pagado'
+  );
+  W.imp += reasegurado;
+  ajustaTarifa(W, primas);
+  paganReclamosEnEspera(W);
 }
 function mend(W) {
   // arreglos pendientes: cada uno paga lo que puede
-  for (const h of hogaresHabitados(W)) {
-    const a = W.a[h];
-    for (const [k, w] of [
+  for (const casa of hogaresHabitados(W)) {
+    const cuenta = W.a[casa];
+    for (const [campo, concepto] of [
       ['da', 'Arreglo del auto'],
       ['dc', 'Arreglo de la casa dañada']
     ]) {
-      if (!(a[k] > 1)) {
-        a[k] = 0;
+      if (!(cuenta[campo] > 1)) {
+        cuenta[campo] = 0;
         continue;
       }
-      if (k === 'da' && !a.dur.auto) {
-        a.da = 0;
+      if (campo === 'da' && !cuenta.dur.auto) {
+        cuenta.da = 0;
         continue;
       }
-      const o = k === 'dc' && a.prop !== h && a.prop ? a.prop : h,
-        O = W.a[o],
-        x = o === 'gob' ? a[k] : O.shut ? 0 : Math.min(a[k], Math.max(0, O.dep - 0.25 * (O.fijo || O.costM || 400))),
-        t = k === 'da' ? PAPEL.taller : contractor(W, h);
-      if (W.a[t].shut) continue;
-      a[k] -=
-        o === 'gob'
-          ? pagaElEstado(W, t, x, w, a.n)
+      const pagador = campo === 'dc' && cuenta.prop !== casa && cuenta.prop ? cuenta.prop : casa,
+        cuentaPagadora = W.a[pagador],
+        x =
+          pagador === 'gob'
+            ? cuenta[campo]
+            : cuentaPagadora.shut
+              ? 0
+              : Math.min(cuenta[campo], Math.max(0, cuentaPagadora.dep - 0.25 * (cuentaPagadora.fijo || cuentaPagadora.costM || 400))),
+        arregla = campo === 'da' ? PAPEL.taller : contractor(W, casa);
+      if (W.a[arregla].shut) continue;
+      cuenta[campo] -=
+        pagador === 'gob'
+          ? pagaElEstado(W, arregla, x, concepto, cuenta.n)
           : (y => {
               W.cons += y;
-              W.a[t].iva += (y * W.r.iva) / (100 + W.r.iva);
+              W.a[arregla].iva += (y * W.r.iva) / (100 + W.r.iva);
               return y;
-            })(pay(W, o, t, x, w, a.n));
+            })(pay(W, pagador, arregla, x, concepto, cuenta.n));
     }
   }
 }
-function hurtCar(W, h, x, own) {
-  const a = W.a[h];
-  if (!a.dur.auto) return 0;
-  a.da = (a.da || 0) + x;
-  if (own && cover(W, a) === 2) claim(W, h, x * 0.92, 'Auto de ' + a.n);
+function hurtCar(W, casa, x, propio) {
+  const cuenta = W.a[casa];
+  if (!cuenta.dur.auto) return 0;
+  cuenta.da = (cuenta.da || 0) + x;
+  if (propio && cover(W, cuenta) === 2) claim(W, casa, x * 0.92, 'Auto de ' + cuenta.n);
   return x;
 } // la franquicia queda a cargo del dueño
-function hurtHome(W, h, x) {
-  const a = W.a[h];
-  if (a.lot) return 0;
-  a.dc = (a.dc || 0) + x;
-  if (homeS(W, a)) claim(W, h, x * 0.92, 'Casa de ' + a.n);
+function hurtHome(W, casa, x) {
+  const cuenta = W.a[casa];
+  if (cuenta.lot) return 0;
+  cuenta.dc = (cuenta.dc || 0) + x;
+  if (homeS(W, cuenta)) claim(W, casa, x * 0.92, 'Casa de ' + cuenta.n);
   return x;
 }
-function hurtFirm(W, f, x, why) {
-  const a = W.a[f];
-  if (a.shut) return 0;
-  if (a.asg !== false && f !== PAPEL.seguros) claim(W, f, x * 0.85, why || a.n);
-  const y = pay(W, f, winner(W), reunePlata(W, f, x), 'Arreglos por daños', why);
-  a.maq = Math.max(0.6, a.maq * (1 - (0.5 * (x - y)) / Math.max(1, a.costM)));
+function hurtFirm(W, empresa, x, motivo) {
+  const cuenta = W.a[empresa];
+  if (cuenta.shut) return 0;
+  if (cuenta.asg !== false && empresa !== PAPEL.seguros) claim(W, empresa, x * 0.85, motivo || cuenta.n);
+  const y = pay(W, empresa, winner(W), reunePlata(W, empresa, x), 'Arreglos por daños', motivo);
+  cuenta.maq = Math.max(0.6, cuenta.maq * (1 - (0.5 * (x - y)) / Math.max(1, cuenta.costM)));
   return x;
 }
-const usedP = (W, a) => ((durP(W, 'auto') * 0.75 * (a.dur.auto || 0)) / DUR.auto[2]) * (a.da > 1 ? 0.6 : 1);
-function sellCar(W, h) {
+const usedP = (W, cuenta) => ((durP(W, 'auto') * 0.75 * (cuenta.dur.auto || 0)) / DUR.auto[2]) * (cuenta.da > 1 ? 0.6 : 1);
+function sellCar(W, casa) {
   // a otro hogar del pueblo que no tenga y pueda pagarlo al contado
-  const a = W.a[h],
-    p = usedP(W, a);
-  if (!a.dur.auto) return false;
-  const l = hogaresHabitados(W)
+  const cuenta = W.a[casa],
+    precio = usedP(W, cuenta);
+  if (!cuenta.dur.auto) return false;
+  const compradores = hogaresHabitados(W)
     .filter(
-      g => g !== h && !W.a[g].dur.auto && W.a[g].dep > p + (W.a[g].fijo || 400) * 0.8 && deCasa(W, g).some(q => q.age >= 18 && q.age < 80)
+      otra =>
+        otra !== casa &&
+        !W.a[otra].dur.auto &&
+        W.a[otra].dep > precio + (W.a[otra].fijo || 400) * 0.8 &&
+        deCasa(W, otra).some(q => q.age >= 18 && q.age < 80)
     )
     .sort((x, y) => W.a[y].dep - W.a[x].dep);
-  if (!l.length) return false;
-  const b = l[0];
-  pay(W, b, h, p, 'Venta de un auto usado');
-  Object.assign(W.a[b].dur, { auto: a.dur.auto });
-  W.a[b].da = a.da || 0;
-  delete a.dur.auto;
-  a.da = 0;
-  a.cb = null;
-  news(W, h, `${a.n} le vendió el auto usado a ${W.a[b].n}.`, 'regla');
+  if (!compradores.length) return false;
+  const compradora = compradores[0];
+  pay(W, compradora, casa, precio, 'Venta de un auto usado');
+  Object.assign(W.a[compradora].dur, { auto: cuenta.dur.auto });
+  W.a[compradora].da = cuenta.da || 0;
+  delete cuenta.dur.auto;
+  cuenta.da = 0;
+  cuenta.cb = null;
+  news(W, casa, `${cuenta.n} le vendió el auto usado a ${W.a[compradora].n}.`, 'regla');
   return true;
 }
-function crash(W, h, s) {
-  // s: 0 un raspón … 1 destrucción total
-  const a = W.a[h];
-  if (!autoAnda(a)) return false;
-  const v = durP(W, 'auto'),
-    c = cover(W, a),
-    l = hogaresHabitados(W).filter(g => g !== h && autoAnda(W.a[g])),
-    o = l.length && dice(W, 'choca' + h) < 0.55 ? l[Math.floor(dice(W, 'conq' + h) * l.length * 0.999)] : null;
-  let t = `${a.n} chocó ${o ? 'con el auto de ' + W.a[o].n : 'en la calle'}`;
-  if (s > 0.95) {
-    const x = usedP(W, a) / 0.75;
-    delete a.dur.auto;
-    a.da = 0;
-    if (c === 2) claim(W, h, x, 'Destrucción total');
-    t += ' y el auto quedó destruido';
-  } else hurtCar(W, h, v * (0.05 + 0.45 * s * s), 1);
-  if (o) {
-    const x = v * (0.04 + 0.3 * s * s);
-    hurtCar(W, o, x);
-    if (c) claim(W, o, x, 'Daño a terceros');
-    else pay(W, h, o, reunePlata(W, h, x), 'Daños del choque');
+function crash(W, casa, gravedad) {
+  // gravedad: 0 un raspón … 1 destrucción total
+  const cuenta = W.a[casa];
+  if (!autoAnda(cuenta)) return false;
+  const valor = durP(W, 'auto'),
+    seguro = cover(W, cuenta),
+    conAuto = hogaresHabitados(W).filter(g => g !== casa && autoAnda(W.a[g])),
+    otra = conAuto.length && dice(W, 'choca' + casa) < 0.55 ? conAuto[Math.floor(dice(W, 'conq' + casa) * conAuto.length * 0.999)] : null;
+  let texto = `${cuenta.n} chocó ${otra ? 'con el auto de ' + W.a[otra].n : 'en la calle'}`;
+  if (gravedad > 0.95) {
+    const x = usedP(W, cuenta) / 0.75;
+    delete cuenta.dur.auto;
+    cuenta.da = 0;
+    if (seguro === 2) claim(W, casa, x, 'Destrucción total');
+    texto += ' y el auto quedó destruido';
+  } else hurtCar(W, casa, valor * (0.05 + 0.45 * gravedad * gravedad), 1);
+  if (otra) {
+    const x = valor * (0.04 + 0.3 * gravedad * gravedad);
+    hurtCar(W, otra, x);
+    if (seguro) claim(W, otra, x, 'Daño a terceros');
+    else pay(W, casa, otra, reunePlata(W, casa, x), 'Daños del choque');
   }
-  if (s > 0.7) {
-    const q = deCasa(W, h).filter(p => p.age >= 18 && !p.away),
-      p = q[Math.floor(dice(W, 'mane' + h) * q.length * 0.999)];
-    if (p) {
-      p.sick = Math.round(20 + 90 * s);
-      p.acc = 1;
-      if (s > 0.8) treatment(W, p, 1);
-      t += `; ${p.n} quedó con heridas`;
+  if (gravedad > 0.7) {
+    const adultos = deCasa(W, casa).filter(p => p.age >= 18 && !p.away),
+      persona = adultos[Math.floor(dice(W, 'mane' + casa) * adultos.length * 0.999)];
+    if (persona) {
+      persona.sick = Math.round(20 + 90 * gravedad);
+      persona.acc = 1;
+      if (gravedad > 0.8) treatment(W, persona, 1);
+      texto += `; ${persona.n} quedó con heridas`;
     }
   }
-  news(W, h, t + (c === 2 ? '. Tenía todo riesgo.' : c ? '. Tenía seguro contra terceros.' : '. No tenía seguro.'), 'mal');
+  news(W, casa, texto + (seguro === 2 ? '. Tenía todo riesgo.' : seguro ? '. Tenía seguro contra terceros.' : '. No tenía seguro.'), 'mal');
   return true;
 }
-function stolen(W, h) {
-  const a = W.a[h];
-  if (!a.dur.auto) return false;
-  const x = usedP(W, a) / 0.75,
-    c = cover(W, a);
-  delete a.dur.auto;
-  a.da = 0;
-  if (c === 2) claim(W, h, x, 'Robo del auto');
-  news(W, h, `Le robaron el auto a ${a.n}${c === 2 ? '; lo cubre el seguro' : ' y no lo cubre ningún seguro'}.`, 'mal');
+function stolen(W, casa) {
+  const cuenta = W.a[casa];
+  if (!cuenta.dur.auto) return false;
+  const x = usedP(W, cuenta) / 0.75,
+    seguro = cover(W, cuenta);
+  delete cuenta.dur.auto;
+  cuenta.da = 0;
+  if (seguro === 2) claim(W, casa, x, 'Robo del auto');
+  news(W, casa, `Le robaron el auto a ${cuenta.n}${seguro === 2 ? '; lo cubre el seguro' : ' y no lo cubre ningún seguro'}.`, 'mal');
   return true;
 }
 function mishaps(W) {
   // percances del mes
-  const pol = W.p.filter(p => p.job === 'gob' && place(p) === PAPEL.comisaria && !p.sick && !p.leave && !p.vac).length;
-  for (const h of hogaresHabitados(W)) {
-    const a = W.a[h];
-    if (autoAnda(a) && dice(W, 'cho' + h) < ((0.014 / Math.sqrt(W.infra)) * W.r.s_cho) / 100) crash(W, h, dice(W, 'gol' + h));
-    if (a.dur.auto && dice(W, 'rob' + h) < (0.0035 * (pol ? 1 / Math.sqrt(pol) : 2.2) * W.r.s_rob) / 100) stolen(W, h);
-    if (dice(W, 'inc' + h) < (0.004 * W.r.s_sin) / 100) {
-      const x = costoDeObra(W) * (0.008 + 0.07 * Math.pow(dice(W, 'gra' + h), 2));
-      hurtHome(W, h, x);
+  const policias = W.p.filter(
+    persona => persona.job === 'gob' && place(persona) === PAPEL.comisaria && !persona.sick && !persona.leave && !persona.vac
+  ).length;
+  for (const casa of hogaresHabitados(W)) {
+    const cuenta = W.a[casa];
+    if (autoAnda(cuenta) && dice(W, 'cho' + casa) < ((0.014 / Math.sqrt(W.infra)) * W.r.s_cho) / 100) crash(W, casa, dice(W, 'gol' + casa));
+    if (cuenta.dur.auto && dice(W, 'rob' + casa) < (0.0035 * (policias ? 1 / Math.sqrt(policias) : 2.2) * W.r.s_rob) / 100) stolen(W, casa);
+    if (dice(W, 'inc' + casa) < (0.004 * W.r.s_sin) / 100) {
+      const x = costoDeObra(W) * (0.008 + 0.07 * Math.pow(dice(W, 'gra' + casa), 2));
+      hurtHome(W, casa, x);
       news(
         W,
-        h,
-        `${dice(W, 'cual' + h) < 0.5 ? 'Hubo un principio de incendio' : 'Se rompió un caño'} en la casa de ${a.s || a.n}: arreglarla cuesta $${plataAbreviada(Math.round(x))}.`,
+        casa,
+        `${dice(W, 'cual' + casa) < 0.5 ? 'Hubo un principio de incendio' : 'Se rompió un caño'} en la casa de ${cuenta.s || cuenta.n}: arreglarla cuesta $${plataAbreviada(Math.round(x))}.`,
         'mal'
       );
     }
-    if (autoAnda(a) && a.cov < 0.92 && a.dep < 0.15 * (a.fijo || 400)) sellCar(W, h);
+    if (autoAnda(cuenta) && cuenta.cov < 0.92 && cuenta.dep < 0.15 * (cuenta.fijo || 400)) sellCar(W, casa);
   }
-  for (const f of firmas(W))
-    if (!W.a[f].shut && dice(W, 'inf' + f) < (0.008 * W.r.s_sin) / 100) {
-      const x = W.a[f].costM * (0.05 + 0.3 * Math.pow(dice(W, 'grf' + f), 2));
-      hurtFirm(W, f, x, 'Incendio o rotura');
-      news(W, f, `Un incendio dañó ${W.a[f].n}: arreglar cuesta $${plataAbreviada(Math.round(x))}.`, 'mal');
+  for (const empresa of firmas(W))
+    if (!W.a[empresa].shut && dice(W, 'inf' + empresa) < (0.008 * W.r.s_sin) / 100) {
+      const x = W.a[empresa].costM * (0.05 + 0.3 * Math.pow(dice(W, 'grf' + empresa), 2));
+      hurtFirm(W, empresa, x, 'Incendio o rotura');
+      news(W, empresa, `Un incendio dañó ${W.a[empresa].n}: arreglar cuesta $${plataAbreviada(Math.round(x))}.`, 'mal');
     }
   if (W.r.cli) {
-    const u = dice(W, 'cielo');
-    if (u < W.r.cli / 12) weather(W, SKY0[Math.floor(dice(W, 'tipo') * 3.999)]);
+    const sorteo = dice(W, 'cielo');
+    if (sorteo < W.r.cli / 12) weather(W, SKY0[Math.floor(dice(W, 'tipo') * 3.999)]);
   }
 }
 // ───────── clima ─────────
@@ -254,63 +301,77 @@ const SKY = {
   },
   SKY0 = ['granizo', 'helada', 'inundacion', 'tormenta'],
   SHORE = ['h30', 'h31', 'h32', 'h41', 'h20', 'h21', 'h22', 'h29', 'h39', 'h40'];
-function weather(W, k, lot) {
-  // lot: solo ese lote del campo
-  if (!SKY[k]) return false;
-  const n = id => PLOTS.filter(e => e === id).length,
-    one = lot !== undefined && lot !== null && k !== 'inundacion' && k !== 'tormenta',
-    L = { d: W.day, k, one, lot, campo: 0, casas: 0, autos: 0, emp: 0, cub: 0 },
-    s0 = W.a[PAPEL.seguros].sq || 0;
-  if (k === 'sequia') {
+function pierdeCosechas(W, clima, lote, unLote, informe) {
+  const lotesDe = id => PLOTS.filter(e => e === id).length,
+    golpe = CLIMA[clima];
+  for (const cultivo in golpe) {
+    if (unLote && PLOTS[lote] !== cultivo) continue;
+    const x = golpe[cultivo] * (unLote ? 1.6 / Math.max(1, lotesDe(cultivo)) : 1),
+      perdida = x * W.yl[cultivo] * (W.a[cultivo].rev || 0) * 1.6;
+    W.yl[cultivo] *= 1 - x;
+    informe.campo += perdida;
+    if (W.a[cultivo].asg !== false) claim(W, cultivo, perdida * 0.6, 'Cosecha perdida por ' + SKY[clima][0].toLowerCase());
+  }
+}
+const RIESGO_POR_CLIMA = {
+  // [chance de dañar la casa, daño fijo, daño al azar (partes de la obra), chance de dañar el auto, daño al azar (parte del auto)]
+  granizo: [0.35, 0.005, 0.012, 0.55, 0.1],
+  helada: [0, 0, 0, 0, 0],
+  inundacion: [0.6, 0.025, 0.05, 0.3, 0.2],
+  tormenta: [0.3, 0.005, 0.02, 0.2, 0.12]
+};
+function danaCasasYAutos(W, clima, informe) {
+  const riesgo = RIESGO_POR_CLIMA[clima];
+  for (const casa of hogaresHabitados(W)) {
+    if (clima === 'inundacion' && !SHORE.includes(casa)) continue;
+    if (dice(W, 'techo' + casa) < riesgo[0])
+      informe.casas += hurtHome(W, casa, costoDeObra(W) * (riesgo[1] + riesgo[2] * dice(W, 'cu' + casa)));
+    if (dice(W, 'chapa' + casa) < riesgo[3])
+      informe.autos += hurtCar(W, casa, durP(W, 'auto') * (0.03 + riesgo[4] * dice(W, 'ch' + casa)), 1);
+  }
+}
+function danaElPueblo(W, clima, informe) {
+  // lo que rompe cada clima además de casas y autos
+  if (clima === 'inundacion') {
+    W.luz.emb = Math.min(1, W.luz.emb + 0.3);
+    W.agua.suc = Math.max(W.agua.suc, 21);
+    informe.emp += hurtFirm(W, 'agua', W.a.agua.costM * 0.2, 'Inundación');
+    W.infra *= 0.92;
+    for (const empresa of INUNDA) informe.emp += hurtFirm(W, empresa, W.a[empresa].costM * 0.18, 'Inundación');
+    for (const empresa of DELCAMPO) W.herd[empresa] *= 0.94;
+  }
+  if (clima === 'tormenta') {
+    W.luz.lin = Math.max(W.luz.lin, 10);
+    W.infra *= 0.97;
+    informe.emp += hurtFirm(W, PAPEL.telefonia, W.a[PAPEL.telefonia].costM * 0.25, 'Tormenta');
+    for (const casa of hogaresHabitados(W)) if (dice(W, 'red' + casa) < 0.5) W.a[casa].net = false;
+  }
+  if (clima === 'granizo') for (const empresa of GRANIZA) informe.emp += hurtFirm(W, empresa, W.a[empresa].costM * 0.05, 'Granizo');
+  if (clima === 'helada') W.shock.helada = 25;
+}
+function weather(W, clima, lote) {
+  // lote: solo ese lote del campo
+  if (!SKY[clima]) return false;
+  const unLote = lote !== undefined && lote !== null && clima !== 'inundacion' && clima !== 'tormenta',
+    informe = { d: W.day, k: clima, one: unLote, lot: lote, campo: 0, casas: 0, autos: 0, emp: 0, cub: 0 },
+    pagadoAntes = W.a[PAPEL.seguros].sq || 0;
+  if (clima === 'sequia') {
     W.shock.sequia = 90;
     news(W, PAPEL.cooperativa, 'Sequía: el campo rinde 60% menos por tres meses.', 'mal');
-    W.sky = L;
+    W.sky = informe;
     return true;
   }
-  const hit = CLIMA[k];
-  for (const f in hit) {
-    if (one && PLOTS[lot] !== f) continue;
-    const x = hit[f] * (one ? 1.6 / Math.max(1, n(f)) : 1),
-      v = x * W.yl[f] * (W.a[f].rev || 0) * 1.6;
-    W.yl[f] *= 1 - x;
-    L.campo += v;
-    if (W.a[f].asg !== false) claim(W, f, v * 0.6, 'Cosecha perdida por ' + SKY[k][0].toLowerCase());
+  pierdeCosechas(W, clima, lote, unLote, informe);
+  if (!unLote) {
+    danaCasasYAutos(W, clima, informe);
+    danaElPueblo(W, clima, informe);
   }
-  if (!one) {
-    const P = {
-      granizo: [0.35, 0.005, 0.012, 0.55, 0.1],
-      helada: [0, 0, 0, 0, 0],
-      inundacion: [0.6, 0.025, 0.05, 0.3, 0.2],
-      tormenta: [0.3, 0.005, 0.02, 0.2, 0.12]
-    }[k];
-    for (const h of hogaresHabitados(W)) {
-      if (k === 'inundacion' && !SHORE.includes(h)) continue;
-      if (dice(W, 'techo' + h) < P[0]) L.casas += hurtHome(W, h, costoDeObra(W) * (P[1] + P[2] * dice(W, 'cu' + h)));
-      if (dice(W, 'chapa' + h) < P[3]) L.autos += hurtCar(W, h, durP(W, 'auto') * (0.03 + P[4] * dice(W, 'ch' + h)), 1);
-    }
-    if (k === 'inundacion') {
-      W.luz.emb = Math.min(1, W.luz.emb + 0.3);
-      W.agua.suc = Math.max(W.agua.suc, 21);
-      L.emp += hurtFirm(W, 'agua', W.a.agua.costM * 0.2, 'Inundación');
-      W.infra *= 0.92;
-      for (const f of INUNDA) L.emp += hurtFirm(W, f, W.a[f].costM * 0.18, 'Inundación');
-      for (const f of DELCAMPO) W.herd[f] *= 0.94;
-    }
-    if (k === 'tormenta') {
-      W.luz.lin = Math.max(W.luz.lin, 10);
-      W.infra *= 0.97;
-      L.emp += hurtFirm(W, PAPEL.telefonia, W.a[PAPEL.telefonia].costM * 0.25, 'Tormenta');
-      for (const h of hogaresHabitados(W)) if (dice(W, 'red' + h) < 0.5) W.a[h].net = false;
-    }
-    if (k === 'granizo') for (const f of GRANIZA) L.emp += hurtFirm(W, f, W.a[f].costM * 0.05, 'Granizo');
-    if (k === 'helada') W.shock.helada = 25;
-  }
-  L.cub = (W.a[PAPEL.seguros].sq || 0) - s0;
-  W.sky = L;
+  informe.cub = (W.a[PAPEL.seguros].sq || 0) - pagadoAntes;
+  W.sky = informe;
   news(
     W,
     PAPEL.cooperativa,
-    `${SKY[k][0]}${one ? ' sobre el lote ' + (lot + 1) : ' en todo el pueblo'}: pérdidas por $${plataAbreviada(Math.round(L.campo + L.casas + L.autos + L.emp))}.`,
+    `${SKY[clima][0]}${unLote ? ' sobre el lote ' + (lote + 1) : ' en todo el pueblo'}: pérdidas por $${plataAbreviada(Math.round(informe.campo + informe.casas + informe.autos + informe.emp))}.`,
     'mal'
   );
   return true;

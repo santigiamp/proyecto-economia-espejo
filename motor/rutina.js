@@ -1,25 +1,32 @@
 /* Economía Espejo · La rutina de cada casa: qué día sale a cada cosa. Depende de si todos trabajan, de la plata que queda y de sus costumbres. Si llueve fuerte o está cerrado, lo deja para otro día, cada una el que le quede bien. */
 'use strict';
 
-const quedan = (W, h) => deCasa(W, h).filter(p => !p.away),
-  trabajanTodos = (W, h) => {
-    const l = quedan(W, h).filter(p => p.age >= 18);
-    return l.length > 0 && l.every(p => p.job);
+const quedan = (W, casa) => deCasa(W, casa).filter(p => !p.away),
+  trabajanTodos = (W, casa) => {
+    const adultos = quedan(W, casa).filter(p => p.age >= 18);
+    return adultos.length > 0 && adultos.every(p => p.job);
   };
 const malTiempo = W => {
-  const s = W.sky;
-  return !!s && !s.one && s.k !== 'sequia' && s.k !== 'helada' && W.day - s.d <= (s.k === 'inundacion' ? 2 : 1) && W.day >= s.d;
+  const cielo = W.sky;
+  return (
+    !!cielo &&
+    !cielo.one &&
+    cielo.k !== 'sequia' &&
+    cielo.k !== 'helada' &&
+    W.day - cielo.d <= (cielo.k === 'inundacion' ? 2 : 1) &&
+    W.day >= cielo.d
+  );
 }; // ese día y el siguiente nadie sale a hacer mandados
-const elige = (W, k, l) => {
-  let x = fija(W, k);
-  for (const [d, q] of l) if ((x -= q) < 0) return d;
-  return l[0][0];
+const elige = (W, clave, opciones) => {
+  let x = fija(W, clave);
+  for (const [dia, peso] of opciones) if ((x -= peso) < 0) return dia;
+  return opciones[0][0];
 }; // siempre lo mismo para la misma casa
-const diaSuper = (W, h) =>
+const diaSuper = (W, casa) =>
   elige(
     W,
-    'rsup' + h,
-    trabajanTodos(W, h)
+    'rsup' + casa,
+    trabajanTodos(W, casa)
       ? [
           [6, 0.3],
           [5, 0.18],
@@ -38,8 +45,8 @@ const diaSuper = (W, h) =>
           [6, 0.12]
         ]
   );
-const noche = (W, h) =>
-  elige(W, 'rbar' + h, [
+const noche = (W, casa) =>
+  elige(W, 'rbar' + casa, [
     [6, 0.32],
     [5, 0.28],
     [4, 0.14],
@@ -47,83 +54,88 @@ const noche = (W, h) =>
     [3, 0.08],
     [2, 0.08]
   ]); // qué noche sale cada casa
-function vaAlSuper(W, h) {
+function vaAlSuper(W, casa) {
   // una vez por semana, su día. Si no pudo, vuelve cuando puede, y no espera a quedarse sin nada
-  const a = W.a[h];
-  if (a.sp !== undefined && W.day >= a.sp) {
-    if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, h).length) return false;
-    delete a.sp;
-    a.us = W.day;
-    a.fu = 1;
+  const cuenta = W.a[casa];
+  if (cuenta.sp !== undefined && W.day >= cuenta.sp) {
+    if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) return false;
+    delete cuenta.sp;
+    cuenta.us = W.day;
+    cuenta.fu = 1;
     return true;
   } /* dijo que iba este día */
-  const n = a.us === undefined ? 5 : W.day - a.us;
-  if (n < 4 || (cal(W.day).wd !== diaSuper(W, h) && n < 7)) return false;
-  if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, h).length) return false;
-  if (n < 9 && dice(W, 'rsup' + h) > (n > 7 ? 0.55 : 0.92)) return false;
-  a.us = W.day;
+  const dias = cuenta.us === undefined ? 5 : W.day - cuenta.us;
+  if (dias < 4 || (cal(W.day).wd !== diaSuper(W, casa) && dias < 7)) return false;
+  if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) return false;
+  if (dias < 9 && dice(W, 'rsup' + casa) > (dias > 7 ? 0.55 : 0.92)) return false;
+  cuenta.us = W.day;
   return true;
 }
-function saleA(W, h, k) {
+function saleA(W, casa, salida) {
   // ¿hoy esta casa sale a esto? Una vez por mes, desde el día que acostumbra
-  const [x, y, f] = SALIDAS[k],
-    C = calW(W, W.day),
-    m = C.y * 12 + C.m,
-    a = W.a[h],
-    g = (a.ag = a.ag || {});
-  if (g[k] === m) return false;
-  if (!C.last) {
+  const [x, y, lugar] = SALIDAS[salida],
+    fecha = calW(W, W.day),
+    esteMes = fecha.y * 12 + fecha.m,
+    cuenta = W.a[casa],
+    agenda = (cuenta.ag = cuenta.ag || {});
+  if (agenda[salida] === esteMes) return false;
+  if (!fecha.last) {
     if (
-      C.d < x + Math.floor(fija(W, 'r' + k + h) * (y - x + 1)) ||
+      fecha.d < x + Math.floor(fija(W, 'r' + salida + casa) * (y - x + 1)) ||
       malTiempo(W) ||
-      (f && cerrado(W, f)) ||
-      !quedan(W, h).some(p => p.age > 13 && (k === 'rem' || !p.sick))
+      (lugar && cerrado(W, lugar)) ||
+      !quedan(W, casa).some(p => p.age > 13 && (salida === 'rem' || !p.sick))
     )
       return false;
     if (
-      k === 'don'
-        ? C.wd !== 0
-        : C.wd === 0 ||
-          dice(W, 'r' + k + h) >
-            (trabajanTodos(W, h) ? (C.wd === 6 ? 0.75 : 0.3) : C.wd === 6 ? 0.3 : 0.6) * (a.dep < (a.fijo || 400) * 0.15 ? 0.3 : 1)
+      salida === 'don'
+        ? fecha.wd !== 0
+        : fecha.wd === 0 ||
+          dice(W, 'r' + salida + casa) >
+            (trabajanTodos(W, casa) ? (fecha.wd === 6 ? 0.75 : 0.3) : fecha.wd === 6 ? 0.3 : 0.6) *
+              (cuenta.dep < (cuenta.fijo || 400) * 0.15 ? 0.3 : 1)
     )
       return false;
   }
-  g[k] = m;
+  agenda[salida] = esteMes;
   return true;
 }
-function alBar(W, h) {
+function alBar(W, casa) {
   // su noche de la semana; si llueve fuerte, la que sigue
-  const a = W.a[h];
-  if (cal(W.day).wd !== noche(W, h) && !a.bp) return false;
+  const cuenta = W.a[casa];
+  if (cal(W.day).wd !== noche(W, casa) && !cuenta.bp) return false;
   if (malTiempo(W)) {
-    a.bp = 1;
+    cuenta.bp = 1;
     return false;
   }
-  delete a.bp;
-  return quedan(W, h).length > 0;
+  delete cuenta.bp;
+  return quedan(W, casa).length > 0;
 }
 function conRutina(W) {
   // una partida que venía de antes, cuando salían todos el mismo día: lo de este mes que ya se hizo no se repite
   if (W.rut) return;
   W.rut = 1;
-  const C = cal(W.day),
-    V = { com: 22, ofi: 11, rem: 14, dur: 23, don: 5 };
-  hogares(W).forEach((h, i) => {
-    const a = W.a[h];
-    if (!a) return;
-    a.ag = {};
-    for (const k in V) if (C.d >= V[k]) a.ag[k] = C.y * 12 + C.m;
-    if (W.day > 7) a.us = W.day - (((W.day % 7) - (i % 7) + 7) % 7);
-    delete a.pnd;
+  const fecha = cal(W.day),
+    desde = { com: 22, ofi: 11, rem: 14, dur: 23, don: 5 };
+  hogares(W).forEach((casa, i) => {
+    const cuenta = W.a[casa];
+    if (!cuenta) return;
+    cuenta.ag = {};
+    for (const salida in desde) if (fecha.d >= desde[salida]) cuenta.ag[salida] = fecha.y * 12 + fecha.m;
+    if (W.day > 7) cuenta.us = W.day - (((W.day % 7) - (i % 7) + 7) % 7);
+    delete cuenta.pnd;
   });
 }
-const horaSalida = (W, h, k) => {
+const horaSalida = (W, casa, salida) => {
   // a qué hora: quien trabaja, a la salida o el sábado; los demás, a la mañana o a la tarde
-  const c = fija(W, 'rh' + k + h),
-    u = dice(W, 'rh' + k + h) * 0.8;
-  if (k === 'bar') return 20.4 + c * 1.4 + u * 0.5;
-  if (k === 'don') return 11.6 + c * 0.8;
-  const wd = cal(W.day).wd;
-  return trabajanTodos(W, h) && wd > 0 && wd < 6 ? 16.4 + c * 2 + u : c < 0.6 ? 8.8 + c * 4.6 + u : 15.8 + (c - 0.6) * 6 + u;
+  const costumbre = fija(W, 'rh' + salida + casa),
+    ruido = dice(W, 'rh' + salida + casa) * 0.8;
+  if (salida === 'bar') return 20.4 + costumbre * 1.4 + ruido * 0.5;
+  if (salida === 'don') return 11.6 + costumbre * 0.8;
+  const diaSemana = cal(W.day).wd;
+  return trabajanTodos(W, casa) && diaSemana > 0 && diaSemana < 6
+    ? 16.4 + costumbre * 2 + ruido
+    : costumbre < 0.6
+      ? 8.8 + costumbre * 4.6 + ruido
+      : 15.8 + (costumbre - 0.6) * 6 + ruido;
 };

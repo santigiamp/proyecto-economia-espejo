@@ -2,90 +2,99 @@
 'use strict';
 
 function payroll(W) {
-  for (const p of W.p) {
-    if (!p.job || !p.w) continue;
-    const e = W.a[p.job],
-      off = p.sick || p.leave,
-      w = p.w * (off ? reglaPara(W, 'lic', p.job) / 100 : 1),
-      d = p.n + (off ? ', de licencia' : ', ' + p.pos.toLowerCase());
-    if (p.job === 'gob') {
-      const q = (w * W.r.bon) / 100;
-      scrip(W, p.h, q, d);
-      pagaElEstado(W, p.h, w - q, 'Sueldo', d);
-      W.gw += w;
-    } else if (tieneCuentaPropia(e)) {
-      const x = reunePlata(W, p.job, w);
-      pay(W, p.job, p.h, x, 'Sueldo', d);
-      if (x < w * 0.95) {
-        e.bad += 2;
-        if (!e.warn) {
-          e.warn = 3;
-          news(W, p.job, `${e.n} no llega a pagar los sueldos completos.`, 'mal');
+  for (const persona of W.p) {
+    if (!persona.job || !persona.w) continue;
+    const empresa = W.a[persona.job],
+      ausente = persona.sick || persona.leave,
+      sueldo = persona.w * (ausente ? reglaPara(W, 'lic', persona.job) / 100 : 1),
+      detalle = persona.n + (ausente ? ', de licencia' : ', ' + persona.pos.toLowerCase());
+    if (persona.job === 'gob') {
+      const bono = (sueldo * W.r.bon) / 100;
+      scrip(W, persona.h, bono, detalle);
+      pagaElEstado(W, persona.h, sueldo - bono, 'Sueldo', detalle);
+      W.gw += sueldo;
+    } else if (tieneCuentaPropia(empresa)) {
+      const x = reunePlata(W, persona.job, sueldo);
+      pay(W, persona.job, persona.h, x, 'Sueldo', detalle);
+      if (x < sueldo * 0.95) {
+        empresa.bad += 2;
+        if (!empresa.warn) {
+          empresa.warn = 3;
+          news(W, persona.job, `${empresa.n} no llega a pagar los sueldos completos.`, 'mal');
         }
       }
-    } else pay(W, p.job, p.h, w, 'Sueldo', d);
+    } else pay(W, persona.job, persona.h, sueldo, 'Sueldo', detalle);
   }
 }
 
 // ───────── mercado de trabajo ─────────
 // Cada empleador conoce su planta, sus vacantes y los currículums que le dejaron; cada persona, lo que gana, lo que necesita y las búsquedas de las que se enteró.
-function abreBusqueda(W, e, n, why) {
+function abreBusqueda(W, empresa, cuantas, motivo) {
   // abre una búsqueda; el sueldo que ofrece arranca en lo que paga hoy
-  const a = W.a[e];
-  if (a.shut || e === 'igl') return;
-  if (!a.op) {
-    const z = W.tra && W.tra[craftOf(e)];
-    a.of = subaDeSueldos(W, e) * (1 + 0.12 * Math.min(0, z ? z.p : 0));
-    a.opd = 0;
-    news(W, e, `${a.n} busca a alguien${why || ''}. Ofrece cerca de $${plataAbreviada(Math.round(HIRE[e][0] * a.of))}.`, 'regla');
+  const cuenta = W.a[empresa];
+  if (cuenta.shut || empresa === 'igl') return;
+  if (!cuenta.op) {
+    const z = W.tra && W.tra[craftOf(empresa)];
+    cuenta.of = subaDeSueldos(W, empresa) * (1 + 0.12 * Math.min(0, z ? z.p : 0));
+    cuenta.opd = 0;
+    news(
+      W,
+      empresa,
+      `${cuenta.n} busca a alguien${motivo || ''}. Ofrece cerca de $${plataAbreviada(Math.round(HIRE[empresa][0] * cuenta.of))}.`,
+      'regla'
+    );
   }
-  a.op = (a.op || 0) + n;
+  cuenta.op = (cuenta.op || 0) + cuantas;
 }
-function dejaElPuesto(W, p, pos) {
+function dejaElPuesto(W, persona, puesto) {
   // deja su puesto, por la razón que sea; el empleador decide si lo cubre
-  const e = p.job,
-    a = W.a[e],
-    w = p.w;
-  p.job = null;
-  p.w = 0;
-  p.pos = pos;
-  p.vac = 0;
-  p.rw = w * 0.97;
-  p.un = 0;
-  if (!a || a.shut) return;
-  if (e === 'gob' || STEADY.includes(e) || empleadosDe(W, e).length === 0 || repone(W, e))
-    if (e !== 'gob' && e !== 'igl') abreBusqueda(W, e, 1, ' para reemplazar a ' + p.n);
+  const empresa = persona.job,
+    cuenta = W.a[empresa],
+    sueldo = persona.w;
+  persona.job = null;
+  persona.w = 0;
+  persona.pos = puesto;
+  persona.vac = 0;
+  persona.rw = sueldo * 0.97;
+  persona.un = 0;
+  if (!cuenta || cuenta.shut) return;
+  if (empresa === 'gob' || STEADY.includes(empresa) || empleadosDe(W, empresa).length === 0 || repone(W, empresa))
+    if (empresa !== 'gob' && empresa !== 'igl') abreBusqueda(W, empresa, 1, ' para reemplazar a ' + persona.n);
 }
-function despide(W, e, who) {
-  if (!who && W.pro.wk[e]) {
-    for (const p of empleadosDe(W, e)) p.w *= 0.97;
-    news(W, e, `En ${W.a[e].n} prefirieron bajarse el sueldo antes que echar a alguien.`, 'regla');
+function despide(W, empresa, señalado) {
+  if (!señalado && W.pro.wk[empresa]) {
+    for (const persona of empleadosDe(W, empresa)) persona.w *= 0.97;
+    news(W, empresa, `En ${W.a[empresa].n} prefirieron bajarse el sueldo antes que echar a alguien.`, 'regla');
     return;
   }
-  if (!who && sinDespido(W, e)) return;
-  const all = empleadosDe(W, e),
-    l = who
-      ? [who]
-      : all
-          .filter(p => !(W.own[e] && W.own[e][p.h] > 0.1 && !W.pro.wk[e]) && p.pos !== 'Intendente' && !p.fijo)
+  if (!señalado && sinDespido(W, empresa)) return;
+  const plantel = empleadosDe(W, empresa),
+    candidatos = señalado
+      ? [señalado]
+      : plantel
+          .filter(
+            persona =>
+              !(W.own[empresa] && W.own[empresa][persona.h] > 0.1 && !W.pro.wk[empresa]) && persona.pos !== 'Intendente' && !persona.fijo
+          )
           .sort((a, b) => b.since - a.since || a.w - b.w);
-  if ((all.length < 2 && !who) || !l.length) return;
-  let p = l[0];
-  if (e === 'gob' && !who) {
-    const x = PUB.map(([k, , n]) => [l.filter(q => place(q) === k), n])
+  if ((plantel.length < 2 && !señalado) || !candidatos.length) return;
+  let persona = candidatos[0];
+  if (empresa === 'gob' && !señalado) {
+    const x = PUB.map(([k, , n]) => [candidatos.filter(q => place(q) === k), n])
       .filter(z => z[0].length)
       .sort((a, b) => b[0].length / b[1] - a[0].length / a[1])[0];
-    p = x[0][0];
+    persona = x[0][0];
   }
-  p.rw = p.w * 0.97;
-  p.un = 0;
-  p.job = null;
-  p.w = 0;
-  p.pos = 'Busca trabajo';
-  news(W, e, `${W.a[e].n} despidió a ${p.n} ${p.ap}.`, 'mal');
+  persona.rw = persona.w * 0.97;
+  persona.un = 0;
+  persona.job = null;
+  persona.w = 0;
+  persona.pos = 'Busca trabajo';
+  news(W, empresa, `${W.a[empresa].n} despidió a ${persona.n} ${persona.ap}.`, 'mal');
 }
 // Oficios: cada persona tiene uno (el último que hizo). Si sobra gente de un oficio, su sueldo afloja en todos los lugares que lo emplean; si falta, sube.
-const craftOf = (e, p) => (e === 'gob' ? (p ? (PUB.find(x => x[0] === place(p)) || PUB[4])[1] : PUB[4][1]) : HIRE[e][1]),
+const craftOf = (empresa, persona) =>
+    empresa === 'gob' ? (persona ? (PUB.find(x => x[0] === place(persona)) || PUB[4])[1] : PUB[4][1]) : HIRE[empresa][1],
   ENTRY = [
     'Albañil',
     'Vendedor/a',
@@ -100,198 +109,243 @@ const craftOf = (e, p) => (e === 'gob' ? (p ? (PUB.find(x => x[0] === place(p)) 
   ];
 function crafts(W) {
   // foto del mes por oficio: n trabajan, u buscan, v vacantes, w sueldo medio, p presión sobre el sueldo (−1 sobra gente, 1 falta)
-  const o = {},
-    g = k => o[k] || (o[k] = { n: 0, u: 0, v: 0, w: 0, p: 0 });
-  for (const p of W.p) {
-    if (p.job && p.job !== 'igl') {
-      p.of = craftOf(p.job, p);
-      const z = g(p.of);
+  const oficios = {},
+    delOficio = oficio => oficios[oficio] || (oficios[oficio] = { n: 0, u: 0, v: 0, w: 0, p: 0 });
+  for (const persona of W.p) {
+    if (persona.job && persona.job !== 'igl') {
+      persona.of = craftOf(persona.job, persona);
+      const z = delOficio(persona.of);
       z.n++;
-      z.w += p.w;
-    } else if (p.t === 'activo' && !p.job) {
-      if (!p.of) p.of = ENTRY[Math.floor(dice(W, 'of' + p.id) * ENTRY.length * 0.999)];
-      g(p.of).u++;
+      z.w += persona.w;
+    } else if (persona.t === 'activo' && !persona.job) {
+      if (!persona.of) persona.of = ENTRY[Math.floor(dice(W, 'of' + persona.id) * ENTRY.length * 0.999)];
+      delOficio(persona.of).u++;
     }
   }
-  for (const e of [...firmas(W), ...BANKS, 'bc', 'gob']) if (W.a[e].op && !W.a[e].shut) g(craftOf(e)).v += W.a[e].op;
-  for (const k in o) {
-    const z = o[k];
+  for (const empresa of [...firmas(W), ...BANKS, 'bc', 'gob'])
+    if (W.a[empresa].op && !W.a[empresa].shut) delOficio(craftOf(empresa)).v += W.a[empresa].op;
+  for (const oficio in oficios) {
+    const z = oficios[oficio];
     z.w = z.n ? z.w / z.n : 0;
     z.p = clamp((z.v - Math.max(0, z.u - 0.5)) / Math.max(2, z.n), -1, 1);
   }
-  return (W.tra = o);
+  return (W.tra = oficios);
 }
-function workers(W, t, n) {
+function workers(W, oficio, cuantas) {
   // llega gente de un oficio y para en casas del pueblo hasta conseguir trabajo
-  const es = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(
-    e => !W.a[e].shut && (e === 'gob' ? puestos(W).some(x => x[1] === t) : HIRE[e][1] === t)
+  const empleadores = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(
+    empresa => !W.a[empresa].shut && (empresa === 'gob' ? puestos(W).some(x => x[1] === oficio) : HIRE[empresa][1] === oficio)
   );
-  if (!es.length) return false;
-  for (let i = 0; i < n; i++) {
-    const h = hogaresHabitados(W)
+  if (!empleadores.length) return false;
+  for (let i = 0; i < cuantas; i++) {
+    const casa = hogaresHabitados(W)
       .filter(h => h !== 'h19' && h !== FIJA)
       .sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0];
-    if (!h) return false;
-    const e0 = 21 + Math.floor(dice(W, 'ed' + i) * 24),
-      q = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0],
-      p = person(W, h, q.n, q.ap, e0, 'activo', 'Busca trabajo', { mu: q.mu, ge: q.ge });
-    p.of = t;
-    p.hu = 1;
-    p.rw = HIRE[es[0]][0] * 0.97 * subaDeSueldos(W, es[0]);
+    if (!casa) return false;
+    const edad = 21 + Math.floor(dice(W, 'ed' + i) * 24),
+      ficha = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0],
+      persona = person(W, casa, ficha.n, ficha.ap, edad, 'activo', 'Busca trabajo', { mu: ficha.mu, ge: ficha.ge });
+    persona.of = oficio;
+    persona.hu = 1;
+    persona.rw = HIRE[empleadores[0]][0] * 0.97 * subaDeSueldos(W, empleadores[0]);
   }
-  news(W, es[0], `Llegaron ${n} personas que buscan trabajo de ${t.toLowerCase()}. Paran en casas del pueblo.`, 'regla');
+  news(
+    W,
+    empleadores[0],
+    `Llegaron ${cuantas} personas que buscan trabajo de ${oficio.toLowerCase()}. Paran en casas del pueblo.`,
+    'regla'
+  );
   crafts(W);
   return true;
 }
-function wanted(W, t, n) {
+function wanted(W, oficio, cuantas) {
   // los lugares que emplean ese oficio salen a buscar gente a la vez
-  const es = [...firmas(W), ...BANKS].filter(e => !W.a[e].shut && HIRE[e][1] === t);
-  if (!es.length) return false;
-  for (let i = 0; i < n; i++) {
-    const e = es[i % es.length];
-    setRule(W, 'pla', reglaPara(W, 'pla', e) + 1, e);
+  const empleadores = [...firmas(W), ...BANKS].filter(e => !W.a[e].shut && HIRE[e][1] === oficio);
+  if (!empleadores.length) return false;
+  for (let i = 0; i < cuantas; i++) {
+    const empresa = empleadores[i % empleadores.length];
+    setRule(W, 'pla', reglaPara(W, 'pla', empresa) + 1, empresa);
   }
   return true;
 }
 function idle(W) {
   // de la inactividad a la búsqueda y al revés: apura no llegar a fin de mes o que falte gente; desanima buscar mucho tiempo sin suerte
-  const k = W.r.s_ina / 100,
+  const ritmo = W.r.s_ina / 100,
     tight = sum(Object.values(W.tra || {}).map(z => z.v));
-  if (!k) return;
-  for (const p of W.p) {
-    const a = W.a[p.h];
+  if (!ritmo) return;
+  for (const persona of W.p) {
+    const cuenta = W.a[persona.h];
     if (
-      p.t === 'inactivo' &&
-      p.age >= 18 &&
-      p.age < W.r.jubi &&
-      !p.leave &&
-      dice(W, 'sale' + p.id) < k * (0.012 + 0.008 * Math.min(4, tight)) * (a.cov < 0.95 || a.dep < 0.4 * (a.fijo || 400) ? 4 : 1)
+      persona.t === 'inactivo' &&
+      persona.age >= 18 &&
+      persona.age < W.r.jubi &&
+      !persona.leave &&
+      dice(W, 'sale' + persona.id) <
+        ritmo * (0.012 + 0.008 * Math.min(4, tight)) * (cuenta.cov < 0.95 || cuenta.dep < 0.4 * (cuenta.fijo || 400) ? 4 : 1)
     ) {
-      p.t = 'activo';
-      p.pos = 'Busca trabajo';
-      p.un = 0;
-      news(W, p.h, `${p.n} ${p.ap} sale a buscar trabajo.`, '');
-    } else if (p.t === 'activo' && !p.job && !p.hu && p.un > 9 && a.dep > (a.fijo || 400) && dice(W, 'deja' + p.id) < 0.08 * k) {
-      p.t = 'inactivo';
-      p.pos = 'En casa';
-      news(W, p.h, `${p.n} ${p.ap} dejó de buscar trabajo.`, 'mal');
+      persona.t = 'activo';
+      persona.pos = 'Busca trabajo';
+      persona.un = 0;
+      news(W, persona.h, `${persona.n} ${persona.ap} sale a buscar trabajo.`, '');
+    } else if (
+      persona.t === 'activo' &&
+      !persona.job &&
+      !persona.hu &&
+      persona.un > 9 &&
+      cuenta.dep > (cuenta.fijo || 400) &&
+      dice(W, 'deja' + persona.id) < 0.08 * ritmo
+    ) {
+      persona.t = 'inactivo';
+      persona.pos = 'En casa';
+      news(W, persona.h, `${persona.n} ${persona.ap} dejó de buscar trabajo.`, 'mal');
     }
+  }
+}
+const sueldoMinimoQueAcepta = (W, persona) =>
+  ((Math.max(W.r.min, reglaPara(W, 'seg', persona.h) * 1.1) * W.gIdx +
+    ((Math.max(0, W.a[persona.h].fcs || 0) / Math.max(1, W.a[persona.h].ae)) * W.r.s_fre) / 100) *
+    100) /
+  reglaPara(W, 'p_tra', persona.h);
+function dejanCurriculums(W, empleadores, desocupados) {
+  // cada mes cada uno deja tres, y cada empleador recuerda cuántos le llegan
+  const curriculums = {};
+  for (const persona of desocupados) {
+    persona.un = (persona.un || 0) + 1;
+    persona.rw = Math.max(sueldoMinimoQueAcepta(W, persona), (persona.rw || 330 * W.wi) * (1 - W.r.s_res / 100));
+    for (let veces = 0; veces < 3; veces++) {
+      const empresa = empleadores[Math.floor(dice(W, 'cv' + veces + persona.id) * empleadores.length * 0.9999)];
+      curriculums[empresa] = (curriculums[empresa] || 0) + 1;
+    }
+  }
+  for (const empresa of empleadores) {
+    const cuenta = W.a[empresa];
+    cuenta.cv = (cuenta.cv === undefined ? 0.22 : cuenta.cv) * 0.75 + (curriculums[empresa] || 0) * 0.25;
+  }
+}
+function candidatosPara(W, empresa) {
+  // [persona, sueldo que se le ofrece] de quienes se enteraron y aceptarían
+  const reglas = W.r,
+    cuenta = W.a[empresa];
+  return W.p
+    .filter(
+      persona =>
+        persona.t === 'activo' &&
+        !persona.sick &&
+        !persona.leave &&
+        persona.job !== empresa &&
+        persona.job !== 'igl' &&
+        persona.pos !== 'Intendente' &&
+        !(persona.fijo && persona.job) &&
+        (busca(persona, empresa) ||
+          dice(W, 'ent' + empresa + persona.id) <
+            (Math.max(reglas.s_ent, contact(W, empresa, persona) ? reglas.s_con : 0) / 100) *
+              (persona.job ? 0.33 : Ficha.ganas(persona)) *
+              (persona.of === craftOf(empresa) ? 1 : 1 - reglas.s_ofi / 100))
+    )
+    .map(persona => [persona, Math.max(HIRE[empresa][0] * (0.78 + (0.5 * persona.edu) / 100) * cuenta.of, reglas.min * W.gIdx)])
+    .filter(([persona, sueldo]) =>
+      persona.job
+        ? (busca(persona, empresa)
+            ? sueldo > persona.w * 0.85
+            : sueldo > persona.w * (1 + reglas.s_mov / 100) && W.day - persona.since > 180) &&
+          !(W.own[persona.job] && W.own[persona.job][persona.h] > 0.1 && !W.pro.wk[persona.job])
+        : sueldo >= persona.rw
+    );
+}
+function cubreVacantes(W, empresa) {
+  const reglas = W.r,
+    cuenta = W.a[empresa];
+  for (let faltan = cuenta.op; faltan > 0; faltan--) {
+    const candidatos = candidatosPara(W, empresa);
+    cuenta.apl = candidatos.length;
+    if (!candidatos.length) {
+      cuenta.of *= 1 + (tieneCuentaPropia(cuenta) && cuenta.prof < 0 && cuenta.dep < cuenta.costM * 0.5 ? 0 : reglas.s_sal / 100);
+      cuenta.of = Math.min(cuenta.of, subaDeSueldos(W, empresa) * 1.6);
+      break;
+    }
+    const [persona, sueldo] = candidatos
+      .map(x => [...x, score(W, x[0], empresa) + (x[0].of === craftOf(empresa) ? 20 : 0)])
+      .sort((x, y) => y[2] - x[2])[0];
+    ocupaElPuesto(W, empresa, persona, sueldo);
+    cuenta.op--;
+    if (candidatos.length > 3) cuenta.of *= 1 - reglas.s_sal / 200;
   }
 }
 function market(W) {
   crafts(W);
   idle(W);
-  const R = W.r,
-    E = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut),
-    un = W.p.filter(p => p.t === 'activo' && !p.job),
-    flo = p =>
-      ((Math.max(R.min, reglaPara(W, 'seg', p.h) * 1.1) * W.gIdx +
-        ((Math.max(0, W.a[p.h].fcs || 0) / Math.max(1, W.a[p.h].ae)) * R.s_fre) / 100) *
-        100) /
-      reglaPara(W, 'p_tra', p.h),
-    cv = {};
-  for (const p of un) {
-    p.un = (p.un || 0) + 1;
-    p.rw = Math.max(flo(p), (p.rw || 330 * W.wi) * (1 - R.s_res / 100));
-    for (let k = 0; k < 3; k++) {
-      const e = E[Math.floor(dice(W, 'cv' + k + p.id) * E.length * 0.9999)];
-      cv[e] = (cv[e] || 0) + 1;
-    }
-  } // cada mes deja tres currículums
-  for (const e of E) {
-    const a = W.a[e];
-    a.cv = (a.cv === undefined ? 0.22 : a.cv) * 0.75 + (cv[e] || 0) * 0.25;
+  const reglas = W.r,
+    empleadores = [...firmas(W), ...BANKS, 'bc', 'gob'].filter(e => !W.a[e].shut),
+    desocupados = W.p.filter(p => p.t === 'activo' && !p.job);
+  dejanCurriculums(W, empleadores, desocupados);
+  for (const empresa of empleadores.sort((a, b) => W.a[b].of - W.a[a].of || 0)) {
+    const cuenta = W.a[empresa];
+    if (!cuenta.op) continue;
+    if (!cuenta.opd++) continue; // el primer mes solo se corre la voz
+    cubreVacantes(W, empresa);
   }
-  for (const e of E.sort((a, b) => W.a[b].of - W.a[a].of || 0)) {
-    const a = W.a[e];
-    if (!a.op) continue;
-    if (!a.opd++) continue; // el primer mes solo se corre la voz
-    for (let k = a.op; k > 0; k--) {
-      const l = W.p
-        .filter(
-          p =>
-            p.t === 'activo' &&
-            !p.sick &&
-            !p.leave &&
-            p.job !== e &&
-            p.job !== 'igl' &&
-            p.pos !== 'Intendente' &&
-            !(p.fijo && p.job) &&
-            (busca(p, e) ||
-              dice(W, 'ent' + e + p.id) <
-                (Math.max(R.s_ent, contact(W, e, p) ? R.s_con : 0) / 100) *
-                  (p.job ? 0.33 : Ficha.ganas(p)) *
-                  (p.of === craftOf(e) ? 1 : 1 - R.s_ofi / 100))
-        )
-        .map(p => [p, Math.max(HIRE[e][0] * (0.78 + (0.5 * p.edu) / 100) * a.of, R.min * W.gIdx)])
-        .filter(([p, w]) =>
-          p.job
-            ? (busca(p, e) ? w > p.w * 0.85 : w > p.w * (1 + R.s_mov / 100) && W.day - p.since > 180) &&
-              !(W.own[p.job] && W.own[p.job][p.h] > 0.1 && !W.pro.wk[p.job])
-            : w >= p.rw
-        );
-      a.apl = l.length;
-      if (!l.length) {
-        a.of *= 1 + (tieneCuentaPropia(a) && a.prof < 0 && a.dep < a.costM * 0.5 ? 0 : R.s_sal / 100);
-        a.of = Math.min(a.of, subaDeSueldos(W, e) * 1.6);
-        break;
-      }
-      const [p, w] = l.map(x => [...x, score(W, x[0], e) + (x[0].of === craftOf(e) ? 20 : 0)]).sort((x, y) => y[2] - x[2])[0];
-      ocupaElPuesto(W, e, p, w);
-      a.op--;
-      if (l.length > 3) a.of *= 1 - R.s_sal / 200;
-    }
-  }
-  if (R.ida) for (const p of un) if (!p.job && p.un > 6 && W.p.includes(p) && dice(W, 'ida' + p.id) < R.ida / 100) leave(W, p);
+  if (reglas.ida)
+    for (const persona of desocupados)
+      if (!persona.job && persona.un > 6 && W.p.includes(persona) && dice(W, 'ida' + persona.id) < reglas.ida / 100) leave(W, persona);
 }
-function ocupaElPuesto(W, e, p, w) {
-  const old = p.job,
-    w0 = p.w;
-  let pos = HIRE[e][1];
-  if (e === 'gob')
-    pos = puestos(W)
+function ocupaElPuesto(W, empresa, persona, sueldo) {
+  const anterior = persona.job,
+    sueldoAntes = persona.w;
+  let puesto = HIRE[empresa][1];
+  if (empresa === 'gob')
+    puesto = puestos(W)
       .map(([k, n, v]) => [empleadosDe(W, 'gob').filter(q => place(q) === k).length / v, n])
       .sort((a, b) => a[0] - b[0])[0][1];
-  if (old) dejaElPuesto(W, p, '');
-  p.job = e;
-  p.since = W.day;
-  p.un = 0;
-  p.b = HIRE[e][0] * (0.78 + (0.5 * p.edu) / 100);
-  p.k = 0.85 + (0.3 * p.edu) / 100;
-  p.w = w;
-  p.pos = p.fijo ? 'Desarrollador de software con IA' : pos;
+  if (anterior) dejaElPuesto(W, persona, '');
+  persona.job = empresa;
+  persona.since = W.day;
+  persona.un = 0;
+  persona.b = HIRE[empresa][0] * (0.78 + (0.5 * persona.edu) / 100);
+  persona.k = 0.85 + (0.3 * persona.edu) / 100;
+  persona.w = sueldo;
+  persona.pos = persona.fijo ? 'Desarrollador de software con IA' : puesto;
+  const cuanto = `$${plataAbreviada(Math.round(sueldo))}`;
   news(
     W,
-    e,
-    old
-      ? `${p.n} ${p.ap} deja ${W.a[old].n} por ${W.a[e].n}: pasa de $${plataAbreviada(Math.round(w0))} a $${plataAbreviada(Math.round(w))}.`
-      : `${W.a[e].n} contrató a ${p.n} ${p.ap} por $${plataAbreviada(Math.round(w))}.`,
+    empresa,
+    anterior
+      ? `${persona.n} ${persona.ap} deja ${W.a[anterior].n} por ${W.a[empresa].n}: pasa de $${plataAbreviada(Math.round(sueldoAntes))} a ${cuanto}.`
+      : `${W.a[empresa].n} contrató a ${persona.n} ${persona.ap} por ${cuanto}.`,
     'bien'
   );
 }
 // para elegir a quién tomar pesan lo que sabe, tener computadora con internet y, si el trabajo queda lejos, el auto
-const score = (W, p, e) => {
-  const a = W.a[p.h];
+const score = (W, persona, empresa) => {
+  const cuenta = W.a[persona.h];
   return (
-    p.edu * 0.6 +
-    (a.dur.compu && a.net ? W.r.s_com : 0) +
-    (a.dur.auto ? (ENAUTO.includes(e) ? 1 : 0.3) * W.r.s_aut : 0) +
-    22 * dice(W, 'cv' + e + p.id)
+    persona.edu * 0.6 +
+    (cuenta.dur.compu && cuenta.net ? W.r.s_com : 0) +
+    (cuenta.dur.auto ? (ENAUTO.includes(empresa) ? 1 : 0.3) * W.r.s_aut : 0) +
+    22 * dice(W, 'cv' + empresa + persona.id)
   );
 };
-function contrata(W, e) {
+function contrata(W, empresa) {
   // la parroquia recibe al que manda el obispado
-  if (e === 'igl') {
-    const v = 'h19',
-      own = !W.a[v].np;
-    if (own) settle(W, v, 'Casa parroquial', 'Casa parroquial', null);
-    if (own) W.a[v].alq = null;
-    const p = person(W, v, ['José', 'Andrés', 'Pedro', 'Luis'][Math.floor(dice(W, 'cura') * 3.99)], '', 44, 'activo', 'Párroco', { mu: 0 });
-    p.job = 'igl';
-    p.b = 0;
-    p.w = 0;
-    p.edu = 60;
-    news(W, 'igl', `Llegó ${p.n}, el nuevo párroco.`, 'bien');
+  if (empresa === 'igl') {
+    const casaCura = 'h19',
+      vacia = !W.a[casaCura].np;
+    if (vacia) settle(W, casaCura, 'Casa parroquial', 'Casa parroquial', null);
+    if (vacia) W.a[casaCura].alq = null;
+    const persona = person(
+      W,
+      casaCura,
+      ['José', 'Andrés', 'Pedro', 'Luis'][Math.floor(dice(W, 'cura') * 3.99)],
+      '',
+      44,
+      'activo',
+      'Párroco',
+      { mu: 0 }
+    );
+    persona.job = 'igl';
+    persona.b = 0;
+    persona.w = 0;
+    persona.edu = 60;
+    news(W, 'igl', `Llegó ${persona.n}, el nuevo párroco.`, 'bien');
     return true;
   }
   return false;
@@ -300,140 +354,152 @@ function contrata(W, e) {
 // ───────── quién dirige y qué se arregla entre dos ─────────
 // No hay sindicato: cada persona arregla su sueldo con quien la dirige. La regla «par» es el punto de partida, y el arreglo la corre para arriba o para abajo.
 const MANDO = /Gerent|Encargad[oa]( del?|$)|^Direct|Administrador|President|Intendent/,
-  parte = (W, p) => !!(W.own[p.job] && W.own[p.job][p.h] > 0.1);
-function jefe(W, e) {
+  parte = (W, persona) => !!(W.own[persona.job] && W.own[persona.job][persona.h] > 0.1);
+function jefe(W, empresa) {
   // quien dirige el día a día: a quien hayan puesto a cargo, quien preside si trabaja ahí, o el puesto de dirección
-  const a = W.a[e];
-  if (!a || a.shut) return null;
-  const J = empleadosDe(W, e);
-  if (e === 'gob') return J.find(p => p.pos === 'Intendente') || null;
-  if (e === 'igl') return J[0] || null;
-  const c = W.own[e] && a.dir && a.dir.length ? chair(W, e) : null;
+  const cuenta = W.a[empresa];
+  if (!cuenta || cuenta.shut) return null;
+  const plantel = empleadosDe(W, empresa);
+  if (empresa === 'gob') return plantel.find(p => p.pos === 'Intendente') || null;
+  if (empresa === 'igl') return plantel[0] || null;
+  const preside = W.own[empresa] && cuenta.dir && cuenta.dir.length ? chair(W, empresa) : null;
   return (
-    J.find(p => p.id === a.enc) ||
-    (c && c.job === e ? c : null) ||
-    J.filter(p => MANDO.test(p.pos)).sort((x, y) => y.w - x.w)[0] ||
-    c ||
-    (J.length === 1 ? J[0] : null)
+    plantel.find(p => p.id === cuenta.enc) ||
+    (preside && preside.job === empresa ? preside : null) ||
+    plantel.filter(p => MANDO.test(p.pos)).sort((x, y) => y.w - x.w)[0] ||
+    preside ||
+    (plantel.length === 1 ? plantel[0] : null)
   );
 }
-function jefeDe(W, p) {
+function jefeDe(W, persona) {
   // a quién responde: nadie, si es de los dueños o si entre todos son dueños
-  const e = p.job;
-  if (!e || e === 'igl' || W.pro.wk[e]) return null;
-  if (e === 'gob') {
-    const d = W.p.find(q => q.job === e && q !== p && place(q) === place(p) && /direct/i.test(q.pos));
-    if (d && !/direct/i.test(p.pos)) return d;
-  } else if (parte(W, p)) return null;
-  const j = jefe(W, e);
-  if (j && j !== p) return j;
-  const c = W.own[e] && W.a[e].dir && W.a[e].dir.length ? chair(W, e) : null;
-  return c && c !== p ? c : null;
+  const empresa = persona.job;
+  if (!empresa || empresa === 'igl' || W.pro.wk[empresa]) return null;
+  if (empresa === 'gob') {
+    const director = W.p.find(
+      otro => otro.job === empresa && otro !== persona && place(otro) === place(persona) && /direct/i.test(otro.pos)
+    );
+    if (director && !/direct/i.test(persona.pos)) return director;
+  } else if (parte(W, persona)) return null;
+  const j = jefe(W, empresa);
+  if (j && j !== persona) return j;
+  const preside = W.own[empresa] && W.a[empresa].dir && W.a[empresa].dir.length ? chair(W, empresa) : null;
+  return preside && preside !== persona ? preside : null;
 }
-const aCargoDe = (W, p) => W.p.filter(q => q !== p && q.job && jefeDe(W, q) === p);
-const recuerda = (W, p, x) => {
-  p.dj = [{ d: W.day, x, l: '', f: 1 }, ...(p.dj || [])].slice(0, 5);
+const aCargoDe = (W, persona) => W.p.filter(q => q !== persona && q.job && jefeDe(W, q) === persona);
+const recuerda = (W, persona, x) => {
+  persona.dj = [{ d: W.day, x, l: '', f: 1 }, ...(persona.dj || [])].slice(0, 5);
 };
-function trato(W, p) {
+function trato(W, persona) {
   // cada seis meses, o al entrar, se sientan los dos; hasta la próxima vale lo que arreglaron
-  const t = p.tr;
-  if (t && t.e === p.job && (W.hist.length + p.id) % 6) return t.x;
-  const j = jefeDe(W, p);
+  const arreglo = persona.tr;
+  if (arreglo && arreglo.e === persona.job && (W.hist.length + persona.id) % 6) return arreglo.x;
+  const j = jefeDe(W, persona);
   if (!j) {
-    delete p.tr;
+    delete persona.tr;
     return 0;
   }
-  const a = W.a[p.job],
-    c = caracter(W, p),
-    d = caracter(W, j),
-    z = W.tra && W.tra[craftOf(p.job, p)],
-    q = [],
-    si = (b, x, k) => {
-      if (b) q.push([x, k]);
+  const cuenta = W.a[persona.job],
+    suCaracter = caracter(W, persona),
+    delJefe = caracter(W, j),
+    z = W.tra && W.tra[craftOf(persona.job, persona)],
+    razones = [],
+    anota = (condicion, x, clave) => {
+      if (condicion) razones.push([x, clave]);
     };
-  si(c.includes('dice todo lo que piensa'), 7, 'pide');
-  si(c.includes('habla poco'), -7, 'calla');
-  si(d.includes('cuida cada peso'), -7, 'cuida');
-  si(d.includes('gasta sin pensarlo mucho'), 5, 'suelta');
-  si(d.includes('se ocupa de los demás'), 6, 'atiende');
-  si(d.includes('mira primero por su casa'), -6, 'mira');
-  si(a.k === 'empresa' && a.pol === 'caja', -7, 'caja');
-  si(a.k === 'empresa' && a.pol !== 'caja' && a.prof > 0, 5, 'gana');
-  si(z && z.p > 0.15, 6, 'falta');
-  si(z && z.p < -0.15, -5, 'sobra');
-  const x = clamp(Math.round(sum(q.map(k => k[0])) + 8 * dice(W, 'trato' + p.id) - 4), -25, 25),
-    s = q
+  anota(suCaracter.includes('dice todo lo que piensa'), 7, 'pide');
+  anota(suCaracter.includes('habla poco'), -7, 'calla');
+  anota(delJefe.includes('cuida cada peso'), -7, 'cuida');
+  anota(delJefe.includes('gasta sin pensarlo mucho'), 5, 'suelta');
+  anota(delJefe.includes('se ocupa de los demás'), 6, 'atiende');
+  anota(delJefe.includes('mira primero por su casa'), -6, 'mira');
+  anota(cuenta.k === 'empresa' && cuenta.pol === 'caja', -7, 'caja');
+  anota(cuenta.k === 'empresa' && cuenta.pol !== 'caja' && cuenta.prof > 0, 5, 'gana');
+  anota(z && z.p > 0.15, 6, 'falta');
+  anota(z && z.p < -0.15, -5, 'sobra');
+  const x = clamp(Math.round(sum(razones.map(k => k[0])) + 8 * dice(W, 'trato' + persona.id) - 4), -25, 25),
+    motivos = razones
       .filter(k => Math.sign(k[0]) === Math.sign(x))
       .sort((m, n) => Math.abs(n[0]) - Math.abs(m[0]))
       .slice(0, 2)
       .map(k => k[1]);
-  p.tr = { d: W.day, e: p.job, j: j.id, x, q: s };
+  persona.tr = { d: W.day, e: persona.job, j: j.id, x, q: motivos };
   return x;
 }
-function reSueldo(W, p, x) {
+function reSueldo(W, persona, x) {
   // un cambio de sueldo hablado entre dos; nunca por debajo del mínimo
-  const w = p.w;
-  if (!w || p.job === 'igl') return 0;
-  p.w = Math.max(w * (1 + clamp(x, -15, 30) / 100), W.r.min * W.gIdx);
-  const y = (p.w / w - 1) * 100;
+  const sueldo = persona.w;
+  if (!sueldo || persona.job === 'igl') return 0;
+  persona.w = Math.max(sueldo * (1 + clamp(x, -15, 30) / 100), W.r.min * W.gIdx);
+  const y = (persona.w / sueldo - 1) * 100;
   if (Math.abs(y) < 0.1) {
-    p.w = w;
+    persona.w = sueldo;
     return 0;
   }
-  const n = Math.max(1, Math.round(Math.abs(y)));
-  recuerda(W, p, `En el trabajo le ${y > 0 ? 'subieron' : 'bajaron'} el sueldo ${n}%`);
-  news(W, p.job, `${W.a[p.job].n}: a ${p.n} ${p.ap} le ${y > 0 ? 'subieron' : 'bajaron'} el sueldo ${n}%.`, y > 0 ? 'bien' : 'mal');
+  const porciento = Math.max(1, Math.round(Math.abs(y)));
+  recuerda(W, persona, `En el trabajo le ${y > 0 ? 'subieron' : 'bajaron'} el sueldo ${porciento}%`);
+  news(
+    W,
+    persona.job,
+    `${W.a[persona.job].n}: a ${persona.n} ${persona.ap} le ${y > 0 ? 'subieron' : 'bajaron'} el sueldo ${porciento}%.`,
+    y > 0 ? 'bien' : 'mal'
+  );
   return y;
 }
-function pideAumento(W, p, x) {
+function pideAumento(W, persona, x) {
   // lo decide quien lo dirige, con lo que tiene la empresa y lo que cuesta reemplazarlo
-  const j = jefeDe(W, p);
-  if (!j || !p.w) return null;
-  const a = W.a[p.job],
-    no = q => {
-      recuerda(W, p, `Pidió un aumento y le dijeron que no: ${q}`);
-      return { x: 0, j, q };
+  const j = jefeDe(W, persona);
+  if (!j || !persona.w) return null;
+  const cuenta = W.a[persona.job],
+    niega = razon => {
+      recuerda(W, persona, `Pidió un aumento y le dijeron que no: ${razon}`);
+      return { x: 0, j, q: razon };
     };
-  if (p.pd !== undefined && W.day - p.pd < 120) return { x: 0, j, q: 'ya lo había pedido hace poco' };
-  p.pd = W.day;
-  if (a.k === 'empresa' && (a.pol === 'caja' || a.prof <= 0)) return no('no está sobrando plata');
-  const z = W.tra && W.tra[craftOf(p.job, p)],
-    d = caracter(W, j),
-    s =
+  if (persona.pd !== undefined && W.day - persona.pd < 120) return { x: 0, j, q: 'ya lo había pedido hace poco' };
+  persona.pd = W.day;
+  if (cuenta.k === 'empresa' && (cuenta.pol === 'caja' || cuenta.prof <= 0)) return niega('no está sobrando plata');
+  const z = W.tra && W.tra[craftOf(persona.job, persona)],
+    delJefe = caracter(W, j),
+    chance =
       0.5 +
       (z ? z.p * 0.4 : 0) +
-      (d.includes('cuida cada peso') ? -0.2 : 0) +
-      (d.includes('se ocupa de los demás') ? 0.15 : 0) +
-      (d.includes('mira primero por su casa') ? -0.1 : 0);
-  if (dice(W, 'aumento' + p.id) > s) return no(z && z.p < -0.1 ? 'sobra gente que hace lo mismo' : 'por ahora queda así');
-  return { x: reSueldo(W, p, Math.min(clamp(x || 10, 1, 30), 4 + 12 * clamp(s, 0, 1))), j, q: '' };
+      (delJefe.includes('cuida cada peso') ? -0.2 : 0) +
+      (delJefe.includes('se ocupa de los demás') ? 0.15 : 0) +
+      (delJefe.includes('mira primero por su casa') ? -0.1 : 0);
+  if (dice(W, 'aumento' + persona.id) > chance) return niega(z && z.p < -0.1 ? 'sobra gente que hace lo mismo' : 'por ahora queda así');
+  return { x: reSueldo(W, persona, Math.min(clamp(x || 10, 1, 30), 4 + 12 * clamp(chance, 0, 1))), j, q: '' };
 }
-function encarga(W, e, p) {
-  const a = W.a[e];
-  if (!p || p.job !== e || e === 'gob' || e === 'igl' || jefe(W, e) === p) return false;
-  a.enc = p.id;
-  recuerda(W, p, `Quedó a cargo de ${a.n}`);
-  news(W, e, `${p.n} ${p.ap} queda a cargo de ${a.n}.`, 'regla');
+function encarga(W, empresa, persona) {
+  const cuenta = W.a[empresa];
+  if (!persona || persona.job !== empresa || empresa === 'gob' || empresa === 'igl' || jefe(W, empresa) === persona) return false;
+  cuenta.enc = persona.id;
+  recuerda(W, persona, `Quedó a cargo de ${cuenta.n}`);
+  news(W, empresa, `${persona.n} ${persona.ap} queda a cargo de ${cuenta.n}.`, 'regla');
   return true;
 }
-const leManda = (W, e, p) => !!p && p.job === e && e !== 'igl' && p.pos !== 'Intendente' && !(e !== 'gob' && parte(W, p) && !W.pro.wk[e]); // sobre quién puede decidir quien dirige
-function sobreGente(W, e, L) {
+const leManda = (W, empresa, persona) =>
+  !!persona &&
+  persona.job === empresa &&
+  empresa !== 'igl' &&
+  persona.pos !== 'Intendente' &&
+  !(empresa !== 'gob' && parte(W, persona) && !W.pro.wk[empresa]); // sobre quién puede decidir quien dirige
+function sobreGente(W, empresa, pedidos) {
   // lo que quien dirige decide sobre personas de su lugar
-  const H = [],
-    j = jefe(W, e),
-    S = new Set();
-  for (const q of enLista(L).slice(0, 4)) {
-    const p = q && W.p.find(p => p.id === aNumero(q.id));
-    if (!leManda(W, e, p) || p === j || S.has(p)) continue;
-    S.add(p);
-    const n = `${p.n} ${p.ap}`,
-      w = p.w;
-    if (q.k === 'sueldo' && aNumero(q.x) && reSueldo(W, p, aNumero(q.x))) H.push([n, w, p.w, 'gsu']);
-    else if (q.k === 'despide' && !p.fijo && !sinDespido(W, e) && empleadosDe(W, e).length > 1) {
-      despide(W, e, p);
-      recuerda(W, p, `Se quedó sin su trabajo en ${W.a[e].n}`);
-      H.push([n, 1, 0, 'gde']);
-    } else if (q.k === 'encarga' && encarga(W, e, p)) H.push([n, 0, 1, 'gen']);
+  const hechos = [],
+    j = jefe(W, empresa),
+    vistos = new Set();
+  for (const orden of enLista(pedidos).slice(0, 4)) {
+    const persona = orden && W.p.find(p => p.id === aNumero(orden.id));
+    if (!leManda(W, empresa, persona) || persona === j || vistos.has(persona)) continue;
+    vistos.add(persona);
+    const nombre = `${persona.n} ${persona.ap}`,
+      sueldo = persona.w;
+    if (orden.k === 'sueldo' && aNumero(orden.x) && reSueldo(W, persona, aNumero(orden.x))) hechos.push([nombre, sueldo, persona.w, 'gsu']);
+    else if (orden.k === 'despide' && !persona.fijo && !sinDespido(W, empresa) && empleadosDe(W, empresa).length > 1) {
+      despide(W, empresa, persona);
+      recuerda(W, persona, `Se quedó sin su trabajo en ${W.a[empresa].n}`);
+      hechos.push([nombre, 1, 0, 'gde']);
+    } else if (orden.k === 'encarga' && encarga(W, empresa, persona)) hechos.push([nombre, 0, 1, 'gen']);
   }
-  return H;
+  return hechos;
 }

@@ -3,231 +3,249 @@
 
 // ───────── viviendas ─────────
 const CHICA = 0.6; // la casa chica de un hijo, contra una común
-const valorDeCasa = (W, h) => W.hp * (KAS[W.a[h].niv] || 1) * (W.a[h].chi ? CHICA : 1) * (W.bar.cal < 2 && BARRIO.includes(h) ? 0.92 : 1);
+const valorDeCasa = (W, casa) =>
+  W.hp * (KAS[W.a[casa].niv] || 1) * (W.a[casa].chi ? CHICA : 1) * (W.bar.cal < 2 && BARRIO.includes(casa) ? 0.92 : 1);
 const costoDeObra = W => (HOUSE * W.px[winner(W)]) / 1; // lo que sale construir hoy una casa común
 const terrenosVacios = W => hogares(W).filter(h => W.a[h].lot === 1 && !W.a[h].obr); // terrenos donde todavía no hay nada
 const casasLibres = W => hogares(W).filter(h => !W.a[h].np && !W.a[h].lot && h !== 'h19');
 const paraQuien = W => casasLibres(W).filter(h => W.a[h].niv !== 'country'); // adonde puede mudarse quien recién empieza
 function urbaniza(W) {
   // el Estado lleva luz, agua, gas y cloacas, abre calles y entrega la escritura a quien vive ahí
-  const l = hogares(W).filter(h => W.a[h].sin);
-  if (!l.length || l.some(h => W.a[h].urb)) return false;
-  for (const h of l) W.a[h].urb = 12;
+  const villa = hogares(W).filter(h => W.a[h].sin);
+  if (!villa.length || villa.some(h => W.a[h].urb)) return false;
+  for (const casa of villa) W.a[casa].urb = 12;
   news(W, 'gob', 'Empieza la urbanización de la villa: un año de obras.', 'bien');
   return true;
 }
-function mortgage(W, h, x) {
+function mortgage(W, casa, x) {
   // el banco crea la plata y la deuda queda atada a la casa
-  const a = W.a[h],
-    b = W.a[a.bank],
-    th = reglaPara(W, 'thi', a.bank),
-    cr = reglaPara(W, 'cre', a.bank) / 100;
+  const cuenta = W.a[casa],
+    banco = W.a[cuenta.bank],
+    tasa = reglaPara(W, 'thi', cuenta.bank),
+    credito = reglaPara(W, 'cre', cuenta.bank) / 100;
   if (
     W.r.tru ||
     W.r.cor ||
     W.fear > 0.3 ||
-    cr < 0.3 ||
-    th < W.r.tasa * 0.6 + 1 ||
-    liquidezDelBanco(b) < 0.5 ||
-    cupoDeCredito(W, a.bank) < x ||
-    patrimonioFinanciero(W, a.bank) / Math.max(1, b.loans + b.bonos + x) < 0.08
+    credito < 0.3 ||
+    tasa < W.r.tasa * 0.6 + 1 ||
+    liquidezDelBanco(banco) < 0.5 ||
+    cupoDeCredito(W, cuenta.bank) < x ||
+    patrimonioFinanciero(W, cuenta.bank) / Math.max(1, banco.loans + banco.bonos + x) < 0.08
   )
     return 0;
-  const q = Math.max(26, x / 180);
-  if (x * tasaMensual(th) + q + a.loan * 0.1 > 0.3 * a.y) return 0;
-  a.hipo += x;
-  a.hq = Math.max(a.hq || 26, q);
-  a.dep += x;
-  b.loans += x;
-  b.deps += x;
+  const cuota = Math.max(26, x / 180);
+  if (x * tasaMensual(tasa) + cuota + cuenta.loan * 0.1 > 0.3 * cuenta.y) return 0;
+  cuenta.hipo += x;
+  cuenta.hq = Math.max(cuenta.hq || 26, cuota);
+  cuenta.dep += x;
+  banco.loans += x;
+  banco.deps += x;
   W.newCred += x;
   if (W.log) {
-    const t = { d: W.day, f: a.bank, t: h, x, k: 'Crédito para vivienda' };
-    W.tx.push(t);
-    W.ev.push(t);
+    const asiento = { d: W.day, f: cuenta.bank, t: casa, x, k: 'Crédito para vivienda' };
+    W.tx.push(asiento);
+    W.ev.push(asiento);
   }
   return x;
 }
-function buyHome(W, id, who) {
+function buyHome(W, id, comprador) {
   // compra de una casa: la que alquila, o una vacía para alquilarla
-  const c = W.a[id],
-    a = W.a[who],
-    P = valorDeCasa(W, id),
-    o = c.prop;
+  const cuentaCasa = W.a[id],
+    cuenta = W.a[comprador],
+    precio = valorDeCasa(W, id),
+    dueño = cuentaCasa.prop;
   if (
     W.pro.reg === 'nada' ||
-    (W.pro.reg !== 'priv' && id !== who) ||
-    !c ||
-    !a ||
-    c.lot ||
-    o === who ||
-    a.k !== 'hogar' ||
-    !a.np ||
-    (c.np && c.prop === id)
+    (W.pro.reg !== 'priv' && id !== comprador) ||
+    !cuentaCasa ||
+    !cuenta ||
+    cuentaCasa.lot ||
+    dueño === comprador ||
+    cuenta.k !== 'hogar' ||
+    !cuenta.np ||
+    (cuentaCasa.np && cuentaCasa.prop === id)
   )
     return false;
-  const keep = 0.8 * (a.fijo || 400),
-    miss = P * 1.03 + keep - a.dep;
-  if (miss > 0 && (id !== who || miss > 0.8 * P || !mortgage(W, who, miss))) return false;
-  pay(W, who, o, P, 'Compra de casa');
-  pay(W, who, PAPEL.inmobiliaria, Math.min(P * 0.03, a.dep), 'Comisión inmobiliaria');
-  c.prop = who;
-  if (c.np) c.alq = id === who ? null : who;
-  if (id === who) {
-    c.owe = 0;
-    c.dueno = 1;
+  const colchon = 0.8 * (cuenta.fijo || 400),
+    falta = precio * 1.03 + colchon - cuenta.dep;
+  if (falta > 0 && (id !== comprador || falta > 0.8 * precio || !mortgage(W, comprador, falta))) return false;
+  pay(W, comprador, dueño, precio, 'Compra de casa');
+  pay(W, comprador, PAPEL.inmobiliaria, Math.min(precio * 0.03, cuenta.dep), 'Comisión inmobiliaria');
+  cuentaCasa.prop = comprador;
+  if (cuentaCasa.np) cuentaCasa.alq = id === comprador ? null : comprador;
+  if (id === comprador) {
+    cuentaCasa.owe = 0;
+    cuentaCasa.dueno = 1;
   }
   W.hs++;
   news(
     W,
-    who,
-    `${a.n} compró ${id === who ? 'la casa que alquilaba' : c.np ? 'la casa donde vive ' + c.n : 'una casa para alquilar'} por $${plataAbreviada(Math.round(P))}.`,
+    comprador,
+    `${cuenta.n} compró ${id === comprador ? 'la casa que alquilaba' : cuentaCasa.np ? 'la casa donde vive ' + cuentaCasa.n : 'una casa para alquilar'} por $${plataAbreviada(Math.round(precio))}.`,
     'bien'
   );
   return true;
 }
-function startHome(W, id, who, fin, para) {
+function startHome(W, id, encargante, finde, destinatario) {
   // empieza una obra en un terreno libre
-  const c = W.a[id],
-    a = W.a[who];
-  if (!c || c.lot !== 1 || c.obr || !a || (who !== 'gob' && (W.pro.reg === 'nada' || (W.pro.reg !== 'priv' && !fin)))) return false;
-  const l = plote(W, c);
-  if (who !== 'gob' && (a.dep || 0) < l + (costoDeObra(W) / 6) * (para === undefined ? 1 : CHICA)) return false;
-  if (who !== c.prop)
-    (who === 'gob' ? (w, f, t, ...z) => pagaElEstado(w, t, ...z) : pay)(
+  const terreno = W.a[id],
+    cuenta = W.a[encargante];
+  if (
+    !terreno ||
+    terreno.lot !== 1 ||
+    terreno.obr ||
+    !cuenta ||
+    (encargante !== 'gob' && (W.pro.reg === 'nada' || (W.pro.reg !== 'priv' && !finde)))
+  )
+    return false;
+  const precioLote = plote(W, terreno);
+  if (encargante !== 'gob' && (cuenta.dep || 0) < precioLote + (costoDeObra(W) / 6) * (destinatario === undefined ? 1 : CHICA))
+    return false;
+  if (encargante !== terreno.prop)
+    (encargante === 'gob' ? (pueblo, pagador, cobrador, ...z) => pagaElEstado(pueblo, cobrador, ...z) : pay)(
       W,
-      who,
-      c.prop,
-      l,
-      c.prop === 'gob' ? 'Venta de tierra fiscal' : 'Compra de tierra',
+      encargante,
+      terreno.prop,
+      precioLote,
+      terreno.prop === 'gob' ? 'Venta de tierra fiscal' : 'Compra de tierra',
       'terreno para una casa'
     );
-  c.prop = who;
-  c.obr = { who, left: 14, f: winner(W), fin: fin ? 1 : 0, para };
-  c.n = 'Obra en construcción';
+  terreno.prop = encargante;
+  terreno.obr = { who: encargante, left: 14, f: winner(W), fin: finde ? 1 : 0, para: destinatario };
+  terreno.n = 'Obra en construcción';
+  const duenoFuturo =
+    destinatario === undefined
+      ? encargante === 'gob'
+        ? 'el Gobierno, que la va a alquilar a mitad de precio'
+        : cuenta.n
+      : `${(W.p.find(p => p.id === destinatario) || cuenta).n}, que hasta ahora vive en ${cuenta.n}`;
+  news(W, terreno.obr.f, `${W.a[terreno.obr.f].n} empieza una casa ${finde ? 'de fin de semana ' : ''}para ${duenoFuturo}.`, 'bien');
+  return true;
+}
+function terminaLaObra(W, casa, cuentaObra) {
+  const cuenta = W.a[casa],
+    obra = cuenta.obr;
+  delete cuenta.obr;
+  cuenta.lot = obra.fin ? 2 : 0;
+  cuenta.n = obra.fin ? 'Casa de fin de semana' : 'Casa vacía';
+  cuenta.s = '';
+  if (obra.who === 'gob') cuenta.pub = 1;
+  cuenta.chi = obra.para !== undefined ? 1 : 0;
+  W.built++;
+  const hijo = sinCasa(W).find(p => p.id === obra.para);
   news(
     W,
-    c.obr.f,
-    `${W.a[c.obr.f].n} empieza una casa ${fin ? 'de fin de semana ' : ''}para ${para === undefined ? (who === 'gob' ? 'el Gobierno, que la va a alquilar a mitad de precio' : a.n) : `${(W.p.find(p => p.id === para) || a).n}, que hasta ahora vive en ${a.n}`}.`,
+    obra.f,
+    `${W.a[obra.f].n} terminó una casa ${obra.fin ? 'de fin de semana' : 'nueva'} para ${obra.who === 'gob' ? 'el Gobierno' : cuentaObra.n}.`,
     'bien'
   );
-  return true;
+  if (hijo && hijo.h === obra.who) arrive(W, casa, [hijo, ...sinCasa(W).filter(p => p.h !== hijo.h)]);
+}
+function avanzaLaObra(W, casa) {
+  const cuenta = W.a[casa],
+    obra = cuenta.obr;
+  if (!obra) return;
+  let cuentaObra = W.a[obra.who];
+  if (cuentaObra.k === 'hogar' && !cuentaObra.np) {
+    obra.who = cuenta.prop = 'gob';
+    cuentaObra = W.a.gob;
+  }
+  if (W.a[obra.f].shut || !trabajanHoy(W, obra.f).length) obra.f = winner(W);
+  if (!trabajanHoy(W, obra.f).length) return;
+  const porMes = (HOUSE / 14) * W.px[obra.f] * (obra.fin ? 0.6 : obra.para !== undefined ? CHICA : 1),
+    x = porMes * Math.min(1, obra.left);
+  let avance = 1;
+  /* la obra avanza lo que se pagó */ if (obra.who === 'gob') pagaElEstado(W, obra.f, x, 'Construcción de viviendas');
+  else if (reunePlata(W, obra.who, x) < x * 0.98) {
+    if (!obra.st) news(W, obra.who, `Se frenó la obra de ${cuentaObra.n}: no llega a pagarla.`, 'mal');
+    obra.st = 1;
+    return;
+  } else
+    avance =
+      (pay(W, obra.who, obra.f, Math.min(x, Math.max(0, cuentaObra.dep)), 'Construcción de viviendas') / x) *
+      Math.min(1, obra.left); /* si juntó casi toda la cuota, paga lo que tiene y la obra avanza esa parte */
+  obra.st = 0;
+  obra.left -= avance;
+  // si lo que falta es menos que el pago más chico que existe, la casa está paga
+  if (obra.left * porMes <= 0.005) terminaLaObra(W, casa, cuentaObra);
+}
+function urbanizaLaVilla(W) {
+  for (const casa of hogares(W)) {
+    const cuenta = W.a[casa];
+    if (!cuenta.urb) continue;
+    const constructora = winner(W);
+    if (!trabajanHoy(W, constructora).length) continue;
+    pagaElEstado(W, constructora, ((HOUSE * FIJO.vUrb) / 12) * W.px[constructora], 'Obra pública', 'urbanización de la villa');
+    if (--cuenta.urb > 0) continue;
+    delete cuenta.urb;
+    cuenta.sin = 0;
+    cuenta.niv = 'bajo';
+    cuenta.am = 0.6;
+    cuenta.prop = W.pro.reg === 'nada' ? 'gob' : cuenta.np ? casa : 'gob';
+    if (!hogares(W).some(k => W.a[k].sin)) news(W, 'gob', 'Terminó la urbanización: la villa tiene luz, agua, gas y escrituras.', 'bien');
+  }
 }
 function works(W) {
   // avance de las obras: se paga por mes y, si no hay plata o no hay constructora, se frena
-  for (const h of hogares(W)) {
-    const c = W.a[h];
-    if (!c.urb) continue;
-    const f = winner(W);
-    if (!trabajanHoy(W, f).length) continue;
-    pagaElEstado(W, f, ((HOUSE * FIJO.vUrb) / 12) * W.px[f], 'Obra pública', 'urbanización de la villa');
-    if (--c.urb > 0) continue;
-    delete c.urb;
-    c.sin = 0;
-    c.niv = 'bajo';
-    c.am = 0.6;
-    c.prop = W.pro.reg === 'nada' ? 'gob' : c.np ? h : 'gob';
-    if (!hogares(W).some(k => W.a[k].sin)) news(W, 'gob', 'Terminó la urbanización: la villa tiene luz, agua, gas y escrituras.', 'bien');
-  }
-  for (const h of hogares(W)) {
-    const c = W.a[h],
-      o = c.obr;
-    if (!o) continue;
-    let a = W.a[o.who];
-    if (a.k === 'hogar' && !a.np) {
-      o.who = c.prop = 'gob';
-      a = W.a.gob;
-    }
-    if (W.a[o.f].shut || !trabajanHoy(W, o.f).length) o.f = winner(W);
-    if (!trabajanHoy(W, o.f).length) continue;
-    const xc = (HOUSE / 14) * W.px[o.f] * (o.fin ? 0.6 : o.para !== undefined ? CHICA : 1),
-      x = xc * Math.min(1, o.left);
-    let av = 1;
-    /* la obra avanza lo que se pagó */ if (o.who === 'gob') pagaElEstado(W, o.f, x, 'Construcción de viviendas');
-    else if (reunePlata(W, o.who, x) < x * 0.98) {
-      if (!o.st) news(W, o.who, `Se frenó la obra de ${a.n}: no llega a pagarla.`, 'mal');
-      o.st = 1;
-      continue;
-    } else
-      av =
-        (pay(W, o.who, o.f, Math.min(x, Math.max(0, a.dep)), 'Construcción de viviendas') / x) *
-        Math.min(1, o.left); /* si juntó casi toda la cuota, paga lo que tiene y la obra avanza esa parte */
-    o.st = 0;
-    o.left -= av;
-    if (o.left * xc <= 0.005) {
-      /* lo que falta es menos que el pago más chico que existe: la casa está paga */ delete c.obr;
-      c.lot = o.fin ? 2 : 0;
-      c.n = o.fin ? 'Casa de fin de semana' : 'Casa vacía';
-      c.s = '';
-      if (o.who === 'gob') c.pub = 1;
-      c.chi = o.para !== undefined ? 1 : 0;
-      W.built++;
-      const hj = sinCasa(W).find(p => p.id === o.para);
-      news(
-        W,
-        o.f,
-        `${W.a[o.f].n} terminó una casa ${o.fin ? 'de fin de semana' : 'nueva'} para ${o.who === 'gob' ? 'el Gobierno' : a.n}.`,
-        'bien'
-      );
-      if (hj && hj.h === o.who) arrive(W, h, [hj, ...sinCasa(W).filter(p => p.h !== hj.h)]);
-    }
-  }
+  urbanizaLaVilla(W);
+  for (const casa of hogares(W)) avanzaLaObra(W, casa);
 }
 const yieldH = W => (12 * W.r.alq * W.alqIdx * 0.8) / Math.max(W.hp, costoDeObra(W)); // lo que rinde por año una casa alquilada, sobre lo que cuesta
 function housing(W) {
   // una vez por mes: precio, compras y obras nuevas
-  const em = casasLibres(W).length,
-    rn = (W.r.alq * W.alqIdx * 12 * 0.8) / (W.r.tasa * 0.0023 + 0.023),
-    t = Math.sqrt(1.15 * costoDeObra(W) * clamp(rn, 1000, 1e9)) * clamp(1.12 - 0.06 * em, 0.8, 1.12);
-  W.hp += (t - W.hp) * 0.06;
-  const HL = hogaresHabitados(W).filter(h => h !== 'h19');
-  for (const h of HL)
+  const vacias = casasLibres(W).length,
+    renta = (W.r.alq * W.alqIdx * 12 * 0.8) / (W.r.tasa * 0.0023 + 0.023),
+    precioJusto = Math.sqrt(1.15 * costoDeObra(W) * clamp(renta, 1000, 1e9)) * clamp(1.12 - 0.06 * vacias, 0.8, 1.12);
+  W.hp += (precioJusto - W.hp) * 0.06;
+  const casas = hogaresHabitados(W).filter(h => h !== 'h19');
+  for (const casa of casas)
     if (
-      W.a[h].alq &&
-      W.a[W.a[h].prop].k !== 'gob' &&
-      dice(W, 'casa' + h) < 0.12 &&
-      (W.a[W.a[h].prop].k !== 'hogar' || dice(W, 'vende' + h) < 0.3)
+      W.a[casa].alq &&
+      W.a[W.a[casa].prop].k !== 'gob' &&
+      dice(W, 'casa' + casa) < 0.12 &&
+      (W.a[W.a[casa].prop].k !== 'hogar' || dice(W, 'vende' + casa) < 0.3)
     )
-      buyHome(W, h, h);
+      buyHome(W, casa, casa);
   const y = yieldH(W),
-    R0 = tasaDeposito(W) * 12,
-    rich = HL.filter(h => W.a[h].dep > 1.6 * W.hp && reglaPara(W, 'expe', h) > -40).sort((p, q) => W.a[q].dep - W.a[p].dep)[0];
-  if (rich && y > (R0 + 0.04) * 0.385) {
-    const v = casasLibres(W).filter(h => W.a[h].prop === PAPEL.inmobiliaria);
-    if (v.length && dice(W, 'inversor') < 0.15) buyHome(W, v[0], rich);
+    alDeposito = tasaDeposito(W) * 12,
+    rico = casas.filter(h => W.a[h].dep > 1.6 * W.hp && reglaPara(W, 'expe', h) > -40).sort((p, q) => W.a[q].dep - W.a[p].dep)[0];
+  if (rico && y > (alDeposito + 0.04) * 0.385) {
+    const libres = casasLibres(W).filter(h => W.a[h].prop === PAPEL.inmobiliaria);
+    if (libres.length && dice(W, 'inversor') < 0.15) buyHome(W, libres[0], rico);
     else if (
-      em <= 2 &&
+      vacias <= 2 &&
       hogares(W).filter(h => W.a[h].obr).length < 1 + Math.min(2, Math.floor(sinCasa(W).length / 8)) &&
       W.hp > costoDeObra(W) * 1.02 &&
       dice(W, 'obra') < 0.2
     ) {
-      const l = terrenosVacios(W)[0];
-      if (l) startHome(W, l, rich);
+      const lote = terrenosVacios(W)[0];
+      if (lote) startHome(W, lote, rico);
     }
   }
-  const fs = HL.find(
-    h =>
-      W.a[h].dep > 0.7 * costoDeObra(W) + 0.15 * W.hp + 2.5 * (W.a[h].fijo || 400) &&
-      reglaPara(W, 'expe', h) > -20 &&
-      !hogares(W).some(k => W.a[k].prop === h && (W.a[k].lot === 2 || W.a[k].obr)) &&
-      dice(W, 'finde' + h) < (W.r.s_fin / 100) * 0.05
+  const fs = casas.find(
+    casa =>
+      W.a[casa].dep > 0.7 * costoDeObra(W) + 0.15 * W.hp + 2.5 * (W.a[casa].fijo || 400) &&
+      reglaPara(W, 'expe', casa) > -20 &&
+      !hogares(W).some(k => W.a[k].prop === casa && (W.a[k].lot === 2 || W.a[k].obr)) &&
+      dice(W, 'finde' + casa) < (W.r.s_fin / 100) * 0.05
   );
   if (fs) {
-    const l = terrenosVacios(W).pop();
-    if (l) startHome(W, l, fs, 1);
+    const lote = terrenosVacios(W).pop();
+    if (lote) startHome(W, lote, fs, 1);
   }
-  for (const h of hogares(W)) {
-    const c = W.a[h],
-      a = W.a[c.prop];
-    if (c.lot === 2 && a && a.k === 'hogar' && a.np) {
-      const f = contractor(W, h);
-      W.cons += pay(W, c.prop, f, Math.min(0.0015 * W.hp, a.dep * 0.1), 'Arreglos de la casa');
+  for (const casa of hogares(W)) {
+    const cuenta = W.a[casa],
+      cuentaDueño = W.a[cuenta.prop];
+    if (cuenta.lot === 2 && cuentaDueño && cuentaDueño.k === 'hogar' && cuentaDueño.np) {
+      const constructora = contractor(W, casa);
+      W.cons += pay(W, cuenta.prop, constructora, Math.min(0.0015 * W.hp, cuentaDueño.dep * 0.1), 'Arreglos de la casa');
     }
   }
   W.vv = (W.vv || 0) + W.r.viv / 12;
   if (W.vv >= 1) {
-    const l = terrenosVacios(W).find(h => W.a[h].prop === 'gob') || terrenosVacios(W)[0];
-    if (l) startHome(W, l, 'gob');
+    const lote = terrenosVacios(W).find(h => W.a[h].prop === 'gob') || terrenosVacios(W)[0];
+    if (lote) startHome(W, lote, 'gob');
     W.vv -= 1;
   }
 }
