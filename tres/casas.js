@@ -1,333 +1,438 @@
 /* Economía Espejo en 3D · Pone cada edificio en su terreno. Junta por material todo lo de una misma zona, así se dibuja rápido, y rehace solo la zona que cambió. */
-import * as T from 'three';
+import * as THREE from 'three';
 import { METROS, acota, lin, suave } from './util.js';
 import { materiales } from './materiales.js';
 import { edificio } from './edificios.js';
 
-const NO = ['plaza', 'ext'],
-  ZON = 62;
-export async function casas(ren, esc, D0, S) {
-  let D = D0;
-  const mats = await materiales(ren);
-  for (const k in mats) if (mats[k] && mats[k].isMaterial && mats[k].alphaTest > 0) mats[k].alphaToCoverage = true;
-  const mSom = new T.MeshBasicMaterial(),
-    gr = new T.Group(),
-    Z = new Map(),
-    E = {};
-  esc.add(gr);
-  const m4 = new T.Matrix4(),
-    v3 = new T.Vector3(),
-    n3 = new T.Vector3();
-  const matriz = (id, b) => {
-    const r = D.RIG[id],
-      [x, , z] = S.enR(id, b.x + b.w / 2, b.y + b.d / 2);
-    return new T.Matrix4().set(r.c, 0, -r.s, x, 0, 1, 0, 0, r.s, 0, r.c, z, 0, 0, 0, 1);
+const SIN_EDIFICIO = ['plaza', 'ext'],
+  LADO_ZONA = 62;
+const ubica = (datos, suelo, id, lugar) => {
+  const giro = datos.RIG[id],
+    [x, , z] = suelo.enR(id, lugar.x + lugar.w / 2, lugar.y + lugar.d / 2);
+  return new THREE.Matrix4().set(giro.c, 0, -giro.s, x, 0, 1, 0, 0, giro.s, 0, giro.c, z, 0, 0, 0, 1);
+};
+const avanceDeObra = obra => acota(1 - (obra.left || 0) / 14, 0, 1);
+// lo que se ve distinto de un edificio: si no cambia, no hay que rehacerlo
+const firmaDeEdificio = (datos, id, W) => {
+  const cuenta = W.a[id];
+  if (SIN_EDIFICIO.includes(datos.PLACES[id].t)) return null;
+  if (datos.away(id)) return null;
+  const obra = cuenta && cuenta.obr,
+    local = datos.PLACES[id].lc ? datos.local(id) : null;
+  return [
+    cuenta && cuenta.lot === 1 && !obra ? 'libre' : '',
+    obra ? Math.min(4, Math.floor(avanceDeObra(obra) * 5)) : '',
+    cuenta && cuenta.dc > 20 ? 'sol' : '',
+    local ? local.f : '',
+    local && local.cer ? 1 : ''
+  ].join();
+};
+// que el umbral y los canteros no pisen la calle
+const cortaElFrente = (datos, id) => {
+  const lugar = datos.PLACES[id];
+  if (lugar.t !== 'casa' || lugar.k === 'villa' || lugar.vx) return lugar;
+  const frente = lugar.y + lugar.d,
+    libre = Math.min(...datos.RY.filter(q => q > frente).map(q => q - 0.52 - frente), 9);
+  return libre < 0.22 ? { ...lugar, d: lugar.d - (0.22 - libre) } : lugar;
+};
+
+function poneEdificio(pueblo, id) {
+  const lugar = cortaElFrente(pueblo.datos, id);
+  if (SIN_EDIFICIO.includes(lugar.t)) return;
+  const ubicacion = ubica(pueblo.datos, pueblo.suelo, id, lugar),
+    centro = pueblo.punto.setFromMatrixPosition(ubicacion),
+    clave = Math.floor(centro.x / LADO_ZONA) + '|' + Math.floor(centro.z / LADO_ZONA);
+  pueblo.fichas[id] = {
+    id,
+    b: lugar,
+    M: ubicacion,
+    I: ubicacion.clone().invert(),
+    x: centro.x,
+    z: centro.z,
+    k: clave,
+    w: (lugar.w * METROS) / 2,
+    d: (lugar.d * METROS) / 2,
+    alto: lugar.h * 2.6
   };
-  const firma = (id, W) => {
-      const a = W.a[id];
-      if (NO.includes(D.PLACES[id].t)) return null;
-      if (D.away(id)) return null;
-      const o = a && a.obr,
-        lc = D.PLACES[id].lc ? D.local(id) : null;
-      return [
-        a && a.lot === 1 && !o ? 'libre' : '',
-        o ? Math.min(4, Math.floor(avance(o) * 5)) : '',
-        a && a.dc > 20 ? 'sol' : '',
-        lc ? lc.f : '',
-        lc && lc.cer ? 1 : ''
-      ].join();
-    },
-    avance = o => acota(1 - (o.left || 0) / 14, 0, 1);
-  const corta = id => {
-    const b = D.PLACES[id];
-    if (b.t !== 'casa' || b.k === 'villa' || b.vx) return b;
-    const f = b.y + b.d,
-      h = Math.min(...D.RY.filter(q => q > f).map(q => q - 0.52 - f), 9);
-    return h < 0.22 ? { ...b, d: b.d - (0.22 - h) } : b;
-  }; // que el umbral y los canteros no pisen la calle
-  const pone = id => {
-    const b = corta(id);
-    if (NO.includes(b.t)) return;
-    const M = matriz(id, b),
-      p = v3.setFromMatrixPosition(M),
-      k = Math.floor(p.x / ZON) + '|' + Math.floor(p.z / ZON);
-    E[id] = { id, b, M, I: M.clone().invert(), x: p.x, z: p.z, k, w: (b.w * METROS) / 2, d: (b.d * METROS) / 2, alto: b.h * 2.6 };
-    if (!Z.has(k)) Z.set(k, { ids: [], g: [null, null], c: null });
-    Z.get(k).ids.push(id);
-  };
-  for (const id in D.PLACES) pone(id);
-  const centra = z => {
-    const c = z.ids.map(i => E[i]);
-    z.c = [c.reduce((s, e) => s + e.x, 0) / c.length, c.reduce((s, e) => s + e.z, 0) / c.length];
-  };
-  for (const z of Z.values()) centra(z);
-  let lot = D.loteo(); // lot: dónde está el loteo, que cambia de lugar con el tamaño del pueblo
-  function junta(z, det) {
-    // todas las piezas de la zona, una malla por material
-    const P = new Map();
-    for (const id of z.ids) {
-      const e = E[id];
-      if (e.f === null || e.f === undefined) continue;
-      const [lib, ob, , rub, cer] = e.f.split(',');
-      const r = edificio(id, e.b, {
-        obra: ob !== '' ? (+ob + 0.5) / 5 : undefined,
-        lote: lib || undefined,
-        rubro: rub || undefined,
-        cerrado: !!cer,
-        semilla: +id.replace(/\D/g, '') || id.length * 31 + id.charCodeAt(0),
-        detalle: det
-      });
-      if (det) {
-        e.alto = r.alto || e.alto;
-        e.puerta = r.puerta;
-        const j = (e.caja = [-e.w, e.w, -e.d, e.d]),
-          T1 = 2.4;
-        for (const q of r.piezas) {
-          if (!q.geo || !q.geo.attributes.position) continue;
-          q.geo.computeBoundingBox();
-          const { min: a, max: b } = q.geo.boundingBox;
-          j[0] = Math.min(j[0], Math.max(a.x, -e.w - T1));
-          j[1] = Math.max(j[1], Math.min(b.x, e.w + T1));
-          j[2] = Math.min(j[2], Math.max(a.z, -e.d - T1));
-          j[3] = Math.max(j[3], Math.min(b.z, e.d + T1));
-        }
-      }
-      for (const q of r.piezas) {
-        if (!q.geo || !q.geo.attributes.position) continue;
-        if (!P.has(q.mat)) P.set(q.mat, []);
-        P.get(q.mat).push([q.geo, e]);
-      }
-    }
-    const g = new T.Group(),
-      som = [];
-    g.userData.luz = [];
-    for (const [k, l] of P) {
-      const mat = typeof k === 'string' ? mats[k] : k;
-      if (!mat) {
-        console.warn('sin material', k);
-        continue;
-      }
-      let n = 0,
-        ni = 0;
-      const at = new Map();
-      for (const [q] of l) {
-        n += q.attributes.position.count;
-        ni += q.index ? q.index.count : q.attributes.position.count;
-        for (const a in q.attributes) at.set(a, q.attributes[a].itemSize);
-      }
-      const G = new T.BufferGeometry(),
-        B = {};
-      for (const [a, s] of at) B[a] = new Float32Array(n * s).fill(a === 'color' ? 1 : 0);
-      const ix = new (n > 65535 ? Uint32Array : Uint16Array)(ni);
-      let o = 0,
-        oi = 0;
-      for (const [q, e] of l) {
-        const c = q.attributes.position.count,
-          nm = e.M;
-        for (const [a, s] of at) {
-          const f = q.attributes[a];
-          if (!f) continue;
-          if (a === 'position' || a === 'normal')
-            for (let i = 0; i < c; i++) {
-              v3.fromBufferAttribute(f, i);
-              if (a === 'position') v3.applyMatrix4(nm);
-              else v3.transformDirection(nm);
-              v3.toArray(B[a], (o + i) * 3);
-            }
-          else if (f.isInterleavedBufferAttribute || f.normalized)
-            for (let i = 0; i < c; i++) for (let j = 0; j < s; j++) B[a][(o + i) * s + j] = f.getComponent(i, j);
-          else B[a].set(f.array.subarray(0, c * s), o * s);
-        }
-        if (at.has('aLuz')) g.userData.luz.push([e.id, G, o, c]);
-        if (q.index) for (let i = 0; i < q.index.count; i++) ix[oi++] = q.index.array[i] + o;
-        else for (let i = 0; i < c; i++) ix[oi++] = o + i;
-        o += c;
-      }
-      for (const [a, s] of at) G.setAttribute(a, new T.BufferAttribute(B[a], s));
-      G.setIndex(new T.BufferAttribute(ix, 1));
-      if (B.aLuz) G.userData.aLuz = B.aLuz.slice();
-      const M = new T.Mesh(G, mat);
-      M.receiveShadow = true;
-      g.add(M);
-      if (!(mat.transparent || mat.alphaTest > 0 || mat.userData.sinSombra)) som.push([B.position, ix]);
-      else if (!mat.userData.sinSombra && !mat.transparent) M.castShadow = true;
-    }
-    if (som.length) {
-      const G = new T.BufferGeometry(),
-        n = som.reduce((s, q) => s + q[0].length, 0),
-        ni = som.reduce((s, q) => s + q[1].length, 0),
-        p = new Float32Array(n),
-        ix = new Uint32Array(ni);
-      let o = 0,
-        oi = 0;
-      for (const [a, b] of som) {
-        p.set(a, o);
-        const k = o / 3;
-        for (let i = 0; i < b.length; i++) ix[oi++] = b[i] + k;
-        o += a.length;
-      }
-      G.setAttribute('position', new T.BufferAttribute(p, 3));
-      G.setIndex(new T.BufferAttribute(ix, 1));
-      const M = new T.Mesh(G, mSom);
-      M.castShadow = true;
-      M.onBeforeShadow = () => {
-        G.drawRange.count = Infinity;
-      };
-      M.onBeforeRender = () => {
-        G.drawRange.count = 0;
-      };
-      g.add(M);
-    } // la sombra de toda la zona es un solo bulto, que no se ve
-    return g;
+  if (!pueblo.zonas.has(clave)) pueblo.zonas.set(clave, { ids: [], g: [null, null], c: null });
+  pueblo.zonas.get(clave).ids.push(id);
+}
+
+function centraZona(fichas, zona) {
+  const miembros = zona.ids.map(i => fichas[i]);
+  zona.c = [miembros.reduce((s, e) => s + e.x, 0) / miembros.length, miembros.reduce((s, e) => s + e.z, 0) / miembros.length];
+}
+
+function construye(ficha, detalle) {
+  const [lote, obra, , rubro, cerrado] = ficha.f.split(','),
+    id = ficha.id;
+  return edificio(id, ficha.b, {
+    obra: obra !== '' ? (+obra + 0.5) / 5 : undefined,
+    lote: lote || undefined,
+    rubro: rubro || undefined,
+    cerrado: !!cerrado,
+    semilla: +id.replace(/\D/g, '') || id.length * 31 + id.charCodeAt(0),
+    detalle: detalle
+  });
+}
+
+// cuánto ocupa de verdad en el suelo, con lo que sobresale
+function mideEdificio(ficha, obraHecha) {
+  ficha.alto = obraHecha.alto || ficha.alto;
+  ficha.puerta = obraHecha.puerta;
+  const caja = (ficha.caja = [-ficha.w, ficha.w, -ficha.d, ficha.d]),
+    ALERO = 2.4;
+  for (const pieza of obraHecha.piezas) {
+    if (!pieza.geo || !pieza.geo.attributes.position) continue;
+    pieza.geo.computeBoundingBox();
+    const { min: minimo, max: maximo } = pieza.geo.boundingBox;
+    caja[0] = Math.min(caja[0], Math.max(minimo.x, -ficha.w - ALERO));
+    caja[1] = Math.max(caja[1], Math.min(maximo.x, ficha.w + ALERO));
+    caja[2] = Math.min(caja[2], Math.max(minimo.z, -ficha.d - ALERO));
+    caja[3] = Math.max(caja[3], Math.min(maximo.z, ficha.d + ALERO));
   }
-  const saca = g => {
-    if (!g) return;
-    gr.remove(g);
-    g.children.forEach(m => m.geometry.dispose());
-  };
-  let on = {},
-    cola = [];
-  const pinta = (g, id) => {
-    for (const [i, G, o, c] of g.userData.luz) {
-      if (id && i !== id) continue;
-      const a = G.attributes.aLuz;
-      for (let j = o; j < o + c; j++) a.array[j] = on[i] ? G.userData.aLuz[j] : 1;
-      a.needsUpdate = true;
+}
+
+function piezasPorMaterial(fichas, zona, detalle) {
+  const porMaterial = new Map();
+  for (const id of zona.ids) {
+    const ficha = fichas[id];
+    if (ficha.f === null || ficha.f === undefined) continue;
+    const obraHecha = construye(ficha, detalle);
+    if (detalle) mideEdificio(ficha, obraHecha);
+    for (const pieza of obraHecha.piezas) {
+      if (!pieza.geo || !pieza.geo.attributes.position) continue;
+      if (!porMaterial.has(pieza.mat)) porMaterial.set(pieza.mat, []);
+      porMaterial.get(pieza.mat).push([pieza.geo, ficha]);
     }
+  }
+  return porMaterial;
+}
+
+// copia los atributos de un trozo, ya ubicado en su terreno, a partir de `desdePunto`
+function copiaAtributos(destino, atributos, trozo, ubicacion, desdePunto, punto) {
+  const puntos = trozo.attributes.position.count;
+  for (const [atributo, paso] of atributos) {
+    const origen = trozo.attributes[atributo];
+    if (!origen) continue;
+    if (atributo === 'position' || atributo === 'normal')
+      for (let i = 0; i < puntos; i++) {
+        punto.fromBufferAttribute(origen, i);
+        if (atributo === 'position') punto.applyMatrix4(ubicacion);
+        else punto.transformDirection(ubicacion);
+        punto.toArray(destino[atributo], (desdePunto + i) * 3);
+      }
+    else if (origen.isInterleavedBufferAttribute || origen.normalized)
+      for (let i = 0; i < puntos; i++)
+        for (let j = 0; j < paso; j++) destino[atributo][(desdePunto + i) * paso + j] = origen.getComponent(i, j);
+    else destino[atributo].set(origen.array.subarray(0, puntos * paso), desdePunto * paso);
+  }
+}
+
+// todas las piezas de un material en una sola geometría
+function juntaGeometrias(lista, grupoZona, punto) {
+  let cuantosPuntos = 0,
+    cuantosIndices = 0;
+  const atributos = new Map();
+  for (const [trozo] of lista) {
+    cuantosPuntos += trozo.attributes.position.count;
+    cuantosIndices += trozo.index ? trozo.index.count : trozo.attributes.position.count;
+    for (const atributo in trozo.attributes) atributos.set(atributo, trozo.attributes[atributo].itemSize);
+  }
+  const geometria = new THREE.BufferGeometry(),
+    B = {};
+  for (const [atributo, paso] of atributos) B[atributo] = new Float32Array(cuantosPuntos * paso).fill(atributo === 'color' ? 1 : 0);
+  const indices = new (cuantosPuntos > 65535 ? Uint32Array : Uint16Array)(cuantosIndices);
+  let desdePunto = 0,
+    desdeIndice = 0;
+  for (const [trozo, ficha] of lista) {
+    const puntos = trozo.attributes.position.count;
+    copiaAtributos(B, atributos, trozo, ficha.M, desdePunto, punto);
+    if (atributos.has('aLuz')) grupoZona.userData.luz.push([ficha.id, geometria, desdePunto, puntos]);
+    if (trozo.index) for (let i = 0; i < trozo.index.count; i++) indices[desdeIndice++] = trozo.index.array[i] + desdePunto;
+    else for (let i = 0; i < puntos; i++) indices[desdeIndice++] = desdePunto + i;
+    desdePunto += puntos;
+  }
+  for (const [atributo, paso] of atributos) geometria.setAttribute(atributo, new THREE.BufferAttribute(B[atributo], paso));
+  geometria.setIndex(new THREE.BufferAttribute(indices, 1));
+  if (B.aLuz) geometria.userData.aLuz = B.aLuz.slice();
+  return { geometria, posiciones: B.position, indices };
+}
+
+// la sombra de toda la zona es un solo bulto, que no se ve
+function bultoDeSombra(sombras, materialSombra) {
+  const geometria = new THREE.BufferGeometry(),
+    largoPuntos = sombras.reduce((s, q) => s + q[0].length, 0),
+    largoIndices = sombras.reduce((s, q) => s + q[1].length, 0),
+    puntos = new Float32Array(largoPuntos),
+    indices = new Uint32Array(largoIndices);
+  let desdePunto = 0,
+    desdeIndice = 0;
+  for (const [suyos, susIndices] of sombras) {
+    puntos.set(suyos, desdePunto);
+    const primero = desdePunto / 3;
+    for (let i = 0; i < susIndices.length; i++) indices[desdeIndice++] = susIndices[i] + primero;
+    desdePunto += suyos.length;
+  }
+  geometria.setAttribute('position', new THREE.BufferAttribute(puntos, 3));
+  geometria.setIndex(new THREE.BufferAttribute(indices, 1));
+  const malla = new THREE.Mesh(geometria, materialSombra);
+  malla.castShadow = true;
+  malla.onBeforeShadow = () => {
+    geometria.drawRange.count = Infinity;
   };
-  const yo = {
-    mats,
-    E,
-    grupo: gr,
+  malla.onBeforeRender = () => {
+    geometria.drawRange.count = 0;
+  };
+  return malla;
+}
+
+// todas las piezas de la zona, una malla por material
+function juntaZona(pueblo, zona, detalle) {
+  const porMaterial = piezasPorMaterial(pueblo.fichas, zona, detalle);
+  const grupoZona = new THREE.Group(),
+    sombras = [];
+  grupoZona.userData.luz = [];
+  for (const [claveMaterial, lista] of porMaterial) {
+    const material = typeof claveMaterial === 'string' ? pueblo.catalogo[claveMaterial] : claveMaterial;
+    if (!material) {
+      console.warn('sin material', claveMaterial);
+      continue;
+    }
+    const { geometria, posiciones, indices } = juntaGeometrias(lista, grupoZona, pueblo.punto);
+    const malla = new THREE.Mesh(geometria, material);
+    malla.receiveShadow = true;
+    grupoZona.add(malla);
+    if (!(material.transparent || material.alphaTest > 0 || material.userData.sinSombra)) sombras.push([posiciones, indices]);
+    else if (!material.userData.sinSombra && !material.transparent) malla.castShadow = true;
+  }
+  if (sombras.length) grupoZona.add(bultoDeSombra(sombras, pueblo.materialSombra));
+  return grupoZona;
+}
+
+function sacaZona(grupo, grupoZona) {
+  if (!grupoZona) return;
+  grupo.remove(grupoZona);
+  grupoZona.children.forEach(m => m.geometry.dispose());
+}
+
+// prende o apaga las ventanas de un edificio (o de todos) en la malla de su zona
+function pintaLuces(prendidas, grupoZona, id) {
+  for (const [i, geometria, desde, cantidad] of grupoZona.userData.luz) {
+    if (id && i !== id) continue;
+    const atributo = geometria.attributes.aLuz;
+    for (let j = desde; j < desde + cantidad; j++) atributo.array[j] = prendidas[i] ? geometria.userData.aLuz[j] : 1;
+    atributo.needsUpdate = true;
+  }
+}
+
+function mudaElLoteo(pueblo) {
+  const { fichas, zonas, cola } = pueblo;
+  for (const id of window.Motor.BARRIO) {
+    const clave = fichas[id].k,
+      zona = zonas.get(clave);
+    zona.ids.splice(zona.ids.indexOf(id), 1);
+    if (!cola.includes(clave)) cola.push(clave);
+    poneEdificio(pueblo, id);
+    centraZona(fichas, zonas.get(fichas[id].k));
+  }
+}
+
+// las zonas en las que algún edificio cambió de aspecto
+function anotaCambios(pueblo, W) {
+  const { datos, fichas } = pueblo,
+    sucias = new Set();
+  for (const id in fichas) {
+    const estado = firmaDeEdificio(datos, id, W);
+    if (estado !== fichas[id].f) {
+      fichas[id].f = estado;
+      sucias.add(fichas[id].k);
+    }
+  }
+  return sucias;
+}
+
+// la primera vez se arman todas de una; después, de a una por cuadro
+function rehaceZonas(pueblo, sucias, primera) {
+  const { zonas, cola, grupo } = pueblo;
+  for (const clave of sucias) {
+    const zona = zonas.get(clave);
+    if (primera) {
+      zona.g.forEach((vieja, i) => {
+        sacaZona(grupo, vieja);
+        zona.g[i] = juntaZona(pueblo, zona, i);
+        grupo.add(zona.g[i]);
+        zona.g[i].visible = false;
+      });
+    } else if (!cola.includes(clave)) cola.push(clave);
+  }
+  if (cola.length) {
+    const zona = zonas.get(cola.shift());
+    zona.g.forEach((vieja, i) => {
+      const nueva = juntaZona(pueblo, zona, i);
+      nueva.visible = vieja ? vieja.visible : false;
+      sacaZona(grupo, vieja);
+      zona.g[i] = nueva;
+      grupo.add(nueva);
+      for (const id of zona.ids) pintaLuces(pueblo.prendidas, nueva, id);
+    });
+  }
+}
+
+function prendeVentanas(pueblo) {
+  const { datos, fichas, zonas, prendidas } = pueblo;
+  for (const id in fichas) {
+    const prendida = !!datos.prende(id);
+    if (prendida !== prendidas[id]) {
+      prendidas[id] = prendida;
+      for (const grupoZona of zonas.get(fichas[id].k).g) pintaLuces(prendidas, grupoZona, id);
+    }
+  }
+}
+
+function revisaPueblo(pueblo, W, datosNuevos, noche) {
+  pueblo.datos = datosNuevos;
+  if (pueblo.datos.loteo() !== pueblo.lot) {
+    pueblo.lot = pueblo.datos.loteo();
+    mudaElLoteo(pueblo);
+  }
+  const primera = !Object.values(pueblo.fichas).some(e => e.f !== undefined);
+  rehaceZonas(pueblo, anotaCambios(pueblo, W), primera);
+  if (noche > 0.01) prendeVentanas(pueblo);
+}
+
+// de cerca se ve cada zona con detalle; de lejos, la versión simple
+function muestraSegunDistancia(zonas, camara) {
+  const radioDetalle = camara.position.y > 120 ? 0 : 135;
+  for (const zona of zonas.values()) {
+    const distancia = Math.hypot(zona.c[0] - camara.position.x, zona.c[1] - camara.position.z, camara.position.y * 0.8),
+      cerca = distancia < radioDetalle ? 1 : 0;
+    if (zona.g[0]) {
+      zona.g[0].visible = !cerca;
+      zona.g[1].visible = !!cerca;
+    }
+  }
+}
+
+// a qué distancia la mirada entra en la caja del edificio, o null si pasa de largo
+function distanciaAlEdificio(pueblo, id, rayoMirada) {
+  const ficha = pueblo.fichas[id];
+  const origen = pueblo.punto.copy(rayoMirada.origin).applyMatrix4(ficha.I),
+    direccion = pueblo.rumbo.copy(rayoMirada.direction).transformDirection(ficha.I);
+  let entra = 0,
+    sale = 1e9;
+  for (const [eje, desde, hasta] of [
+    ['x', -ficha.w, ficha.w],
+    ['y', 0, id === 'igl' ? 9 : Math.max(ficha.alto, 1.5)],
+    ['z', -ficha.d, ficha.d]
+  ]) {
+    if (Math.abs(direccion[eje]) < 1e-9) {
+      if (origen[eje] < desde || origen[eje] > hasta) sale = -1;
+      continue;
+    }
+    let entraEje = (desde - origen[eje]) / direccion[eje],
+      saleEje = (hasta - origen[eje]) / direccion[eje];
+    if (entraEje > saleEje) [entraEje, saleEje] = [saleEje, entraEje];
+    entra = Math.max(entra, entraEje);
+    sale = Math.min(sale, saleEje);
+  }
+  return sale > entra ? entra : null;
+}
+
+function buscaEdificio(pueblo, rayoMirada) {
+  let mejor = null;
+  for (const id in pueblo.fichas) {
+    if (pueblo.fichas[id].f === null) continue;
+    const entra = distanciaAlEdificio(pueblo, id, rayoMirada);
+    if (entra !== null && (!mejor || entra < mejor.d)) mejor = { id, d: entra };
+  }
+  return mejor;
+}
+
+function puertasDe(pueblo) {
+  const { fichas, punto, prendidas } = pueblo;
+  return Object.values(fichas)
+    .filter(e => e.f !== null)
+    .map(ficha => {
+      const puerta = punto
+        .set(ficha.puerta ? ficha.puerta[0] : 0, 0, (ficha.puerta ? ficha.puerta[1] : ficha.d) + 0.8)
+        .applyMatrix4(ficha.M);
+      return [puerta.x, puerta.z, prendidas[ficha.id] ? 1 : 0, ficha.b.t === 'casa' ? 6 : 9];
+    });
+}
+
+function ubicacionDe(pueblo, id) {
+  const { datos, suelo } = pueblo;
+  if (id === 'plaza') {
+    const centro = suelo.m3((datos.PZR[0] + datos.PZR[2]) / 2, (datos.PZR[1] + datos.PZR[3]) / 2);
+    return { x: centro[0], y: 0, z: centro[2], alto: 4 };
+  }
+  if (id === 'ext') id = 'puerto';
+  const ficha = pueblo.fichas[id];
+  return ficha && { x: ficha.x, y: 0, z: ficha.z, alto: ficha.alto, e: ficha };
+}
+
+// lo que mundo.js usa para dibujar y preguntar por los edificios
+function manejoDeCasas(pueblo) {
+  const { catalogo, fichas, zonas, grupo, cola, punto } = pueblo;
+  return {
+    mats: catalogo,
+    E: fichas,
+    grupo: grupo,
     falta: () => cola.length,
-    revisa(W, D1, noche) {
-      D = D1;
-      if (D.loteo() !== lot) {
-        lot = D.loteo();
-        for (const id of window.Motor.BARRIO) {
-          const k = E[id].k,
-            z = Z.get(k);
-          z.ids.splice(z.ids.indexOf(id), 1);
-          if (!cola.includes(k)) cola.push(k);
-          pone(id);
-          centra(Z.get(E[id].k));
-        }
-      }
-      const primera = !Object.values(E).some(e => e.f !== undefined),
-        sucias = new Set();
-      for (const id in E) {
-        const f = firma(id, W);
-        if (f !== E[id].f) {
-          E[id].f = f;
-          sucias.add(E[id].k);
-        }
-      }
-      for (const k of sucias) {
-        const z = Z.get(k);
-        if (primera) {
-          z.g.forEach((g, i) => {
-            saca(g);
-            z.g[i] = junta(z, i);
-            gr.add(z.g[i]);
-            z.g[i].visible = false;
-          });
-        } else if (!cola.includes(k)) cola.push(k);
-      }
-      if (cola.length) {
-        const z = Z.get(cola.shift());
-        z.g.forEach((g, i) => {
-          const n = junta(z, i);
-          n.visible = g ? g.visible : false;
-          saca(g);
-          z.g[i] = n;
-          gr.add(n);
-          for (const id of z.ids) pinta(n, id);
-        });
-      }
-      if (noche > 0.01)
-        for (const id in E) {
-          const p = !!D.prende(id);
-          if (p !== on[id]) {
-            on[id] = p;
-            for (const g of Z.get(E[id].k).g) pinta(g, id);
-          }
-        }
+    revisa(W, datosNuevos, noche) {
+      revisaPueblo(pueblo, W, datosNuevos, noche);
     },
-    noche(n) {
-      if (mats.noche) mats.noche(n);
+    noche(noche) {
+      if (catalogo.noche) catalogo.noche(noche);
     },
-    cuadro(dt, cam, t) {
-      const R = cam.position.y > 120 ? 0 : 135;
-      for (const z of Z.values()) {
-        const d = Math.hypot(z.c[0] - cam.position.x, z.c[1] - cam.position.z, cam.position.y * 0.8),
-          c = d < R ? 1 : 0;
-        if (z.g[0]) {
-          z.g[0].visible = !c;
-          z.g[1].visible = !!c;
-        }
-      }
-      if (mats.cuadro) mats.cuadro(dt, t);
+    cuadro(segundos, camara, reloj) {
+      muestraSegunDistancia(zonas, camara);
+      if (catalogo.cuadro) catalogo.cuadro(segundos, reloj);
     },
     choca([x, y, z]) {
-      for (const id in E) {
-        const e = E[id];
-        if (e.f === null || Math.abs(x - e.x) + Math.abs(z - e.z) > 45 || y > e.alto + 0.6) continue;
-        v3.set(x, 0, z).applyMatrix4(e.I);
-        if (Math.abs(v3.x) < e.w + 0.5 && Math.abs(v3.z) < e.d + 0.5) return true;
+      for (const id in fichas) {
+        const ficha = fichas[id];
+        if (ficha.f === null || Math.abs(x - ficha.x) + Math.abs(z - ficha.z) > 45 || y > ficha.alto + 0.6) continue;
+        punto.set(x, 0, z).applyMatrix4(ficha.I);
+        if (Math.abs(punto.x) < ficha.w + 0.5 && Math.abs(punto.z) < ficha.d + 0.5) return true;
       }
       return false;
     },
     adentro(id, x, z) {
-      const e = E[id];
-      if (!e || e.f === null) return false;
-      v3.set(x, 0, z).applyMatrix4(e.I);
-      return Math.abs(v3.x) < e.w - 0.1 && Math.abs(v3.z) < e.d - 0.1;
+      const ficha = fichas[id];
+      if (!ficha || ficha.f === null) return false;
+      punto.set(x, 0, z).applyMatrix4(ficha.I);
+      return Math.abs(punto.x) < ficha.w - 0.1 && Math.abs(punto.z) < ficha.d - 0.1;
     },
-    rayo(ra) {
-      let b = null;
-      for (const id in E) {
-        const e = E[id];
-        if (e.f === null) continue;
-        const o = v3.copy(ra.origin).applyMatrix4(e.I),
-          d = n3.copy(ra.direction).transformDirection(e.I);
-        let a = 0,
-          c = 1e9;
-        for (const [k, l, h] of [
-          ['x', -e.w, e.w],
-          ['y', 0, id === 'igl' ? 9 : Math.max(e.alto, 1.5)],
-          ['z', -e.d, e.d]
-        ]) {
-          if (Math.abs(d[k]) < 1e-9) {
-            if (o[k] < l || o[k] > h) c = -1;
-            continue;
-          }
-          let p = (l - o[k]) / d[k],
-            q = (h - o[k]) / d[k];
-          if (p > q) [p, q] = [q, p];
-          a = Math.max(a, p);
-          c = Math.min(c, q);
-        }
-        if (c > a && (!b || a < b.d)) b = { id, d: a };
-      }
-      return b;
-    },
-    puertas() {
-      return Object.values(E)
-        .filter(e => e.f !== null)
-        .map(e => {
-          const p = v3.set(e.puerta ? e.puerta[0] : 0, 0, (e.puerta ? e.puerta[1] : e.d) + 0.8).applyMatrix4(e.M);
-          return [p.x, p.z, on[e.id] ? 1 : 0, e.b.t === 'casa' ? 6 : 9];
-        });
-    },
-    donde(id) {
-      if (id === 'plaza') {
-        const q = S.m3((D.PZR[0] + D.PZR[2]) / 2, (D.PZR[1] + D.PZR[3]) / 2);
-        return { x: q[0], y: 0, z: q[2], alto: 4 };
-      }
-      if (id === 'ext') id = 'puerto';
-      const e = E[id];
-      return e && { x: e.x, y: 0, z: e.z, alto: e.alto, e };
-    }
+    rayo: rayoMirada => buscaEdificio(pueblo, rayoMirada),
+    puertas: () => puertasDe(pueblo),
+    donde: id => ubicacionDe(pueblo, id)
   };
-  return yo;
+}
+
+export async function casas(renderizador, escena, datosIniciales, suelo) {
+  const catalogo = await materiales(renderizador);
+  for (const nombre in catalogo)
+    if (catalogo[nombre] && catalogo[nombre].isMaterial && catalogo[nombre].alphaTest > 0) catalogo[nombre].alphaToCoverage = true;
+  const materialSombra = new THREE.MeshBasicMaterial(),
+    grupo = new THREE.Group();
+  escena.add(grupo);
+  const pueblo = {
+    datos: datosIniciales,
+    suelo,
+    catalogo,
+    materialSombra,
+    grupo,
+    zonas: new Map(),
+    fichas: {},
+    prendidas: {}, // qué edificios tienen las ventanas prendidas
+    cola: [], // zonas que falta rehacer
+    punto: new THREE.Vector3(),
+    rumbo: new THREE.Vector3()
+  };
+  for (const id in pueblo.datos.PLACES) poneEdificio(pueblo, id);
+  for (const zona of pueblo.zonas.values()) centraZona(pueblo.fichas, zona);
+  pueblo.lot = pueblo.datos.loteo(); // lot: dónde está el loteo, que cambia de lugar con el tamaño del pueblo
+  return manejoDeCasas(pueblo);
 }
