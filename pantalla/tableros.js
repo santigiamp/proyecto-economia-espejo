@@ -1,64 +1,10 @@
 /* Economía Espejo · tableros: los indicadores propios de cada persona, hogar, empresa, banco, entidad o lugar */
 const $ = i => document.getElementById(i);
-const cifra = (x, decimales = 0) =>
-  (Object.is(x, -0) || Math.abs(x) < 0.5 / 10 ** decimales ? 0 : x).toLocaleString('es-AR', {
-    minimumFractionDigits: decimales,
-    maximumFractionDigits: decimales
-  });
-const montoEnPesos = x => (x * Motor.PESO < -0.5 ? '−$\u00a0' : '$\u00a0') + plataAbreviada(Math.abs(x)).replace(' ', '\u00a0'),
-  montoConSigno = x => (x * Motor.PESO > 0.5 ? '+' : '') + montoEnPesos(x),
-  conSigno = (x, decimales = 1) =>
-    (x > 0.5 / 10 ** decimales ? '+' : x < -0.5 / 10 ** decimales ? '−' : '') + cifra(Math.abs(x), decimales);
-const enDolares = x => {
-    const dolares = x * Motor.USDK,
-      magnitud = Math.abs(dolares);
-    return (
-      (dolares < -0.5 ? '−' : '') +
-      'US$ ' +
-      (magnitud >= 1e6
-        ? cifra(magnitud / 1e6, magnitud < 1e7 ? 1 : 0) + ' M'
-        : magnitud >= 1e4
-          ? cifra(magnitud / 1e3) + ' mil'
-          : cifra(magnitud))
-    );
-  },
-  cotizacion = x => '$ ' + cifra((x * Motor.DOLAR) / 10),
-  porciento = decimales => valor => cifra(valor, decimales) + '%',
-  cifraEntera = valor => cifra(valor);
-const copiaDe = objeto => JSON.parse(JSON.stringify(objeto)),
-  REGLA_POR_ID = Object.fromEntries(Motor.LISTA_DE_PALANCAS.map(l => [l.id, l])),
-  iniciaEnMinuscula = texto => (/^[A-ZÁÉÍÓÚÑ]{2}/.test(texto) ? texto : texto[0].toLowerCase() + texto.slice(1)),
-  iniciaEnMayuscula = texto => texto[0].toUpperCase() + texto.slice(1);
-let A = null,
-  B = null; // A: tu pueblo · B: el que siguió igual (null si todavía no cambiaste nada)
 
-const fechaCorta = dia => {
-    const fecha = Motor.fechaDelDia(Math.max(1, Math.ceil(dia - 1e-6)));
-    return `${fecha.d} ${Motor.MES[fecha.m].slice(0, 3)}`;
-  },
-  fechaConAno = dia => `${fechaCorta(dia)} ${Motor.fechaDelDia(Math.max(1, Math.ceil(dia - 1e-6))).y}`,
-  fechaCompleta = dia => {
-    const fecha = Motor.fechaDelDia(dia);
-    return `${Motor.DIA[fecha.wd]} ${fecha.d} de ${Motor.MES[fecha.m]} de ${fecha.y}`;
-  },
-  mesConParte = dia => {
-    const fecha = Motor.fechaDelDia(dia);
-    return fecha.n + (fecha.d - 1) / 31;
-  },
-  mesYAno = mes => {
-    const z = Motor.mesDe(mes);
-    return `${Motor.MES[z.m].slice(0, 3)} ${z.y}`;
-  };
-const fechaISO = dia => {
-  const fecha = Motor.fechaDelDia(dia);
-  return `${fecha.y}-${String(fecha.m + 1).padStart(2, '0')}-${String(fecha.d).padStart(2, '0')}`;
+const dondeTrabaja = persona => {
+  const lugar = Motor.place(persona);
+  return Pueblo.LABEL[lugar] || A.a[persona.job].n;
 };
-const sigueActivo = id => (A.a[id].k !== 'hogar' ? !A.a[id].shut : A.a[id].np > 0),
-  nombreCompleto = persona => (persona.n + ' ' + persona.ap).trim(),
-  dondeTrabaja = persona => {
-    const lugar = Motor.place(persona);
-    return Pueblo.LABEL[lugar] || A.a[persona.job].n;
-  };
 const dueAuto = id => {
   const casa = id.slice(5),
     auto = Pueblo.autoDe(casa);
@@ -68,49 +14,9 @@ const dueAuto = id => {
       ? 'Está en la casa'
       : `Estacionado: ${Pueblo.LABEL[auto.at] || NAME(auto.at)}`;
 };
-const CAMPO = { vacas: 'Campo con vacas', granos: 'Campo de granos', huerta: 'Huerta' };
-const NAME = id => {
-  if (/^auto_/.test(id)) return `Auto de ${A.a[id.slice(5)].n}`;
-  if (/^p\d+$/.test(id)) {
-    const habitante = persona(id);
-    return habitante ? nombreCompleto(habitante) : 'Alguien que ya no está';
-  }
-  if (/^vaca/.test(id)) return 'Una vaca';
-  if (/^lote/.test(id)) return `${CAMPO[Pueblo.lotUse(loteDe(id))]}, lote ${loteDe(id) + 1}`;
-  if (id === 'plaza') return 'Todo el pueblo';
-  if (id === 'calle') return 'Las calles';
-  if (A.sed && A.sed[id])
-    return A.a[A.sed[id]] && A.a[A.sed[id]].lug ? A.a[A.sed[id]].n : (Motor.BARRIAL[A.sed[id]] || Motor.PUBLICO[A.sed[id]]) + ' del barrio';
-  return A.a[id] ? A.a[id].n : Motor.GRUPOS[id] ? Motor.GRUPOS[id][0] : Pueblo.LABEL[id] || 'Todos';
-};
-const QUE = {
-  inst: 'Servicio público',
-  bolsa: 'Mercado',
-  auto: 'Bien de un hogar',
-  persona: 'Persona',
-  hogar: 'Hogar',
-  vacia: 'Casa vacía',
-  terreno: 'Terreno libre',
-  obra: 'Casa en construcción',
-  finde: 'Casa de fin de semana',
-  empresa: 'Empresa',
-  banco: 'Banco',
-  gob: 'Estado',
-  bc: 'Estado',
-  iglesia: 'Comunidad',
-  ext: 'Afuera',
-  lote: 'Campo',
-  vaca: 'Animal',
-  esc: 'Servicio público',
-  hosp: 'Servicio público',
-  comi: 'Servicio público',
-  censo: 'Órgano del Estado',
-  cong: 'Poder Legislativo',
-  aero: 'Transporte',
-  puerto: 'Comercio con el exterior',
-  plaza: 'La macro',
-  calle: 'Espacio público'
-};
+const CAMPO = { vacas: 'Campo con vacas', granos: 'Campo de granos', huerta: 'Huerta' },
+  nombreEnElMapa = id =>
+    /^lote/.test(id) ? `${CAMPO[Pueblo.lotUse(loteDe(id))]}, lote ${loteDe(id) + 1}` : Pueblo.LABEL[id] || ''; // cómo se llama lo que está en el mapa y no tiene cuenta propia
 
 // ───── muestras semanales, para comparar trayectorias ─────
 const todasLasCuentas = () => Object.keys(A.a);
@@ -614,42 +520,6 @@ const deEh = (id, i) => W => {
   deH = saca => W => W.hist.map(h => [h.m, saca(h)]);
 const filaDePrecios = empresa => ['Sus precios, contra el comienzo', conSigno((A.px[empresa] - 1) * 100, 0) + '%'];
 const barrio = casa => ({ country: 'Country', villa: 'Villa' })[(Pueblo.PLACES[casa] || {}).k] || '';
-const LUGAR = {
-  igl: 'la iglesia',
-  plaza: 'la plaza',
-  esc: 'la escuela',
-  super: 'el súper',
-  farm: 'la farmacia',
-  bar: 'el bar',
-  gob: 'la casa de gobierno',
-  hosp: 'el hospital',
-  clin: 'la clínica',
-  bn: 'el Banco Norte',
-  bs: 'el Banco Sur',
-  bc: 'el Banco Central',
-  cong: 'el Congreso',
-  censo: 'el Censo',
-  inst: 'el instituto',
-  bolsa: 'la Bolsa',
-  coop: 'la cooperativa',
-  dist: 'la distribuidora',
-  inmo: 'la inmobiliaria',
-  aseg: 'la aseguradora',
-  estan: 'la estancia',
-  fab: 'la metalúrgica',
-  acei: 'la aceitera',
-  cant: 'la cantera',
-  corr: 'el corralón',
-  tall: 'el taller',
-  pelu: 'la peluquería',
-  estu: 'el estudio contable',
-  luz: 'la represa',
-  agua: 'la planta de agua',
-  gas: 'la planta de gas',
-  ropa: 'la casa de ropa',
-  limp: 'la empresa de limpieza',
-  trans: 'el transporte'
-};
 const nomBarr = empresa => Motor.BARRIAL[Motor.rubro(empresa)] || Motor.PUBLICO[empresa],
   lugarDe = x =>
     A.sed && A.sed[x]
@@ -750,7 +620,7 @@ function llenaPersona({ id, casillas, casilla, anota }) {
   if (como) anota('Además', como);
   {
     const z = Object.keys(Motor.lleva(A, habitante));
-    if (z.length) anota('Lleva encima', mayus(z.join(', ')));
+    if (z.length) anota('Lleva encima', iniciaEnMayuscula(z.join(', ')));
   }
   anota('Su canasta, por mes', montoEnPesos(canasta));
   anota('Alimentación', iniciaEnMinuscula(Motor.DIETAS[habitante.diet || 'nor'][0]));

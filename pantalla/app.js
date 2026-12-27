@@ -28,17 +28,10 @@ let interfaz = {
   x: null,
   ini: 0
 };
-let paralelos = { antes: null, nunca: null },
-  separados = { antes: null, nunca: null }; // los pueblos paralelos y el día en que se separó cada uno
 const RITMO = 0.4,
   HORA = () => (reloj < 5 || reloj >= 23.5 ? 7 : Pueblo.segHora()); // un solo ritmo, lento: cada hora del pueblo dura veintiocho segundos (`segHora`), y siete de madrugada. Para apurar, un mes o un año
 
 // ───── cambios y trayectorias ─────
-const copia = W => {
-  const copiaSinHistoria = copiaDe({ ...W, ev: [], tx: [], news: [], marks: [] });
-  copiaSinHistoria.log = false;
-  return copiaSinHistoria;
-};
 const elOtro = () =>
   interfaz.modo === 'libre' || !separados[interfaz.vs] || separados[interfaz.vs].lib ? null : paralelos[interfaz.vs] || null; // en modo libre hay un solo pueblo, el de ahora: la copia sin el cambio es cosa de los experimentos
 function cambio(texto, id, clave, hace, antes) {
@@ -863,7 +856,7 @@ function htmlDeLoQuePoneElEstado(esEstado, quien, ley) {
   return desplegable(
     'leyes_' + (esEstado ? '' : 'q'),
     'Lo que le pone el Estado',
-    `<p class="mut">${mayus(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => htmlDePalanca(...x)).join('')}`
+    `<p class="mut">${iniciaEnMayuscula(quien)} no lo decide. Si lo movés acá, es una excepción para ${quien}.</p>${ley.map(x => htmlDePalanca(...x)).join('')}`
   );
 }
 function fichaHtml(id) {
@@ -1308,10 +1301,6 @@ function ask(from, text, yes, alAceptar) {
 const NO_HAY = 'En este pueblo no hay.';
 const ES_DEL_ESTADO = ['escuela', 'hospital', 'comisaria', 'instituto'];
 
-function faltaLugar(id) {
-  if (typeof id !== 'string') return false;
-  return Boolean((A.a[id] && A.a[id].nunca) || Motor.sinLugar(A, id));
-}
 
 function hayEnBarrio(id) {
   // aunque falte el del centro, puede haber un negocio de barrio de ese rubro

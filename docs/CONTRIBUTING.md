@@ -23,7 +23,7 @@ Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el
 | Parte | Qué hace | Qué no puede hacer |
 |---|---|---|
 | `motor/` | La economía: qué hay, de quién es, qué pasa cada día | No sabe que existen la IA ni la pantalla |
-| `agentes/` | Le pregunta a la IA y pasa la respuesta a algo que el motor entiende | No mueve plata ni cambia el pueblo por su cuenta |
+| `agentes/` | Le pregunta a la IA y pasa la respuesta a algo que el motor entiende | No mueve plata, no cambia el pueblo por su cuenta y no usa nada de la pantalla ni del mapa: lo que necesita se le enchufa (`agentes/enchufe.js`) |
 | `pantalla/`, `pueblo/`, `tres/` | Lo que se ve | No decide nada de la economía |
 
 `node pruebas/mapa.js --revisa` avisa si una parte usa algo que no le corresponde. Se puede cambiar de IA, o jugar sin ninguna, sin tocar el motor.

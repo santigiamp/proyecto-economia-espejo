@@ -33,7 +33,7 @@ const pedidosEscritos = {}; // por cada uno: lo que se escribió, lo que se ente
 const seHace = id => {
   const quienManda = MANDA[id],
     accionesDe = (prefijo, quien) =>
-      actosPosibles(quien)
+      enchufesIA.acciones(quien)
         .filter(a => !a.ir)
         .map(a => [prefijo, quien, a]);
   return [...accionesDe('', id), ...(quienManda ? accionesDe('m:', quienManda) : [])];
@@ -96,7 +96,7 @@ function entiendeCambioDeRegla(entendido, regla, pedido) {
     return;
   }
   const revisada = Motor.revisa(A, { v: 'palanca', id: regla.id, x: +pedido.datos.x });
-  if (typeof revisada === 'string') entendido.no.push(mayus(revisada));
+  if (typeof revisada === 'string') entendido.no.push(iniciaEnMayuscula(revisada));
   else entendido.hace.push({ r: regla.id, x: revisada.x, que: `${regla.l}: ${textoDelValor(regla, revisada.x)}` });
 }
 function entiendeCampo(entendido, accion, campo, pedido) {
@@ -188,11 +188,11 @@ function hazlo(id) {
     fallidas = [];
   if (!entendido || !entendido.hace.length || entendido.falta.length) return;
   for (const paso of entendido.hace) {
-    const accion = paso.r ? null : tipo(paso.de) && actosPosibles(paso.de).find(a => a.id === paso.a),
+    const accion = paso.r ? null : tipo(paso.de) && enchufesIA.acciones(paso.de).find(a => a.id === paso.a),
       hecho =
         !paso.r && !accion
           ? false
-          : cambio(
+          : enchufesIA.haceElCambio(
               paso.r || paso.de === 'plaza' || paso.de === 'calle' ? paso.que : `${accion.l}: ${NAME(paso.de)}`,
               tipo(paso.de || id) ? paso.de || id : 'plaza',
               'h' + id + (paso.r || paso.a),
@@ -202,11 +202,6 @@ function hazlo(id) {
     else hechas.push(hecho);
   }
   pedidosEscritos[id] = { txt: '', hizo: hechas, mal: fallidas };
-  if (/^p\d/.test(id) && !persona(id)) interfaz.sel = null;
-  else if (/^vaca/.test(id)) {
-    interfaz.sel = 'lote' + loteDe(id);
-    if (hechas.length) aviso(hechas[0]);
-  }
-  if (!interfaz.sel && hechas.length) aviso(hechas[0]);
-  dibujaFicha();
+  enchufesIA.hizoLoPedido(id, hechas);
+  enchufesIA.redibuja();
 }

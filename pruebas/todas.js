@@ -20,6 +20,7 @@ const PRUEBAS = [
     ['partida.js', '3'],
     ['rutina.js', '7'],
     ['indices.js', '7'],
+    ['ia-sin-pantalla.js', '7'],
     ['hecho.js', '7'],
     ['calles.js', '7'],
     ['adentro.js'],

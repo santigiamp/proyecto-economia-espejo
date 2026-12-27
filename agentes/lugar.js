@@ -288,6 +288,5 @@ const leeLugar = txt =>
     const respuesta = await pide(pedidoLugar(txt));
     if (!respuesta || typeof respuesta !== 'object' || Array.isArray(respuesta)) throw { code: 'invalid_json' };
     const entendido = entiendeLugar(respuesta, txt);
-    interfaz.lee = entendido;
-    ponLugar(entendido.L, entendido.pp);
+    enchufesIA.entendioLugar(entendido);
   });

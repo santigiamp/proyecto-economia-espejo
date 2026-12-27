@@ -5,11 +5,17 @@ Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CL
 |---|---|
 | `agentes/preguntas.js`, `agentes/ia.js` | Qué se le pregunta a cada uno, y qué se hace con la respuesta |
 | `agentes/lugar.js` | Pasa a la ficha del lugar lo que se contó con palabras |
+| `agentes/enchufe.js` | El pueblo que se juega, sus copias y `enchufesIA`: lo que la IA le avisa o le pide a quien la use |
+| `agentes/nombres.js` | Nombres, cifras, fechas y plata en palabras. Lo usa también la pantalla |
+| `agentes/enterados.js` | Lo que cada uno sabe de un hecho cuando se le pregunta |
 | `agentes/conexion.js` | La conexión con el servidor local, cuánto va gastado y el panel «Conexión con la IA» |
 | `servidor/` | El servidor local: sirve el juego y habla con el proveedor de IA. `servidor.mjs`, `claude.mjs` y `otro.mjs` |
 | `agentes/pasa.js` | Del dicho al hecho: copia lo que cada uno dijo que hace, comprueba que esté en sus palabras, pregunta «¿cuánto?» y arma la decisión para el motor |
 | `agentes/probar.js` | Lee lo que se quiere probar, escrito con palabras, y lo arma con las piezas del motor |
 | `agentes/hacer.js` | «Qué hacer»: la caja, el pedido a la IA, la comprobación y hacerlo |
+
+## Sin pantalla
+`agentes/` no usa nada de `pantalla/`, `pueblo/` ni `tres/` (lo comprueba `mapa.js --revisa`) y anda en Node con el motor solo (`pruebas/ia-sin-pantalla.js`). Lo que necesita de afuera va como una función de `enchufesIA`, con un valor inofensivo si nadie la enchufa. La pantalla enchufa las suyas al comienzo de `pantalla/ia.js`. Sin pantalla, «Qué hacer» y «Hablarle» deciden igual, pero sin las acciones de `actosPosibles`, que viven en `pantalla/acciones.js`.
 
 ## Cómo contesta cada persona
 - **Cada uno en su papel.** `Ficha.papel` le da a la IA de dónde viene la persona, sus gustos, lo que piensa, lo que quisiera, sus contradicciones y cómo está hoy. Nadie es del todo racional. Lo que otro piensa o siente se sabe solo si lo contó en el juego. Con «De a una» (`interfaz.cada === 1`) cada persona va en una consulta aparte con un modelo liviano, de a ocho por vez; con «En grupos», unas treinta comparten el texto. Si se llega al límite de la cuenta, no se insiste. A quien la IA se saltea, `piensan` le vuelve a preguntar una vez; si igual falta, el juego dice quién.

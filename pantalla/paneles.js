@@ -39,18 +39,6 @@ const alguienUsaElInsumo = insumo =>
 const REGLA_SOBRE_LUGAR = { bol: 'colectivo', reg: 'combustible', sob: 'seguros', cie: 'instituto' };
 const rigeAca = regla => !faltaLugar(Motor.PAPEL[REGLA_SOBRE_LUGAR[regla.id]]);
 const reglasDeLugaresQueHay = () => PLA.filter(([clave]) => !faltaLugar(clave));
-const textoDelValor = (regla, valor) =>
-  regla.u === 'cul'
-    ? NIVEL[Math.round(valor / 25)]
-    : regla.u === 'on'
-      ? valor
-        ? 'Sí'
-        : 'No'
-      : regla.u === '$'
-        ? montoEnPesos(valor)
-        : regla.u === 'US$'
-          ? enDolares(valor)
-          : cifra(valor, regla.st < 1 ? 1 : 0) + (regla.u[0] === '%' ? regla.u : regla.u ? ' ' + regla.u : '');
 const valorDePartida = id => {
   if (A.par && id in A.par.r) return A.par.r[id];
   const porDefecto = Motor.reglasIniciales();

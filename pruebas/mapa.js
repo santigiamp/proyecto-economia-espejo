@@ -350,9 +350,11 @@ function pinta(usos, tope = 40) {
 }
 
 function fronteras() {
-  // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan; la copia que corre aparte abre los mismos archivos
+  // el motor no sabe que hay una pantalla ni una IA; los agentes no dibujan ni usan nada de la pantalla ni del mapa; la copia que corre aparte abre los mismos archivos
   const faltas = new Set(),
     motor = archivo => archivo.startsWith('motor/'),
+    LO_QUE_SE_VE = /^(pantalla|pueblo|tres)\//,
+    DEL_MAPA = new Set(['Pueblo', 'Interior', 'Edificios']),
     DOM = /^(document|window|localStorage|fetch|navigator|location)$/,
     TAG = /<\/?(p|b|div|button|form|h[1-6]|li|ul|small|span|label|input|textarea|select|dl|dt|dd|pre)\b[^>]*>/;
   for (const uso of USO) {
@@ -360,6 +362,11 @@ function fronteras() {
     if (motor(uso.f) && !uso.va && !uso.local && DOM.test(uso.n))
       faltas.add(`${donde(uso)}: el motor usa «${uso.n}», que es del navegador`);
   }
+  const deAgentes = uso => uso.f.startsWith('agentes/');
+  for (const uso of USO.concat(CAMPO).filter(deAgentes))
+    if (uso.va && LO_QUE_SE_VE.test(uso.va.f)) faltas.add(`${donde(uso)}: los agentes usan «${uso.n}», que es de ${uso.va.f}`);
+  for (const uso of USO.filter(deAgentes))
+    if (!uso.local && DEL_MAPA.has(uso.n)) faltas.add(`${donde(uso)}: los agentes usan «${uso.n}», que es del mapa`);
   for (const archivo of clasicos.filter(f => f.startsWith('agentes/')))
     lee(archivo)
       .split('\n')

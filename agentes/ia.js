@@ -52,6 +52,25 @@ async function pide(pedido, tier) {
   const asistente = await conIA();
   return asistente.json(pedido, { modelTier: tier || 'default', cache: false, signal: estadoIA.ctl.signal });
 }
+async function conCalma(mensaje, consulta) {
+  // una consulta por vez, con el pueblo quieto mientras se piensa
+  if (estadoIA.est) return;
+  const sigueElTiempo = enchufesIA.frenaElTiempo();
+  estadoIA.ctl = new AbortController();
+  estadoIA.est = mensaje;
+  estadoIA.err = '';
+  enchufesIA.redibuja();
+  try {
+    await consulta();
+  } catch (error) {
+    estadoIA.err = FALLA[error && error.code] || 'No se pudo consultar a la IA. Probá otra vez.';
+    if (!error || !error.code) console.error(error);
+  }
+  estadoIA.est = '';
+  estadoIA.ctl = null;
+  sigueElTiempo();
+  enchufesIA.redibuja();
+}
 // ───────── una ley: leerla, mostrarla y sancionarla ─────────
 const leeLey = (txt, modo) =>
   conCalma('Leyendo la ley…', async () => {
@@ -105,7 +124,7 @@ const rondaNueva = (ley, gente, lugares) => ({
   ley,
   gente,
   lugares,
-  deAUna: interfaz.cada === 1,
+  deAUna: enchufesIA.deAUna(),
   dichoP: new Map(),
   dichoL: new Map(),
   pasadoP: new Map(),
@@ -184,13 +203,13 @@ async function correTanda(ronda, consultas, rotulo, deAUna) {
   let hechas = 0,
     siguiente = 0;
   estadoIA.est = `${rotulo} (0 de ${consultas.length} ${cosa})`;
-  dibujaFicha();
+  enchufesIA.redibuja();
   const turno = async () => {
     while (siguiente < consultas.length && !ronda.basta) {
       await haceConsulta(ronda, consultas[siguiente++], deAUna);
       if (estadoIA.est) {
         estadoIA.est = `${rotulo} (${++hechas} de ${consultas.length} ${cosa})`;
-        if (!deAUna || hechas % 5 === 0 || hechas === consultas.length) dibujaFicha();
+        if (!deAUna || hechas % 5 === 0 || hechas === consultas.length) enchufesIA.redibuja();
       }
     }
   };
@@ -350,11 +369,11 @@ function aplica({ P: personas, F: lugares, tot }, ley) {
 const sancionar = () => {
   const leida = estadoIA.ley;
   if (!leida || !leida.reg.length) return;
-  conCalma('Cada persona está decidiendo qué hacer con la ley…', async () => {
+  return conCalma('Cada persona está decidiendo qué hacer con la ley…', async () => {
     let ley = null;
     const clave = 'nor' + A.lid;
     if (
-      cambio('Ley: ' + leida.tit, 'cong', clave, () => {
+      enchufesIA.haceElCambio('Ley: ' + leida.tit, 'cong', clave, () => {
         ley = Motor.sanciona(A, leida);
         return !!ley;
       }) === false
@@ -364,10 +383,10 @@ const sancionar = () => {
     }
     estadoIA.ley = null;
     estadoIA.txt = '';
-    interfaz.tb.leyes = 'Decisiones';
-    dibujaFicha();
+    enchufesIA.leySancionada();
+    enchufesIA.redibuja();
     const respuestas = await piensan(ley, 'Cada persona está decidiendo qué hacer con la ley');
-    cambio('Ley: ' + ley.tit, 'cong', clave, () => {
+    enchufesIA.haceElCambio('Ley: ' + ley.tit, 'cong', clave, () => {
       ley.res = aplica(respuestas, ley);
     });
   });
@@ -381,16 +400,16 @@ const revisen = () =>
   conCalma('Cada uno está mirando cómo viene…', async () => {
     const quienes = conNovedad();
     if (!quienes.size) {
-      aviso('A nadie le pasó nada que lo haga cambiar de idea.');
+      enchufesIA.avisa('A nadie le pasó nada que lo haga cambiar de idea.');
       return;
     }
     const respuestas = await piensan(null, 'Cada uno está mirando cómo viene', quienes);
     let cambios = 0;
-    const hecho = cambio('Cada uno revisó lo que hace', 'plaza', 'piensan' + A.day, () => {
+    const hecho = enchufesIA.haceElCambio('Cada uno revisó lo que hace', 'plaza', 'piensan' + A.day, () => {
       cambios = aplica(respuestas, null)[1];
       return cambios > 0;
     });
-    aviso(hecho === false ? 'Lo pensaron, y nadie cambió nada.' : `${cambios} ${cambios > 1 ? 'cambiaron' : 'cambió'} algo.`);
+    enchufesIA.avisa(hecho === false ? 'Lo pensaron, y nadie cambió nada.' : `${cambios} ${cambios > 1 ? 'cambiaron' : 'cambió'} algo.`);
   });
 // ───────── en un experimento, cada uno decide cuando le pasa algo ─────────
 // lo que se sigue de un experimento: la foto de cada uno la última vez que lo pensó y lo que le fue pasando desde entonces
@@ -484,14 +503,14 @@ const porque = clave => {
   const cosas = ((estadoIA.por && estadoIA.por.get && estadoIA.por.get(clave)) || []).filter(x => x[0] !== 'cita' && x[0] !== 'queja');
   /* eso ya está en su renglón */ return cosas && cosas.length ? ` LO QUE PASÓ: ${cosas.map(x => x[1]).join('; ')}.` : '';
 };
-async function decidenExp(quienes) {
+async function decidenExp(quienes, hasta) {
   // el pueblo espera quieto mientras deciden esos: a quién le pasó algo y qué
   const separado = separados.antes;
   if (!paralelos.solo || paralelos.solo0 !== separado.d) {
     paralelos.solo = copia(A);
     paralelos.solo0 = separado.d;
   }
-  A.a.bc.li = interfaz.x.d1 || 0;
+  A.a.bc.li = hasta || 0;
   /* mientras dura, el dólar lo maneja quien dirige el Banco Central */ if (A.day === separado.d) Motor.avisaIVA(A);
   let respuestas = null;
   estadoIA.exp = 1;
@@ -499,9 +518,9 @@ async function decidenExp(quienes) {
   estadoIA.est = 'Lo piensan aquellos a quienes les pasó algo';
   estadoIA.err = '';
   estadoIA.ctl = new AbortController();
-  dibujaFicha();
+  enchufesIA.redibuja();
   try {
-    respuestas = await responden('Lo piensan aquellos a quienes les pasó algo', quienes);
+    respuestas = await enchufesIA.juntaRespuestas('Lo piensan aquellos a quienes les pasó algo', quienes);
   } catch (error) {
     estadoIA.err = FALLA[error && error.code] || 'No se pudo consultar a la IA. El tiempo siguió sin sus decisiones.';
     if (!error || !error.code) console.error(error);
@@ -523,7 +542,7 @@ async function decidenExp(quienes) {
       t: resultado[2],
       q: [...quienes].map(([k, v]) => [k, [...new Set(v.map(x => x[0]))]])
     });
-    graba(A);
+    enchufesIA.anotaElDia();
   }
   estadoIA.exp = 0;
   estadoIA.por = null;
@@ -534,8 +553,8 @@ async function decidenExp(quienes) {
 const anular = id => {
   const norma = (A.nor || []).find(l => l.id === id);
   if (norma) {
-    aviso(cambio('Derogada: ' + norma.tit, 'cong', 'dno' + id, () => Motor.deroga(A, id)));
-    dibujaFicha();
+    enchufesIA.avisa(enchufesIA.haceElCambio('Derogada: ' + norma.tit, 'cong', 'dno' + id, () => Motor.deroga(A, id)));
+    enchufesIA.redibuja();
   }
 };
 // ───────── una orden a uno solo ─────────
@@ -554,7 +573,7 @@ const duenoDe = id => {
   };
 const dirigeA = quien => (quien && quien.job && quien.job !== 'igl' && Motor.jefe(A, quien.job) === quien ? quien.job : '');
 const oyente = id => (puedeOir(id) ? id : MANDA[id] || (id === 'cong' ? 'gob' : '')); // a quién le llega lo que se dice en cada lugar
-const suyos = id => actosPosibles(id).filter(a => !a.ir && !NOVOL.test(a.id) && !NOGR.test(a.g));
+const suyos = id => enchufesIA.acciones(id).filter(a => !a.ir && !NOVOL.test(a.id) && !NOGR.test(a.g));
 const queSabe = id => {
   const casa = duenoDe(id),
     quien = tipo(id) === 'persona' && persona(id);
@@ -632,7 +651,7 @@ function haceActos(id, casa, actos) {
       accion = suyos(deQuien).find(a => a.id === String(parte && parte.id).replace(/^[hj]:/, ''));
     if (!accion) continue;
     const { datos, errada } = datosDeAccion(accion, parte.d);
-    const hecho = errada ? false : cambio(`${accion.l}: ${NAME(deQuien)}`, deQuien, 'ia' + id + A.day, () => accion.go(datos));
+    const hecho = errada ? false : enchufesIA.haceElCambio(`${accion.l}: ${NAME(deQuien)}`, deQuien, 'ia' + id + A.day, () => accion.go(datos));
     if (hecho === false) falla.push(`${accion.l}: ${errada ? 'no estaba entre las opciones.' : accion.no || 'no se pudo.'}`);
     else hechas.push(accionDicha(accion, datos));
   }
@@ -645,7 +664,7 @@ function aplicaPedido(id, casa, listo, hechas) {
     aplicar = () => (quien ? Motor.decidenP(A, [{ ...pedida, id: quien.id }])[casa] : Motor.decide(A, casa, pedida));
   let movidas = [];
   if (listo.algo)
-    cambio(`Pedido a ${NAME(id)}`, id, 'ia' + id + A.day, () => {
+    enchufesIA.haceElCambio(`Pedido a ${NAME(id)}`, id, 'ia' + id + A.day, () => {
       const planAntes = quien && JSON.stringify(quien.pl);
       movidas = aplicar() || [];
       if (quien && JSON.stringify(quien.pl) !== planAntes)
@@ -670,7 +689,7 @@ const ordenar = (id, txt) =>
     const casa = duenoDe(id),
       { hechas, falla } = haceActos(id, casa, listo.hace);
     for (const noPudo of [].concat(listo.no || []).slice(0, 3))
-      falla.push(`${mayus(String(noPudo).slice(0, 120)).replace(/\.$/, '')}: el juego todavía no sabe hacerlo.`);
+      falla.push(`${iniciaEnMayuscula(String(noPudo).slice(0, 120)).replace(/\.$/, '')}: el juego todavía no sabe hacerlo.`);
     const movidas = aplicaPedido(id, casa, listo, hechas);
     anotaPendientes(id, casa, hechas, falla);
     estadoIA.res[id] = { q: txt, dice: String(listo.dice || ''), hizo: [...hechas, ...movidas.map(cuentaH)], falla };

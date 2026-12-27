@@ -1,7 +1,7 @@
 /* Economía Espejo · Con qué se conectan los agentes. En la computadora de quien juega, con el servidor local (servidor/servidor.mjs), que habla con el proveedor que cada uno elija. Si la página que lo muestra ya trae su propia IA, con esa. En los textos no se nombra ninguna marca: los detalles de cada proveedor están en docs/CONECTAR.md. */
 'use strict';
 const conexionIA = { e: null, va: null, mal: '' }; // e: lo que dice el servidor local (credencial, modelo, gasto y tope)
-const enLocal = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname),
+const enLocal = () => typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname),
   uss = usd => 'US$ ' + cifra(usd, usd && usd < 0.1 ? 3 : 2);
 const pideCX = async (ruta, datos, signal) => {
   const respuesta = await fetch(

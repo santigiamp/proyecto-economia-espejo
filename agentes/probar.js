@@ -45,7 +45,7 @@ function armaSuceso(parte, txt) {
         .trim()
         .slice(0, 300) || txt.slice(0, 300),
     ve: ['puerta', 'todos', 'les'].includes(parte.ve) ? parte.ve : 'todos',
-    lu: parte.lu && Pueblo.puerta(parte.lu) && (parte.lu === 'plaza' || (A.a[parte.lu] && A.a[parte.lu].k !== 'hogar')) ? parte.lu : '',
+    lu: parte.lu && enchufesIA.estaEnElMapa(parte.lu) && (parte.lu === 'plaza' || (A.a[parte.lu] && A.a[parte.lu].k !== 'hogar')) ? parte.lu : '',
     a: [].concat(parte.a || []).filter(s => Motor.valeQ(A, s))
   };
 }
@@ -129,13 +129,12 @@ function entiende(respuesta, txt) {
 }
 const leerProbar = txt => {
   estadoIA.leo = 1;
-  interfaz.x.lee = null;
+  enchufesIA.entendioPrueba(null);
   return conCalma('Leyendo lo que querés probar…', async () => {
     const respuesta = await pide(pedidoProbar(txt));
     if (!respuesta || typeof respuesta !== 'object' || Array.isArray(respuesta)) throw { code: 'invalid_json' };
     const [entendido, armado] = entiende(respuesta, txt);
-    interfaz.x.lee = entendido;
-    if (entendido.k && entendido.k !== 'ley') Object.assign(interfaz.x, armado, { k: entendido.k });
+    enchufesIA.entendioPrueba(entendido, armado);
     if (entendido.k === 'ley') estadoIA.txt = txt;
   });
 };

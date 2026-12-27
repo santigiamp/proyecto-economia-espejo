@@ -1,26 +1,43 @@
 /* Economía Espejo · Cómo se ve la IA: la espera, lo que decidió cada uno, las cajas para escribir y la conexión. Qué se pregunta y qué se hace con la respuesta está en agentes/. */
 'use strict';
 
-async function conCalma(mensaje, consulta) {
-  // una consulta por vez, con el pueblo quieto mientras se piensa
-  if (estadoIA.est) return;
-  const andaba = interfaz.play;
-  if (andaba) ponEnMarcha(false);
-  estadoIA.ctl = new AbortController();
-  estadoIA.est = mensaje;
-  estadoIA.err = '';
-  dibujaFicha();
-  try {
-    await consulta();
-  } catch (error) {
-    estadoIA.err = FALLA[error && error.code] || 'No se pudo consultar a la IA. Probá otra vez.';
-    if (!error || !error.code) console.error(error);
+// ───────── lo que la pantalla le enchufa a la IA (agentes/enchufe.js) ─────────
+enchufaIA({
+  redibuja: () => dibujaFicha(),
+  avisa: texto => aviso(texto),
+  frenaElTiempo() {
+    if (!interfaz.play) return () => {};
+    ponEnMarcha(false);
+    return () => ponEnMarcha(true);
+  },
+  haceElCambio: (texto, donde, clave, hace) => cambio(texto, donde, clave, hace),
+  juntaRespuestas: (rotulo, quienes) => responden(rotulo, quienes),
+  anotaElDia: () => graba(A),
+  deAUna: () => interfaz.cada === 1,
+  acciones: id => actosPosibles(id),
+  nombreEnElMapa,
+  estaEnElMapa: id => !!Pueblo.puerta(id),
+  leySancionada() {
+    interfaz.tb.leyes = 'Decisiones';
+  },
+  entendioLugar(entendido) {
+    interfaz.lee = entendido;
+    ponLugar(entendido.L, entendido.pp);
+  },
+  entendioPrueba(entendido, armado) {
+    interfaz.x.lee = entendido;
+    if (entendido && entendido.k && entendido.k !== 'ley') Object.assign(interfaz.x, armado, { k: entendido.k });
+  },
+  hizoLoPedido(id, hechas) {
+    // si lo elegido dejó de estar, la ficha se cierra y se cuenta qué pasó
+    if (/^p\d/.test(id) && !persona(id)) interfaz.sel = null;
+    else if (/^vaca/.test(id)) {
+      interfaz.sel = 'lote' + loteDe(id);
+      if (hechas.length) aviso(hechas[0]);
+    }
+    if (!interfaz.sel && hechas.length) aviso(hechas[0]);
   }
-  estadoIA.est = '';
-  estadoIA.ctl = null;
-  if (andaba) ponEnMarcha(true);
-  dibujaFicha();
-}
+});
 const pensando = () =>
   estadoIA.est
     ? `<p class="piensa" role="status">${estadoIA.est}</p><div class="act"><button data-iax="para">Frenar</button></div>`
@@ -201,7 +218,7 @@ function htmlDichoDePersona(id) {
     recuerdos = j.filter(x => x !== ultimo),
     escuchado = (vecino.oy || []).filter(x => persona('p' + x[0]));
   const dijo = ultimo && ultimo.x ? `<p class="dijo">«${escapaHtml(ultimo.x)}» <small class="mut">${fechaCorta(ultimo.d)}</small></p>` : '',
-    comoEsta = animo !== 'anda como siempre' || recaida ? `<p>${mayus(animo)}${recaida ? ' y ' + recaida : ''}.</p>` : '',
+    comoEsta = animo !== 'anda como siempre' || recaida ? `<p>${iniciaEnMayuscula(animo)}${recaida ? ' y ' + recaida : ''}.</p>` : '',
     porque = vecino.pl && vecino.pl.x ? ` <span class="mut">«${escapaHtml(vecino.pl.x)}»</span>` : '',
     quiere = vecino.pl ? `<p>Quiere ${planTxt(vecino.pl)}.${porque}</p>` : '';
   return `${dijo}${comoEsta}${quiere}${criHtml(id)}${htmlRecuerdos(recuerdos)}${htmlLoEscuchado(escuchado)}`;
