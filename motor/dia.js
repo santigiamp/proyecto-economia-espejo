@@ -159,7 +159,7 @@ function step(W) {
     for (const id of ALL) if (id !== 'igl') pay(W, W.a[id].bank, id, W.a[id].dep * rDep(W, W.a[id].bank), 'Intereses de depósitos');
     for (const b of BANKS) {
       const a = W.a[b]; gpay(W, b, a.bonos * mens(R.tasa + 3), 'Intereses de la deuda');
-      const ex = Math.max(0, a.res - ausB(W, b) - (a.deps - ausB(W, b)) * ru(W, 'enc', b) / 100); pay(W, 'bc', b, ex * mens(R.tasa) * .8, 'Intereses de pases'); pay(W, b, 'bc', a.red * mens(R.tasa * .7), 'Intereses de redescuentos');
+      const ex = Math.max(0, a.res - a.deps * ru(W, 'enc', b) / 100); pay(W, 'bc', b, ex * mens(R.tasa) * .8, 'Intereses de pases'); pay(W, b, 'bc', a.red * mens(R.tasa * .7), 'Intereses de redescuentos');
     }
   }
   for (const b of BANKS) { // liquidez diaria

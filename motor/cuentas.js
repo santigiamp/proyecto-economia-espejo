@@ -3,7 +3,7 @@
 
 // ───────── contabilidad ─────────
 const NOCOSA = /tierra|Compra de casa|Arriendo|Alquiler|Aporte|Comisión|acciones|Dividendos|Honorarios|Sueldo/; // pagos que no son la compra de una cosa: si el lugar no está, no se hacen ni se traen de afuera
-const ausB = (W, b) => (W.aus && W.aus[b]) || 0; // lo que dejó en ese banco gente que se fue y no pudo cambiar a dólares: es plata de afuera, de nadie del pueblo
+const ausB = (W, b) => (W.aus && W.aus[b]) || 0; // lo que dejó en ese banco gente que se fue y no pudo cambiar a dólares: es plata de afuera, de nadie del pueblo; para el banco es un depósito como cualquier otro
 const priv = a => a.k === 'hogar' || a.k === 'empresa' || a.k === 'iglesia';
 function move(W, id, x) { // x>0 acredita, x<0 debita
   const a = W.a[id]; a.cum += x;

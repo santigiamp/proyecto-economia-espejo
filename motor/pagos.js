@@ -6,7 +6,7 @@ const mens = r => Math.pow(1 + r / 100, 1 / 12) - 1;
 const rLoan = (W, b) => mens(W.r.tasa + ru(W, 'spr', b));
 const inmo = (W, b) => clamp((ru(W, 'enc', b) - 10) / 90, 0, 1); // qué parte de los depósitos queda guardada sin poder prestarse, por encima del encaje habitual
 const rDep = (W, b) => mens(W.r.tasa * .6) * (1 - (b ? inmo(W, b) : (inmo(W, BANKS[0]) + inmo(W, BANKS[1])) / 2)); // con encaje del 100% el banco solo guarda la plata: no paga interés
-const room = (W, b) => { const B = W.a[b], e = ru(W, 'enc', b) / 100, u = ausB(W, b), D = B.deps - u; return Math.max(0, (B.res - u - B.red - e * D) / Math.max(.01, e) + (1 - e) * D); }; // cuánto puede prestar creando depósitos; con 100%, solo su plata propia
+const room = (W, b) => { const B = W.a[b], e = ru(W, 'enc', b) / 100; return Math.max(0, (B.res - B.red - e * B.deps) / Math.max(.01, e) + (1 - e) * B.deps); }; // cuánto puede prestar creando depósitos; con 100%, solo su plata propia
 function limit(W, a) {
   const real = rLoan(W, a.bank) - (a.piE || 0), ease = ru(W, 'cre', a.bank) / 100;
   const base = a.k === 'hogar' ? 2 * a.y : 1.2 * a.costM;

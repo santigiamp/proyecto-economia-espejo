@@ -195,6 +195,7 @@ El azar parte de una semilla: la misma semilla y las mismas reglas dan siempre l
 | `node pruebas/locales.js 600 7` | Los lugares de barrio de un pueblo de 600 personas: negocios con dueño, locales y lugares del Estado, y abrir y cerrar uno |
 | `node pruebas/vacios.js 7` | El mismo pueblo, cada vez sin uno de los 25 lugares que el motor espera: que ande, que la plata cierre y que lo que vendía se traiga de afuera o no se consiga |
 | `node pruebas/ausentes.js 7` | Quien se va del pueblo se lleva solo los dólares que hay: las reservas no quedan bajo cero y lo que no pudo llevarse queda en el banco (`W.aus`), sin ser de ninguna casa, hasta que haya dólares |
+| `node pruebas/obras.js 11` | Quien paga una obra con la plata justa no queda con la cuenta bajo cero |
 | `node pruebas/nolugar.js 7` | Una ley que nombra un lugar que el pueblo no tiene no se acepta callada: `M.revisa` avisa que ese lugar no está |
 | `node pruebas/piezas.js 7` | Cada cosa que se puede cambiar, por separado |
 | `node pruebas/libro.js gob 30 7` | El libro de alguien |
