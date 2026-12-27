@@ -185,7 +185,7 @@ Quién puede dictar reglas, quién las frena y qué le pasa a quien no cumple. C
 2. Comparar preguntarles a todos con preguntarle a una muestra, en el pueblo de hoy.
 3. Guardar los datos de forma más compacta y calcular por barrios, para ir hacia 50.000.
 4. Pasar el cálculo a un servidor para las poblaciones grandes. Hasta 1.000 corre en el navegador; decenas de miles no entran ahí.
-5. Gráficos cada vez más realistas, sobre Three.js: luz y sombras, materiales, vegetación, animaciones. El 3D ya está separado del motor, así que se mejora sin tocar la economía. Cada mejora se mide en cuadros por segundo, para que siga andando en computadoras comunes.
+5. Gráficos cada vez más realistas, sobre Three.js: luz y sombras, materiales, vegetación, animaciones. **Está en curso:** el orden y lo que falta están en [GRAFICOS.md](GRAFICOS.md). El 3D ya está separado del motor, así que se mejora sin tocar la economía. Cada mejora se mide en cuadros por segundo, para que siga andando en computadoras comunes.
 6. Transporte público de varias líneas, barrios con sus propios comercios y más de una escuela.
 7. **Historia y generaciones.**
    - Experimentos de más de un año, y proyecciones más largas.
