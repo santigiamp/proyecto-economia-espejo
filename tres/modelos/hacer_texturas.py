@@ -22,6 +22,7 @@ TEXTURAS = {
     'hormigon': ('white_plaster_02', (0.617, 0.603, 0.569)),
     'asfalto': ('asphalt_04', (0.105, 0.105, 0.108)),
     'pasto': ('leafy_grass', (0.060, 0.128, 0.018)),
+    'corteza': ('bark_brown_02', (0.33, 0.30, 0.26)),
     'tierra': ('brown_mud_02', (0.278, 0.187, 0.11)),
 }
 
@@ -29,8 +30,10 @@ TEXTURAS = {
 SIN_REMATE = {'pizarra': 0.068}
 
 # el juego les da el color: la foto aporta solo el claro y el oscuro
-SE_PINTAN = {'teja', 'pizarra', 'chapa', 'revoque'}
+SE_PINTAN = {'teja', 'pizarra', 'chapa', 'revoque', 'corteza'}
 CONTRASTE_AL_PINTAR = 0.55
+
+CEMENTO, LOSAS, ANCHO_DE_JUNTA, TONO_DE_VEREDA = 'white_plaster_02', 4, 5, (0.45, 0.425, 0.385)
 
 
 def a_lineal(valor):
@@ -61,6 +64,35 @@ def guarda(imagen, archivo, calidad):
     return os.path.getsize(archivo)
 
 
+def hace_vereda(entrada, salida):
+    """Losas de cemento: la superficie es de una foto y las juntas se dibujan encima."""
+    azar = np.random.default_rng(7)
+    abre = lambda cual: np.asarray(Image.open(f'{entrada}/{CEMENTO}.{cual}.jpg').convert('RGB').resize((LADO, LADO), Image.LANCZOS), np.float32)
+    paso = LADO // LOSAS
+    lejos = np.abs((np.arange(LADO) + paso / 2) % paso - paso / 2)  # puntos hasta la junta más cercana
+    junta = np.clip(1 - np.minimum(lejos[None, :], lejos[:, None]) / ANCHO_DE_JUNTA, 0, 1)
+    gris = a_lineal(abre('color') / 255) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    gris = gris / gris.mean()
+    for i in range(LOSAS):
+        for j in range(LOSAS):
+            losa = np.s_[i * paso:(i + 1) * paso, j * paso:(j + 1) * paso]
+            gris[losa] = np.rot90(gris[losa], azar.integers(4)) * azar.uniform(0.94, 1.05)  # cada losa, de otra tanda
+    gris *= 1 - 0.62 * junta
+    color = gris[..., None] * np.array(TONO_DE_VEREDA) / gris.mean()
+    altura = -junta * 3
+    normal = abre('normal') / 127.5 - 1
+    normal[..., 0] -= np.gradient(altura, axis=1)
+    normal[..., 1] += np.gradient(altura, axis=0)
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    aspecto = abre('arm')
+    aspecto[..., 0] = 255 * (1 - 0.6 * junta)
+    laminas = {'color': (a_pantalla(color) * 255, 82), 'relieve': ((normal + 1) * 127.5, 88), 'aspecto': (aspecto, 78)}
+    return sum(
+        guarda(Image.fromarray(np.clip(datos, 0, 255).astype(np.uint8)), f'{salida}/vereda.{cual}.webp', calidad)
+        for cual, (datos, calidad) in laminas.items()
+    )
+
+
 def main(entrada, salida):
     os.makedirs(salida, exist_ok=True)
     total = 0
@@ -69,7 +101,8 @@ def main(entrada, salida):
         total += guarda(lleva_al_tono(abre('color'), tono, nombre in SE_PINTAN), f'{salida}/{nombre}.color.webp', 82)
         total += guarda(abre('normal'), f'{salida}/{nombre}.relieve.webp', 88)
         total += guarda(abre('arm'), f'{salida}/{nombre}.aspecto.webp', 78)
-    print(f'{len(TEXTURAS)} texturas, {total / 1048576:.1f} MB')
+    total += hace_vereda(entrada, salida)
+    print(f'{len(TEXTURAS) + 1} texturas, {total / 1048576:.1f} MB')
 
 
 if __name__ == '__main__':

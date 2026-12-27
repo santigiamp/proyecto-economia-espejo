@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Lo que crece: árboles por especie y estación, cercos, pasto que acompaña a la cámara y cultivos. */
 import * as THREE from 'three';
-import { METROS, Malla, azar, acota, lin, lienzo, relieve, textura } from './util.js';
+import { METROS, Malla, azar, acota, lin, lienzo, pideFoto, relieve, textura } from './util.js';
 
 const LADO_DE_PASTO = 64,
   MATAS = 46000,
@@ -206,7 +206,7 @@ function creaFollaje(aire, textura, fuerza, opciones = {}) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight+=diffuseColor.rgb*uAm*(.62+.38*normal.y);\n#if NUM_DIR_LIGHTS>0\noutgoingLight+=diffuseColor.rgb*vec3(1.05,1.1,.6)*.06*directionalLights[0].color*(.35+max(0.,dot(-normal,directionalLights[0].direction)));\n#endif\n#include <opaque_fragment>'
+          'outgoingLight+=diffuseColor.rgb*uAm*(.62+.38*normal.y);\n#if NUM_DIR_LIGHTS>0\noutgoingLight+=diffuseColor.rgb*vec3(1.1,1.15,.5)*.13*directionalLights[0].color*(.35+max(0.,dot(-normal,directionalLights[0].direction)));\n#endif\n#include <opaque_fragment>'
         );
   };
   material.customProgramCacheKey = () => 'hojas' + fuerza;
@@ -228,6 +228,13 @@ function creaMaterialesDeHoja(suerte, aire) {
       palma: creaFollaje(aire, tPalma, '.05'),
       yuyo: null
     };
+  pideFoto('corteza', 1).then(
+    foto => {
+      Object.assign(corteza, foto);
+      corteza.needsUpdate = true;
+    },
+    error => console.warn('No llegó la corteza', error) // queda la dibujada
+  );
   return { corteza, hojasDe, tYuyo };
 }
 
@@ -256,7 +263,7 @@ function racimo(suerte, malla, centroRacimo, radioX, radioY, radioZ, cantidad, t
         .normalize(),
       medida = tamaño * entre(suerte, 0.75, 1.2),
       normal = nuevoVector(punto.x - centro[0], (punto.y - centro[1]) * 1.15 + radioY * 0.3, punto.z - centro[2]).normalize(),
-      sombra = acota(0.42 + (0.42 * (hondo - 0.42)) / 0.6 + 0.3 * (y * 0.5 + 0.5), 0.3, 1.12),
+      sombra = acota(0.5 + (0.45 * (hondo - 0.42)) / 0.6 + 0.3 * (y * 0.5 + 0.5), 0.4, 1.2) * entre(suerte, 0.82, 1.14),
       base = malla.p.length / 3;
     for (const [x, z] of [
       [-1, -1],

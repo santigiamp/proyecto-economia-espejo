@@ -86,7 +86,7 @@ function pintaCielo(uniformes, direccion, dia, oro, gris) {
 function alumbraDesdeArriba(sol, esLuna, altura, oro, gris) {
   if (esLuna) {
     sol.color.setRGB(0.55, 0.68, 1);
-    sol.intensity = 0.5 * suave(-0.03, -0.14, altura);
+    sol.intensity = 1.1 * suave(-0.03, -0.14, altura);
     return;
   }
   sol.color.setRGB(1, 0.94 - 0.34 * oro, 0.84 - 0.56 * oro);

@@ -63,7 +63,7 @@ function pintaLuzDeLaCalle(pincel, faroles, prendidos, puertas) {
   pincel.fillStyle = '#000';
   pincel.fillRect(PLANO.x, PLANO.z, PLANO.w, PLANO.d);
   pincel.globalCompositeOperation = 'lighter';
-  faroles.forEach((farol, i) => prendidos[i] && pintaMancha(pincel, farol[0], farol[1], 15, 0.62, '255,204,142'));
+  faroles.forEach((farol, i) => prendidos[i] && pintaMancha(pincel, farol[0], farol[1], 19, 0.5, '255,196,128'));
   for (const [centroX, centroY, encendida, radio] of puertas)
     if (encendida) pintaMancha(pincel, centroX, centroY, radio, 0.3, '255,206,140');
 }

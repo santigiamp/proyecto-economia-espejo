@@ -656,7 +656,7 @@ function ajustaLuces(mundo) {
   const noche = firmamento.noche;
   efectos.F.expo.value = mezcla(1.62, 2.3, noche);
   efectos.brillo.strength = mezcla(0.16, 0.62, noche);
-  efectos.F.den.value = mezcla(0.00046, 0.0006, noche) * (1 + firmamento.oro * 0.45 + gris * 1.9);
+  efectos.F.den.value = 0.0006 * (1 + firmamento.oro * 0.45 + gris * 1.9);
   mundo.construido.noche(noche);
   plantas.ambiente
     .setRGB(

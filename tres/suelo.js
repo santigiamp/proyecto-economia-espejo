@@ -1959,9 +1959,15 @@ export function suelo(datos, tex) {
 // cambia las superficies pintadas por las reales. Si no llegan, quedan las pintadas
 export async function calzaSuperficies(terreno) {
   try {
-    const [asfalto, pasto, tierra] = await Promise.all([pideFoto('asfalto', 4), pideFoto('pasto', 1), pideFoto('tierra', 1)]);
+    const [asfalto, vereda, pasto, tierra] = await Promise.all([
+      pideFoto('asfalto', 4),
+      pideFoto('vereda', 2.4),
+      pideFoto('pasto', 1),
+      pideFoto('tierra', 1)
+    ]);
     Object.assign(terreno.mat.asfalto, asfalto, { roughness: 1 });
-    terreno.mat.asfalto.needsUpdate = true;
+    Object.assign(terreno.mat.vereda, vereda, { roughness: 1 });
+    terreno.mat.asfalto.needsUpdate = terreno.mat.vereda.needsUpdate = true;
     const cesped = await pideFoto('pasto', 1.7);
     Object.assign(terreno.mat.cantero, cesped, { color: new THREE.Color(1.25, 0.86, 0.6) });
     terreno.mat.cantero.needsUpdate = true;
