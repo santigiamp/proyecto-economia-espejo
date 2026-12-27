@@ -260,3 +260,18 @@ export function manchas(lado = 256) {
 }
 export const RUIDO =
   'float hh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return nn(p)*.5+nn(p*2.03+7.1)*.27+nn(p*4.1+3.7)*.15+nn(p*8.3)*.08;}\n';
+
+// una superficie real, de texturas/: color, relieve y aspecto (sombra de rendijas en el rojo, rugosidad en el verde)
+const cargadorDeFotos = new THREE.TextureLoader();
+export async function pideFoto(clave, metros) {
+  const carga = async (lamina, esColor) => {
+    const foto = await cargadorDeFotos.loadAsync(new URL(`./texturas/${clave}.${lamina}.webp`, import.meta.url).href);
+    foto.wrapS = foto.wrapT = THREE.RepeatWrapping;
+    foto.repeat.set(1 / metros, 1 / metros);
+    foto.anisotropy = 8;
+    if (esColor) foto.colorSpace = THREE.SRGBColorSpace;
+    return foto;
+  };
+  const [map, normalMap, roughnessMap] = await Promise.all([carga('color', true), carga('relieve'), carga('aspecto')]);
+  return { map, normalMap, roughnessMap };
+}

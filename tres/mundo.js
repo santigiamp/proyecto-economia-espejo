@@ -2,7 +2,7 @@
    Partes: suelo.js, verde.js, cielo.js, efectos.js, adornos.js, edificios.js y materiales.js, gente.js, vehiculos.js. */
 import * as THREE from 'three';
 import { METROS, Malla, acota, lin, mezcla, suave } from './util.js';
-import { suelo, texturas, AGUA } from './suelo.js';
+import { suelo, calzaSuperficies, texturas, AGUA } from './suelo.js';
 import { verde } from './verde.js';
 import { cielo } from './cielo.js';
 import { efectos } from './efectos.js';
@@ -54,6 +54,7 @@ async function levanta(ren, esc, datos, sobre, opciones) {
   avisaCarga(0.15, 'Haciendo el terreno');
   await aire();
   const terreno = suelo(datos, texturado);
+  await calzaSuperficies(terreno);
   esc.add(terreno.grupo);
   avisaCarga(0.25, 'Plantando los árboles');
   await aire();

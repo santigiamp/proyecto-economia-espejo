@@ -3,6 +3,7 @@
    El color de cada pieza va en sus vértices y multiplica a la textura, así una sola textura sirve para muchos colores. */
 import * as THREE from 'three';
 
+import { pideFoto } from './util.js';
 import { azar, fbm, lamina, dado, sua, acota, tela } from './telas.js';
 export { azar };
 const lamas = ({ n: lado, S: metros, A, V: relieve, Z: rugoso }) => {
@@ -19,7 +20,19 @@ const lamas = ({ n: lado, S: metros, A, V: relieve, Z: rugoso }) => {
   };
   return { map: creaTextura(A, 1), normalMap: creaTextura(relieve), roughnessMap: creaTextura(rugoso) };
 };
-export const pideTela = async clave => lamas((window.Telar && (await window.Telar.pide(clave))) || tela(clave)); // si no hay quien la haga aparte, se hace acá
+const pideDibujada = async clave => lamas((window.Telar && (await window.Telar.pide(clave))) || tela(clave)); // si no hay quien la haga aparte, se hace acá
+
+// ───── texturas de superficies reales, con los metros que cubre cada una; el resto se dibuja en telas.js ─────
+const METROS_DE_FOTO = { revoque: 2, ladrillo: 1, teja: 3.8, pizarra: 3, chapa: 1.12, hormigon: 2 };
+export async function pideTela(clave) {
+  if (!METROS_DE_FOTO[clave]) return pideDibujada(clave);
+  try {
+    return await pideFoto(clave, METROS_DE_FOTO[clave]);
+  } catch (error) {
+    console.warn('No llegó la textura', clave, error); // sin el archivo, el pueblo se arma igual con la dibujada
+    return pideDibujada(clave);
+  }
+}
 
 const vitral = () => {
   // vidrio emplomado: rombos de color, sin figuras
@@ -378,7 +391,7 @@ const CON_TELA = [
   ['ladrillo', { macro: 0.16, base: 0.4, chorro: 0.28 }],
   ['bloque', { macro: 0.2, base: 0.5, chorro: 0.3 }],
   ['piedra', { macro: 0.2, base: 0.45, chorro: 0.5 }],
-  ['teja', { macro: 0.24, base: 0, chorro: 0, musgo: 0.55 }, { nor: 1.1 }],
+  ['teja', { macro: 0.24, base: 0, chorro: 0, musgo: 0.55 }, { nor: 1.7 }],
   ['pizarra', { macro: 0.2, base: 0, chorro: 0.1, musgo: 0.35 }],
   ['chapa', { macro: 0.2, base: 0.2, chorro: 0.3, musgo: 0.1, oxido: 0.8 }, { metalness: 0.35 }],
   ['madera', { macro: 0.14, base: 0.3, chorro: 0.15 }],

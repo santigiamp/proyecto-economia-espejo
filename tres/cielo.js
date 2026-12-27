@@ -94,7 +94,7 @@ function alumbraDesdeArriba(sol, esLuna, altura, oro, gris) {
 }
 
 function alumbraAmbiente(ambiente, dia, oro) {
-  ambiente.intensity = 0.085 + 0.305 * dia;
+  ambiente.intensity = 0.085 + 0.5 * dia;
   ambiente.color.setRGB(0.74 + 0.22 * oro, 0.84, 1);
   ambiente.groundColor.setRGB(0.42, 0.39, 0.27);
 }
@@ -150,7 +150,7 @@ export function cielo(ren, esc) {
       this.luz = esLuna ? new THREE.Vector3(-0.45, 0.62, -0.5).normalize() : direccion.clone();
       alumbraDesdeArriba(sol, esLuna, altura, oro, gris);
       alumbraAmbiente(amb, dia, oro);
-      esc.environmentIntensity = mezcla(4.6, 0.92, dia);
+      esc.environmentIntensity = mezcla(4.6, 1.3, dia);
       tiñeNiebla(this.niebla, dia, oro, gris);
       reflejaElCielo(altura, gris, Math.sign(x));
     }

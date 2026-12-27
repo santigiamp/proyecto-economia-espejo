@@ -939,6 +939,32 @@ function mascaraDelResto(pincel, datos, terreno) {
   );
 }
 
+// el césped de la plaza: bajo, y sobre el cantero. Lo que el rojo le lleva al azul es cuántos metros se levanta del piso
+const CESPED_DE_PLAZA = 'rgb(117,117,74)',
+  MEDIO_SENDERO = 0.23, // en casillas, con un respiro para que las hojas no pisen el sendero
+  RADIO_DE_LA_FUENTE = 7.5; // en metros
+function mascaraDeLaPlaza(pincel, datos, terreno) {
+  const [desdeX, desdeY, hastaX, hastaY] = datos.PZR,
+    borde = 0.3,
+    [oeste, este, norte, sur] = [desdeX + borde, hastaX - borde, desdeY + borde, hastaY - borde],
+    centroX = (desdeX + hastaX) / 2,
+    centroY = (desdeY + hastaY) / 2;
+  const contorno = [terreno.m3(oeste, norte), terreno.m3(este, norte), terreno.m3(este, sur), terreno.m3(oeste, sur)];
+  pintaPoligono(pincel, contorno, CESPED_DE_PLAZA);
+  for (const sendero of [
+    [[desdeX, desdeY], [hastaX, hastaY]],
+    [[hastaX, desdeY], [desdeX, hastaY]],
+    [[centroX, desdeY], [centroX, hastaY]],
+    [[desdeX, centroY], [hastaX, centroY]]
+  ])
+    pintaFranja(pincel, terreno, sendero, MEDIO_SENDERO * 2 * METROS);
+  const [fuenteX, , fuenteZ] = terreno.m3(centroX, centroY);
+  pincel.fillStyle = '#000';
+  pincel.beginPath();
+  pincel.arc(fuenteX, fuenteZ, RADIO_DE_LA_FUENTE, 0, Math.PI * 2);
+  pincel.fill();
+}
+
 function pintaMascara(mascara, datos, terreno, W, solo) {
   const { pincel, textura } = mascara;
   pincel.setTransform(MASCARA_PUNTOS, 0, 0, MASCARA_PUNTOS, -MASCARA_X * MASCARA_PUNTOS, -MASCARA_Z * MASCARA_PUNTOS);
@@ -949,6 +975,7 @@ function pintaMascara(mascara, datos, terreno, W, solo) {
     mascaraDeCaminos(pincel, datos, terreno);
     mascaraDeLugares(pincel, datos, terreno, W);
     mascaraDelResto(pincel, datos, terreno);
+    mascaraDeLaPlaza(pincel, datos, terreno);
   }
   textura.needsUpdate = true;
 }
@@ -973,6 +1000,12 @@ function creaCruz(cantidad, radio) {
   return malla.geo();
 }
 
+// corre cada mata para que siga a la cámara, y le da el alto y el piso que dice la máscara
+const LUGAR_DE_CADA_MATA = `
+    vec2 o=instanceMatrix[3].xz;vec2 w=o+floor((uC-o)/${LADO_DE_PASTO}.+.5)*${LADO_DE_PASTO}.;vec4 mm=texture2D(tM,(w-vec2(${MASCARA_X}.,${MASCARA_Z}.))/vec2(${MASCARA_ANCHO}.,${MASCARA_FONDO}.));float ma=mm.r;float d=distance(w,uC),ca=1.-smoothstep(${LADO_DE_PASTO}.*.3,${LADO_DE_PASTO}.*.5,d);float al=(.72+.5*texture2D(tM,vec2(0.)).r*h1(floor(w*.5)))*ma*ca*uH;al*=step(.12,al);
+    vec3 q=vec3(transformed.x,0.,transformed.z)*mat3(instanceMatrix)*1.;float hh=transformed.y;vec3 pw=vec3(w.x+transformed.x*instanceMatrix[0].x+transformed.z*instanceMatrix[2].x,hh*instanceMatrix[1].y*al,w.y+transformed.x*instanceMatrix[0].z+transformed.z*instanceMatrix[2].z);pw.x+=hh*hh*(.07*sin(uT*1.7+w.x*.35+w.y*.2)+.03*sin(uT*4.+w.y))*al;pw.y+=max(0.,mm.r-mm.b);if(al<=0.)pw.y=-50.;vQ=h1(floor(w*.2))*.35+uS;
+    vec4 mvPosition=viewMatrix*vec4(pw,1.);gl_Position=projectionMatrix*mvPosition;`;
+
 function creaMaterialDePasto(tYuyo, uniformes) {
   const material = new THREE.MeshLambertMaterial({
     map: tYuyo,
@@ -989,10 +1022,7 @@ function creaMaterialDePasto(tYuyo, uniformes) {
       programa.vertexShader
         .replace(
           '#include <project_vertex>',
-          `
-    vec2 o=instanceMatrix[3].xz;vec2 w=o+floor((uC-o)/${LADO_DE_PASTO}.+.5)*${LADO_DE_PASTO}.;float ma=texture2D(tM,(w-vec2(${MASCARA_X}.,${MASCARA_Z}.))/vec2(${MASCARA_ANCHO}.,${MASCARA_FONDO}.)).r;float d=distance(w,uC),ca=1.-smoothstep(${LADO_DE_PASTO}.*.3,${LADO_DE_PASTO}.*.5,d);float al=(.72+.5*texture2D(tM,vec2(0.)).r*h1(floor(w*.5)))*ma*ca*uH;al*=step(.12,al);
-    vec3 q=vec3(transformed.x,0.,transformed.z)*mat3(instanceMatrix)*1.;float hh=transformed.y;vec3 pw=vec3(w.x+transformed.x*instanceMatrix[0].x+transformed.z*instanceMatrix[2].x,hh*instanceMatrix[1].y*al,w.y+transformed.x*instanceMatrix[0].z+transformed.z*instanceMatrix[2].z);pw.x+=hh*hh*(.07*sin(uT*1.7+w.x*.35+w.y*.2)+.03*sin(uT*4.+w.y))*al;if(al<=0.)pw.y=-50.;vQ=h1(floor(w*.2))*.35+uS;
-    vec4 mvPosition=viewMatrix*vec4(pw,1.);gl_Position=projectionMatrix*mvPosition;`
+          LUGAR_DE_CADA_MATA
         )
         .replace(
           '#include <worldpos_vertex>',

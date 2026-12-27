@@ -1,0 +1,76 @@
+"""Economía Espejo · pasa las texturas de Poly Haven (CC0) a las que usa el juego.
+
+Uso: python3 hacer_texturas.py <carpeta con los .jpg bajados> <carpeta de salida>
+
+Cada una deja tres láminas: color, relieve y aspecto (sombra de rendijas en el rojo, rugosidad en el verde).
+El color se lleva al promedio de `TONO`, para que cada casa conserve la pintura que le eligió el juego.
+"""
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+LADO = 1024
+# nombre en el juego: (textura de Poly Haven, promedio de color en luz lineal)
+TEXTURAS = {
+    'revoque': ('painted_plaster_wall', (0.822, 0.813, 0.795)),
+    'ladrillo': ('red_brick_03', (0.308, 0.147, 0.096)),
+    'teja': ('clay_roof_tiles_02', (0.628, 0.596, 0.562)),
+    'pizarra': ('roof_slates_03', (0.72, 0.72, 0.734)),
+    'chapa': ('corrugated_iron', (0.704, 0.704, 0.703)),
+    'hormigon': ('white_plaster_02', (0.617, 0.603, 0.569)),
+    'asfalto': ('asphalt_04', (0.105, 0.105, 0.108)),
+    'pasto': ('leafy_grass', (0.060, 0.128, 0.018)),
+    'tierra': ('brown_mud_02', (0.278, 0.187, 0.11)),
+}
+
+# la de pizarra trae arriba el remate del techo, que no se tiene que repetir
+SIN_REMATE = {'pizarra': 0.068}
+
+# el juego les da el color: la foto aporta solo el claro y el oscuro
+SE_PINTAN = {'teja', 'pizarra', 'chapa', 'revoque'}
+CONTRASTE_AL_PINTAR = 0.55
+
+
+def a_lineal(valor):
+    return np.where(valor <= 0.04045, valor / 12.92, ((valor + 0.055) / 1.055) ** 2.4)
+
+
+def a_pantalla(valor):
+    valor = np.clip(valor, 0, 1)
+    return np.where(valor <= 0.0031308, valor * 12.92, 1.055 * valor ** (1 / 2.4) - 0.055)
+
+
+def lleva_al_tono(imagen, tono, sin_color):
+    lineal = a_lineal(np.asarray(imagen, np.float32) / 255)
+    if sin_color:
+        lineal = np.repeat(lineal @ np.array([[0.2126], [0.7152], [0.0722]], np.float32), 3, axis=2)
+        lineal = lineal.mean() + (lineal - lineal.mean()) * CONTRASTE_AL_PINTAR
+    lineal *= np.array(tono, np.float32) / lineal.reshape(-1, 3).mean(0)
+    return Image.fromarray((a_pantalla(lineal) * 255 + 0.5).astype(np.uint8))
+
+
+def recorta(imagen, nombre):
+    arriba = int(imagen.height * SIN_REMATE.get(nombre, 0))
+    return imagen.crop((0, arriba, imagen.width, imagen.height))
+
+
+def guarda(imagen, archivo, calidad):
+    imagen.convert('RGB').resize((LADO, LADO), Image.LANCZOS).save(archivo, quality=calidad, method=6)
+    return os.path.getsize(archivo)
+
+
+def main(entrada, salida):
+    os.makedirs(salida, exist_ok=True)
+    total = 0
+    for nombre, (origen, tono) in TEXTURAS.items():
+        abre = lambda cual: recorta(Image.open(os.path.join(entrada, f'{origen}.{cual}.jpg')).convert('RGB'), nombre)
+        total += guarda(lleva_al_tono(abre('color'), tono, nombre in SE_PINTAN), f'{salida}/{nombre}.color.webp', 82)
+        total += guarda(abre('normal'), f'{salida}/{nombre}.relieve.webp', 88)
+        total += guarda(abre('arm'), f'{salida}/{nombre}.aspecto.webp', 78)
+    print(f'{len(TEXTURAS)} texturas, {total / 1048576:.1f} MB')
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:3])

@@ -1,7 +1,7 @@
 /* Economía Espejo en 3D · El suelo: terreno con el cauce del río, calles, veredas, plaza, campos, puerto y represa.
    Sale de los datos de `pueblo.js` (`Pueblo.datos3()`): si allá se mueve una calle, acá también. */
 import * as THREE from 'three';
-import { METROS, Malla, manchas, azar, acota, lin, lienzo, relieve, suave, textura } from './util.js';
+import { METROS, Malla, manchas, azar, acota, lin, lienzo, pideFoto, relieve, suave, textura } from './util.js';
 
 export const AGUA = -1.15,
   FONDO = -3.2;
@@ -523,7 +523,7 @@ function creaLienzos(obra) {
 
 const TERRENO_COLOR = `
         float dc=distance(vW,cameraPosition);vec2 w=vW.xz;float g1=texture2D(tR,w*.0015).r,g2=texture2D(tR,w*.0069+.3).r;
-        vec3 p0=texture2D(tP,w/2.6).rgb,p1=texture2D(tP,w.yx/17.+.3).rgb,p=mix(p0,p1,.30+.45*smoothstep(18.,120.,dc));p=mix(vec3(.118,.196,.044),p,.85-.35*smoothstep(10.,70.,dc));p*=1.34-.24*smoothstep(15.,60.,dc);float lu=dot(p,vec3(.35,.5,.15));
+        vec3 p0=texture2D(tP,w/2.6).rgb,p1=texture2D(tP,w.yx/17.+.3).rgb,p=mix(p0,p1,.30+.45*smoothstep(18.,120.,dc));p=mix(vec3(.118,.196,.044),p,.85-.35*smoothstep(10.,70.,dc));p*=1.-.18*smoothstep(15.,60.,dc);float lu=dot(p,vec3(.35,.5,.15));
         p*=mix(vec3(.90,.94,.62),vec3(1.40,1.18,.80),g1*.75+g2*.35);p=mix(p,vec3(dot(p,vec3(.3,.6,.1)))*vec3(1.02,1.06,.62),.16);p=mix(p,vec3(.40,.33,.17)*(.55+lu*2.1),smoothstep(.70,.90,g2)*.22+seco*.6);
         vec3 t=texture2D(tT,w/3.).rgb;float lt=dot(t,vec3(.34));
         vec2 ul=(vC-vec2(${LEJOS[0]}.,${LEJOS[1]}.))/vec2(${LEJOS[2]}.,${LEJOS[3]}.);if(ul.x>0.&&ul.x<1.&&ul.y>0.&&ul.y<1.){vec4 l=texture2D(tL,vec2(ul.x,1.-ul.y));float e=l.a*smoothstep(0.,.04,min(min(ul.x,1.-ul.x),min(ul.y,1.-ul.y)));p=mix(p,l.rgb/max(l.a,.01)*(.42+lu*2.6),e*.8*(1.-vir));}
@@ -1954,6 +1954,23 @@ export function suelo(datos, tex) {
     fondoDe: (x, y) => alturaDelTerreno(datos, x, y),
     texturas: tex
   };
+}
+
+// cambia las superficies pintadas por las reales. Si no llegan, quedan las pintadas
+export async function calzaSuperficies(terreno) {
+  try {
+    const [asfalto, pasto, tierra] = await Promise.all([pideFoto('asfalto', 4), pideFoto('pasto', 1), pideFoto('tierra', 1)]);
+    Object.assign(terreno.mat.asfalto, asfalto, { roughness: 1 });
+    terreno.mat.asfalto.needsUpdate = true;
+    const cesped = await pideFoto('pasto', 1.7);
+    Object.assign(terreno.mat.cantero, cesped, { color: new THREE.Color(1.25, 0.86, 0.6) });
+    terreno.mat.cantero.needsUpdate = true;
+    const { tP, tT } = terreno.mat.suelo.userData.u;
+    tP.value = pasto.map;
+    tT.value = tierra.map;
+  } catch (error) {
+    console.warn('No llegaron las superficies del suelo', error);
+  }
 }
 
 function matAgua(tex) {

@@ -28,7 +28,7 @@ const FINAL_COLOR =
       vec3 rv=normalize(w-ojo);float hN=max(0.,ojo.y),f=1.-exp2(-pow(di*den,1.25));float ba=exp2(-max(0.,w.y)*.035-hN*.012);f=clamp(f*(.55+.75*ba)+lluvia*.12*(1.-exp2(-di*.012)),0.,.94);vec3 cn=nie+vec3(1.,.62,.32)*pow(max(0.,dot(rv,sol)),6.)*(.10+.5*oro)*(1.-noc);c=mix(c,cn,f);}
     if(ray>.004){float sa=max(0.,dot(normalize(w-ojo),sol));c+=mix(vec3(1.,.86,.66),vec3(1.,.62,.30),oro)*texture2D(tO,vUv).g*(pow(sa,5.)*.13+pow(sa,26.)*.62)*ray;}
     c+=texture2D(tB,vUv).rgb;c*=expo;
-    c=aces(c*1.02);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.17-.22*noc);c=mix(c,c*c*(3.-2.*c),.27-.09*noc);c*=mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),smoothstep(.15,.75,l));vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
+    c=aces(c*1.02);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.12-.17*noc);c=mix(c,c*c*(3.-2.*c),.18);c*=mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),smoothstep(.15,.75,l));vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
     c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(c,1.);}`.replace(
     'den,exp1,t',
     'den,t'
