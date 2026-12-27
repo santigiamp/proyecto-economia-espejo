@@ -3,154 +3,161 @@
    La ubicación de cada lugar es un dato: para sumar uno, se agrega en PLACES. */
 (function () {
   'use strict';
-  const RX = [-7, 5, 17, 23],
-    RY = [-1, 9, 19],
-    RUR = 14; // las calles del centro: van de norte a sur las de RX y de este a oeste las de RY. El resto del pueblo sigue esa misma cuadrícula (TRAZADO). RUR: la calle de las fábricas, que sale de la 17 hacia el campo
-  const ROOF = ['#b5432e', '#5d6f86', '#8c4a34', '#c06a35', '#3f5a52', '#7b4a63', '#a7552f', '#4f6379'],
-    WALL = ['#f3e3c3', '#f5d9c0', '#f7efe0', '#dfe7ea', '#fbf3e4', '#e7e3cf', '#f4e0d2', '#f2ead9'];
-  let hn = 0;
-  const r2 = v => Math.round(v * 100) / 100;
+  const CENTRO_NS = [-7, 5, 17, 23],
+    CENTRO_EO = [-1, 9, 19],
+    CALLE_RURAL = 14; // las calles del centro: van de norte a sur las de CENTRO_NS y de este a oeste las de CENTRO_EO. El resto del pueblo sigue esa misma cuadrícula (TRAZADO). CALLE_RURAL: la calle de las fábricas, que sale de la 17 hacia el campo
+  const TECHOS = ['#b5432e', '#5d6f86', '#8c4a34', '#c06a35', '#3f5a52', '#7b4a63', '#a7552f', '#4f6379'],
+    PAREDES = ['#f3e3c3', '#f5d9c0', '#f7efe0', '#dfe7ea', '#fbf3e4', '#e7e3cf', '#f4e0d2', '#f2ead9'];
+  let cuantasCasas = 0;
+  const redondea = valor => Math.round(valor * 100) / 100;
   const CAL = -6,
-    QX = 20,
-    QY = -0.8,
+    COUNTRY_X = 20,
+    COUNTRY_Y = -0.8,
     TIE = 22.98,
     SENDA = [
       [28.3, 22.98],
       [28.3, 20.42],
       [23, 20.42]
-    ]; // la calle del country, afuera del pueblo, al noreste (QX y QY: cuánto está corrido su predio), y la de tierra de la villa, al sur, con el camino que la une al pueblo
+    ]; // la calle del country, afuera del pueblo, al noreste (COUNTRY_X y COUNTRY_Y: cuánto está corrido su predio), y la de tierra de la villa, al sur, con el camino que la une al pueblo
   // casa: x, y, calle a la que sale, tipo (medio | alto | bajo | campo)
-  const H = (x, y, road, k = 'medio', an = 0) => {
-    const i = hn++,
-      qu = k === 'country',
-      vi = k === 'villa',
-      big = k === 'alto' || qu,
-      w = an ? an : qu ? 2.9 : big ? 2.2 : vi ? 1.25 : k === 'bajo' ? 1.5 : 1.7;
+  const creaCasa = (x, y, road, clase = 'medio', anchoPedido = 0) => {
+    const i = cuantasCasas++,
+      esCountry = clase === 'country',
+      esVilla = clase === 'villa',
+      big = clase === 'alto' || esCountry,
+      ancho = anchoPedido ? anchoPedido : esCountry ? 2.9 : big ? 2.2 : esVilla ? 1.25 : clase === 'bajo' ? 1.5 : 1.7;
     return {
       x,
       y,
       road,
-      w,
-      d: qu ? 1.8 : big ? 1.6 : vi ? 1 : 1.35,
-      h: qu ? 1.7 : big ? 1.75 : vi ? 0.72 : k === 'bajo' ? 0.95 : 1.15,
+      w: ancho,
+      d: esCountry ? 1.8 : big ? 1.6 : esVilla ? 1 : 1.35,
+      h: esCountry ? 1.7 : big ? 1.75 : esVilla ? 0.72 : clase === 'bajo' ? 0.95 : 1.15,
       t: 'casa',
-      k,
+      k: clase,
       i,
-      roof: ROOF[(i * 5 + 2) % 8],
-      wall: k === 'bajo' ? ['#d9b48f', '#c9a27e', '#d5c0a6'][i % 3] : WALL[(i * 3 + 1) % 8],
+      roof: TECHOS[(i * 5 + 2) % 8],
+      wall: clase === 'bajo' ? ['#d9b48f', '#c9a27e', '#d5c0a6'][i % 3] : PAREDES[(i * 3 + 1) % 8],
       acc: [
-        [x + w + 0.3, y + 0.8],
-        [x + w + 0.3, road]
+        [x + ancho + 0.3, y + 0.8],
+        [x + ancho + 0.3, road]
       ],
       lab: big ? 2.6 : 1.95
     };
   };
-  const B = (x, y, w, d, h, t, road, o = {}) => ({
+  const B = (x, y, ancho, fondo, alto, tipo, road, extra = {}) => ({
     x,
     y,
-    w,
-    d,
-    h,
-    t,
+    w: ancho,
+    d: fondo,
+    h: alto,
+    t: tipo,
     acc: [
-      [x + w / 2, y + d + 0.25],
-      [x + w / 2, road]
+      [x + ancho / 2, y + fondo + 0.25],
+      [x + ancho / 2, road]
     ],
-    lab: h + 0.95,
-    ...o
+    lab: alto + 0.95,
+    ...extra
   });
-  // un edificio puesto por su frente: q dice hacia dónde mira (0 al sur, 1 al oeste, 2 al norte, 3 al este), road es la calle a la que da, a es dónde queda su centro a lo largo de esa calle y ret, a cuánto del eje de la calle queda el frente
-  const G = (q, road, a, w, d, h, t, o = {}, ret = 0.9) => {
-    const f = ret + d / 2,
-      cx = q === 1 ? road + f : q === 3 ? road - f : a,
-      cy = q === 0 ? road - f : q === 2 ? road + f : a,
-      k = d / 2 + 0.25,
-      p = q === 0 ? [cx, cy + k] : q === 1 ? [cx - k, cy] : q === 2 ? [cx, cy - k] : [cx + k, cy];
+  // un edificio puesto por su frente: mira dice hacia dónde da (0 al sur, 1 al oeste, 2 al norte, 3 al este), road es la calle a la que da, centroCalle es dónde queda su centro a lo largo de esa calle y ret, a cuánto del eje de la calle queda el frente
+  const creaPorFrente = (mira, road, centroCalle, ancho, fondo, alto, tipo, extra = {}, ret = 0.9) => {
+    const hastaCentro = ret + fondo / 2,
+      centroX = mira === 1 ? road + hastaCentro : mira === 3 ? road - hastaCentro : centroCalle,
+      centroY = mira === 0 ? road - hastaCentro : mira === 2 ? road + hastaCentro : centroCalle,
+      hastaPuerta = fondo / 2 + 0.25,
+      puerta =
+        mira === 0
+          ? [centroX, centroY + hastaPuerta]
+          : mira === 1
+            ? [centroX - hastaPuerta, centroY]
+            : mira === 2
+              ? [centroX, centroY - hastaPuerta]
+              : [centroX + hastaPuerta, centroY];
     return {
-      x: r2(cx - w / 2),
-      y: r2(cy - d / 2),
-      w,
-      d,
-      h,
-      t,
-      q,
+      x: redondea(centroX - ancho / 2),
+      y: redondea(centroY - fondo / 2),
+      w: ancho,
+      d: fondo,
+      h: alto,
+      t: tipo,
+      q: mira,
       road,
-      acc: [p, q & 1 ? [road, p[1]] : [p[0], road]],
-      lab: h + 0.95,
-      ...o
+      acc: [puerta, mira & 1 ? [road, puerta[1]] : [puerta[0], road]],
+      lab: alto + 0.95,
+      ...extra
     };
   };
-  const caj = b => {
-    const cx = b.x + b.w / 2,
-      cy = b.y + b.d / 2,
-      v = b.q & 1,
-      hw = (v ? b.d : b.w) / 2,
-      hd = (v ? b.w : b.d) / 2;
-    return [cx - hw, cy - hd, cx + hw, cy + hd];
+  const huellaDe = edificio => {
+    const centroX = edificio.x + edificio.w / 2,
+      centroY = edificio.y + edificio.d / 2,
+      girado = edificio.q & 1,
+      medioAncho = (girado ? edificio.d : edificio.w) / 2,
+      medioFondo = (girado ? edificio.w : edificio.d) / 2;
+    return [centroX - medioAncho, centroY - medioFondo, centroX + medioAncho, centroY + medioFondo];
   }; // lo que ocupa de verdad en la cuadrícula: quien mira al este o al oeste está girado un cuarto de vuelta
   const PLACES = {
-    h1: H(0.35, 0.35, 4),
-    h2: H(2.75, 0.35, 4),
-    h3: H(0.35, 2.2, 4),
-    h4: H(2.75, 2.2, 4),
-    h6: H(0.35, 10.1, 14),
-    h7: H(2.75, 10.1, 14),
-    h8: H(0.35, 11.9, 14),
-    h9: H(2.75, 11.9, 14),
-    h10: H(0.35, 15.1, 19),
-    h14: H(2.75, 15.1, 19),
-    h15: H(0.35, 16.9, 19),
-    h16: H(2.75, 16.9, 19),
-    h5: H(5.7, 14.7, 19, 'alto'),
-    h11: H(8.2, 14.7, 19, 'alto'),
-    h12: H(5.7, 16.8, 19, 'alto'),
-    h13: H(8.2, 16.8, 19, 'alto'),
-    h17: H(11.85, 15.1, 19),
-    h18: H(14.3, 15.1, 19),
-    h27: H(11.85, 16.9, 19),
-    h28: H(14.3, 16.9, 19),
-    h20: H(0.35, 20, 19, 'bajo'),
-    h21: H(2.8, 20, 19, 'bajo'),
-    h22: H(0.35, 21.7, 19, 'bajo'),
-    h29: H(2.8, 21.7, 19, 'bajo'),
-    h30: H(5.8, 20, 19, 'bajo'),
-    h31: H(8.3, 20, 19),
-    h32: H(5.8, 21.7, 19),
-    h19: H(0.35, 7.1, 9),
-    h23: H(31.6, 10.2, 14, 'alto'),
-    h24: H(25, 14.8, 14, 'campo'),
-    h25: H(27.6, 14.8, 14, 'campo'),
-    h26: H(34.4, 11.6, 14, 'campo'),
-    h33: H(-3.9, 12.1, 14),
-    h34: H(-6.35, 11.9, 14, 'alto'),
-    h35: H(-3.9, 15, 14),
-    h36: H(-6.35, 15, 14),
-    h37: H(-3.9, 16.9, 19),
-    h38: H(-6.35, 16.9, 19),
-    h39: H(-3.9, 20.4, 19),
-    h40: H(-6.35, 20.4, 19),
-    h41: H(8.3, 21.7, 19),
-    h42: H(5 + QX, -8.3 + QY, CAL, 'country'),
-    h43: H(9 + QX, -8.3 + QY, CAL, 'country'),
-    h44: H(13 + QX, -8.3 + QY, CAL, 'country'),
-    h45: H(17 + QX, -8.3 + QY, CAL, 'country'),
-    h46: H(14 + QX, -4.15 + QY, CAL, 'country'),
-    h47: H(28.9, 21.62, TIE, 'villa'),
-    h48: H(30.5, 21.72, TIE, 'villa'),
-    h49: H(32.1, 21.6, TIE, 'villa'),
-    h50: H(33.7, 21.7, TIE, 'villa'),
-    h51: H(29.9, 23.32, TIE, 'villa'),
-    h52: H(32.7, 23.3, TIE, 'villa'),
-    gob: G(0, -1, 10.2, 3.6, 1.9, 1.75, 'gob', { lab: 3.6 }),
-    bolsa: G(1, 17, 2.9, 1.35, 1.75, 1.9, 'bolsa', { lab: 3.4 }),
+    h1: creaCasa(0.35, 0.35, 4),
+    h2: creaCasa(2.75, 0.35, 4),
+    h3: creaCasa(0.35, 2.2, 4),
+    h4: creaCasa(2.75, 2.2, 4),
+    h6: creaCasa(0.35, 10.1, 14),
+    h7: creaCasa(2.75, 10.1, 14),
+    h8: creaCasa(0.35, 11.9, 14),
+    h9: creaCasa(2.75, 11.9, 14),
+    h10: creaCasa(0.35, 15.1, 19),
+    h14: creaCasa(2.75, 15.1, 19),
+    h15: creaCasa(0.35, 16.9, 19),
+    h16: creaCasa(2.75, 16.9, 19),
+    h5: creaCasa(5.7, 14.7, 19, 'alto'),
+    h11: creaCasa(8.2, 14.7, 19, 'alto'),
+    h12: creaCasa(5.7, 16.8, 19, 'alto'),
+    h13: creaCasa(8.2, 16.8, 19, 'alto'),
+    h17: creaCasa(11.85, 15.1, 19),
+    h18: creaCasa(14.3, 15.1, 19),
+    h27: creaCasa(11.85, 16.9, 19),
+    h28: creaCasa(14.3, 16.9, 19),
+    h20: creaCasa(0.35, 20, 19, 'bajo'),
+    h21: creaCasa(2.8, 20, 19, 'bajo'),
+    h22: creaCasa(0.35, 21.7, 19, 'bajo'),
+    h29: creaCasa(2.8, 21.7, 19, 'bajo'),
+    h30: creaCasa(5.8, 20, 19, 'bajo'),
+    h31: creaCasa(8.3, 20, 19),
+    h32: creaCasa(5.8, 21.7, 19),
+    h19: creaCasa(0.35, 7.1, 9),
+    h23: creaCasa(31.6, 10.2, 14, 'alto'),
+    h24: creaCasa(25, 14.8, 14, 'campo'),
+    h25: creaCasa(27.6, 14.8, 14, 'campo'),
+    h26: creaCasa(34.4, 11.6, 14, 'campo'),
+    h33: creaCasa(-3.9, 12.1, 14),
+    h34: creaCasa(-6.35, 11.9, 14, 'alto'),
+    h35: creaCasa(-3.9, 15, 14),
+    h36: creaCasa(-6.35, 15, 14),
+    h37: creaCasa(-3.9, 16.9, 19),
+    h38: creaCasa(-6.35, 16.9, 19),
+    h39: creaCasa(-3.9, 20.4, 19),
+    h40: creaCasa(-6.35, 20.4, 19),
+    h41: creaCasa(8.3, 21.7, 19),
+    h42: creaCasa(5 + COUNTRY_X, -8.3 + COUNTRY_Y, CAL, 'country'),
+    h43: creaCasa(9 + COUNTRY_X, -8.3 + COUNTRY_Y, CAL, 'country'),
+    h44: creaCasa(13 + COUNTRY_X, -8.3 + COUNTRY_Y, CAL, 'country'),
+    h45: creaCasa(17 + COUNTRY_X, -8.3 + COUNTRY_Y, CAL, 'country'),
+    h46: creaCasa(14 + COUNTRY_X, -4.15 + COUNTRY_Y, CAL, 'country'),
+    h47: creaCasa(28.9, 21.62, TIE, 'villa'),
+    h48: creaCasa(30.5, 21.72, TIE, 'villa'),
+    h49: creaCasa(32.1, 21.6, TIE, 'villa'),
+    h50: creaCasa(33.7, 21.7, TIE, 'villa'),
+    h51: creaCasa(29.9, 23.32, TIE, 'villa'),
+    h52: creaCasa(32.7, 23.3, TIE, 'villa'),
+    gob: creaPorFrente(0, -1, 10.2, 3.6, 1.9, 1.75, 'gob', { lab: 3.6 }),
+    bolsa: creaPorFrente(1, 17, 2.9, 1.35, 1.75, 1.9, 'bolsa', { lab: 3.4 }),
     inst: B(31.4, 14.75, 2.5, 1.4, 1.35, 'inst', 14, { lab: 2.6 }),
-    cong: G(0, -1, 14.4, 3.5, 1.9, 1.5, 'cong', { lab: 3.7 }),
-    bc: G(0, -1, 6.8, 2, 1.9, 1.9, 'bc', { lab: 3.1 }),
-    bn: G(1, 17, 0.9, 1.4, 1.4, 1.9, 'banco', { c: '#c9d8df', s: '#1c6b74' }),
-    bs: G(1, 17, 4.6, 1.4, 1.4, 1.9, 'banco', { c: '#e6d3c6', s: '#9c3f2a' }),
-    super: G(2, 9, 11.5, 2.7, 2, 1.1, 'super'),
+    cong: creaPorFrente(0, -1, 14.4, 3.5, 1.9, 1.5, 'cong', { lab: 3.7 }),
+    bc: creaPorFrente(0, -1, 6.8, 2, 1.9, 1.9, 'bc', { lab: 3.1 }),
+    bn: creaPorFrente(1, 17, 0.9, 1.4, 1.4, 1.9, 'banco', { c: '#c9d8df', s: '#1c6b74' }),
+    bs: creaPorFrente(1, 17, 4.6, 1.4, 1.4, 1.9, 'banco', { c: '#e6d3c6', s: '#9c3f2a' }),
+    super: creaPorFrente(2, 9, 11.5, 2.7, 2, 1.1, 'super'),
     dist: B(18, 5.6, 2.9, 2.1, 1.25, 'dist', 9),
-    aseg: G(3, 23, 5.4, 1.3, 1.1, 1.5, 'local', { c: '#e3e7f2', s: '#1f4e8c', lab: 2.3 }),
+    aseg: creaPorFrente(3, 23, 5.4, 1.3, 1.1, 1.5, 'local', { c: '#e3e7f2', s: '#1f4e8c', lab: 2.3 }),
     farm: B(21.2, 6.6, 1.3, 1.1, 1.05, 'farm', 9, { lab: 2.2 }),
     igl: B(-1.05, 4.55, 5.25, 2.85, 2.55, 'igl', 9, {
       acc: [
@@ -173,14 +180,14 @@
       ],
       lab: 1.7
     },
-    pelu: G(2, 9, 6.4, 1.2, 1.1, 1, 'local', { c: '#f0b7c4', s: '#a1305a' }),
-    estu: G(2, 9, 7.85, 1.2, 1.1, 1.5, 'local', { c: '#d9d3c2', s: '#3d5a3c' }),
-    limp: G(2, 9, 9.25, 1.1, 1.1, 1, 'local', { c: '#bfe0e2', s: '#1d6f86' }),
-    esc: G(1, 5, 12.9, 2.5, 1.4, 1.05, 'esc'),
-    hosp: G(1, 5, 15.6, 1.8, 1.6, 1.7, 'hosp'),
-    inmo: G(2, 9, 13.9, 1.3, 1.1, 1.15, 'inmo'),
-    tele: G(2, 9, 15.5, 1.2, 1.1, 1.3, 'tele', { lab: 2.5 }),
-    clin: G(3, 17, 12.6, 1.4, 1.2, 1.6, 'clin'),
+    pelu: creaPorFrente(2, 9, 6.4, 1.2, 1.1, 1, 'local', { c: '#f0b7c4', s: '#a1305a' }),
+    estu: creaPorFrente(2, 9, 7.85, 1.2, 1.1, 1.5, 'local', { c: '#d9d3c2', s: '#3d5a3c' }),
+    limp: creaPorFrente(2, 9, 9.25, 1.1, 1.1, 1, 'local', { c: '#bfe0e2', s: '#1d6f86' }),
+    esc: creaPorFrente(1, 5, 12.9, 2.5, 1.4, 1.05, 'esc'),
+    hosp: creaPorFrente(1, 5, 15.6, 1.8, 1.6, 1.7, 'hosp'),
+    inmo: creaPorFrente(2, 9, 13.9, 1.3, 1.1, 1.15, 'inmo'),
+    tele: creaPorFrente(2, 9, 15.5, 1.2, 1.1, 1.3, 'tele', { lab: 2.5 }),
+    clin: creaPorFrente(3, 17, 12.6, 1.4, 1.2, 1.6, 'clin'),
     ropa: B(17.9, 9.8, 1.5, 1.1, 1.1, 'local', 9, {
       c: '#f2d7a6',
       s: '#c4572b',
@@ -189,8 +196,8 @@
         [19.6, 9]
       ]
     }),
-    tecno: G(0, 19, 11, 2.3, 1.4, 1.2, 'tecno'),
-    bar: G(3, 17, 15.2, 2, 1.4, 1.5, 'bar'),
+    tecno: creaPorFrente(0, 19, 11, 2.3, 1.4, 1.2, 'tecno'),
+    bar: creaPorFrente(3, 17, 15.2, 2, 1.4, 1.5, 'bar'),
     trans: B(17.8, 11.4, 2.7, 1.5, 1, 'trans', 14),
     comi: B(21, 11.9, 1.4, 1.3, 1.2, 'local', 14, { c: '#dfe6ee', s: '#1f3f7a' }),
     censo: B(21, 9.8, 1.4, 1.1, 1.3, 'local', 9, {
@@ -224,9 +231,9 @@
       ],
       lab: 3
     }),
-    hidro: G(0, 9, -9.4, 3.4, 2.6, 1, 'hidro', { lab: 3 }),
-    cant: G(2, 9, -9.8, 4.2, 2.5, 0.9, 'cant', { lab: 2.5 }),
-    corr: G(2, 9, -3.2, 2.6, 1.5, 1.1, 'corr', { lab: 2.1 }),
+    hidro: creaPorFrente(0, 9, -9.4, 3.4, 2.6, 1, 'hidro', { lab: 3 }),
+    cant: creaPorFrente(2, 9, -9.8, 4.2, 2.5, 0.9, 'cant', { lab: 2.5 }),
+    corr: creaPorFrente(2, 9, -3.2, 2.6, 1.5, 1.1, 'corr', { lab: 2.1 }),
     coop: B(24.5, 11.4, 2.3, 1.5, 1.2, 'coop', 14, {
       lab: 2.7,
       acc: [
@@ -272,19 +279,19 @@
     }),
     ext: { x: 36.2, y: 8.2, w: 0.3, d: 1.6, h: 1.4, t: 'ext', acc: [[36.6, 9]], lab: 2.6 }
   };
-  const PZ = PLACES.plaza,
-    PZR = [PZ.x - 0.38, PZ.y - 0.38, PZ.x + PZ.w + 0.38, PZ.y + PZ.d + 0.38]; // la plaza ocupa su manzana entera: de dónde a dónde llega su vereda
-  const cl01 = v => Math.max(0, Math.min(1, v)),
+  const PLAZA = PLACES.plaza,
+    PZR = [PLAZA.x - 0.38, PLAZA.y - 0.38, PLAZA.x + PLAZA.w + 0.38, PLAZA.y + PLAZA.d + 0.38]; // la plaza ocupa su manzana entera: de dónde a dónde llega su vereda
+  const entre0y1 = valor => Math.max(0, Math.min(1, valor)),
     orilla = x => {
-      const n =
+      const base =
           24.75 +
           0.34 * Math.sin(x * 0.55 + 1) +
           0.2 * Math.sin(x * 1.27) +
           0.1 * Math.sin(x * 2.9) -
           0.2 * Math.max(0, -10 - x) -
           0.1 * Math.max(0, x - 42),
-        q = cl01((x - 16.1) / 0.35) * cl01((23.9 - x) / 0.35);
-      return n + (22.95 - n) * q;
+        enPuerto = entre0y1((x - 16.1) / 0.35) * entre0y1((23.9 - x) / 0.35);
+      return base + (22.95 - base) * enPuerto;
     };
   const lejos = x =>
     39.5 -
@@ -323,7 +330,7 @@
     [36, 19],
     [38, 17.6]
   ];
-  const M6 = 6; // una casilla son seis metros
+  const POR_CASILLA = 6; // una casilla son seis metros
   // Las medidas de cada calle, en metros desde el eje: por dónde van los autos, dónde se estaciona, hasta dónde hay asfalto, hasta dónde hay vereda y por dónde camina la gente
   const CORTE = {
       calle: { ca: 1.7, es: 4.3, as: 5.4, ac: 7.4, pe: 6.7 },
@@ -331,19 +338,19 @@
       privada: { ca: 1.7, es: 0, as: 3.5, ac: 5, pe: 4.4 },
       barrio: { ca: 1.3, es: 0, as: 2.7, ac: 4.2, pe: 3.4 }
     },
-    corte = r => (r === 9 ? CORTE.avenida : r === RUR ? CORTE.barrio : CORTE.calle);
-  const ANCHO = r => corte(r).ac / M6 - 0.5,
-    desde = (r, m) => {
-      const a = ANCHO(r),
-        k = m / M6;
-      return k <= 0.5 + a ? k / (1 + 2 * a) : k - a;
+    corte = calle => (calle === 9 ? CORTE.avenida : calle === CALLE_RURAL ? CORTE.barrio : CORTE.calle);
+  const ANCHO = calle => corte(calle).ac / POR_CASILLA - 0.5,
+    desde = (calle, metros) => {
+      const medio = ANCHO(calle),
+        casillas = metros / POR_CASILLA;
+      return casillas <= 0.5 + medio ? casillas / (1 + 2 * medio) : casillas - medio;
     }; // desde: a cuántas casillas del eje queda ese metro. En la cuadrícula la vereda siempre termina a media casilla
-  const ens = (v, rs) => {
-    let s = 0;
-    for (const r of rs) s += ANCHO(r) * Math.max(-1, Math.min(1, (v - r) * 2));
-    return s;
+  const ensancheHasta = (valor, calles) => {
+    let total = 0;
+    for (const calle of calles) total += ANCHO(calle) * Math.max(-1, Math.min(1, (valor - calle) * 2));
+    return total;
   };
-  // El pueblo crece en damero, con manzanas grandes: una calle cada doce casillas a lo ancho y cada diez a lo largo, y casas en los cuatro frentes, con los fondos en el corazón de la manzana. Todas las calles siguen derecho, con su mismo ancho, hacia el oeste y hacia el norte (al sur está el río y al este el campo). Nada está puesto a mano: TRAZADO dice cada cuánto hay una calle y cuántas se pueden abrir, y de ahí salen las calles (XS las que van de norte a sur, YS las que cruzan), las manzanas (MANZ) y los lotes. En cada manzana se mira qué parte de cada frente quedó libre (`fr`: lo que no ocupan la iglesia, la plaza ni los edificios puestos a mano) y ahí van las casas, cada una mirando a su calle (q: 0 al sur, 1 al oeste, 2 al norte, 3 al este). Se llenan enteras, de la plaza hacia afuera y por anillos, así el pueblo no deja huecos: primero las casas del comienzo (FIJAS) y después los lotes nuevos, que son campo hasta que vive alguien (cuántos y de qué tipo: LOTES y LOTE, en motor/poblacion.js; los doce primeros son los del loteo, motor/barrio.js). Para que entre más gente alcanza con subir `oeste` o `norte`
+  // El pueblo crece en damero, con manzanas grandes: una calle cada doce casillas a lo ancho y cada diez a lo largo, y casas en los cuatro frentes, con los fondos en el corazón de la manzana. Todas las calles siguen derecho, con su mismo ancho, hacia el oeste y hacia el norte (al sur está el río y al este el campo). Nada está puesto a mano: TRAZADO dice cada cuánto hay una calle y cuántas se pueden abrir, y de ahí salen las calles (POSIBLES_NS las que van de norte a sur, POSIBLES_EO las que cruzan), las manzanas (MANZANAS) y los lotes. En cada manzana se mira qué parte de cada frente quedó libre (`fr`: lo que no ocupan la iglesia, la plaza ni los edificios puestos a mano) y ahí van las casas, cada una mirando a su calle (q: 0 al sur, 1 al oeste, 2 al norte, 3 al este). Se llenan enteras, de la plaza hacia afuera y por anillos, así el pueblo no deja huecos: primero las casas del comienzo (FIJAS) y después los lotes nuevos, que son campo hasta que vive alguien (cuántos y de qué tipo: LOTES y LOTE, en motor/poblacion.js; los doce primeros son los del loteo, motor/barrio.js). Para que entre más gente alcanza con subir `oeste` o `norte`
   const TRAZADO = {
       ox: 12,
       oy: 10,
@@ -357,9 +364,9 @@
       an: { alto: 2.2, medio: 1.55, bajo: 1.5 },
       local: [1.3, 1.1, 1]
     },
-    XS = [],
-    YS = [],
-    MANZ = {};
+    POSIBLES_NS = [],
+    POSIBLES_EO = [],
+    MANZANAS = {};
   const ORDEN = [],
     FIJAS = [
       'h1',
@@ -390,215 +397,262 @@
       'h37',
       'h38'
     ]; // las manzanas, de la plaza hacia afuera, y las casas del comienzo que van en ellas
-  const lugarEn = (m, q, t, w, d) => {
-    const f = TRAZADO.frente + d / 2,
-      cx = q === 1 ? m.xw + f : q === 3 ? m.xe - f : t,
-      cy = q === 0 ? m.S - f : q === 2 ? m.N + f : t;
-    return { x: r2(cx - w / 2), y: r2(cy - d / 2), q, road: [m.S, m.xw, m.N, m.xe][q], vx: 1, mz: m.k };
-  }; // dónde queda una casa de ese ancho y ese fondo, a la altura t del frente q de la manzana
+  const lugarEn = (manzana, frente, centro, ancho, fondo) => {
+    const hastaCentro = TRAZADO.frente + fondo / 2,
+      centroX = frente === 1 ? manzana.xw + hastaCentro : frente === 3 ? manzana.xe - hastaCentro : centro,
+      centroY = frente === 0 ? manzana.S - hastaCentro : frente === 2 ? manzana.N + hastaCentro : centro;
+    return {
+      x: redondea(centroX - ancho / 2),
+      y: redondea(centroY - fondo / 2),
+      q: frente,
+      road: [manzana.S, manzana.xw, manzana.N, manzana.xe][frente],
+      vx: 1,
+      mz: manzana.k
+    };
+  }; // dónde queda una casa de ese ancho y ese fondo, a la altura centro del frente de la manzana
   {
-    const Z = TRAZADO,
-      n0 = hn + 13,
-      YB = [],
-      P = Z.fondo;
-    for (let i = Z.oeste; i >= 1; i--) XS.push(RX[0] - i * Z.ox);
-    XS.push(...RX);
-    for (let j = Z.norte; j >= 1; j--) YB.push(RY[0] - j * Z.oy);
-    YB.push(...RY);
-    YS.push(...new Set([...YB, RUR, CAL]));
-    YS.sort((a, b) => a - b); // YB: las calles que arman manzanas. La de las fábricas y la del country son calles sueltas
-    const OB = [];
+    const trazado = TRAZADO,
+      primerNumero = cuantasCasas + 13,
+      callesManzana = [],
+      HONDO = trazado.fondo;
+    for (let i = trazado.oeste; i >= 1; i--) POSIBLES_NS.push(CENTRO_NS[0] - i * trazado.ox);
+    POSIBLES_NS.push(...CENTRO_NS);
+    for (let j = trazado.norte; j >= 1; j--) callesManzana.push(CENTRO_EO[0] - j * trazado.oy);
+    callesManzana.push(...CENTRO_EO);
+    POSIBLES_EO.push(...new Set([...callesManzana, CALLE_RURAL, CAL]));
+    POSIBLES_EO.sort((a, b) => a - b); // callesManzana: las calles que arman manzanas. La de las fábricas y la del country son calles sueltas
+    const ocupado = [];
     for (const id in PLACES) {
-      const b = PLACES[id];
-      if (!b.w || FIJAS.includes(id)) continue;
-      OB.push(id === 'plaza' ? PZR : caj(b));
-      for (let i = 0; i + 1 < b.acc.length; i++) {
-        const p = b.acc[i],
-          q = b.acc[i + 1];
-        OB.push([Math.min(p[0], q[0]) - 0.1, Math.min(p[1], q[1]) - 0.1, Math.max(p[0], q[0]) + 0.1, Math.max(p[1], q[1]) + 0.1]);
+      const edificio = PLACES[id];
+      if (!edificio.w || FIJAS.includes(id)) continue;
+      ocupado.push(id === 'plaza' ? PZR : huellaDe(edificio));
+      for (let i = 0; i + 1 < edificio.acc.length; i++) {
+        const punto = edificio.acc[i],
+          siguiente = edificio.acc[i + 1];
+        ocupado.push([
+          Math.min(punto[0], siguiente[0]) - 0.1,
+          Math.min(punto[1], siguiente[1]) - 0.1,
+          Math.max(punto[0], siguiente[0]) + 0.1,
+          Math.max(punto[1], siguiente[1]) + 0.1
+        ]);
       }
     } // lo que ya ocupa lugar: cada edificio y el camino a su puerta
-    const libres = (m, q) => {
-      const v = q & 1,
-        a0 = (v ? m.N + 0.5 + P : m.xw + 0.5) + Z.margen,
-        a1 = (v ? m.S - 0.5 - P : m.xe - 0.5) - Z.margen,
-        R =
-          q === 0
-            ? [a0, m.S - 0.5 - P, a1, m.S - 0.5]
-            : q === 2
-              ? [a0, m.N + 0.5, a1, m.N + 0.5 + P]
-              : q === 1
-                ? [m.xw + 0.5, a0, m.xw + 0.5 + P, a1]
-                : [m.xe - 0.5 - P, a0, m.xe - 0.5, a1];
-      let L = [[a0, a1]];
-      for (const o of OB) {
-        if (o[2] <= R[0] + 0.01 || o[0] >= R[2] - 0.01 || o[3] <= R[1] + 0.01 || o[1] >= R[3] - 0.01) continue;
-        const c0 = o[v ? 1 : 0] - 0.2,
-          c1 = o[v ? 3 : 2] + 0.2;
-        L = L.flatMap(([a, b]) =>
-          c1 <= a || c0 >= b
-            ? [[a, b]]
-            : [
-                [a, c0],
-                [c1, b]
-              ]
-        ).filter(([a, b]) => b - a > 1.6);
+    const libres = (manzana, frente) => {
+      const vertical = frente & 1,
+        desde = (vertical ? manzana.N + 0.5 + HONDO : manzana.xw + 0.5) + trazado.margen,
+        hasta = (vertical ? manzana.S - 0.5 - HONDO : manzana.xe - 0.5) - trazado.margen,
+        franja =
+          frente === 0
+            ? [desde, manzana.S - 0.5 - HONDO, hasta, manzana.S - 0.5]
+            : frente === 2
+              ? [desde, manzana.N + 0.5, hasta, manzana.N + 0.5 + HONDO]
+              : frente === 1
+                ? [manzana.xw + 0.5, desde, manzana.xw + 0.5 + HONDO, hasta]
+                : [manzana.xe - 0.5 - HONDO, desde, manzana.xe - 0.5, hasta];
+      let tramos = [[desde, hasta]];
+      for (const ocupada of ocupado) {
+        if (
+          ocupada[2] <= franja[0] + 0.01 ||
+          ocupada[0] >= franja[2] - 0.01 ||
+          ocupada[3] <= franja[1] + 0.01 ||
+          ocupada[1] >= franja[3] - 0.01
+        )
+          continue;
+        const tapaDesde = ocupada[vertical ? 1 : 0] - 0.2,
+          tapaHasta = ocupada[vertical ? 3 : 2] + 0.2;
+        tramos = tramos
+          .flatMap(([desdeT, hastaT]) =>
+            tapaHasta <= desdeT || tapaDesde >= hastaT
+              ? [[desdeT, hastaT]]
+              : [
+                  [desdeT, tapaDesde],
+                  [tapaHasta, hastaT]
+                ]
+          )
+          .filter(([a, b]) => b - a > 1.6);
       }
-      return L.filter(([a, b]) => b - a > 1.6).map(([s, e]) => ({ q, s, e }));
+      return tramos.filter(([a, b]) => b - a > 1.6).map(([s, e]) => ({ q: frente, s, e }));
     }; // los tramos de ese frente donde entra una casa
     // El terreno de cada casa (lg): la manzana entera se reparte entre sus casas, así el corazón son los fondos, cada uno con su medianera. Las del medio de las cuadras de arriba y de abajo llegan hasta la mitad de la manzana; las de los costados, hasta donde empiezan esas; las de las esquinas tienen el terreno corto
-    const terrenos = m => {
-      const X0 = m.xw + 0.5,
-        X1 = m.xe - 0.5,
-        Y0 = m.N + 0.5,
-        Y1 = m.S - 0.5,
-        an = X1 - X0,
-        fino = an < 8,
-        C = m.ids.map(id => PLACES[id]),
-        borde = (q, x) =>
-          C.filter(b => b.q === q)
+    const terrenos = manzana => {
+      const desdeX = manzana.xw + 0.5,
+        hastaX = manzana.xe - 0.5,
+        desdeY = manzana.N + 0.5,
+        hastaY = manzana.S - 0.5,
+        ancho = hastaX - desdeX,
+        angosta = ancho < 8,
+        suyas = manzana.ids.map(id => PLACES[id]),
+        borde = (frente, x) =>
+          suyas
+            .filter(b => b.q === frente)
             .flatMap(b => b.lu)
             .reduce((z, v) => (Math.abs(v - x) < Math.abs(z - x) ? v : z), x),
-        bw = [borde(0, X0 + an / 3), 0, borde(2, X0 + an / 3)],
-        be = [borde(0, X1 - an / 3), 0, borde(2, X1 - an / 3)],
-        dw = fino ? X0 + an / 2 : Math.min(bw[0], bw[2]),
-        de = fino ? X0 + an / 2 : Math.max(be[0], be[2]),
-        my = (Y0 + Y1) / 2;
-      for (const b of C) {
-        const [u0, u1] = b.lu,
-          q = b.q,
-          hondo = !fino && !(q & 1) && u0 >= bw[q] - 0.01 && u1 <= be[q] + 0.01,
-          r =
-            q === 0
-              ? [u0, hondo ? my : Y1 - P, u1, Y1]
-              : q === 2
-                ? [u0, Y0, u1, hondo ? my : Y0 + P]
-                : q === 1
-                  ? [X0, u0, dw, u1]
-                  : [de, u0, X1, u1],
-          c = caj(b),
-          i = [1, 2, 3, 0][q],
-          sg = q === 0 || q === 3 ? 1 : -1,
-          tope = [c[1] - 0.15, c[2] + 0.15, c[3] + 0.15, c[0] - 0.15][q],
-          toca = () => OB.some(o => o[0] < r[2] - 0.05 && o[2] > r[0] + 0.05 && o[1] < r[3] - 0.05 && o[3] > r[1] + 0.05);
-        if ((tope - r[i]) * sg < 0) r[i] = tope;
-        while (toca() && (tope - r[i]) * sg > 0) r[i] = sg > 0 ? Math.min(tope, r[i] + 0.2) : Math.max(tope, r[i] - 0.2);
-        b.lg = r.map(r2);
-        delete b.lu;
+        bordeOeste = [borde(0, desdeX + ancho / 3), 0, borde(2, desdeX + ancho / 3)],
+        bordeEste = [borde(0, hastaX - ancho / 3), 0, borde(2, hastaX - ancho / 3)],
+        fondoOeste = angosta ? desdeX + ancho / 2 : Math.min(bordeOeste[0], bordeOeste[2]),
+        fondoEste = angosta ? desdeX + ancho / 2 : Math.max(bordeEste[0], bordeEste[2]),
+        mitadY = (desdeY + hastaY) / 2;
+      for (const edificio of suyas) {
+        const [desde, hasta] = edificio.lu,
+          mira = edificio.q,
+          hondo = !angosta && !(mira & 1) && desde >= bordeOeste[mira] - 0.01 && hasta <= bordeEste[mira] + 0.01,
+          terreno =
+            mira === 0
+              ? [desde, hondo ? mitadY : hastaY - HONDO, hasta, hastaY]
+              : mira === 2
+                ? [desde, desdeY, hasta, hondo ? mitadY : desdeY + HONDO]
+                : mira === 1
+                  ? [desdeX, desde, fondoOeste, hasta]
+                  : [fondoEste, desde, hastaX, hasta],
+          huella = huellaDe(edificio),
+          i = [1, 2, 3, 0][mira],
+          sentido = mira === 0 || mira === 3 ? 1 : -1,
+          tope = [huella[1] - 0.15, huella[2] + 0.15, huella[3] + 0.15, huella[0] - 0.15][mira],
+          toca = () =>
+            ocupado.some(
+              ocupada =>
+                ocupada[0] < terreno[2] - 0.05 &&
+                ocupada[2] > terreno[0] + 0.05 &&
+                ocupada[1] < terreno[3] - 0.05 &&
+                ocupada[3] > terreno[1] + 0.05
+            );
+        if ((tope - terreno[i]) * sentido < 0) terreno[i] = tope;
+        while (toca() && (tope - terreno[i]) * sentido > 0)
+          terreno[i] = sentido > 0 ? Math.min(tope, terreno[i] + 0.2) : Math.max(tope, terreno[i] - 0.2);
+        edificio.lg = terreno.map(redondea);
+        delete edificio.lu;
       }
     }; // si atrás hay un edificio, el fondo llega hasta ahí
-    const ms = [];
-    for (let i = 0; i + 1 < XS.length; i++)
-      for (let j = 0; j + 1 < YB.length; j++) {
-        const xw = XS[i],
-          xe = XS[i + 1],
-          N = YB[j],
-          S = YB[j + 1];
-        if (xw >= RX[RX.length - 2] && N >= RY[1]) continue;
+    const candidatas = [];
+    for (let i = 0; i + 1 < POSIBLES_NS.length; i++)
+      for (let j = 0; j + 1 < callesManzana.length; j++) {
+        const oeste = POSIBLES_NS[i],
+          este = POSIBLES_NS[i + 1],
+          norte = callesManzana[j],
+          sur = callesManzana[j + 1];
+        if (oeste >= CENTRO_NS[CENTRO_NS.length - 2] && norte >= CENTRO_EO[1]) continue;
         let rio = 1e9;
-        for (let x = xw; x <= xe; x++) rio = Math.min(rio, orilla(x));
-        if (rio < S + 1.4) continue; // la franja de las fábricas está puesta a mano; y no entra una manzana si su calle de abajo queda en el agua
-        const u = Math.max(0, Math.round((RX[0] - xw) / Z.ox)),
-          v = Math.max(0, Math.round((RY[0] - N) / Z.oy)),
-          m = {
-            k: xw + '|' + N,
-            xw,
-            xe,
-            N,
-            S,
+        for (let x = oeste; x <= este; x++) rio = Math.min(rio, orilla(x));
+        if (rio < sur + 1.4) continue; // la franja de las fábricas está puesta a mano; y no entra una manzana si su calle de abajo queda en el agua
+        const alOeste = Math.max(0, Math.round((CENTRO_NS[0] - oeste) / trazado.ox)),
+          alNorte = Math.max(0, Math.round((CENTRO_EO[0] - norte) / trazado.oy)),
+          manzana = {
+            k: oeste + '|' + norte,
+            xw: oeste,
+            xe: este,
+            N: norte,
+            S: sur,
             ids: [],
             lo: [],
             lc: [],
-            D: Math.max(u, v) * 100 + Math.hypot((xw + xe) / 2 - Z.centro[0], ((N + S) / 2 - Z.centro[1]) * 1.2)
+            D:
+              Math.max(alOeste, alNorte) * 100 +
+              Math.hypot((oeste + este) / 2 - trazado.centro[0], ((norte + sur) / 2 - trazado.centro[1]) * 1.2)
           };
-        m.fr = [0, 2, 1, 3].flatMap(q => libres(m, q));
-        if (m.fr.length) ms.push(m);
+        manzana.fr = [0, 2, 1, 3].flatMap(q => libres(manzana, q));
+        if (manzana.fr.length) candidatas.push(manzana);
       }
-    ms.sort((a, b) => a.D - b.D);
-    const T = Motor.LOTES,
-      NF = FIJAS.length;
-    let n = 0,
-      nl = 0,
-      fi = 0,
-      mas = 2; // dos manzanas de más, para que el loteo siempre tenga dónde abrirse
-    for (const m of ms) {
-      if (n >= T && fi >= NF && !mas--) break;
-      MANZ[m.k] = m;
-      ORDEN.push(m);
-      for (const { q, s, e } of m.fr) {
-        let a = s;
-        if (n < T && nl < Motor.LOCS && n + 2 >= nl * Motor.LOC_CADA + Motor.LOC_CADA / 2 && e - a > Z.local[0] + 2) {
-          const id = 'L' + nl++,
-            [w, d, h] = Z.local;
-          PLACES[id] = G(q, [m.S, m.xw, m.N, m.xe][q], r2(a + w / 2), w, d, h, 'local', { vx: 1, lc: 1, mz: m.k }, Z.frente + 0.05);
-          m.lc.push(id);
-          a += w + 2 * Z.luz;
+    candidatas.sort((a, b) => a.D - b.D);
+    const cuantosLotes = Motor.LOTES,
+      cuantasFijas = FIJAS.length;
+    let lotesPuestos = 0,
+      localesPuestos = 0,
+      fijasPuestas = 0,
+      demas = 2; // dos manzanas de más, para que el loteo siempre tenga dónde abrirse
+    for (const manzana of candidatas) {
+      if (lotesPuestos >= cuantosLotes && fijasPuestas >= cuantasFijas && !demas--) break;
+      MANZANAS[manzana.k] = manzana;
+      ORDEN.push(manzana);
+      for (const { q: frente, s: desde, e: hasta } of manzana.fr) {
+        let inicio = desde;
+        if (
+          lotesPuestos < cuantosLotes &&
+          localesPuestos < Motor.LOCS &&
+          lotesPuestos + 2 >= localesPuestos * Motor.LOC_CADA + Motor.LOC_CADA / 2 &&
+          hasta - inicio > trazado.local[0] + 2
+        ) {
+          const id = 'L' + localesPuestos++,
+            [anchoLocal, fondoLocal, altoLocal] = trazado.local;
+          PLACES[id] = creaPorFrente(
+            frente,
+            [manzana.S, manzana.xw, manzana.N, manzana.xe][frente],
+            redondea(inicio + anchoLocal / 2),
+            anchoLocal,
+            fondoLocal,
+            altoLocal,
+            'local',
+            { vx: 1, lc: 1, mz: manzana.k },
+            trazado.frente + 0.05
+          );
+          manzana.lc.push(id);
+          inicio += anchoLocal + 2 * trazado.luz;
         } /* en ese tramo, el comienzo queda para un local (uno cada tantas casas, motor/locales.js) */
-        const L = e - a,
-          f = [],
-          sig = k => {
-            if (k < NF - fi) {
-              const id = FIJAS[fi + k],
-                b = PLACES[id];
-              return { id, w: b.w, d: b.d };
+        const largo = hasta - inicio,
+          fila = [],
+          siguienteCasa = puesto => {
+            if (puesto < cuantasFijas - fijasPuestas) {
+              const id = FIJAS[fijasPuestas + puesto],
+                edificio = PLACES[id];
+              return { id, w: edificio.w, d: edificio.d };
             }
-            const j = n + k - (NF - fi);
-            if (j >= T) return null;
-            const t = Motor.LOTE(j);
-            return { t, w: Z.an[t], d: t === 'alto' ? 1.6 : 1.35 };
+            const j = lotesPuestos + puesto - (cuantasFijas - fijasPuestas);
+            if (j >= cuantosLotes) return null;
+            const tipo = Motor.LOTE(j);
+            return { t: tipo, w: trazado.an[tipo], d: tipo === 'alto' ? 1.6 : 1.35 };
           };
-        let u = 0;
+        let usado = 0;
         for (;;) {
-          const c = sig(f.length);
-          if (!c || u + (f.length ? Z.luz : 0) + c.w > L) break;
-          u += (f.length ? Z.luz : 0) + c.w;
-          f.push(c);
+          const proxima = siguienteCasa(fila.length);
+          if (!proxima || usado + (fila.length ? trazado.luz : 0) + proxima.w > largo) break;
+          usado += (fila.length ? trazado.luz : 0) + proxima.w;
+          fila.push(proxima);
         } // los que entran en ese tramo, uno al lado del otro
-        const hu = (L - f.reduce((z, c) => z + c.w, 0)) / (f.length || 1);
-        let t = a + hu / 2;
-        f.forEach((c, i) => {
-          const g = lugarEn(m, q, t + c.w / 2, c.w, c.d);
-          g.lu = [i ? t - hu / 2 : a, i === f.length - 1 ? e : t + c.w + hu / 2];
-          t += c.w + hu;
-          if (c.id) {
-            Object.assign(PLACES[c.id], g);
-            m.ids.push(c.id);
-            fi++;
+        const sobra = (largo - fila.reduce((z, c) => z + c.w, 0)) / (fila.length || 1);
+        let cursor = inicio + sobra / 2;
+        fila.forEach((casa, i) => {
+          const lugar = lugarEn(manzana, frente, cursor + casa.w / 2, casa.w, casa.d);
+          lugar.lu = [i ? cursor - sobra / 2 : inicio, i === fila.length - 1 ? hasta : cursor + casa.w + sobra / 2];
+          cursor += casa.w + sobra;
+          if (casa.id) {
+            Object.assign(PLACES[casa.id], lugar);
+            manzana.ids.push(casa.id);
+            fijasPuestas++;
           } else {
-            const id = 'h' + (n0 + n);
-            PLACES[id] = { ...H(0, 0, g.road, c.t, c.w), ...g };
-            m.ids.push(id);
-            n++;
+            const id = 'h' + (primerNumero + lotesPuestos);
+            PLACES[id] = { ...creaCasa(0, 0, lugar.road, casa.t, casa.w), ...lugar };
+            manzana.ids.push(id);
+            lotesPuestos++;
           }
         });
       }
-      terrenos(m);
+      terrenos(manzana);
     }
-    if (n < T || fi < NF) console.warn('trazado: entran ' + n + ' lotes y el motor espera ' + T);
+    if (lotesPuestos < cuantosLotes || fijasPuestas < cuantasFijas)
+      console.warn('trazado: entran ' + lotesPuestos + ' lotes y el motor espera ' + cuantosLotes);
   }
   // El loteo (los doce terrenos que alguien abre cuando faltan casas, motor/barrio.js) no tiene un lugar fijo: va en las dos primeras manzanas que todavía son campo, o sea en el borde del pueblo, sea del tamaño que sea
-  let LOT = '';
-  function loteoEn(ms) {
-    const w = TRAZADO.an.medio,
-      Q = [];
-    for (const m of ORDEN) m.lo = [];
-    LOT = ms.map(m => m.k).join(';');
-    for (const m of ms) {
-      let k = 0;
-      for (const { q, s, e } of m.fr) {
-        const c = Math.min(3, 6 - k, Math.floor((e - s) / (w + 0.3)));
-        for (let i = 0; i < c; i++) Q.push([m, q, s + ((e - s) / c) * (i + 0.5)]);
-        k += c;
-        if (k >= 6) break;
+  let claveLoteo = '';
+  function loteoEn(manzanas) {
+    const ancho = TRAZADO.an.medio,
+      terrenos = [];
+    for (const manzana of ORDEN) manzana.lo = [];
+    claveLoteo = manzanas.map(m => m.k).join(';');
+    for (const manzana of manzanas) {
+      let puestos = 0;
+      for (const { q: frente, s: desde, e: hasta } of manzana.fr) {
+        const caben = Math.min(3, 6 - puestos, Math.floor((hasta - desde) / (ancho + 0.3)));
+        for (let i = 0; i < caben; i++) terrenos.push([manzana, frente, desde + ((hasta - desde) / caben) * (i + 0.5)]);
+        puestos += caben;
+        if (puestos >= 6) break;
       }
     }
     Motor.BARRIO.forEach((id, i) => {
-      const z = Q[Math.min(i, Q.length - 1)];
+      const z = terrenos[Math.min(i, terrenos.length - 1)];
       if (!z) return;
-      const [m, q, t] = z,
-        b = PLACES[id] || (PLACES[id] = { ...H(0, 0, 0, 'medio', w), vx: 1 });
-      Object.assign(b, lugarEn(m, q, t, b.w, b.d));
-      m.lo.push(id);
+      const [manzana, frente, centro] = z,
+        edificio = PLACES[id] || (PLACES[id] = { ...creaCasa(0, 0, 0, 'medio', ancho), vx: 1 });
+      Object.assign(edificio, lugarEn(manzana, frente, centro, edificio.w, edificio.d));
+      manzana.lo.push(id);
     });
   }
   loteoEn(ORDEN.filter(m => !m.ids.some(id => FIJAS.includes(id))).slice(0, 2));
@@ -606,7 +660,7 @@
     Object.fromEntries(
       Object.entries(PLACES)
         .filter(([id, b]) => b.w && !Motor.BARRIO.includes(id))
-        .map(([id, b]) => [id, [r2(b.x + b.w / 2), r2(b.y + b.d / 2)]])
+        .map(([id, b]) => [id, [redondea(b.x + b.w / 2), redondea(b.y + b.d / 2)]])
     )
   ); // el motor no sabe de mapas: se le cuenta dónde queda cada lugar, para que cada casa compre en el local que tiene cerca
   // catorce lotes de campo: los primeros ocho los trabaja la estancia y el resto la cooperativa
@@ -680,175 +734,187 @@
 
   // ───── terreno: PLACES está en una cuadrícula cómoda para calcular recorridos; acá se dobla para que las calles se curven y las avenidas sean más anchas.
   // Los edificios, autos y camiones no se deforman: cada uno tiene su propio marco (`marco`), girado para acompañar la calle.
-  const CUX = 0.1,
-    CUY = 0.12; // terreno llano: las calles apenas dejan de ser una regla
-  const DX = y => CUX * Math.sin(y * 0.15 + 0.4),
-    DY = x => CUY * Math.sin(x * 0.115 - 0.25),
-    ESTE = x => (x > 23.9 ? Math.min(x - 23.9, 12.6) * 0.3 : 0);
-  const KX = ens(8, XS) + 2 * ANCHO(RX[1]),
-    KY = ens(6.5, YS) - ens(6.5, [RY[1], RUR]); // para que abrir calles hacia afuera no corra de lugar el centro
+  const CURVA_X = 0.1,
+    CURVA_Y = 0.12; // terreno llano: las calles apenas dejan de ser una regla
+  const desvioX = y => CURVA_X * Math.sin(y * 0.15 + 0.4),
+    desvioY = x => CURVA_Y * Math.sin(x * 0.115 - 0.25),
+    ensanchaEste = x => (x > 23.9 ? Math.min(x - 23.9, 12.6) * 0.3 : 0);
+  const CORRE_X = ensancheHasta(8, POSIBLES_NS) + 2 * ANCHO(CENTRO_NS[1]),
+    CORRE_Y = ensancheHasta(6.5, POSIBLES_EO) - ensancheHasta(6.5, [CENTRO_EO[1], CALLE_RURAL]); // para que abrir calles hacia afuera no corra de lugar el centro
   const doblar = (x, y) => {
-    const a = x + ens(x, XS) - KX + ESTE(x),
-      b = y + ens(y, YS) - KY;
-    return [a + DX(b), b + DY(a)];
+    const corridoX = x + ensancheHasta(x, POSIBLES_NS) - CORRE_X + ensanchaEste(x),
+      corridoY = y + ensancheHasta(y, POSIBLES_EO) - CORRE_Y;
+    return [corridoX + desvioX(corridoY), corridoY + desvioY(corridoX)];
   };
-  function deshace(a, rs) {
-    let k = 0;
-    for (const r of rs) k -= ANCHO(r);
-    for (const r of rs) {
-      const A = ANCHO(r),
-        c = r + k + A;
-      if (a < c - 0.5 - A) return a - k;
-      if (a <= c + 0.5 + A) return r + (a - c) / (1 + 2 * A);
-      k += 2 * A;
+  function deshace(valor, calles) {
+    let corrido = 0;
+    for (const calle of calles) corrido -= ANCHO(calle);
+    for (const calle of calles) {
+      const A = ANCHO(calle),
+        eje = calle + corrido + A;
+      if (valor < eje - 0.5 - A) return valor - corrido;
+      if (valor <= eje + 0.5 + A) return calle + (valor - eje) / (1 + 2 * A);
+      corrido += 2 * A;
     }
-    return a - k;
+    return valor - corrido;
   }
-  function plano(u, v) {
-    let a = u,
-      b = v;
+  function plano(terrenoX, terrenoY) {
+    let quietoX = terrenoX,
+      quietoY = terrenoY;
     for (let i = 0; i < 12; i++) {
-      const n = u - DX(b);
-      b = v - DY(a);
-      a = n;
+      const probado = terrenoX - desvioX(quietoY);
+      quietoY = terrenoY - desvioY(quietoX);
+      quietoX = probado;
     }
-    let x = deshace(a + KX, XS);
+    let x = deshace(quietoX + CORRE_X, POSIBLES_NS);
     if (x > 23.9) x = x > 40.28 ? x - 3.78 : (x + 0.3 * 23.9) / 1.3;
-    return [x, deshace(b + KY, YS)];
+    return [x, deshace(quietoY + CORRE_Y, POSIBLES_EO)];
   } // del terreno a la cuadrícula
   function marco(x, y, eje, j = 0) {
-    const [X, Y] = doblar(x, y),
-      e = 0.02,
-      q =
+    const [mundoX, mundoY] = doblar(x, y),
+      paso = 0.02,
+      giroNS =
         eje !== 1 &&
         (() => {
-          const a = X - DX(Y - DY(X)),
-            k = CUY * 0.115 * Math.cos(a * 0.115 - 0.25);
-          return Math.atan(k);
+          const derecho = mundoX - desvioX(mundoY - desvioY(mundoX)),
+            pendiente = CURVA_Y * 0.115 * Math.cos(derecho * 0.115 - 0.25);
+          return Math.atan(pendiente);
         })(),
-      s = eje !== 0 && -Math.atan(CUX * 0.15 * Math.cos((Y - DY(X)) * 0.15 + 0.4)),
-      t = (eje === 0 ? q : eje === 1 ? s : (q + s) / 2) + j;
-    return { x, y, X, Y, c: Math.cos(t), s: Math.sin(t) };
+      giroEO = eje !== 0 && -Math.atan(CURVA_X * 0.15 * Math.cos((mundoY - desvioY(mundoX)) * 0.15 + 0.4)),
+      giro = (eje === 0 ? giroNS : eje === 1 ? giroEO : (giroNS + giroEO) / 2) + j;
+    return { x, y, X: mundoX, Y: mundoY, c: Math.cos(giro), s: Math.sin(giro) };
   } // eje 0: acompaña las calles a lo largo de x; 1: a lo largo de y; sin eje: promedio
-  for (const h of ['h23', 'h34']) PLACES[h].pil = 1;
+  for (const casa of ['h23', 'h34']) PLACES[casa].pil = 1;
   for (const id in PLACES) {
-    const b = PLACES[id];
-    if (!b.lg) continue;
-    const cx = b.x + b.w / 2,
-      cy = b.y + b.d / 2,
-      o = doblar(cx, cy),
-      d = [
-        (doblar(cx, b.lg[3])[1] - o[1]) * M6,
-        (o[0] - doblar(b.lg[0], cy)[0]) * M6,
-        (o[1] - doblar(cx, b.lg[1])[1]) * M6,
-        (doblar(b.lg[2], cy)[0] - o[0]) * M6
+    const edificio = PLACES[id];
+    if (!edificio.lg) continue;
+    const centroX = edificio.x + edificio.w / 2,
+      centroY = edificio.y + edificio.d / 2,
+      centro = doblar(centroX, centroY),
+      hastaBorde = [
+        (doblar(centroX, edificio.lg[3])[1] - centro[1]) * POR_CASILLA,
+        (centro[0] - doblar(edificio.lg[0], centroY)[0]) * POR_CASILLA,
+        (centro[1] - doblar(centroX, edificio.lg[1])[1]) * POR_CASILLA,
+        (doblar(edificio.lg[2], centroY)[0] - centro[0]) * POR_CASILLA
       ],
-      q = b.q;
-    b.lt = [d[(q + 1) % 4], d[(q + 3) % 4], d[(q + 2) % 4]].map(r2);
+      giroCasa = edificio.q;
+    edificio.lt = [hastaBorde[(giroCasa + 1) % 4], hastaBorde[(giroCasa + 3) % 4], hastaBorde[(giroCasa + 2) % 4]].map(redondea);
   } // lt: el terreno en metros, visto desde la casa: cuánto hay hasta el borde a su izquierda, a su derecha y al fondo
   // por dónde se entra a cada casa: la gente por la puerta, el auto por la cochera. Si la casa tiene la calle al frente, cada uno sale derecho; si no, pasan por el costado
   function accesos(ids) {
-    const en1 = (id, x, y) => plano(...enc3(id, x, y));
+    const aCuadricula = (id, x, y) => plano(...enMarco(id, x, y));
     for (const id of ids || Object.keys(PLACES)) {
-      const b = PLACES[id];
-      if (b.t !== 'casa') continue;
-      const Y = b.y + b.d,
-        R1 = b.road;
-      if (b.k === 'villa') {
-        const s = b.y < TIE,
-          p = s ? en1(id, b.x + b.w * 0.45, Y + 0.06) : en1(id, b.x + b.w + 0.07, b.y + b.d * 0.5);
-        b.acc = s ? [p, [p[0], TIE], ...SENDA] : [p, [p[0] + 0.12, p[1]], [p[0] + 0.12, TIE], ...SENDA];
+      const casa = PLACES[id];
+      if (casa.t !== 'casa') continue;
+      const frenteY = casa.y + casa.d,
+        calle = casa.road;
+      if (casa.k === 'villa') {
+        const alSur = casa.y < TIE,
+          puerta = alSur
+            ? aCuadricula(id, casa.x + casa.w * 0.45, frenteY + 0.06)
+            : aCuadricula(id, casa.x + casa.w + 0.07, casa.y + casa.d * 0.5);
+        casa.acc = alSur
+          ? [puerta, [puerta[0], TIE], ...SENDA]
+          : [puerta, [puerta[0] + 0.12, puerta[1]], [puerta[0] + 0.12, TIE], ...SENDA];
         continue;
       }
-      const g = b.x + b.w - 0.33,
-        p = en1(id, b.x + b.w * 0.42 + 0.15, Y + 0.06),
-        a = en1(id, g, Y - 0.42),
-        z = en1(id, g, Y + 0.1),
-        libre = R1 > Y && !Object.values(PLACES).some(o => o !== b && o.y > Y - 0.1 && o.y < R1 && o.x < b.x + b.w && o.x + o.w > b.x),
-        fin = R1 === CAL ? [[RX[RX.length - 1], CAL]] : [];
-      b.gx = z[0];
-      if (b.q & 1) {
-        b.acc = [p, [R1, p[1]]];
-        b.coch = [
-          [a[0], z[1]],
-          [R1, z[1]]
+      const cocheraX = casa.x + casa.w - 0.33,
+        puerta = aCuadricula(id, casa.x + casa.w * 0.42 + 0.15, frenteY + 0.06),
+        porton = aCuadricula(id, cocheraX, frenteY - 0.42),
+        z = aCuadricula(id, cocheraX, frenteY + 0.1),
+        libre =
+          calle > frenteY &&
+          !Object.values(PLACES).some(
+            otra => otra !== casa && otra.y > frenteY - 0.1 && otra.y < calle && otra.x < casa.x + casa.w && otra.x + otra.w > casa.x
+          ),
+        fin = calle === CAL ? [[CENTRO_NS[CENTRO_NS.length - 1], CAL]] : [];
+      casa.gx = z[0];
+      if (casa.q & 1) {
+        casa.acc = [puerta, [calle, puerta[1]]];
+        casa.coch = [
+          [porton[0], z[1]],
+          [calle, z[1]]
         ];
         continue;
       }
-      if (libre || b.q !== undefined) {
-        b.acc = [p, [p[0], R1], ...fin];
-        b.coch = [[z[0], a[1]], [z[0], R1], ...fin];
+      if (libre || casa.q !== undefined) {
+        casa.acc = [puerta, [puerta[0], calle], ...fin];
+        casa.coch = [[z[0], porton[1]], [z[0], calle], ...fin];
         continue;
       }
-      const l = Y + 0.23,
-        s = b.x + b.w + 0.3,
-        angosto = Object.values(PLACES).some(o => o !== b && o.y > Y - 0.1 && o.y < R1 && o.x < s + 0.15 && o.x + o.w > s - 0.15),
-        q = RX.find(k => Math.abs(k - s) < 0.62) || (angosto && RX.find(k => Math.abs(k - b.x + 0.3) < 0.62)),
-        sale = q ? [[q, l]] : [[s, l], [s, R1], ...fin];
-      b.acc = [p, [p[0], l], ...sale];
-      b.coch = [[z[0], a[1]], [z[0], l], ...sale];
+      const pasilloY = frenteY + 0.23,
+        costadoX = casa.x + casa.w + 0.3,
+        angosto = Object.values(PLACES).some(
+          otra => otra !== casa && otra.y > frenteY - 0.1 && otra.y < calle && otra.x < costadoX + 0.15 && otra.x + otra.w > costadoX - 0.15
+        ),
+        cruza = CENTRO_NS.find(k => Math.abs(k - costadoX) < 0.62) || (angosto && CENTRO_NS.find(k => Math.abs(k - casa.x + 0.3) < 0.62)),
+        sale = cruza ? [[cruza, pasilloY]] : [[costadoX, pasilloY], [costadoX, calle], ...fin];
+      casa.acc = [puerta, [puerta[0], pasilloY], ...sale];
+      casa.coch = [[z[0], porton[1]], [z[0], pasilloY], ...sale];
     }
   }
-  const RIG = {},
-    rig = id => {
-      const b = PLACES[id];
-      RIG[id] = marco(
-        b.x + b.w / 2,
-        b.y + b.d / 2,
+  const MARCOS = {},
+    enmarca = id => {
+      const lugar = PLACES[id];
+      MARCOS[id] = marco(
+        lugar.x + lugar.w / 2,
+        lugar.y + lugar.d / 2,
         undefined,
-        (b.t === 'casa' ? (((b.i * 37) % 11) - 5) * (b.k === 'villa' ? 0.025 : b.vx ? 0.004 : 0.011) : 0) + ((b.q || 0) * Math.PI) / 2
+        (lugar.t === 'casa' ? (((lugar.i * 37) % 11) - 5) * (lugar.k === 'villa' ? 0.025 : lugar.vx ? 0.004 : 0.011) : 0) +
+          ((lugar.q || 0) * Math.PI) / 2
       );
     };
-  for (const id in PLACES) rig(id);
-  const enc3 = (id, x, y) => {
-    const r = RIG[id],
-      u = x - r.x,
-      v = y - r.y;
-    return [r.X + u * r.c - v * r.s, r.Y + u * r.s + v * r.c];
+  for (const id in PLACES) enmarca(id);
+  const enMarco = (id, x, y) => {
+    const marcoLugar = MARCOS[id],
+      difX = x - marcoLugar.x,
+      difY = y - marcoLugar.y;
+    return [marcoLugar.X + difX * marcoLugar.c - difY * marcoLugar.s, marcoLugar.Y + difX * marcoLugar.s + difY * marcoLugar.c];
   }; // un punto del lugar, ya girado con él
   accesos();
 
   // Recorrido del barco: entra por el lado opuesto a la represa, se arrima de costado al muelle, y recién al irse se separa, gira en el lugar y vuelve por donde vino
-  const RUTA = (() => {
-    const lee = K => {
-      const l = [];
-      for (let i = 0; i < K.length - 1; i++) {
-        const a = K[Math.max(0, i - 1)],
-          b = K[i],
-          d = K[i + 1],
-          e = K[Math.min(K.length - 1, i + 2)];
+  const rutaBarco = (() => {
+    const lee = nudos => {
+      const puntos = [];
+      for (let i = 0; i < nudos.length - 1; i++) {
+        const anterior = nudos[Math.max(0, i - 1)],
+          desde = nudos[i],
+          hasta = nudos[i + 1],
+          despues = nudos[Math.min(nudos.length - 1, i + 2)];
         for (let j = 0; j < 40; j++) {
-          const t = j / 40,
-            f = k =>
+          const parte = j / 40,
+            curva = eje =>
               0.5 *
-              (2 * b[k] +
-                (d[k] - a[k]) * t +
-                (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * t * t +
-                (3 * b[k] - a[k] - 3 * d[k] + e[k]) * t * t * t);
-          l.push([f(0), f(1)]);
+              (2 * desde[eje] +
+                (hasta[eje] - anterior[eje]) * parte +
+                (2 * anterior[eje] - 5 * desde[eje] + 4 * hasta[eje] - despues[eje]) * parte * parte +
+                (3 * desde[eje] - anterior[eje] - 3 * hasta[eje] + despues[eje]) * parte * parte * parte);
+          puntos.push([curva(0), curva(1)]);
         }
       }
-      l.push(K[K.length - 1]);
-      const s = [0];
-      for (let i = 1; i < l.length; i++) s.push(s[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]));
-      const T = s[s.length - 1],
-        en = x => {
-          x = Math.max(0, Math.min(T, x));
+      puntos.push(nudos[nudos.length - 1]);
+      const distancias = [0];
+      for (let i = 1; i < puntos.length; i++)
+        distancias.push(distancias[i - 1] + Math.hypot(puntos[i][0] - puntos[i - 1][0], puntos[i][1] - puntos[i - 1][1]));
+      const largo = distancias[distancias.length - 1],
+        puntoA = x => {
+          x = Math.max(0, Math.min(largo, x));
           let i = 1;
-          while (i < s.length - 1 && s[i] < x) i++;
-          const t = (x - s[i - 1]) / Math.max(1e-6, s[i] - s[i - 1]),
-            p = l[i - 1],
-            q = l[i];
-          return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+          while (i < distancias.length - 1 && distancias[i] < x) i++;
+          const parte = (x - distancias[i - 1]) / Math.max(1e-6, distancias[i] - distancias[i - 1]),
+            desde = puntos[i - 1],
+            hasta = puntos[i];
+          return [desde[0] + (hasta[0] - desde[0]) * parte, desde[1] + (hasta[1] - desde[1]) * parte];
         };
-      return k => {
-        const p = en(k * T),
-          m = en(k * T - 1.1),
-          n = en(k * T + 1.1);
-        return [...p, Math.atan2(n[1] - m[1], n[0] - m[0])];
+      return parte => {
+        const punto = puntoA(parte * largo),
+          antes = puntoA(parte * largo - 1.1),
+          despues = puntoA(parte * largo + 1.1);
+        return [...punto, Math.atan2(despues[1] - antes[1], despues[0] - antes[0])];
       };
     };
-    const M = [19.9, 23.62],
+    const ATRAQUE = [19.9, 23.62],
       A = 26.1,
       ida = lee([
         [70, 28.2],
@@ -858,9 +924,9 @@
         [24, A],
         [19.9, A]
       ]),
-      G = 26.85,
+      CARRIL_VUELTA = 26.85,
       vuelta = lee([
-        [19.9, G],
+        [19.9, CARRIL_VUELTA],
         [25, 27.1],
         [32, 27.9],
         [40, 28.2],
@@ -868,45 +934,45 @@
         [70, 28.2]
       ]),
       rumbo = vuelta(0)[2],
-      suave = t => t * t * (3 - 2 * t);
-    return u => {
-      if (u < 0.32) {
-        const t = u / 0.32,
-          [x, y, a] = ida(1 - Math.pow(1 - t, 1.8));
-        return [x, y, a, 1 - t];
+      suave = parte => parte * parte * (3 - 2 * parte);
+    return parte => {
+      if (parte < 0.32) {
+        const avance = parte / 0.32,
+          [x, y, angulo] = ida(1 - Math.pow(1 - avance, 1.8));
+        return [x, y, angulo, 1 - avance];
       }
-      if (u < 0.39) return [M[0], A + (M[1] - A) * suave((u - 0.32) / 0.07), Math.PI, 0];
-      if (u < 0.52) return [...M, Math.PI, 0];
-      if (u < 0.6) return [M[0], M[1] + (G - M[1]) * suave((u - 0.52) / 0.08), Math.PI, 0];
-      if (u < 0.75) return [M[0], G, Math.PI + (rumbo - Math.PI) * suave((u - 0.6) / 0.15), 0];
-      const t = (u - 0.75) / 0.25,
-        [x, y, a] = vuelta(0.12 * t + 0.88 * Math.pow(t, 2.2));
-      return [x, y, a, Math.min(1, t * 1.5)];
+      if (parte < 0.39) return [ATRAQUE[0], A + (ATRAQUE[1] - A) * suave((parte - 0.32) / 0.07), Math.PI, 0];
+      if (parte < 0.52) return [...ATRAQUE, Math.PI, 0];
+      if (parte < 0.6) return [ATRAQUE[0], ATRAQUE[1] + (CARRIL_VUELTA - ATRAQUE[1]) * suave((parte - 0.52) / 0.08), Math.PI, 0];
+      if (parte < 0.75) return [ATRAQUE[0], CARRIL_VUELTA, Math.PI + (rumbo - Math.PI) * suave((parte - 0.6) / 0.15), 0];
+      const avance = (parte - 0.75) / 0.25,
+        [x, y, angulo] = vuelta(0.12 * avance + 0.88 * Math.pow(avance, 2.2));
+      return [x, y, angulo, Math.min(1, avance * 1.5)];
     };
   })();
 
   // ───── árboles: cada especie tiene su forma y cambia con la estación ─────
   const SPECIES = ['fresno', 'fresno', 'jacaranda', 'tipa', 'lapacho', 'pino', 'sauce', 'palmera'];
-  function leafCol(k, m) {
-    return k === 'jacaranda'
-      ? m === 10 || m === 11
+  function leafCol(especie, numeroMes) {
+    return especie === 'jacaranda'
+      ? numeroMes === 10 || numeroMes === 11
         ? '#8a6fc4'
         : '#4f8f48'
-      : k === 'lapacho'
-        ? m === 7 || m === 8
+      : especie === 'lapacho'
+        ? numeroMes === 7 || numeroMes === 8
           ? '#e07aa6'
           : '#5b9a45'
-        : k === 'fresno'
-          ? m >= 4 && m <= 6
+        : especie === 'fresno'
+          ? numeroMes >= 4 && numeroMes <= 6
             ? '#d9a02e'
             : '#4b9445'
-          : k === 'tipa'
-            ? m === 10 || m === 11
+          : especie === 'tipa'
+            ? numeroMes === 10 || numeroMes === 11
               ? '#a9ad3a'
               : '#3f8343'
-            : k === 'sauce'
+            : especie === 'sauce'
               ? '#7fae4c'
-              : k === 'pino'
+              : especie === 'pino'
                 ? '#2f6b4b'
                 : '#4a8f4a';
   }
@@ -922,16 +988,17 @@
     [11.5, 36.9, 3.4, 0.7],
     [52, 31, 5, 1.2]
   ];
-  const enIsla = (x, y, m = 0) => ISLAS.some(([a, b, u, v]) => ((x - a) / (u + m)) ** 2 + ((y - b) / (v + m)) ** 2 < 1);
-  const WEST = -7.6,
-    HW = y => (y === 9 ? 73 : y === 14 ? 37.2 : 23.2) - WEST,
-    VY = 23.4;
-  const lotUse = k => {
+  const enIsla = (x, y, margen = 0) =>
+    ISLAS.some(([islaX, islaY, radioX, radioY]) => ((x - islaX) / (radioX + margen)) ** 2 + ((y - islaY) / (radioY + margen)) ** 2 < 1);
+  const BORDE_OESTE = -7.6,
+    largoCalle = y => (y === 9 ? 73 : y === 14 ? 37.2 : 23.2) - BORDE_OESTE,
+    BORDE_SUR = 23.4;
+  const lotUse = lote => {
     if (!W) return 'granos';
-    const n = Math.round((8 * W.r.cam) / 100);
-    return k < 8 ? (k < n ? 'vacas' : 'granos') : k < 10 ? 'vacas' : 'huerta';
+    const conVacas = Math.round((8 * W.r.cam) / 100);
+    return lote < 8 ? (lote < conVacas ? 'vacas' : 'granos') : lote < 10 ? 'vacas' : 'huerta';
   };
-  const CO = [4.3 + QX, -9 + QY, 17.2, 7.1]; // el predio del country: x, y, ancho, fondo
+  const PREDIO = [4.3 + COUNTRY_X, -9 + COUNTRY_Y, 17.2, 7.1]; // el predio del country: x, y, ancho, fondo
   const POSTES = [
     [24.8, 20.75],
     [28.66, 20.8],
@@ -939,116 +1006,122 @@
     [31.75, 22.62],
     [35, 22.66]
   ];
-  TREES.forEach((t, i) => {
-    if (!t[2]) t[2] = SPECIES[(i * 5 + 2) % 8] === 'sauce' ? 'fresno' : SPECIES[(i * 5 + 2) % 8];
+  TREES.forEach((arbol, i) => {
+    if (!arbol[2]) arbol[2] = SPECIES[(i * 5 + 2) % 8] === 'sauce' ? 'fresno' : SPECIES[(i * 5 + 2) % 8];
   });
   {
     // sauces en la ribera, arbolado de las veredas, jacarandás en el cantero de la avenida y montes en las afueras
-    let s = 29;
-    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647,
-      S3 = [0.7, 0.85, 1, 1.15],
-      lib = (x, y, m = 0.5) =>
-        !Object.values(PLACES).some(b => {
-          const c = caj(b);
-          return x > c[0] - m && x < c[2] + m + 0.3 && y > c[1] - m && y < c[3] + m;
-        }) && !LOTS.some(l => x > l.x - 0.3 && x < l.x + l.w + 0.3 && y > l.y - 0.3 && y < l.y + l.d + 0.3);
-    for (let x = -30; x < 70; x += 1.3 + rnd() * 2.6)
+    let semilla = 29;
+    const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647,
+      TAMAÑOS = [0.7, 0.85, 1, 1.15],
+      estaLibre = (x, y, margen = 0.5) =>
+        !Object.values(PLACES).some(edificio => {
+          const huella = huellaDe(edificio);
+          return x > huella[0] - margen && x < huella[2] + margen + 0.3 && y > huella[1] - margen && y < huella[3] + margen;
+        }) && !LOTS.some(lote => x > lote.x - 0.3 && x < lote.x + lote.w + 0.3 && y > lote.y - 0.3 && y < lote.y + lote.d + 0.3);
+    for (let x = -30; x < 70; x += 1.3 + azar() * 2.6)
       if ((x < 11 && (x < -12.6 || x > -7)) || x > 27.6) {
-        const y = orilla(x) - 0.45 - rnd() * 0.35;
-        if (lib(x, y, 0.25)) TREES.push([x, y, rnd() < 0.72 ? 'sauce' : 'fresno', S3[(1 + rnd() * 3) | 0]]);
+        const y = orilla(x) - 0.45 - azar() * 0.35;
+        if (estaLibre(x, y, 0.25)) TREES.push([x, y, azar() < 0.72 ? 'sauce' : 'fresno', TAMAÑOS[(1 + azar() * 3) | 0]]);
       }
-    for (const [x, l] of [
+    for (const [x, largo] of [
       [-6.2, 9.6],
       [6.2, 9.6],
       [18.2, 3.6],
       [24.4, 9.6]
     ])
-      for (let i = 0; i <= l; i += 1.8) TREES.push([x + i, 9, (i / 1.8) % 3 === 2 ? 'palmera' : 'jacaranda', 0.7]);
+      for (let i = 0; i <= largo; i += 1.8) TREES.push([x + i, 9, (i / 1.8) % 3 === 2 ? 'palmera' : 'jacaranda', 0.7]);
     {
-      const [x0, y0, x1, y1] = PZR,
-        cx = (x0 + x1) / 2,
-        cy = (y0 + y1) / 2,
-        an = x1 - x0,
-        al = y1 - y0,
-        hi = Math.hypot(an, al),
-        ES = ['jacaranda', 'tipa', 'lapacho', 'palmera'],
-        paso = (x, y) =>
-          Math.abs((x - x0) * al - (y - y0) * an) / hi < 0.55 ||
-          Math.abs((x - x0) * al - (y1 - y) * an) / hi < 0.55 ||
-          Math.abs(x - cx) < 0.5 ||
-          Math.abs(y - cy) < 0.5 ||
-          Math.hypot(x - cx, y - cy) < 1.6;
-      let k = 0; // la plaza: una hilera de árboles en el borde y otros sueltos en los canteros, sin pisar los senderos ni la fuente
-      for (let x = x0 + 0.55; x < x1 - 0.5; x += 1.37)
-        for (const y of [y0 + 0.55, y1 - 0.55]) if (!paso(x, y)) TREES.push([x, y, ES[k++ % 4], 1]);
-      for (let y = y0 + 1.9; y < y1 - 1.8; y += 1.37)
-        for (const x of [x0 + 0.55, x1 - 0.55]) if (!paso(x, y)) TREES.push([x, y, ES[k++ % 4], 1]);
+      const [desdeX, desdeY, hastaX, hastaY] = PZR,
+        centroX = (desdeX + hastaX) / 2,
+        centroY = (desdeY + hastaY) / 2,
+        ancho = hastaX - desdeX,
+        fondo = hastaY - desdeY,
+        diagonal = Math.hypot(ancho, fondo),
+        ESPECIES_PLAZA = ['jacaranda', 'tipa', 'lapacho', 'palmera'],
+        esSendero = (x, y) =>
+          Math.abs((x - desdeX) * fondo - (y - desdeY) * ancho) / diagonal < 0.55 ||
+          Math.abs((x - desdeX) * fondo - (hastaY - y) * ancho) / diagonal < 0.55 ||
+          Math.abs(x - centroX) < 0.5 ||
+          Math.abs(y - centroY) < 0.5 ||
+          Math.hypot(x - centroX, y - centroY) < 1.6;
+      let plantados = 0; // la plaza: una hilera de árboles en el borde y otros sueltos en los canteros, sin pisar los senderos ni la fuente
+      for (let x = desdeX + 0.55; x < hastaX - 0.5; x += 1.37)
+        for (const y of [desdeY + 0.55, hastaY - 0.55]) if (!esSendero(x, y)) TREES.push([x, y, ESPECIES_PLAZA[plantados++ % 4], 1]);
+      for (let y = desdeY + 1.9; y < hastaY - 1.8; y += 1.37)
+        for (const x of [desdeX + 0.55, hastaX - 0.55]) if (!esSendero(x, y)) TREES.push([x, y, ESPECIES_PLAZA[plantados++ % 4], 1]);
       for (let i = 0; i < 30; i++) {
-        const x = x0 + 1.5 + rnd() * (an - 3),
-          y = y0 + 1.5 + rnd() * (al - 3);
-        if (!paso(x, y) && !TREES.some(t => Math.hypot(t[0] - x, t[1] - y) < 1.1)) TREES.push([x, y, ES[k++ % 4], S3[(1 + rnd() * 3) | 0]]);
+        const x = desdeX + 1.5 + azar() * (ancho - 3),
+          y = desdeY + 1.5 + azar() * (fondo - 3);
+        if (!esSendero(x, y) && !TREES.some(t => Math.hypot(t[0] - x, t[1] - y) < 1.1))
+          TREES.push([x, y, ESPECIES_PLAZA[plantados++ % 4], TAMAÑOS[(1 + azar() * 3) | 0]]);
       }
     }
-    for (const m of ORDEN)
+    for (const manzana of ORDEN)
       for (let i = 0; i < 7; i++) {
-        const g = TRAZADO.fondo + 1,
-          x = m.xw + g + rnd() * (m.xe - m.xw - 2 * g),
-          y = m.N + g + rnd() * (m.S - m.N - 2 * g);
-        if (m.xe - m.xw > 2 * g + 1 && lib(x, y, 0.6) && !TREES.some(t => Math.hypot(t[0] - x, t[1] - y) < 0.9))
-          TREES.push([x, y, ['fresno', 'tipa', 'lapacho', 'fresno', 'jacaranda'][i % 5], S3[(rnd() * 4) | 0]]);
+        const margen = TRAZADO.fondo + 1,
+          x = manzana.xw + margen + azar() * (manzana.xe - manzana.xw - 2 * margen),
+          y = manzana.N + margen + azar() * (manzana.S - manzana.N - 2 * margen);
+        if (manzana.xe - manzana.xw > 2 * margen + 1 && estaLibre(x, y, 0.6) && !TREES.some(t => Math.hypot(t[0] - x, t[1] - y) < 0.9))
+          TREES.push([x, y, ['fresno', 'tipa', 'lapacho', 'fresno', 'jacaranda'][i % 5], TAMAÑOS[(azar() * 4) | 0]]);
       } // y en el corazón de cada manzana, los árboles de los fondos
-    const pasa = (x, y) => Object.values(PLACES).some(b => b.acc.some(([p, q]) => Math.abs(p - x) < 0.4 && Math.abs(q - y) < 0.8));
-    for (const y of RY)
+    const esPaso = (x, y) => Object.values(PLACES).some(b => b.acc.some(([p, q]) => Math.abs(p - x) < 0.4 && Math.abs(q - y) < 0.8));
+    for (const y of CENTRO_EO)
       if (y !== 9)
         for (let x = -6.8; x < 22.4; x += 1.45)
-          for (const o of [-1, 1].map(s => s * desde(y, corte(y).as + 0.55)))
-            if (rnd() < 0.38 && !RX.some(q => Math.abs(q - x) < 0.9) && !pasa(x, y + o))
-              TREES.push([x, y + o, ['fresno', 'tipa', 'lapacho'][(rnd() * 3) | 0], S3[(rnd() * 2) | 0]]);
-    for (const q of RX)
+          for (const corrido of [-1, 1].map(s => s * desde(y, corte(y).as + 0.55)))
+            if (azar() < 0.38 && !CENTRO_NS.some(q => Math.abs(q - x) < 0.9) && !esPaso(x, y + corrido))
+              TREES.push([x, y + corrido, ['fresno', 'tipa', 'lapacho'][(azar() * 3) | 0], TAMAÑOS[(azar() * 2) | 0]]);
+    for (const calle of CENTRO_NS)
       for (let y = -0.4; y < 21.5; y += 1.45)
-        for (const o of [-1, 1].map(s => s * desde(q, 5.95)))
+        for (const corrido of [-1, 1].map(s => s * desde(calle, 5.95)))
           if (
-            rnd() < 0.3 &&
-            !RY.some(k => Math.abs(k - y) < 0.9) &&
-            !(q >= RX[RX.length - 2] && Math.abs(y - RUR) < 0.9) &&
-            !(q === 5 && y > 4.5 && y < 7.5) &&
-            !pasa(q + o, y)
+            azar() < 0.3 &&
+            !CENTRO_EO.some(k => Math.abs(k - y) < 0.9) &&
+            !(calle >= CENTRO_NS[CENTRO_NS.length - 2] && Math.abs(y - CALLE_RURAL) < 0.9) &&
+            !(calle === 5 && y > 4.5 && y < 7.5) &&
+            !esPaso(calle + corrido, y)
           )
-            TREES.push([q + o, y, ['fresno', 'jacaranda', 'lapacho'][(rnd() * 3) | 0], S3[(rnd() * 2) | 0]]);
+            TREES.push([calle + corrido, y, ['fresno', 'jacaranda', 'lapacho'][(azar() * 3) | 0], TAMAÑOS[(azar() * 2) | 0]]);
     for (let i = 0; i < 70; i++) {
-      const x = -32 + rnd() * 100,
-        y = -22 + rnd() * 44,
-        k = (2 + rnd() * 6) | 0;
-      if ((x > -9.5 && x < 38 && y > -1.6) || (x > XS[0] - 3 && x < 24 && y > YS[0] - 3)) continue;
-      for (let j = 0; j < k; j++) {
-        const u = x + (rnd() - 0.5) * 2.4,
-          v = y + (rnd() - 0.5) * 1.8;
+      const x = -32 + azar() * 100,
+        y = -22 + azar() * 44,
+        cuantos = (2 + azar() * 6) | 0;
+      if ((x > -9.5 && x < 38 && y > -1.6) || (x > POSIBLES_NS[0] - 3 && x < 24 && y > POSIBLES_EO[0] - 3)) continue;
+      for (let j = 0; j < cuantos; j++) {
+        const arbolX = x + (azar() - 0.5) * 2.4,
+          arbolY = y + (azar() - 0.5) * 1.8;
         if (
-          Math.abs(v - 9) < 1 ||
-          v > orilla(u) - 0.7 ||
-          (x > 23 && x < 40 && v > -0.6 && u < 40) ||
-          (u > 3.6 + QX && u < 22.2 + QX && v > -10.6 && v < -1.4) ||
-          (u > XS[0] - 1 && u < 24 && v > YS[0] - 1) ||
-          !lib(u, v)
+          Math.abs(arbolY - 9) < 1 ||
+          arbolY > orilla(arbolX) - 0.7 ||
+          (x > 23 && x < 40 && arbolY > -0.6 && arbolX < 40) ||
+          (arbolX > 3.6 + COUNTRY_X && arbolX < 22.2 + COUNTRY_X && arbolY > -10.6 && arbolY < -1.4) ||
+          (arbolX > POSIBLES_NS[0] - 1 && arbolX < 24 && arbolY > POSIBLES_EO[0] - 1) ||
+          !estaLibre(arbolX, arbolY)
         )
           continue;
-        TREES.push([u, v, ['fresno', 'tipa', 'pino', 'fresno'][(i + (j > 3)) % 4], S3[(rnd() * 4) | 0]]);
+        TREES.push([arbolX, arbolY, ['fresno', 'tipa', 'pino', 'fresno'][(i + (j > 3)) % 4], TAMAÑOS[(azar() * 4) | 0]]);
       }
     }
-    for (const [a, b, u, v] of ISLAS)
-      for (let i = 0; i < u * 1.7; i++) {
-        const t = rnd() * 6.28,
-          k = 0.5 + rnd() * 0.35;
-        TREES.push([a + Math.cos(t) * u * k, b + Math.sin(t) * v * k, rnd() < 0.7 ? 'sauce' : 'tipa', S3[(rnd() * 3) | 0]]);
+    for (const [islaX, islaY, radioX, radioY] of ISLAS)
+      for (let i = 0; i < radioX * 1.7; i++) {
+        const angulo = azar() * 6.28,
+          alejado = 0.5 + azar() * 0.35;
+        TREES.push([
+          islaX + Math.cos(angulo) * radioX * alejado,
+          islaY + Math.sin(angulo) * radioY * alejado,
+          azar() < 0.7 ? 'sauce' : 'tipa',
+          TAMAÑOS[(azar() * 3) | 0]
+        ]);
       }
     for (let i = 0; i < 40; i++) {
-      const x = -36 + rnd() * 100;
-      TREES.push([x, lejos(x) + 0.5 + rnd() * 3, 'sauce', S3[(rnd() * 4) | 0]]);
+      const x = -36 + azar() * 100;
+      TREES.push([x, lejos(x) + 0.5 + azar() * 3, 'sauce', TAMAÑOS[(azar() * 4) | 0]]);
     }
   }
   {
     // nada plantado donde se pasa, y el arbolado del country
-    for (const [x, y, k] of [
+    for (const [x, y, especie] of [
       [4.8, -8.7],
       [8.6, -8.7],
       [12.6, -8.7],
@@ -1071,33 +1144,35 @@
       [35.2, 24, 'sauce'],
       [35.6, 21.9]
     ])
-      TREES.push(y < 0 ? [x + QX, y + QY, k || 'pino', k ? 0.85 : 0.7] : [x, y, k || 'pino', k ? 0.85 : 0.7]);
-    const cerca = (x, y, q, m) =>
-        q.some(([a, b], i) => {
-          const z = q[i + 1];
+      TREES.push(
+        y < 0 ? [x + COUNTRY_X, y + COUNTRY_Y, especie || 'pino', especie ? 0.85 : 0.7] : [x, y, especie || 'pino', especie ? 0.85 : 0.7]
+      );
+    const cerca = (x, y, camino, margen) =>
+        camino.some(([desdeX, desdeY], i) => {
+          const z = camino[i + 1];
           if (!z) return false;
-          const u = z[0] - a,
-            v = z[1] - b,
-            t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1)));
-          return Math.hypot(a + u * t - x, b + v * t - y) < m;
+          const tramoX = z[0] - desdeX,
+            tramoY = z[1] - desdeY,
+            parte = Math.max(0, Math.min(1, ((x - desdeX) * tramoX + (y - desdeY) * tramoY) / (tramoX * tramoX + tramoY * tramoY || 1)));
+          return Math.hypot(desdeX + tramoX * parte - x, desdeY + tramoY * parte - y) < margen;
         }),
-      pisa = (x, y) =>
-        Object.values(PLACES).some(b => {
-          const c = caj(b);
-          return b.t !== 'casa'
-            ? b.t !== 'plaza' && x > c[0] - 0.2 && x < c[2] + 0.2 && y > c[1] - 0.2 && y < c[3] + 0.2
-            : (x > c[0] - 0.15 && x < c[2] + 0.15 && y > c[1] - 0.1 && y < c[3] + 0.1) ||
-                [b.acc, b.coch].some(
-                  q =>
-                    q &&
+      estorba = (x, y) =>
+        Object.values(PLACES).some(edificio => {
+          const huella = huellaDe(edificio);
+          return edificio.t !== 'casa'
+            ? edificio.t !== 'plaza' && x > huella[0] - 0.2 && x < huella[2] + 0.2 && y > huella[1] - 0.2 && y < huella[3] + 0.2
+            : (x > huella[0] - 0.15 && x < huella[2] + 0.15 && y > huella[1] - 0.1 && y < huella[3] + 0.1) ||
+                [edificio.acc, edificio.coch].some(
+                  camino =>
+                    camino &&
                     cerca(
                       x,
                       y,
-                      q.length > 4
-                        ? q.slice(0, 3)
-                        : q.map((z, i) =>
-                            i === q.length - 1 && b.road !== CAL
-                              ? [z[0], z[1] + (z[1] > q[i - 1][1] ? -0.3 : z[1] < q[i - 1][1] ? 0.3 : 0)]
+                      camino.length > 4
+                        ? camino.slice(0, 3)
+                        : camino.map((z, i) =>
+                            i === camino.length - 1 && edificio.road !== CAL
+                              ? [z[0], z[1] + (z[1] > camino[i - 1][1] ? -0.3 : z[1] < camino[i - 1][1] ? 0.3 : 0)]
                               : z
                           ),
                       0.27
@@ -1105,145 +1180,167 @@
                 );
         }) ||
         cerca(x, y, [[36.2, TIE], ...SENDA], 0.42) ||
-        (y > CAL - 0.5 && y < CAL + 0.5 && x > 23 && x < 20.8 + QX);
+        (y > CAL - 0.5 && y < CAL + 0.5 && x > 23 && x < 20.8 + COUNTRY_X);
     const libreA = (x, y) => {
-      const q = [
+      const rincones = [
         [34.6, 14.9],
         [112, 14.9],
         [112, 21.9],
         [34.6, 21.9]
-      ].map(z => plano(...enc3('aero', ...z)));
-      return x < q[0][0] || x > q[1][0] || y < Math.min(q[0][1], q[1][1]) || y > Math.max(q[2][1], q[3][1]);
+      ].map(z => plano(...enMarco('aero', ...z)));
+      return (
+        x < rincones[0][0] ||
+        x > rincones[1][0] ||
+        y < Math.min(rincones[0][1], rincones[1][1]) ||
+        y > Math.max(rincones[2][1], rincones[3][1])
+      );
     };
-    for (let i = TREES.length; i--; ) if (pisa(TREES[i][0], TREES[i][1]) || !libreA(TREES[i][0], TREES[i][1])) TREES.splice(i, 1);
+    for (let i = TREES.length; i--; ) if (estorba(TREES[i][0], TREES[i][1]) || !libreA(TREES[i][0], TREES[i][1])) TREES.splice(i, 1);
   }
   const LAMPS = [];
-  for (const x of [6.6, 9.6, 12.4, 15.6, 18.8]) LAMPS.push([x + QX, CAL - desde(CAL, 5.3)]);
+  for (const x of [6.6, 9.6, 12.4, 15.6, 18.8]) LAMPS.push([x + COUNTRY_X, CAL - desde(CAL, 5.3)]);
   for (let x = -6.8; x < 10; x += 3.1) LAMPS.push([x, orilla(x) - 1.3]);
-  for (const x of RX) for (const y of RY) LAMPS.push([x + desde(x, 7.15), y + desde(y, corte(y).ac - 0.25)]);
-  for (const y of RY) for (const x of [8, 11, 14, 20, 2, -1, -4]) LAMPS.push([x + 0.3, y - desde(y, corte(y).as + 0.5)]);
-  for (const x of RX) for (const y of [1.5, 4, 6.5, 11.5, 16.5]) LAMPS.push([x + desde(x, corte(x).as + 0.5), y + 0.3]);
-  for (const x of XS)
-    for (const y of YS) if (!(RX.includes(x) && RY.includes(y))) LAMPS.push([x + desde(x, 7.15), y + desde(y, corte(y).ac - 0.25), x, y]); // uno por esquina; los de las calles que todavía no existen quedan guardados (el tercero y el cuarto dicen de qué esquina son)
+  for (const x of CENTRO_NS) for (const y of CENTRO_EO) LAMPS.push([x + desde(x, 7.15), y + desde(y, corte(y).ac - 0.25)]);
+  for (const y of CENTRO_EO) for (const x of [8, 11, 14, 20, 2, -1, -4]) LAMPS.push([x + 0.3, y - desde(y, corte(y).as + 0.5)]);
+  for (const x of CENTRO_NS) for (const y of [1.5, 4, 6.5, 11.5, 16.5]) LAMPS.push([x + desde(x, corte(x).as + 0.5), y + 0.3]);
+  for (const x of POSIBLES_NS)
+    for (const y of POSIBLES_EO)
+      if (!(CENTRO_NS.includes(x) && CENTRO_EO.includes(y))) LAMPS.push([x + desde(x, 7.15), y + desde(y, corte(y).ac - 0.25), x, y]); // uno por esquina; los de las calles que todavía no existen quedan guardados (el tercero y el cuarto dicen de qué esquina son)
 
   function asienta() {
-    const l = ORDEN.filter(m => !m.ids.some(id => W && W.a[id]) && !m.lc.some(id => W && W.sed && W.sed[id])).slice(0, 2),
-      k = l.map(m => m.k).join(';');
-    if (l.length < 2 || k === LOT) return;
-    loteoEn(l);
-    for (const id of Motor.BARRIO) rig(id);
+    const libres = ORDEN.filter(manzana => !manzana.ids.some(id => W && W.a[id]) && !manzana.lc.some(id => W && W.sed && W.sed[id])).slice(
+        0,
+        2
+      ),
+      clave = libres.map(m => m.k).join(';');
+    if (libres.length < 2 || clave === claveLoteo) return;
+    loteoEn(libres);
+    for (const id of Motor.BARRIO) enmarca(id);
     accesos(Motor.BARRIO);
-    RED = null;
+    redGuardada = null;
   } // se fija dónde queda el borde en este pueblo y pone ahí el loteo
   // ───── la red de calles: las del centro están siempre; las demás se abren donde ya vive alguien en la manzana. De cada calle se sabe de dónde a dónde llega (rx: las que van de norte a sur; ry: las que cruzan) ─────
-  let RED = null;
-  const SUR = 22.4,
-    ESTE0 = RX[RX.length - 1],
-    finE = y => (y === CAL ? ESTE0 + 1.2 : RY.includes(y) || y === RUR ? WEST + Math.min(HW(y), 52) : ESTE0 + 0.2);
-  function red(ya) {
-    const d = W ? W.day : -1;
-    if (RED && !ya && RED.W === W && RED.d === d && RED.solo === solo) return RED;
-    const rx = {},
-      ry = {},
-      ab = [],
-      une = (o, q, a, b) => {
-        const z = o[q];
-        if (!z) o[q] = [a, b];
+  let redGuardada = null;
+  const FIN_SUR = 22.4,
+    ESTE0 = CENTRO_NS[CENTRO_NS.length - 1],
+    finEste = y =>
+      y === CAL ? ESTE0 + 1.2 : CENTRO_EO.includes(y) || y === CALLE_RURAL ? BORDE_OESTE + Math.min(largoCalle(y), 52) : ESTE0 + 0.2;
+  function red(forzar) {
+    const dia = W ? W.day : -1;
+    if (redGuardada && !forzar && redGuardada.W === W && redGuardada.d === dia && redGuardada.solo === solo) return redGuardada;
+    const tramosNS = {},
+      tramosEO = {},
+      abiertas = [],
+      uneTramo = (tramos, calle, desde, hasta) => {
+        const z = tramos[calle];
+        if (!z) tramos[calle] = [desde, hasta];
         else {
-          z[0] = Math.min(z[0], a);
-          z[1] = Math.max(z[1], b);
+          z[0] = Math.min(z[0], desde);
+          z[1] = Math.max(z[1], hasta);
         }
       };
-    for (const x of RX) une(rx, x, RY[0], SUR);
-    for (const y of RY) une(ry, y, RX[0], finE(y));
-    une(ry, RUR, RX[RX.length - 2], finE(RUR));
-    une(rx, ESTE0, CAL, SUR);
-    une(ry, CAL, ESTE0, finE(CAL)); // la última calle sube hasta la entrada del country
+    for (const x of CENTRO_NS) uneTramo(tramosNS, x, CENTRO_EO[0], FIN_SUR);
+    for (const y of CENTRO_EO) uneTramo(tramosEO, y, CENTRO_NS[0], finEste(y));
+    uneTramo(tramosEO, CALLE_RURAL, CENTRO_NS[CENTRO_NS.length - 2], finEste(CALLE_RURAL));
+    uneTramo(tramosNS, ESTE0, CAL, FIN_SUR);
+    uneTramo(tramosEO, CAL, ESTE0, finEste(CAL)); // la última calle sube hasta la entrada del country
     if (W && !solo)
-      for (const k in MANZ) {
-        const m = MANZ[k];
-        if (m.ids.every(campo) && m.lo.every(campo) && m.lc.every(campo)) continue;
-        ab.push(k);
-        une(rx, m.xw, m.N, m.S);
-        une(rx, m.xe, m.N, m.S);
-        for (const y of [m.N, m.S]) une(ry, y, m.xw, m.xe > ESTE0 - 0.01 ? finE(y) : m.xe);
+      for (const clave in MANZANAS) {
+        const manzana = MANZANAS[clave];
+        if (manzana.ids.every(campo) && manzana.lo.every(campo) && manzana.lc.every(campo)) continue;
+        abiertas.push(clave);
+        uneTramo(tramosNS, manzana.xw, manzana.N, manzana.S);
+        uneTramo(tramosNS, manzana.xe, manzana.N, manzana.S);
+        for (const y of [manzana.N, manzana.S]) uneTramo(tramosEO, y, manzana.xw, manzana.xe > ESTE0 - 0.01 ? finEste(y) : manzana.xe);
       }
-    return (RED = { W, d, solo, rx, ry, ab, k: ab.join(), XL: XS.filter(x => rx[x]), YL: YS.filter(y => ry[y]) });
+    return (redGuardada = {
+      W,
+      d: dia,
+      solo,
+      rx: tramosNS,
+      ry: tramosEO,
+      ab: abiertas,
+      k: abiertas.join(),
+      XL: POSIBLES_NS.filter(x => tramosNS[x]),
+      YL: POSIBLES_EO.filter(y => tramosEO[y])
+    });
   }
-  const enX = (R, x, y) => {
-      const z = R.rx[x];
+  const hayCalleNS = (calles, x, y) => {
+      const z = calles.rx[x];
       return !!z && y > z[0] - 0.01 && y < z[1] + 0.01;
     },
-    enY = (R, y, x) => {
-      const z = R.ry[y];
+    hayCalleEO = (calles, y, x) => {
+      const z = calles.ry[y];
       return !!z && x > z[0] - (y === 9 ? 3 : 0.01) && x < z[1] + 0.01;
     },
-    cruce = (R, x, y) => enX(R, x, y) && enY(R, y, x);
-  const enRed = (R, p, q) =>
-    (Math.abs(p[0] - q[0]) < 0.01 && enX(R, p[0], p[1]) && enX(R, p[0], q[1])) ||
-    (Math.abs(p[1] - q[1]) < 0.01 && enY(R, p[1], p[0]) && enY(R, p[1], q[0])); // ¿hay calle derecho de un punto al otro?
-  const esquinas = (R, s, e, m) => {
-    const l = [],
-      x0 = Math.min(s[0], e[0]) - m,
-      x1 = Math.max(s[0], e[0]) + m,
-      y0 = Math.min(s[1], e[1]) - m,
-      y1 = Math.max(s[1], e[1]) + m;
-    for (const x of R.XL) if (x > x0 && x < x1) for (const y of R.YL) if (y > y0 && y < y1 && cruce(R, x, y)) l.push([x, y]);
-    return l;
-  }; // las esquinas entre dos puntos, con m casillas de margen
+    cruce = (calles, x, y) => hayCalleNS(calles, x, y) && hayCalleEO(calles, y, x);
+  const enRed = (calles, desde, hasta) =>
+    (Math.abs(desde[0] - hasta[0]) < 0.01 && hayCalleNS(calles, desde[0], desde[1]) && hayCalleNS(calles, desde[0], hasta[1])) ||
+    (Math.abs(desde[1] - hasta[1]) < 0.01 && hayCalleEO(calles, desde[1], desde[0]) && hayCalleEO(calles, desde[1], hasta[0])); // ¿hay calle derecho de un punto al otro?
+  const esquinas = (calles, salida, llegada, margen) => {
+    const lista = [],
+      desdeX = Math.min(salida[0], llegada[0]) - margen,
+      hastaX = Math.max(salida[0], llegada[0]) + margen,
+      desdeY = Math.min(salida[1], llegada[1]) - margen,
+      hastaY = Math.max(salida[1], llegada[1]) + margen;
+    for (const x of calles.XL)
+      if (x > desdeX && x < hastaX) for (const y of calles.YL) if (y > desdeY && y < hastaY && cruce(calles, x, y)) lista.push([x, y]);
+    return lista;
+  }; // las esquinas entre dos puntos, con margen casillas de más
   // ───── caminatas por la grilla de calles ─────
-  function route(a, b) {
-    const A = PLACES[a].acc,
-      B = PLACES[b].acc,
-      s = A[A.length - 1],
-      e = B[B.length - 1],
-      ig = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01,
-      R = red();
-    if (a !== b && ig(s, e) && A.length > 2 && B.length > 2) {
+  function route(origen, destino) {
+    const A = PLACES[origen].acc,
+      B = PLACES[destino].acc,
+      salida = A[A.length - 1],
+      llegada = B[B.length - 1],
+      mismoPunto = (uno, otro) => Math.hypot(uno[0] - otro[0], uno[1] - otro[1]) < 0.01,
+      mapaCalles = red();
+    if (origen !== destino && mismoPunto(salida, llegada) && A.length > 2 && B.length > 2) {
       let i = A.length - 1,
         j = B.length - 1;
-      while (i > 2 && j > 2 && ig(A[i - 1], B[j - 1])) {
+      while (i > 2 && j > 2 && mismoPunto(A[i - 1], B[j - 1])) {
         i--;
         j--;
       }
-      const p = A[i - 1],
-        q = B[j - 1],
-        c = A[i],
+      const previoA = A[i - 1],
+        previoB = B[j - 1],
+        comun = A[i],
         rec =
-          (Math.abs(p[0] - c[0]) < 0.01 && Math.abs(q[0] - c[0]) < 0.01) || (Math.abs(p[1] - c[1]) < 0.01 && Math.abs(q[1] - c[1]) < 0.01);
-      return [...A.slice(0, i), ...(rec ? [] : [c]), ...B.slice(0, j).reverse()];
+          (Math.abs(previoA[0] - comun[0]) < 0.01 && Math.abs(previoB[0] - comun[0]) < 0.01) ||
+          (Math.abs(previoA[1] - comun[1]) < 0.01 && Math.abs(previoB[1] - comun[1]) < 0.01);
+      return [...A.slice(0, i), ...(rec ? [] : [comun]), ...B.slice(0, j).reverse()];
     } // dos casas que salen por la misma calle no van hasta la esquina y vuelven
-    let mid = [s, e];
-    for (const m of [6.2, 1e3]) {
-      const nodes = [s, e, ...esquinas(R, s, e, m)],
-        D = nodes.map(() => 1e9),
-        pr = [],
+    let mid = [salida, llegada];
+    for (const margen of [6.2, 1e3]) {
+      const nodes = [salida, llegada, ...esquinas(mapaCalles, salida, llegada, margen)],
+        distancia = nodes.map(() => 1e9),
+        anterior = [],
         done = [];
-      D[0] = 0; // primero con las esquinas que quedan de camino; si no alcanza, con todas
+      distancia[0] = 0; // primero con las esquinas que quedan de camino; si no alcanza, con todas
       for (;;) {
-        let u = -1;
-        D.forEach((d, i) => {
-          if (!done[i] && d < 1e9 && (u < 0 || d < D[u])) u = i;
+        let actual = -1;
+        distancia.forEach((valor, i) => {
+          if (!done[i] && valor < 1e9 && (actual < 0 || valor < distancia[actual])) actual = i;
         });
-        if (u < 0 || u === 1) break;
-        done[u] = 1;
-        nodes.forEach((n, v) => {
-          if (v !== u && enRed(R, nodes[u], n)) {
-            const d = D[u] + Math.hypot(n[0] - nodes[u][0], n[1] - nodes[u][1]);
-            if (d < D[v]) {
-              D[v] = d;
-              pr[v] = u;
+        if (actual < 0 || actual === 1) break;
+        done[actual] = 1;
+        nodes.forEach((nodo, vecino) => {
+          if (vecino !== actual && enRed(mapaCalles, nodes[actual], nodo)) {
+            const nueva = distancia[actual] + Math.hypot(nodo[0] - nodes[actual][0], nodo[1] - nodes[actual][1]);
+            if (nueva < distancia[vecino]) {
+              distancia[vecino] = nueva;
+              anterior[vecino] = actual;
             }
           }
         });
       }
-      if (D[1] < 1e9) {
+      if (distancia[1] < 1e9) {
         mid = [];
-        for (let v = 1; v !== undefined; v = pr[v]) mid.unshift(nodes[v]);
+        for (let paso = 1; paso !== undefined; paso = anterior[paso]) mid.unshift(nodes[paso]);
         break;
       }
     }
-    if (PLACES[a].k === 'villa' && PLACES[b].k === 'villa') {
+    if (PLACES[origen].k === 'villa' && PLACES[destino].k === 'villa') {
       const i = A.length - 4,
         j = B.length - 4;
       return [...A.slice(0, i + 1), ...B.slice(0, j + 1).reverse()];
@@ -1254,9 +1351,10 @@
   // Los autos son de cada hogar: están en su casa, en la calle con quien maneja, o estacionados donde los dejó.
   let garage = {},
     cruces = {},
-    nv = 0;
-  const KOL = h => ['#c8402c', '#eceae3', '#3b5f8a', '#2f3b40', '#d9a02e', '#5a8f7a', '#9aa1a4', '#7a3b4a'][(+h.slice(1) * 5) % 8];
-  const MED = {
+    salidas = 0;
+  const colorDeAuto = casa =>
+    ['#c8402c', '#eceae3', '#3b5f8a', '#2f3b40', '#d9a02e', '#5a8f7a', '#9aa1a4', '#7a3b4a'][(+casa.slice(1) * 5) % 8];
+  const MEDIDAS = {
     auto: [4.46, 1.84, 1.3, 1.3],
     furgon: [5.45, 1.98, 1.8, 1.65],
     camion: [8.2, 2.45, 3.02, 2.2],
@@ -1264,741 +1362,920 @@
   }; // largo, ancho y a qué distancia del centro van los ejes
   const FRENO = 2.2,
     ENTRA = 8,
-    met = (x, y) => {
-      const q = doblar(x, y);
-      return [q[0] * M6, q[1] * M6];
+    aMetros = (x, y) => {
+      const punto = doblar(x, y);
+      return [punto[0] * POR_CASILLA, punto[1] * POR_CASILLA];
     },
-    liso = t => ((t = cl01(t)), t * t * (3 - 2 * t));
-  const flete = o => {
-    const a = o.at === 'ext' || o.at === 'puerto' ? o.to : o.at,
-      b = o.to;
-    return a === 'gas' || a === 'hidro'
+    suaviza = parte => ((parte = entre0y1(parte)), parte * parte * (3 - 2 * parte));
+  const flete = viajero => {
+    const desde = viajero.at === 'ext' || viajero.at === 'puerto' ? viajero.to : viajero.at,
+      hasta = viajero.to;
+    return desde === 'gas' || desde === 'hidro'
       ? ['camion', 'cisterna']
-      : /^(estan|coop|acei|cant)$/.test(a)
+      : /^(estan|coop|acei|cant)$/.test(desde)
         ? ['camion', 'tolva']
-        : /^(farm|ropa|tele|pelu|clin|limp|tall|hosp)$/.test(a) || /^(farm|ropa|bar|clin|pelu|hosp)$/.test(b)
+        : /^(farm|ropa|tele|pelu|clin|limp|tall|hosp)$/.test(desde) || /^(farm|ropa|bar|clin|pelu|hosp)$/.test(hasta)
           ? ['furgon']
           : ['camion', 'caja'];
   }; // qué vehículo va según de dónde sale
-  function tramo(a, b) {
+  function tramo(desde, hasta) {
     // por qué calle va ese tramo. v: 1 si va a lo largo de y; c: sus medidas; t: es de tierra
-    if (Math.abs(a[0] - b[0]) < 0.01) {
-      if (XS.includes(a[0])) return { v: 1, q: a[0], c: corte(a[0]) };
-      if (a[0] === SENDA[0][0]) return { v: 1, t: 1 };
+    if (Math.abs(desde[0] - hasta[0]) < 0.01) {
+      if (POSIBLES_NS.includes(desde[0])) return { v: 1, q: desde[0], c: corte(desde[0]) };
+      if (desde[0] === SENDA[0][0]) return { v: 1, t: 1 };
     }
-    if (Math.abs(a[1] - b[1]) < 0.01) {
-      if (YS.includes(a[1])) return { v: 0, q: a[1], c: a[1] === CAL && Math.max(a[0], b[0]) > ESTE0 + 1.3 ? CORTE.privada : corte(a[1]) };
-      if (a[1] === TIE || a[1] === SENDA[1][1]) return { v: 0, t: 1, q: a[1] };
+    if (Math.abs(desde[1] - hasta[1]) < 0.01) {
+      if (POSIBLES_EO.includes(desde[1]))
+        return { v: 0, q: desde[1], c: desde[1] === CAL && Math.max(desde[0], hasta[0]) > ESTE0 + 1.3 ? CORTE.privada : corte(desde[1]) };
+      if (desde[1] === TIE || desde[1] === SENDA[1][1]) return { v: 0, t: 1, q: desde[1] };
     }
     return null;
   }
   const NUDOS = [];
-  for (const x of XS)
-    for (const y of YS)
-      if (!(y === RUR && x < RX[RX.length - 2]) && !(y === CAL && x < ESTE0))
-        NUDOS.push({ k: x + '_' + y, m: met(x, y), r: y === 9 ? 10.6 : 9.8 });
-  function traza(nodos, auto, mano = 1, corre = 0, ini = null, fin = null) {
-    // de la lista de esquinas a la curva: los vehículos por su carril, la gente por la vereda. ini y fin: si sale o llega a un lugar para estacionar
-    const N = [nodos[0]];
-    for (const n of nodos) {
-      const p = N[N.length - 1];
-      if (Math.hypot(n[0] - p[0], n[1] - p[1]) > 0.004) N.push(n);
+  for (const x of POSIBLES_NS)
+    for (const y of POSIBLES_EO)
+      if (!(y === CALLE_RURAL && x < CENTRO_NS[CENTRO_NS.length - 2]) && !(y === CAL && x < ESTE0))
+        NUDOS.push({ k: x + '_' + y, m: aMetros(x, y), r: y === 9 ? 10.6 : 9.8 });
+  function limpiaNodos(nodos) {
+    const limpios = [nodos[0]];
+    for (const nodo of nodos) {
+      const previo = limpios[limpios.length - 1];
+      if (Math.hypot(nodo[0] - previo[0], nodo[1] - previo[1]) > 0.004) limpios.push(nodo);
     }
-    if (N.length < 2) N.push([N[0][0] + 0.02, N[0][1]]);
-    const R = [];
-    for (let i = 0; i + 1 < N.length; i++) {
-      const a = N[i],
-        b = N[i + 1],
-        l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
-        t = tramo(a, b),
-        m = !t ? 0 : auto ? (t.t ? t.ca || 1 : t.c.ca) : mano * ((t.t ? t.pe || (t.q === TIE ? 0.7 : 2) : t.c.pe) + corre),
-        g = Math.sign(m) * (t && !t.t ? desde(t.q, Math.abs(m)) : Math.abs(m) / M6),
-        o = [-d[1] * g, d[0] * g],
-        z = R[R.length - 1];
-      if (z && z.d[0] * d[0] + z.d[1] * d[1] > 0.9999 && Math.hypot(z.o[0] - o[0], z.o[1] - o[1]) < 0.001) {
-        z.b = b;
+    if (limpios.length < 2) limpios.push([limpios[0][0] + 0.02, limpios[0][1]]);
+    return limpios;
+  }
+  function armaRectas(limpios, auto, mano, corre) {
+    const rectas = [];
+    for (let i = 0; i + 1 < limpios.length; i++) {
+      const extremoA = limpios[i],
+        extremoB = limpios[i + 1],
+        longitud = Math.hypot(extremoB[0] - extremoA[0], extremoB[1] - extremoA[1]),
+        rumbo = [(extremoB[0] - extremoA[0]) / longitud, (extremoB[1] - extremoA[1]) / longitud],
+        calle = tramo(extremoA, extremoB),
+        corrimiento = !calle
+          ? 0
+          : auto
+            ? calle.t
+              ? calle.ca || 1
+              : calle.c.ca
+            : mano * ((calle.t ? calle.pe || (calle.q === TIE ? 0.7 : 2) : calle.c.pe) + corre),
+        enCasillas =
+          Math.sign(corrimiento) * (calle && !calle.t ? desde(calle.q, Math.abs(corrimiento)) : Math.abs(corrimiento) / POR_CASILLA),
+        costado = [-rumbo[1] * enCasillas, rumbo[0] * enCasillas],
+        z = rectas[rectas.length - 1];
+      if (z && z.d[0] * rumbo[0] + z.d[1] * rumbo[1] > 0.9999 && Math.hypot(z.o[0] - costado[0], z.o[1] - costado[1]) < 0.001) {
+        z.b = extremoB;
         continue;
       }
-      R.push({ a, b, d, o, t, ca: m });
+      rectas.push({ a: extremoA, b: extremoB, d: rumbo, o: costado, t: calle, ca: corrimiento });
     }
-    const V = [{ p: [R[0].a[0] + R[0].o[0], R[0].a[1] + R[0].o[1]] }];
-    for (let i = 1; i < R.length; i++) {
-      const A = R[i - 1],
-        B = R[i],
+    return rectas;
+  } // los tramos derechos, cada uno corrido a su carril o a su vereda
+  function armaVertices(rectas, auto) {
+    const vertices = [{ p: [rectas[0].a[0] + rectas[0].o[0], rectas[0].a[1] + rectas[0].o[1]] }];
+    for (let i = 1; i < rectas.length; i++) {
+      const A = rectas[i - 1],
+        B = rectas[i],
         x = A.d[0] * B.d[1] - A.d[1] * B.d[0],
-        p = [A.b[0] + A.o[0], A.b[1] + A.o[1]],
-        q = [B.a[0] + B.o[0], B.a[1] + B.o[1]];
+        finAnterior = [A.b[0] + A.o[0], A.b[1] + A.o[1]],
+        inicioNuevo = [B.a[0] + B.o[0], B.a[1] + B.o[1]];
       if (Math.abs(x) < 0.03) {
-        if (auto && A.d[0] * B.d[0] + A.d[1] * B.d[1] < 0) V.push({ u: 1, p, q, n: B.a, A });
-        else V.push({ p, T: 0.3 }, { p: q, T: 0.3 });
+        if (auto && A.d[0] * B.d[0] + A.d[1] * B.d[1] < 0) vertices.push({ u: 1, p: finAnterior, q: inicioNuevo, n: B.a, A });
+        else vertices.push({ p: finAnterior, T: 0.3 }, { p: inicioNuevo, T: 0.3 });
         continue;
       }
-      const t = ((q[0] - p[0]) * B.d[1] - (q[1] - p[1]) * B.d[0]) / x,
-        ca = A.t && B.t;
-      V.push({
-        p: [p[0] + A.d[0] * t, p[1] + A.d[1] * t],
-        T: !auto ? 0.6 : !ca ? (A.t || B.t ? 4.5 : 3) : A.t.t || B.t.t || (!A.t.c.es && !B.t.c.es) ? 4 : 6.7,
-        ma: auto && !ca
+      const avanza = ((inicioNuevo[0] - finAnterior[0]) * B.d[1] - (inicioNuevo[1] - finAnterior[1]) * B.d[0]) / x,
+        ambasCalles = A.t && B.t;
+      vertices.push({
+        p: [finAnterior[0] + A.d[0] * avanza, finAnterior[1] + A.d[1] * avanza],
+        T: !auto ? 0.6 : !ambasCalles ? (A.t || B.t ? 4.5 : 3) : A.t.t || B.t.t || (!A.t.c.es && !B.t.c.es) ? 4 : 6.7,
+        ma: auto && !ambasCalles
       });
     }
-    {
-      const z = R[R.length - 1];
-      V.push({ p: [z.b[0] + z.o[0], z.b[1] + z.o[1]] });
+    const z = rectas[rectas.length - 1];
+    vertices.push({ p: [z.b[0] + z.o[0], z.b[1] + z.o[1]] });
+    return vertices;
+  } // dónde dobla (o pega la vuelta) entre un tramo y el siguiente
+  function armaVuelta(vertice) {
+    const nudo = aMetros(...vertice.n),
+      rumbo = [vertice.A.d[0], vertice.A.d[1]],
+      costado = [-rumbo[1], rumbo[0]],
+      radio = 4.7,
+      carril = vertice.A.ca,
+      recta = 10;
+    vertice.pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const parte = i / 8,
+        apartado = carril + (radio - carril) * suaviza(parte);
+      vertice.pts.push([
+        nudo[0] + costado[0] * apartado - rumbo[0] * recta * (1 - parte),
+        nudo[1] + costado[1] * apartado - rumbo[1] * recta * (1 - parte)
+      ]);
     }
-    const P = [],
-      ma = [],
-      paso = auto ? 1.2 : 5,
-      pone = q => {
-        const z = P[P.length - 1];
-        if (!z || Math.hypot(q[0] - z[0], q[1] - z[1]) > 0.02) P.push(q);
-      };
-    for (const v of V) {
-      v.m = met(...v.p);
-      if (v.u) {
-        const n = met(...v.n),
-          d = [v.A.d[0], v.A.d[1]],
-          r = [-d[1], d[0]],
-          w = 4.7,
-          c = v.A.ca,
-          L = 10;
-        v.pts = [];
-        for (let i = 0; i <= 8; i++) {
-          const t = i / 8,
-            k = c + (w - c) * liso(t);
-          v.pts.push([n[0] + r[0] * k - d[0] * L * (1 - t), n[1] + r[1] * k - d[1] * L * (1 - t)]);
-        }
-        for (let i = 1; i < 14; i++) {
-          const a = (i / 14) * Math.PI;
-          v.pts.push([n[0] + r[0] * w * Math.cos(a) + d[0] * w * Math.sin(a), n[1] + r[1] * w * Math.cos(a) + d[1] * w * Math.sin(a)]);
-        }
-        for (let i = 8; i >= 0; i--) {
-          const t = i / 8,
-            k = c + (w - c) * liso(t);
-          v.pts.push([n[0] - r[0] * k - d[0] * L * (1 - t), n[1] - r[1] * k - d[1] * L * (1 - t)]);
-        }
-      }
+    for (let i = 1; i < 14; i++) {
+      const angulo = (i / 14) * Math.PI;
+      vertice.pts.push([
+        nudo[0] + costado[0] * radio * Math.cos(angulo) + rumbo[0] * radio * Math.sin(angulo),
+        nudo[1] + costado[1] * radio * Math.cos(angulo) + rumbo[1] * radio * Math.sin(angulo)
+      ]);
     }
-    const ent = v => (v.u ? v.pts[0] : v.m),
-      sal = v => (v.u ? v.pts[v.pts.length - 1] : v.m),
-      nl = V.length - 1;
-    const largo = V.slice(1).map((v, i) => {
-      const a = sal(V[i]),
-        b = ent(v);
-      return Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let i = 8; i >= 0; i--) {
+      const parte = i / 8,
+        apartado = carril + (radio - carril) * suaviza(parte);
+      vertice.pts.push([
+        nudo[0] - costado[0] * apartado - rumbo[0] * recta * (1 - parte),
+        nudo[1] - costado[1] * apartado - rumbo[1] * recta * (1 - parte)
+      ]);
+    }
+  } // la vuelta en U: se abre, gira y vuelve a su carril
+  const entradaDe = vertice => (vertice.u ? vertice.pts[0] : vertice.m),
+    salidaDe = vertice => (vertice.u ? vertice.pts[vertice.pts.length - 1] : vertice.m);
+  function agregaPunto(puntos, punto) {
+    const z = puntos[puntos.length - 1];
+    if (!z || Math.hypot(punto[0] - z[0], punto[1] - z[1]) > 0.02) puntos.push(punto);
+  }
+  function agregaRecta(puntos, previo, vertice, curvaSale, longitud, cadaCuanto) {
+    const extremoA = salidaDe(previo),
+      extremoB = entradaDe(vertice),
+      rumbo = [(extremoB[0] - extremoA[0]) / longitud, (extremoB[1] - extremoA[1]) / longitud],
+      curvaEntra = previo.T1 || 0,
+      origen = previo.u ? null : previo.p,
+      pedazos = Math.max(1, Math.ceil(longitud / cadaCuanto));
+    for (let j = 1; j < pedazos; j++) {
+      const parte = j / pedazos;
+      if (parte * longitud <= curvaEntra + 0.05 || parte * longitud >= longitud - curvaSale - 0.05) continue;
+      agregaPunto(
+        puntos,
+        origen && !vertice.u
+          ? aMetros(previo.p[0] + (vertice.p[0] - previo.p[0]) * parte, previo.p[1] + (vertice.p[1] - previo.p[1]) * parte)
+          : [extremoA[0] + rumbo[0] * longitud * parte, extremoA[1] + rumbo[1] * longitud * parte]
+      );
+    }
+  } // el tramo derecho entre dos vértices, sin las curvas de las puntas
+  function agregaCurva(puntos, previo, vertice, proximo, longitud, largoSig, curvaSale, auto) {
+    const extremoA = salidaDe(previo),
+      extremoB = entradaDe(vertice),
+      rumbo = [(extremoB[0] - extremoA[0]) / longitud, (extremoB[1] - extremoA[1]) / longitud],
+      llegada = entradaDe(proximo),
+      z = [(llegada[0] - extremoB[0]) / largoSig, (llegada[1] - extremoB[1]) / largoSig],
+      comienzo = [extremoB[0] - rumbo[0] * curvaSale, extremoB[1] - rumbo[1] * curvaSale],
+      remate = [extremoB[0] + z[0] * curvaSale, extremoB[1] + z[1] * curvaSale],
+      MANDO = 0.5523,
+      pasos = auto ? 12 : 3;
+    for (let j = 0; j <= pasos; j++) {
+      const parte = j / pasos,
+        resto = 1 - parte,
+        A = resto * resto * resto,
+        B = 3 * resto * resto * parte,
+        peso2 = 3 * resto * parte * parte,
+        peso3 = parte * parte * parte;
+      agregaPunto(
+        puntos,
+        [0, 1].map(
+          eje =>
+            A * comienzo[eje] +
+            B * (comienzo[eje] + rumbo[eje] * curvaSale * MANDO) +
+            peso2 * (remate[eje] - z[eje] * curvaSale * MANDO) +
+            peso3 * remate[eje]
+        )
+      );
+    }
+  }
+  function dibujaPuntos(vertices, auto) {
+    // los puntos de la curva, y entre cuáles se está maniobrando
+    const puntos = [],
+      maniobras = [],
+      cadaCuanto = auto ? 1.2 : 5;
+    for (const vertice of vertices) {
+      vertice.m = aMetros(...vertice.p);
+      if (vertice.u) armaVuelta(vertice);
+    }
+    const ultimo = vertices.length - 1;
+    const largo = vertices.slice(1).map((vertice, i) => {
+      const extremoA = salidaDe(vertices[i]),
+        extremoB = entradaDe(vertice);
+      return Math.hypot(extremoB[0] - extremoA[0], extremoB[1] - extremoA[1]);
     });
-    pone(V[0].m);
-    for (let i = 1; i <= nl; i++) {
-      const v = V[i],
-        w = V[i - 1],
-        a = sal(w),
-        b = ent(v),
-        l = largo[i - 1] || 1e-6,
-        u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
-        T1 = i === nl || v.u ? 0 : Math.min(v.T, l * (i === 1 ? 0.95 : 0.48), largo[i] * (i === nl - 1 ? 0.95 : 0.48)),
-        T0 = w.T1 || 0,
-        g0 = w.u ? null : w.p,
-        k = Math.max(1, Math.ceil(l / paso));
-      for (let j = 1; j < k; j++) {
-        const t = j / k;
-        if (t * l <= T0 + 0.05 || t * l >= l - T1 - 0.05) continue;
-        pone(g0 && !v.u ? met(w.p[0] + (v.p[0] - w.p[0]) * t, w.p[1] + (v.p[1] - w.p[1]) * t) : [a[0] + u[0] * l * t, a[1] + u[1] * l * t]);
-      }
-      if (v.u) {
-        const s = P.length;
-        v.pts.forEach(pone);
-        ma.push([s, P.length - 1]);
-      } else if (i === nl) pone(b);
+    agregaPunto(puntos, vertices[0].m);
+    for (let i = 1; i <= ultimo; i++) {
+      const vertice = vertices[i],
+        previo = vertices[i - 1],
+        longitud = largo[i - 1] || 1e-6,
+        curvaSale =
+          i === ultimo || vertice.u
+            ? 0
+            : Math.min(vertice.T, longitud * (i === 1 ? 0.95 : 0.48), largo[i] * (i === ultimo - 1 ? 0.95 : 0.48));
+      agregaRecta(puntos, previo, vertice, curvaSale, longitud, cadaCuanto);
+      if (vertice.u) {
+        const primero = puntos.length;
+        vertice.pts.forEach(punto => agregaPunto(puntos, punto));
+        maniobras.push([primero, puntos.length - 1]);
+      } else if (i === ultimo) agregaPunto(puntos, entradaDe(vertice));
       else {
-        v.T1 = T1;
-        const c = V[i + 1],
-          e = ent(c),
-          le = largo[i] || 1e-6,
-          z = [(e[0] - b[0]) / le, (e[1] - b[1]) / le],
-          p0 = [b[0] - u[0] * T1, b[1] - u[1] * T1],
-          p3 = [b[0] + z[0] * T1, b[1] + z[1] * T1],
-          K = 0.5523,
-          n = auto ? 12 : 3,
-          s = P.length;
-        for (let j = 0; j <= n; j++) {
-          const t = j / n,
-            f = 1 - t,
-            A = f * f * f,
-            B = 3 * f * f * t,
-            C = 3 * f * t * t,
-            D = t * t * t;
-          pone([0, 1].map(h => A * p0[h] + B * (p0[h] + u[h] * T1 * K) + C * (p3[h] - z[h] * T1 * K) + D * p3[h]));
-        }
-        if (v.ma) ma.push([s, P.length - 1]);
+        vertice.T1 = curvaSale;
+        const primero = puntos.length;
+        agregaCurva(puntos, previo, vertice, vertices[i + 1], longitud, largo[i] || 1e-6, curvaSale, auto);
+        if (vertice.ma) maniobras.push([primero, puntos.length - 1]);
       }
     }
-    const mide = () => {
-      const s = [0];
-      for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-      return s;
-    };
-    let s = mide();
-    const L0 = s[s.length - 1],
-      tg = i => {
-        const a = P[Math.max(0, i - 1)],
-          b = P[Math.min(P.length - 1, i + 1)],
-          m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        return [(b[0] - a[0]) / m, (b[1] - a[1]) / m];
-      };
-    if (ini || fin) {
-      const n = P.map((_, i) => tg(i)),
-        z0 = ini ? corte(ini.q) : null,
-        z1 = fin ? corte(fin.q) : null;
-      P.forEach((p, i) => {
-        let k = 0;
-        if (ini) k += (z0.es - z0.ca) * (1 - liso(s[i] / ENTRA));
-        if (fin) k += (z1.es - z1.ca) * (1 - liso((L0 - s[i]) / ENTRA));
-        if (k) {
-          p[0] -= n[i][1] * k;
-          p[1] += n[i][0] * k;
-        }
-      });
-      s = mide();
-    }
-    const tr = { p: P, s, L: s[s.length - 1] };
-    if (!auto) return tr;
-    tr.ma = ma.map(([a, b]) => [s[a] - 4, s[b] + 2]);
-    if (ini) tr.ma.push([0, ENTRA + 1]);
-    if (fin) tr.ma.push([tr.L - ENTRA - 3, tr.L]);
-    tr.v = P.map((p, i) => {
-      if (!i || i === P.length - 1) return 9;
-      const a = tg(i - 1),
-        b = tg(Math.min(P.length - 1, i + 1)),
-        g =
-          Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) /
-          Math.max(0.3, s[Math.min(P.length - 1, i + 1)] - s[i - 1]);
-      return Math.max(2, Math.sqrt(1.9 / Math.max(0.02, g)));
+    return { puntos, maniobras };
+  }
+  function mideCurva(puntos) {
+    const distancias = [0];
+    for (let i = 1; i < puntos.length; i++)
+      distancias.push(distancias[i - 1] + Math.hypot(puntos[i][0] - puntos[i - 1][0], puntos[i][1] - puntos[i - 1][1]));
+    return distancias;
+  }
+  function tangenteEn(puntos, i) {
+    const antes = puntos[Math.max(0, i - 1)],
+      despues = puntos[Math.min(puntos.length - 1, i + 1)],
+      modulo = Math.hypot(despues[0] - antes[0], despues[1] - antes[1]) || 1;
+    return [(despues[0] - antes[0]) / modulo, (despues[1] - antes[1]) / modulo];
+  }
+  function arrimaAlCordon(puntos, distancias, ini, fin) {
+    // cambia los puntos: en las puntas donde estaciona, va del carril al cordón
+    const largoAntes = distancias[distancias.length - 1],
+      tangentes = puntos.map((_, i) => tangenteEn(puntos, i)),
+      medidasIni = ini ? corte(ini.q) : null,
+      medidasFin = fin ? corte(fin.q) : null;
+    puntos.forEach((punto, i) => {
+      let apartado = 0;
+      if (ini) apartado += (medidasIni.es - medidasIni.ca) * (1 - suaviza(distancias[i] / ENTRA));
+      if (fin) apartado += (medidasFin.es - medidasFin.ca) * (1 - suaviza((largoAntes - distancias[i]) / ENTRA));
+      if (apartado) {
+        punto[0] -= tangentes[i][1] * apartado;
+        punto[1] += tangentes[i][0] * apartado;
+      }
     });
-    tr.cr = [];
+  }
+  function velocidadesMaximas(puntos, distancias) {
+    // cuanto más cerrada la curva, más despacio
+    return puntos.map((punto, i) => {
+      if (!i || i === puntos.length - 1) return 9;
+      const antes = tangenteEn(puntos, i - 1),
+        despues = tangenteEn(puntos, Math.min(puntos.length - 1, i + 1)),
+        curvatura =
+          Math.abs(Math.atan2(antes[0] * despues[1] - antes[1] * despues[0], antes[0] * despues[0] + antes[1] * despues[1])) /
+          Math.max(0.3, distancias[Math.min(puntos.length - 1, i + 1)] - distancias[i - 1]);
+      return Math.max(2, Math.sqrt(1.9 / Math.max(0.02, curvatura)));
+    });
+  }
+  function esquinasDeCurva(puntos, distancias) {
+    // por qué esquinas pasa, y de qué distancia a cuál
+    const pasa = [];
     let bx0 = 1e9,
       bx1 = -1e9,
       by0 = 1e9,
       by1 = -1e9;
-    for (const p of P) {
-      if (p[0] < bx0) bx0 = p[0];
-      if (p[0] > bx1) bx1 = p[0];
-      if (p[1] < by0) by0 = p[1];
-      if (p[1] > by1) by1 = p[1];
+    for (const punto of puntos) {
+      if (punto[0] < bx0) bx0 = punto[0];
+      if (punto[0] > bx1) bx1 = punto[0];
+      if (punto[1] < by0) by0 = punto[1];
+      if (punto[1] > by1) by1 = punto[1];
     }
-    for (const c of NUDOS) {
-      if (c.m[0] < bx0 - c.r || c.m[0] > bx1 + c.r || c.m[1] < by0 - c.r || c.m[1] > by1 + c.r) continue;
+    for (const nudoCalle of NUDOS) {
+      if (
+        nudoCalle.m[0] < bx0 - nudoCalle.r ||
+        nudoCalle.m[0] > bx1 + nudoCalle.r ||
+        nudoCalle.m[1] < by0 - nudoCalle.r ||
+        nudoCalle.m[1] > by1 + nudoCalle.r
+      )
+        continue;
       let z = null;
-      P.forEach((p, i) => {
-        if (Math.hypot(p[0] - c.m[0], p[1] - c.m[1]) < c.r) {
+      puntos.forEach((punto, i) => {
+        if (Math.hypot(punto[0] - nudoCalle.m[0], punto[1] - nudoCalle.m[1]) < nudoCalle.r) {
           if (!z) {
-            z = { k: c.k, a: s[i], b: s[i] };
-            tr.cr.push(z);
+            z = { k: nudoCalle.k, a: distancias[i], b: distancias[i] };
+            pasa.push(z);
           }
-          z.b = s[i];
+          z.b = distancias[i];
         } else z = null;
       });
     }
-    tr.cr.sort((a, b) => a.a - b.a);
-    return tr;
+    pasa.sort((a, b) => a.a - b.a);
+    return pasa;
   }
-  function en(tr, x) {
+  function traza(nodos, auto, mano = 1, corre = 0, ini = null, fin = null) {
+    // de la lista de esquinas a la curva: los vehículos por su carril, la gente por la vereda. ini y fin: si sale o llega a un lugar para estacionar
+    const rectas = armaRectas(limpiaNodos(nodos), auto, mano, corre),
+      { puntos, maniobras } = dibujaPuntos(armaVertices(rectas, auto), auto);
+    let distancias = mideCurva(puntos);
+    if (ini || fin) {
+      arrimaAlCordon(puntos, distancias, ini, fin);
+      distancias = mideCurva(puntos);
+    }
+    const curva = { p: puntos, s: distancias, L: distancias[distancias.length - 1] };
+    if (!auto) return curva;
+    curva.ma = maniobras.map(([a, b]) => [distancias[a] - 4, distancias[b] + 2]);
+    if (ini) curva.ma.push([0, ENTRA + 1]);
+    if (fin) curva.ma.push([curva.L - ENTRA - 3, curva.L]);
+    curva.v = velocidadesMaximas(puntos, distancias);
+    curva.cr = esquinasDeCurva(puntos, distancias);
+    return curva;
+  }
+  function puntoEn(curva, x) {
     // el punto de la curva a esa distancia; antes y después de las puntas sigue derecho
-    const { p, s } = tr,
-      n = p.length - 1;
-    let a = 0,
-      b = n;
-    if (x <= 0) b = 1;
-    else if (x >= tr.L) a = n - 1;
+    const { p: puntos, s: distancias } = curva,
+      ultimo = puntos.length - 1;
+    let desde = 0,
+      hasta = ultimo;
+    if (x <= 0) hasta = 1;
+    else if (x >= curva.L) desde = ultimo - 1;
     else
-      while (b - a > 1) {
-        const m = (a + b) >> 1;
-        s[m] <= x ? (a = m) : (b = m);
+      while (hasta - desde > 1) {
+        const medio = (desde + hasta) >> 1;
+        distancias[medio] <= x ? (desde = medio) : (hasta = medio);
       }
-    const k = (x - s[a]) / Math.max(1e-6, s[b] - s[a]);
-    return [p[a][0] + (p[b][0] - p[a][0]) * k, p[a][1] + (p[b][1] - p[a][1]) * k];
+    const parte = (x - distancias[desde]) / Math.max(1e-6, distancias[hasta] - distancias[desde]);
+    return [
+      puntos[desde][0] + (puntos[hasta][0] - puntos[desde][0]) * parte,
+      puntos[desde][1] + (puntos[hasta][1] - puntos[desde][1]) * parte
+    ];
   }
-  const tipoDe = o => (o.car ? 'auto' : o.bus ? 'colectivo' : o.tipo || 'camion'),
-    caja3 = (x, y, r, L, A) => ({ x, y, c: Math.cos(r), s: Math.sin(r), r, L: L / 2, A: A / 2 });
-  function caja(o, s = o.s) {
-    const m = MED[tipoDe(o)],
-      f = en(o.tr, s + m[2]),
-      t = en(o.tr, s - m[3]),
-      k = m[3] / (m[2] + m[3]);
-    return caja3(t[0] + (f[0] - t[0]) * k, t[1] + (f[1] - t[1]) * k, Math.atan2(f[1] - t[1], f[0] - t[0]), m[0], m[1]);
+  const tipoDe = vehiculo => (vehiculo.car ? 'auto' : vehiculo.bus ? 'colectivo' : vehiculo.tipo || 'camion'),
+    caja3 = (x, y, giro, largo, A) => ({ x, y, c: Math.cos(giro), s: Math.sin(giro), r: giro, L: largo / 2, A: A / 2 });
+  function cajaDeAuto(vehiculo, distancia = vehiculo.s) {
+    const medidas = MEDIDAS[tipoDe(vehiculo)],
+      delante = puntoEn(vehiculo.tr, distancia + medidas[2]),
+      detras = puntoEn(vehiculo.tr, distancia - medidas[3]),
+      parte = medidas[3] / (medidas[2] + medidas[3]);
+    return caja3(
+      detras[0] + (delante[0] - detras[0]) * parte,
+      detras[1] + (delante[1] - detras[1]) * parte,
+      Math.atan2(delante[1] - detras[1], delante[0] - detras[0]),
+      medidas[0],
+      medidas[1]
+    );
   } // los dos ejes van sobre la curva, como un auto de verdad
-  function tapa(a, b, m = 0) {
-    // ¿se tocan? m: cuánto aire se les pide
-    const x = b.x - a.x,
-      y = b.y - a.y,
-      h = a.L + a.A + b.L + b.A + m;
-    if (x > h || x < -h || y > h || y < -h) return false;
-    const c = Math.abs(a.c * b.c + a.s * b.s),
-      s = Math.abs(a.c * b.s - a.s * b.c);
+  function seTocan(uno, otro, aire = 0) {
+    // ¿se tocan? aire: cuánto lugar se les pide de más
+    const x = otro.x - uno.x,
+      y = otro.y - uno.y,
+      alcance = uno.L + uno.A + otro.L + otro.A + aire;
+    if (x > alcance || x < -alcance || y > alcance || y < -alcance) return false;
+    const coseno = Math.abs(uno.c * otro.c + uno.s * otro.s),
+      seno = Math.abs(uno.c * otro.s - uno.s * otro.c);
     return (
-      Math.abs(x * a.c + y * a.s) < a.L + b.L * c + b.A * s + m &&
-      Math.abs(y * a.c - x * a.s) < a.A + b.L * s + b.A * c + m &&
-      Math.abs(x * b.c + y * b.s) < b.L + a.L * c + a.A * s + m &&
-      Math.abs(y * b.c - x * b.s) < b.A + a.L * s + a.A * c + m
+      Math.abs(x * uno.c + y * uno.s) < uno.L + otro.L * coseno + otro.A * seno + aire &&
+      Math.abs(y * uno.c - x * uno.s) < uno.A + otro.L * seno + otro.A * coseno + aire &&
+      Math.abs(x * otro.c + y * otro.s) < otro.L + uno.L * coseno + uno.A * seno + aire &&
+      Math.abs(y * otro.c - x * otro.s) < otro.A + uno.L * seno + uno.A * coseno + aire
     );
   }
-  const pie = (X, Y) => ({ x: X, y: Y, c: 1, s: 0, L: 0.25, A: 0.25 }),
-    CANT = [34.4]; // dónde se puede pegar la vuelta en la avenida, después de las puntas del cantero
-  const LUG = {};
+  const cajaPie = (enX, enY) => ({ x: enX, y: enY, c: 1, s: 0, L: 0.25, A: 0.25 }),
+    RETORNOS = [34.4]; // dónde se puede pegar la vuelta en la avenida, después de las puntas del cantero
+  const cacheLugares = {};
   let SITIOS = null; // todos los lugares junto al cordón donde se puede estacionar. d: para qué lado queda mirando; v: 1 si la calle va a lo largo de y; q: qué calle; s: de qué lado; u: a qué altura
   function sitios() {
     if (SITIOS) return SITIOS;
     SITIOS = [];
-    const E = [];
-    for (const k in PLACES) {
-      const b = PLACES[k],
-        A = b.coch || (b.t === 'casa' ? null : b.acc);
+    const salidasAuto = [];
+    for (const id in PLACES) {
+      const lugar = PLACES[id],
+        A = lugar.coch || (lugar.t === 'casa' ? null : lugar.acc);
       if (!A || A.length < 2) continue;
       const z = A.findIndex((n, i) => i && tramoDe(n));
-      if (z > 0) E.push([A[z - 1], A[z]]);
+      if (z > 0) salidasAuto.push([A[z - 1], A[z]]);
     }
-    for (const v of [0, 1])
-      for (const q of v ? RX : RY)
-        for (const s of [1, -1]) {
-          const d = v ? -s : s,
-            K = v ? RY : RX;
-          for (let i = 0; i + 1 < K.length; i++)
-            for (let u = K[i] + (d > 0 ? 1.8 : 1.4); u <= K[i + 1] - (d > 0 ? 1.4 : 1.8) + 0.001; u += 0.1) {
-              if (v && q >= RX[RX.length - 2] && Math.abs(u - RUR) < 1.8) continue;
+    for (const vertical of [0, 1])
+      for (const calle of vertical ? CENTRO_NS : CENTRO_EO)
+        for (const lado of [1, -1]) {
+          const sentido = vertical ? -lado : lado,
+            cortes = vertical ? CENTRO_EO : CENTRO_NS;
+          for (let i = 0; i + 1 < cortes.length; i++)
+            for (
+              let altura = cortes[i] + (sentido > 0 ? 1.8 : 1.4);
+              altura <= cortes[i + 1] - (sentido > 0 ? 1.4 : 1.8) + 0.001;
+              altura += 0.1
+            ) {
+              if (vertical && calle >= CENTRO_NS[CENTRO_NS.length - 2] && Math.abs(altura - CALLE_RURAL) < 1.8) continue;
               if (
-                E.some(
-                  ([w, z]) =>
-                    Math.abs(z[v ? 0 : 1] - q) < 0.01 && Math.abs(z[v ? 1 : 0] - u) < (Math.sign(w[v ? 0 : 1] - q) === s ? 1 : 1.3)
+                salidasAuto.some(
+                  ([antes, z]) =>
+                    Math.abs(z[vertical ? 0 : 1] - calle) < 0.01 &&
+                    Math.abs(z[vertical ? 1 : 0] - altura) < (Math.sign(antes[vertical ? 0 : 1] - calle) === lado ? 1 : 1.3)
                 )
               )
                 continue;
-              /* nadie estaciona delante de una salida de autos, ni justo enfrente: quien sale doblando necesita ese lugar */ const o =
-                s * desde(q, corte(q).es);
-              SITIOS.push({ v, q, s, d, u, x: v ? q + o : u, y: v ? u : q + o });
+              /* nadie estaciona delante de una salida de autos, ni justo enfrente: quien sale doblando necesita ese lugar */ const corrido =
+                lado * desde(calle, corte(calle).es);
+              SITIOS.push({
+                v: vertical,
+                q: calle,
+                s: lado,
+                d: sentido,
+                u: altura,
+                x: vertical ? calle + corrido : altura,
+                y: vertical ? altura : calle + corrido
+              });
             }
         }
     return SITIOS;
   }
   function sitios3() {
     // las rayas que separan un lugar de otro, por cuadra y por lado de la calle
-    const o = {};
-    for (const l of sitios()) {
-      const i = (l.v ? RY : RX).findIndex(k => k > l.u),
-        k = [l.v, l.q, l.s, i].join(),
-        z = (o[k] = o[k] || { v: l.v, q: l.q, s: l.s, u: [], n: [] });
-      z.n.push(l.u);
+    const filas = {};
+    for (const sitio of sitios()) {
+      const i = (sitio.v ? CENTRO_EO : CENTRO_NS).findIndex(k => k > sitio.u),
+        clave = [sitio.v, sitio.q, sitio.s, i].join(),
+        z = (filas[clave] = filas[clave] || { v: sitio.v, q: sitio.q, s: sitio.s, u: [], n: [] });
+      z.n.push(sitio.u);
     }
-    for (const k in o) {
-      const z = o[k];
+    for (const clave in filas) {
+      const z = filas[clave];
       z.n.sort((a, b) => a - b);
-      let a = z.n[0],
-        p = a;
-      const fin = b => {
-        const L = b - a + 0.95,
-          n = Math.max(1, Math.floor(L / 0.95));
-        for (let i = 0; i <= n; i++) z.u.push(a - 0.475 + (L * i) / n);
+      let desde = z.n[0],
+        previo = desde;
+      const fin = hasta => {
+        const largo = hasta - desde + 0.95,
+          lugaresHay = Math.max(1, Math.floor(largo / 0.95));
+        for (let i = 0; i <= lugaresHay; i++) z.u.push(desde - 0.475 + (largo * i) / lugaresHay);
       };
-      for (const u of z.n) {
-        if (u - p > 0.15) {
-          fin(p);
-          a = u;
+      for (const altura of z.n) {
+        if (altura - previo > 0.15) {
+          fin(previo);
+          desde = altura;
         }
-        p = u;
+        previo = altura;
       }
-      fin(p);
+      fin(previo);
     }
-    return Object.values(o);
+    return Object.values(filas);
   }
-  const tramoDe = n => RX.some(q => Math.abs(q - n[0]) < 0.01) || RY.some(q => Math.abs(q - n[1]) < 0.01);
+  const tramoDe = punto => CENTRO_NS.some(q => Math.abs(q - punto[0]) < 0.01) || CENTRO_EO.some(q => Math.abs(q - punto[1]) < 0.01);
   function lugares(id) {
-    if (LUG[id]) return LUG[id];
+    if (cacheLugares[id]) return cacheLugares[id];
     const A = PLACES[id].acc,
-      e = A[A.length - 1],
-      p = A[0],
-      f = l => Math.abs(l.x - e[0]) + Math.abs(l.y - e[1]) + 0.4 * Math.hypot(l.x - p[0], l.y - p[1]);
-    return (LUG[id] = sitios()
-      .filter(l => Math.abs(l.x - e[0]) + Math.abs(l.y - e[1]) < 6)
-      .sort((a, b) => f(a) - f(b)));
+      salida = A[A.length - 1],
+      puerta = A[0],
+      lejania = sitio =>
+        Math.abs(sitio.x - salida[0]) + Math.abs(sitio.y - salida[1]) + 0.4 * Math.hypot(sitio.x - puerta[0], sitio.y - puerta[1]);
+    return (cacheLugares[id] = sitios()
+      .filter(l => Math.abs(l.x - salida[0]) + Math.abs(l.y - salida[1]) < 6)
+      .sort((a, b) => lejania(a) - lejania(b)));
   }
-  const vecino = (a, b) => a.v === b.v && a.q === b.q && a.s === b.s && Math.abs(a.u - b.u) < 1.9,
-    hueco = (id, h) =>
+  const vecino = (uno, otro) => uno.v === otro.v && uno.q === otro.q && uno.s === otro.s && Math.abs(uno.u - otro.u) < 1.9,
+    hueco = (id, casa) =>
       lugares(id).find(
-        l => !Object.keys(garage).some(k => k !== h && [garage[k].slot, garage[k].res].some(z => z && z.x !== undefined && vecino(z, l)))
+        sitio =>
+          !Object.keys(garage).some(
+            otraCasa =>
+              otraCasa !== casa && [garage[otraCasa].slot, garage[otraCasa].res].some(z => z && z.x !== undefined && vecino(z, sitio))
+          )
       );
   const quieto = z => {
-    const m = marco(z.x, z.y, z.v),
-      r = Math.atan2(m.s, m.c) + (z.v ? Math.PI / 2 : 0) + (z.d < 0 ? Math.PI : 0);
-    return caja3(m.X * M6, m.Y * M6, r, MED.auto[0], MED.auto[1]);
+    const marcoSitio = marco(z.x, z.y, z.v),
+      giro = Math.atan2(marcoSitio.s, marcoSitio.c) + (z.v ? Math.PI / 2 : 0) + (z.d < 0 ? Math.PI : 0);
+    return caja3(marcoSitio.X * POR_CASILLA, marcoSitio.Y * POR_CASILLA, giro, MEDIDAS.auto[0], MEDIDAS.auto[1]);
   };
-  function parked(h) {
+  function parked(casa) {
     // dónde está estacionado el auto de esa casa, en metros. En su cochera no se ve
-    const G = garage[h] || { at: h },
-      b = PLACES[h];
-    if (G.on != null || !b) return null;
-    if (G.at !== h && G.slot) return G.slot.b || (G.slot.b = quieto(G.slot));
-    if (b.k !== 'villa') return null;
-    const m = RIG[h],
-      [X, Y] = enc3(h, b.x + 0.56, b.y < TIE ? b.y + b.d + 0.29 : b.y - 0.25);
-    return caja3(X * M6, Y * M6, Math.atan2(m.s, m.c), MED.auto[0], MED.auto[1]);
+    const coche = garage[casa] || { at: casa },
+      lugar = PLACES[casa];
+    if (coche.on != null || !lugar) return null;
+    if (coche.at !== casa && coche.slot) return coche.slot.b || (coche.slot.b = quieto(coche.slot));
+    if (lugar.k !== 'villa') return null;
+    const marcoCasa = MARCOS[casa],
+      [enX, enY] = enMarco(casa, lugar.x + 0.56, lugar.y < TIE ? lugar.y + lugar.d + 0.29 : lugar.y - 0.25);
+    return caja3(enX * POR_CASILLA, enY * POR_CASILLA, Math.atan2(marcoCasa.s, marcoCasa.c), MEDIDAS.auto[0], MEDIDAS.auto[1]);
   }
-  function calles(s, e, da, db, vuelta, todas) {
-    // el camino más corto por la grilla, sin dar la vuelta en el lugar; da y db: en qué sentido se sale y se llega (0: cualquiera), porque el cantero no se cruza
-    const R = red(),
-      nodes = [s, e, [CANT[0], 9], [R.ry[9][0] - 1.6, 9], ...esquinas(R, s, e, todas ? 1e3 : 12.2)],
-      D = {},
-      pr = {},
-      ya = {},
-      on = (p, q) => enRed(R, p, q),
-      sen = (p, q) => (Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? (q[0] > p[0] ? 1 : 3) : q[1] > p[1] ? 2 : 4),
-      sg = g => (g < 3 ? 1 : -1);
-    D['0_0'] = 0;
-    if (Math.hypot(s[0] - e[0], s[1] - e[1]) < 0.01) return { l: 0, mid: [s] };
+  function calles(salida, llegada, sentidoSale, sentidoLlega, vuelta, todas) {
+    // el camino más corto por la grilla, sin dar la vuelta en el lugar; sentidoSale y sentidoLlega: en qué sentido se sale y se llega (0: cualquiera), porque el cantero no se cruza
+    const mapaCalles = red(),
+      nodes = [
+        salida,
+        llegada,
+        [RETORNOS[0], 9],
+        [mapaCalles.ry[9][0] - 1.6, 9],
+        ...esquinas(mapaCalles, salida, llegada, todas ? 1e3 : 12.2)
+      ],
+      costo = {},
+      anterior = {},
+      vistos = {},
+      hayPaso = (uno, otro) => enRed(mapaCalles, uno, otro),
+      sen = (uno, otro) =>
+        Math.abs(otro[0] - uno[0]) > Math.abs(otro[1] - uno[1]) ? (otro[0] > uno[0] ? 1 : 3) : otro[1] > uno[1] ? 2 : 4,
+      manoDe = rumbo => (rumbo < 3 ? 1 : -1);
+    costo['0_0'] = 0;
+    if (Math.hypot(salida[0] - llegada[0], salida[1] - llegada[1]) < 0.01) return { l: 0, mid: [salida] };
     for (;;) {
-      let u = null;
-      for (const k in D) if (!ya[k] && (u === null || D[k] < D[u])) u = k;
-      if (u === null) return todas ? null : calles(s, e, da, db, vuelta, 1);
-      ya[u] = 1;
-      const [i, g0] = u.split('_').map(Number);
+      let actual = null;
+      for (const clave in costo) if (!vistos[clave] && (actual === null || costo[clave] < costo[actual])) actual = clave;
+      if (actual === null) return todas ? null : calles(salida, llegada, sentidoSale, sentidoLlega, vuelta, 1);
+      vistos[actual] = 1;
+      const [i, rumboPrevio] = actual.split('_').map(Number);
       if (i === 1) {
         const mid = [];
-        for (let k = u; k; k = pr[k]) mid.unshift(nodes[+k.split('_')[0]]);
-        return { l: D[u], mid };
+        for (let clave = actual; clave; clave = anterior[clave]) mid.unshift(nodes[+clave.split('_')[0]]);
+        return { l: costo[actual], mid };
       }
-      nodes.forEach((n, v) => {
-        if (v === i || !v || !on(nodes[i], n) || Math.hypot(n[0] - nodes[i][0], n[1] - nodes[i][1]) < 0.01) return;
-        const g = sen(nodes[i], n);
-        if (g0 && Math.abs(g - g0) === 2 && !vuelta && !(i > 1 && i < 4)) return;
-        if ((i === 0 && da && sg(g) !== da) || (v === 1 && db && sg(g) !== db)) return;
-        const d = D[u] + Math.hypot(n[0] - nodes[i][0], n[1] - nodes[i][1]) + (g0 && g !== g0 ? 0.3 : 0) + (i > 1 && i < 4 ? 1 : 0),
-          k = v + '_' + g;
-        if (D[k] === undefined || d < D[k]) {
-          D[k] = d;
-          pr[k] = u;
+      nodes.forEach((nodo, vecino) => {
+        if (vecino === i || !vecino || !hayPaso(nodes[i], nodo) || Math.hypot(nodo[0] - nodes[i][0], nodo[1] - nodes[i][1]) < 0.01) return;
+        const rumbo = sen(nodes[i], nodo);
+        if (rumboPrevio && Math.abs(rumbo - rumboPrevio) === 2 && !vuelta && !(i > 1 && i < 4)) return;
+        if ((i === 0 && sentidoSale && manoDe(rumbo) !== sentidoSale) || (vecino === 1 && sentidoLlega && manoDe(rumbo) !== sentidoLlega))
+          return;
+        const nuevo =
+            costo[actual] +
+            Math.hypot(nodo[0] - nodes[i][0], nodo[1] - nodes[i][1]) +
+            (rumboPrevio && rumbo !== rumboPrevio ? 0.3 : 0) +
+            (i > 1 && i < 4 ? 1 : 0),
+          clave = vecino + '_' + rumbo;
+        if (costo[clave] === undefined || nuevo < costo[clave]) {
+          costo[clave] = nuevo;
+          anterior[clave] = actual;
         }
       });
     }
   }
-  function viaje(a, b, h, slot) {
+  function viaje(origen, destino, casa, slot) {
     // recorrido de un vehículo, desde donde está parado hasta donde va a quedar
-    const ac = (id, sl) => {
-        if (sl) return { d: sl.d, q: [sl.v ? [sl.q, sl.u] : [sl.u, sl.q]] };
+    const acceso = (id, sitio) => {
+        if (sitio) return { d: sitio.d, q: [sitio.v ? [sitio.q, sitio.u] : [sitio.u, sitio.q]] };
         const B = PLACES[id],
-          q = id === h && B.coch ? B.coch : B.acc,
-          e = q[q.length - 1],
-          p = q[q.length - 2] || e;
-        return { d: e[1] === 9 && Math.abs(e[0] - p[0]) < 0.6 ? Math.sign(p[1] - 9) : 0, q };
+          puntos = id === casa && B.coch ? B.coch : B.acc,
+          ultimo = puntos[puntos.length - 1],
+          penultimo = puntos[puntos.length - 2] || ultimo;
+        return { d: ultimo[1] === 9 && Math.abs(ultimo[0] - penultimo[0]) < 0.6 ? Math.sign(penultimo[1] - 9) : 0, q: puntos };
       },
-      sa = a === h ? null : (garage[h] || {}).slot,
-      z = ac(a, sa),
-      w = ac(b, slot),
+      sitioSale = origen === casa ? null : (garage[casa] || {}).slot,
+      z = acceso(origen, sitioSale),
+      arribo = acceso(destino, slot),
       A = z.q,
-      B = w.q,
-      s = A[A.length - 1],
-      e = B[B.length - 1],
-      r = calles(s, e, z.d, w.d) || (sa || slot ? null : calles(s, e, 0, 0) || calles(s, e, 0, 0, 1));
-    if (!r) return null;
-    return { path: [...A, ...r.mid.slice(1), ...B.slice(0, -1).reverse()], ini: sa || null, fin: slot || null };
+      B = arribo.q,
+      salida = A[A.length - 1],
+      llegada = B[B.length - 1],
+      camino =
+        calles(salida, llegada, z.d, arribo.d) ||
+        (sitioSale || slot ? null : calles(salida, llegada, 0, 0) || calles(salida, llegada, 0, 0, 1));
+    if (!camino) return null;
+    return { path: [...A, ...camino.mid.slice(1), ...B.slice(0, -1).reverse()], ini: sitioSale || null, fin: slot || null };
   }
-  let VE = [],
-    PI = [],
-    ES = [],
-    QU = []; // vehículos, gente a pie, autos estacionados y gente parada de este cuadro
+  let vehiculos = [],
+    peatones = [],
+    estacionados = [],
+    parados = []; // vehículos, gente a pie, autos estacionados y gente parada de este cuadro
   // Cada uno mira solo lo que tiene cerca. Lo que hay en la calle se anota por zonas una vez por cuadro, y quien pregunta recibe lo de su zona y las de al lado, en el mismo orden en que se anotó: da lo mismo que revisar a todos, pero sumar gente o barrios no cambia cuánto mira cada uno. Lo que se mueve en el cuadro se pide con un par de metros de más
   const NADIE = [],
     zonas = (lado = 16) => {
-      const m = new Map(),
-        F = Math.floor;
-      let n = 0;
+      const celdas = new Map(),
+        piso = Math.floor;
+      let anotados = 0;
       return {
         limpia() {
-          m.clear();
-          n = 0;
+          celdas.clear();
+          anotados = 0;
         },
-        pon(w, x, y) {
-          w.nz = n++;
-          const q = (F(x / lado) + 8192) * 16384 + F(y / lado) + 8192,
-            l = m.get(q);
-          if (l) l.push(w);
-          else m.set(q, [w]);
+        pon(cosa, x, y) {
+          cosa.nz = anotados++;
+          const clave = (piso(x / lado) + 8192) * 16384 + piso(y / lado) + 8192,
+            celda = celdas.get(clave);
+          if (celda) celda.push(cosa);
+          else celdas.set(clave, [cosa]);
         },
-        de(x, y, r) {
-          let s = null,
-            v = 0;
-          for (let a = F((x - r) / lado), a1 = F((x + r) / lado); a <= a1; a++)
-            for (let b = F((y - r) / lado), b1 = F((y + r) / lado); b <= b1; b++) {
-              const l = m.get((a + 8192) * 16384 + b + 8192);
-              if (!l) continue;
-              if (!s) s = l;
+        de(x, y, radio) {
+          let hallados = null,
+            copiado = 0;
+          for (let celdaX = piso((x - radio) / lado), ultimaX = piso((x + radio) / lado); celdaX <= ultimaX; celdaX++)
+            for (let celdaY = piso((y - radio) / lado), ultimaY = piso((y + radio) / lado); celdaY <= ultimaY; celdaY++) {
+              const celda = celdas.get((celdaX + 8192) * 16384 + celdaY + 8192);
+              if (!celda) continue;
+              if (!hallados) hallados = celda;
               else {
-                if (!v) {
-                  s = s.slice();
-                  v = 1;
+                if (!copiado) {
+                  hallados = hallados.slice();
+                  copiado = 1;
                 }
-                for (const w of l) s.push(w);
+                for (const cosa of celda) hallados.push(cosa);
               }
             }
-          return !s ? NADIE : v ? s.sort((p, q) => p.nz - q.nz) : s;
+          return !hallados ? NADIE : copiado ? hallados.sort((p, q) => p.nz - q.nz) : hallados;
         }
       };
     };
-  const zV = zonas(),
-    zP = zonas(),
-    zE = zonas(),
-    zQ = zonas();
+  const zonaVehiculos = zonas(),
+    zonaPeatones = zonas(),
+    zonaAutos = zonas(),
+    zonaParados = zonas();
   let cuadroN = 0;
-  const ZONA = 150; // las zonas de VE, PI, ES y QU, y el número de cuadro, para saber si un vehículo está andando en este
-  const rueda = o => !!o.path && !o.hold && !(o.fade < 1) && (!!o.car || !o.p),
+  const ZONA = 150; // las zonas de vehiculos, peatones, estacionados y parados, y el número de cuadro, para saber si un vehículo está andando en este
+  const rueda = vehiculo => !!vehiculo.path && !vehiculo.hold && !(vehiculo.fade < 1) && (!!vehiculo.car || !vehiculo.p),
     PASOF = 1.1,
-    cercaDe = (a, b, d) => Math.abs(a.x - b.x) < d && Math.abs(a.y - b.y) < d;
-  function futuro(o, D) {
-    const l = [];
-    for (let k = 1; k * PASOF <= D && o.s + (k - 1) * PASOF < o.tr.L; k++) {
-      const s = Math.min(o.tr.L, o.s + k * PASOF);
-      l.push({ d: k * PASOF, b: caja(o, s) });
+    cercaDe = (uno, otro, cuanto) => Math.abs(uno.x - otro.x) < cuanto && Math.abs(uno.y - otro.y) < cuanto;
+  function futuro(vehiculo, alcance) {
+    const pasos = [];
+    for (let paso = 1; paso * PASOF <= alcance && vehiculo.s + (paso - 1) * PASOF < vehiculo.tr.L; paso++) {
+      const distancia = Math.min(vehiculo.tr.L, vehiculo.s + paso * PASOF);
+      pasos.push({ d: paso * PASOF, b: cajaDeAuto(vehiculo, distancia) });
     }
-    return l;
+    return pasos;
   } // por dónde va a pasar su carrocería en los próximos metros
-  const enGiro = o => o.tr.ma.some(([a, b]) => o.s + 9 > a && o.s < b);
-  function destraba(dt) {
+  const enGiro = vehiculo => vehiculo.tr.ma.some(([a, b]) => vehiculo.s + 9 > a && vehiculo.s < b);
+  function destraba(segundos) {
     // si dos o más se frenan entre sí, uno retrocede por donde vino y deja pasar. Primero el que no tiene la esquina; si atrás no hay lugar, el otro, y le cede el turno
-    for (const o of VE)
-      if (o.atras) {
-        const a = o.atras,
-          w = a.w;
+    for (const vehiculo of vehiculos)
+      if (vehiculo.atras) {
+        const retroceso = vehiculo.atras,
+          esperado = retroceso.w;
         if (
-          (a.t += dt) > 9 ||
-          a.s0 - o.s > 7 ||
-          o.s < 0.1 ||
-          w.enV !== cuadroN ||
-          (a.t > 0.5 && o.sp === 0) ||
-          (a.s0 - o.s > 0.8 && !w.fu.some(f => tapa(f.b, o.b, 0.45)))
+          (retroceso.t += segundos) > 9 ||
+          retroceso.s0 - vehiculo.s > 7 ||
+          vehiculo.s < 0.1 ||
+          esperado.enV !== cuadroN ||
+          (retroceso.t > 0.5 && vehiculo.sp === 0) ||
+          (retroceso.s0 - vehiculo.s > 0.8 && !esperado.fu.some(f => seTocan(f.b, vehiculo.b, 0.45)))
         ) {
-          o.atras = null;
-          o.sp = 0;
-          o.espera = 7;
-          o.quieto = 0;
+          vehiculo.atras = null;
+          vehiculo.sp = 0;
+          vehiculo.espera = 7;
+          vehiculo.quieto = 0;
         }
       }
-    for (const o of VE) {
-      if (!(o.quieto > 3) || o.atras || o.espera > 0) continue;
-      const C = [o];
-      let c = o.por;
-      while (c && c.tr && c.enV === cuadroN && !C.includes(c) && C.length < 7) {
-        C.push(c);
-        c = c.por;
+    for (const vehiculo of vehiculos) {
+      if (!(vehiculo.quieto > 3) || vehiculo.atras || vehiculo.espera > 0) continue;
+      const ronda = [vehiculo];
+      let frena = vehiculo.por;
+      while (frena && frena.tr && frena.enV === cuadroN && !ronda.includes(frena) && ronda.length < 7) {
+        ronda.push(frena);
+        frena = frena.por;
       }
-      if (c !== o || C.some(w => w.atras || w.espera > 0 || !(w.quieto > 2))) continue;
-      const due = w => {
-          for (const k in cruces) if (cruces[k].o === w) return k;
+      if (frena !== vehiculo || ronda.some(w => w.atras || w.espera > 0 || !(w.quieto > 2))) continue;
+      const due = vehiculo => {
+          for (const clave in cruces) if (cruces[clave].o === vehiculo) return clave;
           return null;
         },
-        sitio = w => {
-          for (let d = 0.6; d <= 3; d += 0.6) {
-            if (w.s < d) return false;
-            const b = caja(w, w.s - d);
+        sitio = vehiculo => {
+          for (let atras = 0.6; atras <= 3; atras += 0.6) {
+            if (vehiculo.s < atras) return false;
+            const cuerpo = cajaDeAuto(vehiculo, vehiculo.s - atras);
             if (
-              zV.de(b.x, b.y, 17).some(e => e !== w && pega(e.b, b, w.b)) ||
-              zP.de(b.x, b.y, 10).some(e => pega(b, e.b, w.b)) ||
-              zE.de(b.x, b.y, 12).some(e => !(w.p && e.h === w.p.h) && pega(e.b, b, w.b))
+              zonaVehiculos.de(cuerpo.x, cuerpo.y, 17).some(e => e !== vehiculo && chocaria(e.b, cuerpo, vehiculo.b)) ||
+              zonaPeatones.de(cuerpo.x, cuerpo.y, 10).some(e => chocaria(cuerpo, e.b, vehiculo.b)) ||
+              zonaAutos.de(cuerpo.x, cuerpo.y, 12).some(e => !(vehiculo.p && e.h === vehiculo.p.h) && chocaria(e.b, cuerpo, vehiculo.b))
             )
               return false;
           }
           return true;
         };
-      const r = C.filter(sitio).sort((a, b) => !!due(a) - !!due(b) || a.pri - b.pri)[0];
-      if (!r) continue;
-      const w = C.find(w => w.por === r) || r.por,
-        k = due(r);
-      r.atras = { w, t: 0, s0: r.s };
-      if (k) delete cruces[k];
+      const elQueCede = ronda.filter(sitio).sort((a, b) => !!due(a) - !!due(b) || a.pri - b.pri)[0];
+      if (!elQueCede) continue;
+      const elQuePasa = ronda.find(w => w.por === elQueCede) || elQueCede.por,
+        esquina = due(elQueCede);
+      elQueCede.atras = { w: elQuePasa, t: 0, s0: elQueCede.s };
+      if (esquina) delete cruces[esquina];
     }
   }
-  function traffic(dt) {
-    // cada conductor mira por dónde va a pasar su auto: frena por lo que está ahí y le da el paso a quien ya viene por su calle
-    const T = walkers.filter(o => o.car && o.path).concat(trucks.filter(o => o.path));
-    ES = [];
-    for (const h in garage) if (garage[h].at !== h && garage[h].slot && garage[h].on == null) ES.push({ h, b: parked(h) });
-    PI = walkers.concat(foras).filter(o => !o.car && o.path && o.X !== undefined && !o.hold);
-    for (const o of PI) o.b = pie(o.X, o.Y);
-    QU = walkers.filter(o => !o.path && o.stay > 0 && o.pos && o.X !== undefined && !o.vj);
+  function anotaLaCalle() {
+    // quién está estacionado, quién camina y quién está parado en este cuadro, por zonas
+    estacionados = [];
+    for (const casa in garage)
+      if (garage[casa].at !== casa && garage[casa].slot && garage[casa].on == null) estacionados.push({ h: casa, b: parked(casa) });
+    peatones = walkers.concat(foras).filter(o => !o.car && o.path && o.X !== undefined && !o.hold);
+    for (const andante of peatones) andante.b = cajaPie(andante.X, andante.Y);
+    parados = walkers.filter(o => !o.path && o.stay > 0 && o.pos && o.X !== undefined && !o.vj);
     cuadroN++;
-    zE.limpia();
-    for (const e of ES) zE.pon(e, e.b.x, e.b.y);
-    zP.limpia();
-    for (const o of PI) zP.pon(o, o.X, o.Y);
-    zQ.limpia();
-    for (const o of QU) zQ.pon(o, o.X, o.Y);
-    VE = T.filter(rueda);
-    const prep = o => {
-      o.b = caja(o);
-      o.m = enGiro(o);
-      o.fu = futuro(o, (o.sp * o.sp) / 2 / FRENO + o.sp * 0.5 + 7);
-      o.pri = (o.m ? 0 : 2) + (o.quieto > 5 ? 1 : 0) + 1 / (2 + o.nv);
-      o.enV = cuadroN;
-    };
-    zV.limpia();
-    for (const o of VE) {
-      prep(o);
-      zV.pon(o, o.b.x, o.b.y);
-    }
-    for (const k in cruces) {
-      const c = cruces[k];
-      if (c.o.enV !== cuadroN || c.o.tr !== c.tr || c.o.s - c.o.b.L > c.z.b) delete cruces[k];
-    }
-    for (const o of T)
-      if (o.hold) {
-        o.hold += dt;
-        const [x0, y0] = en(o.tr, 0),
-          Vz = zV.de(x0, y0, ZONA),
-          lleno = Vz.length >= 12 || (!o.car && Vz.filter(w => !w.car).length >= 4);
-        /* sale si en su zona no hay ya demasiados andando: el tope es por zona, no de todo el pueblo */ if (lleno) {
-          o.hold = Math.min(o.hold, 12);
-          continue;
-        }
-        o.s = 0;
-        o.sp = 0;
-        o.atras = null;
-        o.espera = 0;
-        o.esq = null;
-        o.turno = 0;
-        o.tope = null;
-        o.pideT = 0;
-        o.b = caja(o);
-        const fu = [{ d: 0, b: o.b }, ...futuro(o, 13)],
-          z = o.tr.cr.find(z => z.a < o.b.L + 12),
-          /* si sale a la calle pegado a una esquina, espera adentro a que esté libre: frenado ahí taparía el carril */ mio = e =>
-            o.p && e.h === o.p.h,
-          Vc = zV.de(o.b.x, o.b.y, 64),
-          Ec = zE.de(o.b.x, o.b.y, 34),
-          Pc = zP.de(o.b.x, o.b.y, 28);
-        if (
-          (z && (cruces[z.k] || Vc.some(w => w.esq === z.k && w.turno > 3))) ||
-          fu.some(
-            f =>
-              Vc.some(w => tapa(f.b, w.b, 0.4) || w.fu.some(g => tapa(f.b, g.b, 0.3))) ||
-              Ec.some(e => !mio(e) && tapa(f.b, e.b, 0.05)) ||
-              (f.d < 5 && Pc.some(w => tapa(f.b, w.b, 0.3)))
-          )
-        )
-          continue;
-        o.hold = 0;
-        o.quieto = 0;
-        o.nv = ++nv;
-        if (z) cruces[z.k] = { o, z, tr: o.tr };
-        prep(o);
-        VE.push(o);
-        zV.pon(o, o.b.x, o.b.y);
-        if (o.car) garage[o.p.h].on = o.id;
-      }
-    destraba(dt);
-    for (const o of VE) {
-      const L = o.b.L,
-        tr = o.tr,
-        Vc = zV.de(o.b.x, o.b.y, 64),
-        want = o === hoverP ? 0 : o.car ? 6.6 : 5.8;
-      let lim = Math.min(want, Math.sqrt(2 * 1.6 * Math.max(0, tr.L - o.s)) + 0.35),
-        por = null;
-      const frena = (d, q) => {
-        const v = Math.sqrt(2 * FRENO * Math.max(0, d));
-        if (v < lim) {
-          lim = v;
-          por = q;
-        }
-      };
-      for (let i = 0; i < tr.s.length; i++) {
-        const d = tr.s[i] - o.s;
-        if (d < -1) continue;
-        if (d > 14) break;
-        lim = Math.min(lim, Math.sqrt(tr.v[i] ** 2 + 2 * FRENO * Math.max(0, d)));
-      }
-      const esq = o.esq;
-      o.esq = null;
-      for (const z of tr.cr) {
-        const c = cruces[z.k];
-        if (o.s - L > z.b || (c && c.o === o)) continue;
-        const d = z.a - o.s - L;
-        if (d > (o.sp * o.sp) / 2 / FRENO + 4) break;
-        const s1 = Math.min(tr.L, z.b + L + 0.5),
-          sale = caja(o, s1),
-          lleno = zV.de(sale.x, sale.y, 17).some(w => w !== o && w.sp < 0.6 && tapa(sale, w.b, 0.8)),
-          antes = Vc.find(w => w !== o && w.esq === z.k && !w.lleno && w.turno > (esq === z.k ? o.turno : 0) + 0.3);
-        o.lleno = lleno;
-        if (!c && !lleno && !antes) cruces[z.k] = { o, z, tr };
-        else if (d > -1.5) {
-          frena(d - 0.3, c ? c.o : antes || null);
-          if (d < 2.5) {
-            o.turno = esq === z.k ? o.turno + dt : 0;
-            o.esq = z.k;
-          }
-        }
-        break;
-      } // en cada esquina pasa uno por vez, primero el que más esperó, y entra solo si tiene lugar para salir
-      const G = (l, m, f) => {
-        for (const w of l) {
-          if (w === o || (w.h && o.p && w.h === o.p.h) || !cercaDe(w.b, o.b, 34) || tapa(o.b, w.b, 0.02)) continue;
-          const j = tapa(w.b, o.b, m) ? 0.06 : m,
-            k = o.fu.find(z => tapa(z.b, w.b, j));
-          if (k) f(k.d - PASOF, w);
-        }
-      };
-      G(Vc, 0.3, (d, w) => frena(d - 0.9, w));
-      G(zE.de(o.b.x, o.b.y, 36), 0.05, (d, w) => frena(d - 0.4, w));
-      G(zP.de(o.b.x, o.b.y, 36), 0.35, (d, w) => frena(d - 0.5, w));
-      for (const w of Vc)
-        if (w !== o && w.pri > o.pri && w.por !== o && cercaDe(w.b, o.b, 40) && w.sp + w.fu.length > 0) {
-          const D = w.sp * 2.4 + 3,
-            fu = w.fu.filter(z => z.d <= D);
-          if (fu.some(z => tapa(z.b, o.b, 0.1))) continue;
-          const k = o.fu.find(z => fu.some(y => tapa(z.b, y.b, 0.25)));
-          if (k) frena(k.d - PASOF - 0.6, w);
-        }
-      const tp = o.tope;
-      if (tp && (!tapa(o.b, tp.b, 1) || (tp.h && !tp.p && !zE.de(tp.b.x, tp.b.y, 2).some(e => e.h === tp.h)))) o.tope = null; // lo que lo frenó ya se fue
-      o.por = por = o.tope && !(o.sp > 0.3) ? o.tope : por;
-      if (o.atras) {
-        o.sp = Math.max(-1.3, o.sp - 1.5 * dt);
-        continue;
-      }
-      if (o.espera > 0) {
-        o.espera -= dt;
-        lim = 0;
-      }
-      o.sp = Math.max(0, o.sp + Math.max(-7 * dt, Math.min(1.9 * dt, lim - o.sp)));
-      if ((o.sp < 0.06 || o.tope) && !hoverP) o.quieto = (o.quieto || 0) + dt;
-      else if (o.sp > 0.5) o.quieto = 0;
-      if (por && zP.de(por.X, por.Y, 2).includes(por) && o.quieto > 2) o.pideT = 6;
-      o.pide = (o.pideT = Math.max(0, (o.pideT || 0) - dt)) > 0;
-      if (o.quieto > 90) o.fade = 0.99; // si aun así quedó trabado, termina el viaje sin atravesar a nadie
-    }
-    const deId = new Map();
-    for (const o of walkers) if (!deId.has(o.id)) deId.set(o.id, o);
-    for (const h in garage) {
-      const G = garage[h],
-        w = deId.get(G.on != null ? G.on : G.by),
-        z = G.res && deId.get(G.pide);
-      if (G.res && !(z && z.car && z.path)) G.res = null;
-      if (G.on != null ? !(w && w.car && w.path) : G.at !== h && !(z && z.car && z.path) && (!w || w.p.h !== h || w.at === h))
-        garage[h] = { at: h };
+    zonaAutos.limpia();
+    for (const auto of estacionados) zonaAutos.pon(auto, auto.b.x, auto.b.y);
+    zonaPeatones.limpia();
+    for (const andante of peatones) zonaPeatones.pon(andante, andante.X, andante.Y);
+    zonaParados.limpia();
+    for (const andante of parados) zonaParados.pon(andante, andante.X, andante.Y);
+  }
+  function preparaVehiculo(vehiculo) {
+    vehiculo.b = cajaDeAuto(vehiculo);
+    vehiculo.m = enGiro(vehiculo);
+    vehiculo.fu = futuro(vehiculo, (vehiculo.sp * vehiculo.sp) / 2 / FRENO + vehiculo.sp * 0.5 + 7);
+    vehiculo.pri = (vehiculo.m ? 0 : 2) + (vehiculo.quieto > 5 ? 1 : 0) + 1 / (2 + vehiculo.nv);
+    vehiculo.enV = cuadroN;
+  }
+  function anotaVehiculos(todos) {
+    vehiculos = todos.filter(rueda);
+    zonaVehiculos.limpia();
+    for (const vehiculo of vehiculos) {
+      preparaVehiculo(vehiculo);
+      zonaVehiculos.pon(vehiculo, vehiculo.b.x, vehiculo.b.y);
     }
   }
-  const largoDe = p => {
-    let l = 0;
-    for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-    return l;
+  function sueltaEsquinas() {
+    // quien ya pasó (o cambió de recorrido) deja libre su esquina
+    for (const clave in cruces) {
+      const turnoEsq = cruces[clave];
+      if (turnoEsq.o.enV !== cuadroN || turnoEsq.o.tr !== turnoEsq.tr || turnoEsq.o.s - turnoEsq.o.b.L > turnoEsq.z.b) delete cruces[clave];
+    }
+  }
+  function hayDondeSalir(vehiculo, z) {
+    // si nada de lo que hay cerca tapa los primeros metros, ni está tomada la esquina z
+    const porPasar = [{ d: 0, b: vehiculo.b }, ...futuro(vehiculo, 13)],
+      mio = auto => vehiculo.p && auto.h === vehiculo.p.h,
+      autosCerca = zonaVehiculos.de(vehiculo.b.x, vehiculo.b.y, 64),
+      quietosCerca = zonaAutos.de(vehiculo.b.x, vehiculo.b.y, 34),
+      genteCerca = zonaPeatones.de(vehiculo.b.x, vehiculo.b.y, 28);
+    return !(
+      (z && (cruces[z.k] || autosCerca.some(w => w.esq === z.k && w.turno > 3))) ||
+      porPasar.some(
+        tramoFut =>
+          autosCerca.some(otro => seTocan(tramoFut.b, otro.b, 0.4) || otro.fu.some(g => seTocan(tramoFut.b, g.b, 0.3))) ||
+          quietosCerca.some(e => !mio(e) && seTocan(tramoFut.b, e.b, 0.05)) ||
+          (tramoFut.d < 5 && genteCerca.some(w => seTocan(tramoFut.b, w.b, 0.3)))
+      )
+    );
+  }
+  function saleALaCalle(vehiculo, segundos) {
+    vehiculo.hold += segundos;
+    const [salidaX, salidaY] = puntoEn(vehiculo.tr, 0),
+      cercanos = zonaVehiculos.de(salidaX, salidaY, ZONA),
+      lleno = cercanos.length >= 12 || (!vehiculo.car && cercanos.filter(w => !w.car).length >= 4);
+    /* sale si en su zona no hay ya demasiados andando: el tope es por zona, no de todo el pueblo */ if (lleno) {
+      vehiculo.hold = Math.min(vehiculo.hold, 12);
+      return;
+    }
+    vehiculo.s = 0;
+    vehiculo.sp = 0;
+    vehiculo.atras = null;
+    vehiculo.espera = 0;
+    vehiculo.esq = null;
+    vehiculo.turno = 0;
+    vehiculo.tope = null;
+    vehiculo.pideT = 0;
+    vehiculo.b = cajaDeAuto(vehiculo);
+    /* si sale a la calle pegado a una esquina, espera adentro a que esté libre: frenado ahí taparía el carril */
+    const z = vehiculo.tr.cr.find(z => z.a < vehiculo.b.L + 12);
+    if (!hayDondeSalir(vehiculo, z)) return;
+    vehiculo.hold = 0;
+    vehiculo.quieto = 0;
+    vehiculo.nv = ++salidas;
+    if (z) cruces[z.k] = { o: vehiculo, z, tr: vehiculo.tr };
+    preparaVehiculo(vehiculo);
+    vehiculos.push(vehiculo);
+    zonaVehiculos.pon(vehiculo, vehiculo.b.x, vehiculo.b.y);
+    if (vehiculo.car) garage[vehiculo.p.h].on = vehiculo.id;
+  }
+  function frenaPor(marcha, metros, quien) {
+    // marcha: hasta qué velocidad puede ir (tope) y quién lo obliga (culpable)
+    const velocidad = Math.sqrt(2 * FRENO * Math.max(0, metros));
+    if (velocidad < marcha.tope) {
+      marcha.tope = velocidad;
+      marcha.culpable = quien;
+    }
+  }
+  function frenaEnCurvas(marcha, vehiculo) {
+    const curva = vehiculo.tr;
+    for (let i = 0; i < curva.s.length; i++) {
+      const metros = curva.s[i] - vehiculo.s;
+      if (metros < -1) continue;
+      if (metros > 14) break;
+      marcha.tope = Math.min(marcha.tope, Math.sqrt(curva.v[i] ** 2 + 2 * FRENO * Math.max(0, metros)));
+    }
+  }
+  function pideEsquina(marcha, vehiculo, autosCerca, segundos) {
+    // en cada esquina pasa uno por vez, primero el que más esperó, y entra solo si tiene lugar para salir
+    const medio = vehiculo.b.L,
+      curva = vehiculo.tr,
+      esquinaAntes = vehiculo.esq;
+    vehiculo.esq = null;
+    for (const z of curva.cr) {
+      const tomada = cruces[z.k];
+      if (vehiculo.s - medio > z.b || (tomada && tomada.o === vehiculo)) continue;
+      const metros = z.a - vehiculo.s - medio;
+      if (metros > (vehiculo.sp * vehiculo.sp) / 2 / FRENO + 4) break;
+      const despues = Math.min(curva.L, z.b + medio + 0.5),
+        sale = cajaDeAuto(vehiculo, despues),
+        lleno = zonaVehiculos.de(sale.x, sale.y, 17).some(w => w !== vehiculo && w.sp < 0.6 && seTocan(sale, w.b, 0.8)),
+        antes = autosCerca.find(
+          otro => otro !== vehiculo && otro.esq === z.k && !otro.lleno && otro.turno > (esquinaAntes === z.k ? vehiculo.turno : 0) + 0.3
+        );
+      vehiculo.lleno = lleno;
+      if (!tomada && !lleno && !antes) cruces[z.k] = { o: vehiculo, z, tr: curva };
+      else if (metros > -1.5) {
+        frenaPor(marcha, metros - 0.3, tomada ? tomada.o : antes || null);
+        if (metros < 2.5) {
+          vehiculo.turno = esquinaAntes === z.k ? vehiculo.turno + segundos : 0;
+          vehiculo.esq = z.k;
+        }
+      }
+      break;
+    }
+  }
+  function cedeA(vehiculo, lista, margen, frenar) {
+    // lo que está donde va a pasar su auto
+    for (const otro of lista) {
+      if (
+        otro === vehiculo ||
+        (otro.h && vehiculo.p && otro.h === vehiculo.p.h) ||
+        !cercaDe(otro.b, vehiculo.b, 34) ||
+        seTocan(vehiculo.b, otro.b, 0.02)
+      )
+        continue;
+      const j = seTocan(otro.b, vehiculo.b, margen) ? 0.06 : margen,
+        choque = vehiculo.fu.find(z => seTocan(z.b, otro.b, j));
+      if (choque) frenar(choque.d - PASOF, otro);
+    }
+  }
+  function cedeElPaso(marcha, vehiculo, autosCerca) {
+    // a quien ya viene y tiene prioridad
+    for (const otro of autosCerca)
+      if (
+        otro !== vehiculo &&
+        otro.pri > vehiculo.pri &&
+        otro.por !== vehiculo &&
+        cercaDe(otro.b, vehiculo.b, 40) &&
+        otro.sp + otro.fu.length > 0
+      ) {
+        const alcance = otro.sp * 2.4 + 3,
+          porPasar = otro.fu.filter(z => z.d <= alcance);
+        if (porPasar.some(z => seTocan(z.b, vehiculo.b, 0.1))) continue;
+        const choque = vehiculo.fu.find(z => porPasar.some(y => seTocan(z.b, y.b, 0.25)));
+        if (choque) frenaPor(marcha, choque.d - PASOF - 0.6, otro);
+      }
+  }
+  function olvidaTraba(vehiculo) {
+    const traba = vehiculo.tope;
+    if (
+      traba &&
+      (!seTocan(vehiculo.b, traba.b, 1) || (traba.h && !traba.p && !zonaAutos.de(traba.b.x, traba.b.y, 2).some(e => e.h === traba.h)))
+    )
+      vehiculo.tope = null; // lo que lo frenó ya se fue
+  }
+  function mueveVelocidad(vehiculo, marcha, segundos) {
+    const culpable = marcha.culpable;
+    if (vehiculo.atras) {
+      vehiculo.sp = Math.max(-1.3, vehiculo.sp - 1.5 * segundos);
+      return;
+    }
+    if (vehiculo.espera > 0) {
+      vehiculo.espera -= segundos;
+      marcha.tope = 0;
+    }
+    vehiculo.sp = Math.max(0, vehiculo.sp + Math.max(-7 * segundos, Math.min(1.9 * segundos, marcha.tope - vehiculo.sp)));
+    if ((vehiculo.sp < 0.06 || vehiculo.tope) && !hoverP) vehiculo.quieto = (vehiculo.quieto || 0) + segundos;
+    else if (vehiculo.sp > 0.5) vehiculo.quieto = 0;
+    if (culpable && zonaPeatones.de(culpable.X, culpable.Y, 2).includes(culpable) && vehiculo.quieto > 2) vehiculo.pideT = 6;
+    vehiculo.pide = (vehiculo.pideT = Math.max(0, (vehiculo.pideT || 0) - segundos)) > 0;
+    if (vehiculo.quieto > 90) vehiculo.fade = 0.99; // si aun así quedó trabado, termina el viaje sin atravesar a nadie
+  }
+  function conduce(vehiculo, segundos) {
+    const curva = vehiculo.tr,
+      autosCerca = zonaVehiculos.de(vehiculo.b.x, vehiculo.b.y, 64),
+      deseada = vehiculo === hoverP ? 0 : vehiculo.car ? 6.6 : 5.8;
+    const marcha = { tope: Math.min(deseada, Math.sqrt(2 * 1.6 * Math.max(0, curva.L - vehiculo.s)) + 0.35), culpable: null };
+    frenaEnCurvas(marcha, vehiculo);
+    pideEsquina(marcha, vehiculo, autosCerca, segundos);
+    cedeA(vehiculo, autosCerca, 0.3, (d, w) => frenaPor(marcha, d - 0.9, w));
+    cedeA(vehiculo, zonaAutos.de(vehiculo.b.x, vehiculo.b.y, 36), 0.05, (d, w) => frenaPor(marcha, d - 0.4, w));
+    cedeA(vehiculo, zonaPeatones.de(vehiculo.b.x, vehiculo.b.y, 36), 0.35, (d, w) => frenaPor(marcha, d - 0.5, w));
+    cedeElPaso(marcha, vehiculo, autosCerca);
+    olvidaTraba(vehiculo);
+    vehiculo.por = marcha.culpable = vehiculo.tope && !(vehiculo.sp > 0.3) ? vehiculo.tope : marcha.culpable;
+    mueveVelocidad(vehiculo, marcha, segundos);
+  }
+  function ordenaCocheras() {
+    // el auto que quedó sin quien lo maneje o sin el lugar que había pedido
+    const andanteDe = new Map();
+    for (const andante of walkers) if (!andanteDe.has(andante.id)) andanteDe.set(andante.id, andante);
+    for (const casa in garage) {
+      const coche = garage[casa],
+        andante = andanteDe.get(coche.on != null ? coche.on : coche.by),
+        z = coche.res && andanteDe.get(coche.pide);
+      if (coche.res && !(z && z.car && z.path)) coche.res = null;
+      if (
+        coche.on != null
+          ? !(andante && andante.car && andante.path)
+          : coche.at !== casa && !(z && z.car && z.path) && (!andante || andante.p.h !== casa || andante.at === casa)
+      )
+        garage[casa] = { at: casa };
+    }
+  }
+  function traffic(segundos) {
+    // cada conductor mira por dónde va a pasar su auto: frena por lo que está ahí y le da el paso a quien ya viene por su calle
+    const todos = walkers.filter(o => o.car && o.path).concat(trucks.filter(o => o.path));
+    anotaLaCalle();
+    anotaVehiculos(todos);
+    sueltaEsquinas();
+    for (const vehiculo of todos) if (vehiculo.hold) saleALaCalle(vehiculo, segundos);
+    destraba(segundos);
+    for (const vehiculo of vehiculos) conduce(vehiculo, segundos);
+    ordenaCocheras();
+  }
+  const largoDe = puntos => {
+    let largo = 0;
+    for (let i = 1; i < puntos.length; i++) largo += Math.hypot(puntos[i][0] - puntos[i - 1][0], puntos[i][1] - puntos[i - 1][1]);
+    return largo;
   };
-  function aPie(path, id) {
-    const c = (((id * 7) % 5) - 2) * 0.24,
-      a = traza(path, 0, 1, c),
-      b = traza(path, 0, -1, c);
-    return Math.abs(a.L - b.L) < 1 ? (id % 2 ? a : b) : a.L < b.L ? a : b;
+  function porVereda(path, id) {
+    const corre = (((id * 7) % 5) - 2) * 0.24,
+      porUnLado = traza(path, 0, 1, corre),
+      porOtro = traza(path, 0, -1, corre);
+    return Math.abs(porUnLado.L - porOtro.L) < 1 ? (id % 2 ? porUnLado : porOtro) : porUnLado.L < porOtro.L ? porUnLado : porOtro;
   } // por la vereda que le quede mejor
-  function parte(o, path, tr) {
-    const [X, Y] = en(tr, 0);
-    Object.assign(o, {
+  function parte(andante, path, curva) {
+    const [enX, enY] = puntoEn(curva, 0);
+    Object.assign(andante, {
       path,
-      tr,
+      tr: curva,
       s: 0,
-      X,
-      Y,
+      X: enX,
+      Y: enY,
       r: 0,
       lt: 0,
       cede: 0,
@@ -2019,627 +2296,816 @@
       pos: path[0]
     });
   }
-  function go(o, to) {
+  function vaHacia(andante, destino) {
     // sale caminando o, si queda lejos y el auto está ahí, manejando
-    o.car = null;
-    o.hold = 0;
-    let r = null;
-    if (o.p) {
-      const path = route(o.at, to),
-        l = largoDe(path),
-        h = o.p.h,
-        G = garage[h] || (garage[h] = { at: h }),
-        z = to === h ? null : hueco(to, h);
+    andante.car = null;
+    andante.hold = 0;
+    let recorrido = null;
+    if (andante.p) {
+      const path = route(andante.at, destino),
+        largo = largoDe(path),
+        casa = andante.p.h,
+        coche = garage[casa] || (garage[casa] = { at: casa }),
+        z = destino === casa ? null : hueco(destino, casa);
       if (
-        o.p.age >= 18 &&
-        G.on == null &&
-        !G.res &&
-        G.at === o.at &&
-        W.a[h] &&
-        Motor.autoAnda(W.a[h]) &&
-        (l > 7 || (G.at !== h && G.by === o.id)) &&
-        (z || to === h)
+        andante.p.age >= 18 &&
+        coche.on == null &&
+        !coche.res &&
+        coche.at === andante.at &&
+        W.a[casa] &&
+        Motor.autoAnda(W.a[casa]) &&
+        (largo > 7 || (coche.at !== casa && coche.by === andante.id)) &&
+        (z || destino === casa)
       ) {
-        r = viaje(o.at, to, h, z);
-        if (r) {
-          o.car = KOL(h);
-          o.hold = 0.01;
-          G.res = z || { v: 9 };
-          G.pide = o.id;
+        recorrido = viaje(andante.at, destino, casa, z);
+        if (recorrido) {
+          andante.car = colorDeAuto(casa);
+          andante.hold = 0.01;
+          coche.res = z || { v: 9 };
+          coche.pide = andante.id;
         }
       }
-      if (!r) {
-        parte(o, path, aPie(path, o.id));
-        o.hold = 0.01;
-        o.fila = 0.01;
+      if (!recorrido) {
+        parte(andante, path, porVereda(path, andante.id));
+        andante.hold = 0.01;
+        andante.fila = 0.01;
       }
     } else {
-      r = viaje(o.at, to);
-      o.to = to;
-      if (!o.bus) [o.tipo, o.carga] = flete(o);
-      o.hold = 0.01;
+      recorrido = viaje(andante.at, destino);
+      andante.to = destino;
+      if (!andante.bus) [andante.tipo, andante.carga] = flete(andante);
+      andante.hold = 0.01;
     }
-    if (r) parte(o, r.path, traza(r.path, 1, 1, 0, r.ini, r.fin));
-    o.to = to;
+    if (recorrido) parte(andante, recorrido.path, traza(recorrido.path, 1, 1, 0, recorrido.ini, recorrido.fin));
+    andante.to = destino;
   }
   const busy = () => !still && (walkers.some(o => o.err && o.err.s) || trucks.some(o => o.s)); // en pausa, quien salió por la última transacción termina su viaje
-  const viene = (b, p) =>
-      zV
-        .de(b.x, b.y, 19)
+  const viene = (cuerpo, cuerpoHoy) =>
+      zonaVehiculos
+        .de(cuerpo.x, cuerpo.y, 19)
         .some(
-          w =>
-            cercaDe(w.b, b, 16) &&
-            w.fu.some(f => f.d <= w.sp * 1.3 + (w.pide ? 7 : 0.3) && tapa(f.b, b, 0.55)) &&
-            !(p && w.fu.some(f => f.d <= w.sp * 1.3 + (w.pide ? 7 : 0.3) && tapa(f.b, p, 0.5)))
+          vehiculo =>
+            cercaDe(vehiculo.b, cuerpo, 16) &&
+            vehiculo.fu.some(
+              tramoFut => tramoFut.d <= vehiculo.sp * 1.3 + (vehiculo.pide ? 7 : 0.3) && seTocan(tramoFut.b, cuerpo, 0.55)
+            ) &&
+            !(
+              cuerpoHoy &&
+              vehiculo.fu.some(
+                tramoFut => tramoFut.d <= vehiculo.sp * 1.3 + (vehiculo.pide ? 7 : 0.3) && seTocan(tramoFut.b, cuerpoHoy, 0.5)
+              )
+            )
         ),
-    leja = (w, b, b0) => (w.x - b.x) ** 2 + (w.y - b.y) ** 2 > (w.x - b0.x) ** 2 + (w.y - b0.y) ** 2,
-    pega = (w, b, b0) => tapa(w, b, 0.03) && !(tapa(w, b0, 0.03) && leja(w, b, b0)),
-    ocupa = (o, b, b0) =>
-      zV.de(b.x, b.y, 17).some(w => pega(w.b, b, b0)) ||
-      zE.de(b.x, b.y, 12).some(w => pega(w.b, b, b0)) ||
-      ((o.clav || 0) < 20 && (o.ced || []).some(w => pega(w.b, b, b0))),
-    encima = b => zV.de(b.x, b.y, 17).some(w => tapa(w.b, b, -0.1)) || zE.de(b.x, b.y, 12).some(w => tapa(w.b, b, -0.1)); // pega: ese paso lo haría tocar a otro, salvo que se esté apartando
-  const bordea = (o, q) => {
-    const toca = w => tapa(w.b, q.b, 0.03),
-      w = zV.de(q.b.x, q.b.y, 17).find(toca) || zE.de(q.b.x, q.b.y, 12).find(toca);
-    if (!w) return 1;
-    const nx = -Math.sin(o.r),
-      ny = Math.cos(o.r),
-      k = (w.b.x - o.X) * nx + (w.b.y - o.Y) * ny;
-    return k > 0 ? -1 : 1;
+    seAleja = (cosa, paso, antes) => (cosa.x - paso.x) ** 2 + (cosa.y - paso.y) ** 2 > (cosa.x - antes.x) ** 2 + (cosa.y - antes.y) ** 2,
+    chocaria = (cosa, paso, antes) => seTocan(cosa, paso, 0.03) && !(seTocan(cosa, antes, 0.03) && seAleja(cosa, paso, antes)),
+    ocupa = (andante, paso, antes) =>
+      zonaVehiculos.de(paso.x, paso.y, 17).some(w => chocaria(w.b, paso, antes)) ||
+      zonaAutos.de(paso.x, paso.y, 12).some(w => chocaria(w.b, paso, antes)) ||
+      ((andante.clav || 0) < 20 && (andante.ced || []).some(w => chocaria(w.b, paso, antes))),
+    encima = cuerpo =>
+      zonaVehiculos.de(cuerpo.x, cuerpo.y, 17).some(w => seTocan(w.b, cuerpo, -0.1)) ||
+      zonaAutos.de(cuerpo.x, cuerpo.y, 12).some(w => seTocan(w.b, cuerpo, -0.1)); // pega: ese paso lo haría tocar a otro, salvo que se esté apartando
+  const bordea = (andante, intento) => {
+    const toca = cosa => seTocan(cosa.b, intento.b, 0.03),
+      estorbo = zonaVehiculos.de(intento.b.x, intento.b.y, 17).find(toca) || zonaAutos.de(intento.b.x, intento.b.y, 12).find(toca);
+    if (!estorbo) return 1;
+    const ladoX = -Math.sin(andante.r),
+      ladoY = Math.cos(andante.r),
+      cuanto = (estorbo.b.x - andante.X) * ladoX + (estorbo.b.y - andante.Y) * ladoY;
+    return cuanto > 0 ? -1 : 1;
   }; // por el lado en que el auto termina antes
-  const llega = o => {
-    if (o.p && o.car) [o.X, o.Y] = met(...PLACES[o.to].acc[0]);
-    o.path = null;
-    o.at = o.to;
+  const llega = viajero => {
+    if (viajero.p && viajero.car) [viajero.X, viajero.Y] = aMetros(...PLACES[viajero.to].acc[0]);
+    viajero.path = null;
+    viajero.at = viajero.to;
     return true;
   };
-  let FI = null;
+  let fijosGuardados = null;
   const fijos = () => {
-    const n = LAMPS.length + TREES.length;
-    if (!FI || FI.n !== n || ((time - FI.t > 3 || time < FI.t) && ((FI.t = time), FI.k !== Object.keys(PLACES).length)))
-      FI = {
-        n,
+    const cuantos = LAMPS.length + TREES.length;
+    if (
+      !fijosGuardados ||
+      fijosGuardados.n !== cuantos ||
+      ((time - fijosGuardados.t > 3 || time < fijosGuardados.t) &&
+        ((fijosGuardados.t = time), fijosGuardados.k !== Object.keys(PLACES).length))
+    )
+      fijosGuardados = {
+        n: cuantos,
         t: time,
         k: Object.keys(PLACES).length,
         ed: Object.entries(PLACES)
           .filter(([id, b]) => id !== 'plaza' && b.w)
-          .map(([id, b]) => {
-            const r = RIG[id];
-            return { id, b: { x: r.X * M6, y: r.Y * M6, c: r.c, s: r.s, L: (b.w * M6) / 2, A: (b.d * M6) / 2 } };
+          .map(([id, edificio]) => {
+            const marcoLugar = MARCOS[id];
+            return {
+              id,
+              b: {
+                x: marcoLugar.X * POR_CASILLA,
+                y: marcoLugar.Y * POR_CASILLA,
+                c: marcoLugar.c,
+                s: marcoLugar.s,
+                L: (edificio.w * POR_CASILLA) / 2,
+                A: (edificio.d * POR_CASILLA) / 2
+              }
+            };
           }),
-        ar: TREES.concat(LAMPS).map(t => met(t[0], t[1]))
+        ar: TREES.concat(LAMPS).map(t => aMetros(t[0], t[1]))
       };
-    if (!FI.ze) {
-      FI.ze = zonas(32);
-      FI.za = zonas();
-      FI.rm = 0;
-      for (const w of FI.ed) {
-        FI.ze.pon(w, w.b.x, w.b.y);
-        FI.rm = Math.max(FI.rm, Math.hypot(w.b.L, w.b.A));
+    if (!fijosGuardados.ze) {
+      fijosGuardados.ze = zonas(32);
+      fijosGuardados.za = zonas();
+      fijosGuardados.rm = 0;
+      for (const edificio of fijosGuardados.ed) {
+        fijosGuardados.ze.pon(edificio, edificio.b.x, edificio.b.y);
+        fijosGuardados.rm = Math.max(fijosGuardados.rm, Math.hypot(edificio.b.L, edificio.b.A));
       }
-      for (const t of FI.ar) FI.za.pon(t, t[0], t[1]);
+      for (const arbol of fijosGuardados.ar) fijosGuardados.za.pon(arbol, arbol[0], arbol[1]);
     }
-    return FI;
+    return fijosGuardados;
   }; // lo que no se mueve: edificios, árboles y faroles
-  const TS = [0.35, 0.7, 1.05, 1.4, 1.8, 2.2, 2.7, 3.3],
+  const MIRADAS = [0.35, 0.7, 1.05, 1.4, 1.8, 2.2, 2.7, 3.3],
     AIRE = 0.78; // cuándo mira, en segundos, y cuánto lugar deja entre su centro y el del otro
-  function mira(o, V) {
-    // elige por dónde seguir: prueba correrse a un lado, al otro o aflojar el paso, y se queda con lo que menos molesta en los próximos tres segundos
-    const cerca = (x, y, r) => Math.abs(x - o.X) < r && Math.abs(y - o.Y) < r,
-      F = fijos(),
-      au = [...zE.de(o.X, o.Y, 11), ...zV.de(o.X, o.Y, 13).filter(w => w.sp < 0.3)]
-        .filter(w => cerca(w.b.x, w.b.y, 10))
-        .map(w => [w.b, 0.42]),
-      lejos_ = !o.ced || o.cF !== F || o.cT !== o.tr || !cerca(o.cX, o.cY, 3);
-    if (lejos_) {
-      o.cF = F;
-      o.cT = o.tr;
-      o.cX = o.X;
-      o.cY = o.Y;
-      o.ced = F.ze
-        .de(o.X, o.Y, 10.6 + F.rm)
-        .filter(w => w.id !== o.at && w.id !== o.to && cerca(w.b.x, w.b.y, 10.5 + Math.hypot(w.b.L, w.b.A)));
-      o.arb = F.za.de(o.X, o.Y, 10.1).filter(t => cerca(t[0], t[1], 10));
-    } // lo fijo se vuelve a mirar cada tres metros
-    o.jun = [];
-    for (const l of [zP.de(o.X, o.Y, 9), zQ.de(o.X, o.Y, 8)])
-      for (const w of l) if (w !== o && Math.abs(w.X - o.X) < 7 && Math.abs(w.Y - o.Y) < 7) o.jun.push(w);
-    const S = au.concat(o.ced.filter(w => cerca(w.b.x, w.b.y, 7.5 + Math.hypot(w.b.L, w.b.A))).map(w => [w.b, 0.3])).map(([q, m]) => {
-        const dx = o.X - q.x,
-          dy = o.Y - q.y;
-        return [q, m, Math.abs(dx * q.c + dy * q.s) < q.L + 0.34 && Math.abs(dy * q.c - dx * q.s) < q.A + 0.34 ? 0.275 : 0.32];
-      }),
-      ar = o.arb.filter(t => cerca(t[0], t[1], 7)),
-      G = o.jun.map(w => (w.path ? [w.X, w.Y, w.vx || 0, w.vy || 0] : [w.X, w.Y, 0, 0]));
-    if (!S.length && !G.length && !ar.length) {
-      o.mt = 0;
-      o.mk = 1;
-      return;
-    }
-    const C = [0, o.lt, o.mt];
-    const fino = (o.clav || 0) > 1.5;
-    for (let c = fino ? 0.2 : 0.35; c < (au.length ? 6.4 : 1.6); c += fino ? 0.2 : c < 1.5 ? 0.35 : 0.6) C.push(c, -c);
-    let mejor = 1e9,
-      mt = 0,
-      mk = 1;
-    const tope = 0.5 + (o.tr.L - o.s) * 0.6;
-    const frena = (o.clav || 0) < 6 && zV.de(o.X, o.Y, 13).some(w => w.sp < 0.3 && !(w.quieto > 3) && cerca(w.b.x, w.b.y, 10));
-    for (const k of au.length ? [1, 0.6, 0.2, 0] : [1, 0.6, 0.2]) {
-      const punto = s => {
-          if (s > o.tr.L + 0.3) return null;
-          const a = en(o.tr, s),
-            z = en(o.tr, s + 0.4),
-            m = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1;
-          return [a[0], a[1], -(z[1] - a[1]) / m, (z[0] - a[0]) / m];
-        },
-        B = TS.map(t => punto(o.s + V * k * t)),
-        Z = au.length && k < 1 ? [0.9, 1.8, 2.7].map(e => punto(o.s + V * k * 3.3 + e)) : []; // Z: si va despacio, que igual le quede salida adelante
-      for (const c of C) {
-        if ((c !== o.lt && Math.abs(c) > tope) || (!k && !frena && Math.abs(c - o.lt) < 0.1)) continue;
-        let x = Math.abs(c) * 0.22 + Math.abs(c - o.lt) * 0.1 + Math.abs(c - o.mt) * 0.14 + (k ? 1 - k : 1.6) * 1.7 - c * 0.03,
-          roto = false;
-        for (const b of Z)
-          if (b && x < mejor) {
-            const X = b[0] + b[2] * c,
-              Y = b[1] + b[3] * c;
-            for (const [q] of S) {
-              const dx = X - q.x,
-                dy = Y - q.y;
-              if (Math.abs(dx * q.c + dy * q.s) < q.L + 0.27 && Math.abs(dy * q.c - dx * q.s) < q.A + 0.27) {
-                x += 2.2;
-                break;
-              }
-            }
-          }
-        for (let i = 0; i < TS.length && x < mejor; i++) {
-          const b = B[i];
-          if (!b) break;
-          const t = TS[i],
-            p = 1 - t / 4.4,
-            l = o.lt + Math.max(-V * 0.5 * t, Math.min(V * 0.5 * t, c - o.lt)),
-            X = b[0] + b[2] * l,
-            Y = b[1] + b[3] * l;
-          if (!roto)
-            for (const [q, m, m0] of S) {
-              const dx = X - q.x,
-                dy = Y - q.y,
-                e = i < 3 ? m0 : m;
-              /* m0: si ya está pegado, puede despegarse */ if (
-                Math.abs(dx * q.c + dy * q.s) < q.L + e &&
-                Math.abs(dy * q.c - dx * q.s) < q.A + e
-              ) {
-                roto = true;
-                break;
-              }
-            }
-          if (roto) x += 2.6 * p;
-          /* algo sólido le corta el paso: de ahí en más ese camino no sirve */ for (const q of ar)
-            if ((q[0] - X) ** 2 + (q[1] - Y) ** 2 < 0.3) x += 1.6 * p;
-          for (const q of G) {
-            const r = Math.hypot(q[0] + q[2] * t - X, q[1] + q[3] * t - Y);
-            if (r < AIRE) x += ((AIRE - r) / AIRE) * 5 * p;
+  const estaCerca = (andante, x, y, radio) => Math.abs(x - andante.X) < radio && Math.abs(y - andante.Y) < radio;
+  function miraLoFijo(andante, inmoviles) {
+    // lo fijo se vuelve a mirar cada tres metros
+    const lejos_ = !andante.ced || andante.cF !== inmoviles || andante.cT !== andante.tr || !estaCerca(andante, andante.cX, andante.cY, 3);
+    if (!lejos_) return;
+    andante.cF = inmoviles;
+    andante.cT = andante.tr;
+    andante.cX = andante.X;
+    andante.cY = andante.Y;
+    andante.ced = inmoviles.ze
+      .de(andante.X, andante.Y, 10.6 + inmoviles.rm)
+      .filter(
+        edificio =>
+          edificio.id !== andante.at &&
+          edificio.id !== andante.to &&
+          estaCerca(andante, edificio.b.x, edificio.b.y, 10.5 + Math.hypot(edificio.b.L, edificio.b.A))
+      );
+    andante.arb = inmoviles.za.de(andante.X, andante.Y, 10.1).filter(t => estaCerca(andante, t[0], t[1], 10));
+  }
+  function juntaGente(andante) {
+    andante.jun = [];
+    for (const lista of [zonaPeatones.de(andante.X, andante.Y, 9), zonaParados.de(andante.X, andante.Y, 8)])
+      for (const otro of lista)
+        if (otro !== andante && Math.abs(otro.X - andante.X) < 7 && Math.abs(otro.Y - andante.Y) < 7) andante.jun.push(otro);
+  }
+  function solidosCerca(andante, autos) {
+    // autos y edificios, cada uno con cuánto aire se le deja
+    return autos
+      .concat(andante.ced.filter(w => estaCerca(andante, w.b.x, w.b.y, 7.5 + Math.hypot(w.b.L, w.b.A))).map(w => [w.b, 0.3]))
+      .map(([cuerpo, margen]) => {
+        const difX = andante.X - cuerpo.x,
+          difY = andante.Y - cuerpo.y;
+        return [
+          cuerpo,
+          margen,
+          Math.abs(difX * cuerpo.c + difY * cuerpo.s) < cuerpo.L + 0.34 && Math.abs(difY * cuerpo.c - difX * cuerpo.s) < cuerpo.A + 0.34
+            ? 0.275
+            : 0.32
+        ];
+      });
+  }
+  function corridosAProbar(andante, hayAutos) {
+    const corridos = [0, andante.lt, andante.mt];
+    const afinado = (andante.clav || 0) > 1.5;
+    for (let corrido = afinado ? 0.2 : 0.35; corrido < (hayAutos ? 6.4 : 1.6); corrido += afinado ? 0.2 : corrido < 1.5 ? 0.35 : 0.6)
+      corridos.push(corrido, -corrido);
+    return corridos;
+  }
+  function puntoDelCamino(andante, distancia) {
+    // dónde queda y hacia dónde es el costado, a esa distancia de su recorrido
+    if (distancia > andante.tr.L + 0.3) return null;
+    const aqui = puntoEn(andante.tr, distancia),
+      z = puntoEn(andante.tr, distancia + 0.4),
+      modulo = Math.hypot(z[0] - aqui[0], z[1] - aqui[1]) || 1;
+    return [aqui[0], aqui[1], -(z[1] - aqui[1]) / modulo, (z[0] - aqui[0]) / modulo];
+  }
+  function sumaSalidaTapada(x, mejor, corrido, masAdelante, solidos) {
+    for (const lugar of masAdelante)
+      if (lugar && x < mejor) {
+        const enX = lugar[0] + lugar[2] * corrido,
+          enY = lugar[1] + lugar[3] * corrido;
+        for (const [cuerpo] of solidos) {
+          const difX = enX - cuerpo.x,
+            difY = enY - cuerpo.y;
+          if (
+            Math.abs(difX * cuerpo.c + difY * cuerpo.s) < cuerpo.L + 0.27 &&
+            Math.abs(difY * cuerpo.c - difX * cuerpo.s) < cuerpo.A + 0.27
+          ) {
+            x += 2.2;
+            break;
           }
         }
+      }
+    return x;
+  }
+  function tocaSolido(enX, enY, i, solidos) {
+    for (const [cuerpo, margen, margenYa] of solidos) {
+      const difX = enX - cuerpo.x,
+        difY = enY - cuerpo.y,
+        holgura = i < 3 ? margenYa : margen;
+      /* margenYa: si ya está pegado, puede despegarse */ if (
+        Math.abs(difX * cuerpo.c + difY * cuerpo.s) < cuerpo.L + holgura &&
+        Math.abs(difY * cuerpo.c - difX * cuerpo.s) < cuerpo.A + holgura
+      )
+        return true;
+    }
+    return false;
+  }
+  function sumaTropiezos(x, mejor, corrido, prueba) {
+    // cuánto molesta ese corrido en cada momento que mira
+    const { andante, velocidad, lugares, solidos, arboles, gente } = prueba;
+    let cortado = false;
+    for (let i = 0; i < MIRADAS.length && x < mejor; i++) {
+      const lugar = lugares[i];
+      if (!lugar) break;
+      const momento = MIRADAS[i],
+        peso = 1 - momento / 4.4,
+        corrida = andante.lt + Math.max(-velocidad * 0.5 * momento, Math.min(velocidad * 0.5 * momento, corrido - andante.lt)),
+        enX = lugar[0] + lugar[2] * corrida,
+        enY = lugar[1] + lugar[3] * corrida;
+      if (!cortado) cortado = tocaSolido(enX, enY, i, solidos);
+      if (cortado) x += 2.6 * peso;
+      /* algo sólido le corta el paso: de ahí en más ese camino no sirve */ for (const arbol of arboles)
+        if ((arbol[0] - enX) ** 2 + (arbol[1] - enY) ** 2 < 0.3) x += 1.6 * peso;
+      for (const otro of gente) {
+        const distancia = Math.hypot(otro[0] + otro[2] * momento - enX, otro[1] + otro[3] * momento - enY);
+        if (distancia < AIRE) x += ((AIRE - distancia) / AIRE) * 5 * peso;
+      }
+    }
+    return x;
+  }
+  function eligeCorrido(andante, velocidad, autos, solidos, arboles, gente) {
+    const corridos = corridosAProbar(andante, autos.length);
+    let mejor = 1e9,
+      mejorCorrido = 0,
+      mejorPaso = 1;
+    const maximo = 0.5 + (andante.tr.L - andante.s) * 0.6;
+    const frena =
+      (andante.clav || 0) < 6 &&
+      zonaVehiculos.de(andante.X, andante.Y, 13).some(w => w.sp < 0.3 && !(w.quieto > 3) && estaCerca(andante, w.b.x, w.b.y, 10));
+    for (const freno of autos.length ? [1, 0.6, 0.2, 0] : [1, 0.6, 0.2]) {
+      const lugares = MIRADAS.map(t => puntoDelCamino(andante, andante.s + velocidad * freno * t)),
+        masAdelante =
+          autos.length && freno < 1 ? [0.9, 1.8, 2.7].map(e => puntoDelCamino(andante, andante.s + velocidad * freno * 3.3 + e)) : [], // masAdelante: si va despacio, que igual le quede salida adelante
+        prueba = { andante, velocidad, lugares, solidos, arboles, gente };
+      for (const corrido of corridos) {
+        if ((corrido !== andante.lt && Math.abs(corrido) > maximo) || (!freno && !frena && Math.abs(corrido - andante.lt) < 0.1)) continue;
+        let x =
+          Math.abs(corrido) * 0.22 +
+          Math.abs(corrido - andante.lt) * 0.1 +
+          Math.abs(corrido - andante.mt) * 0.14 +
+          (freno ? 1 - freno : 1.6) * 1.7 -
+          corrido * 0.03;
+        x = sumaSalidaTapada(x, mejor, corrido, masAdelante, solidos);
+        x = sumaTropiezos(x, mejor, corrido, prueba);
         if (x < mejor) {
           mejor = x;
-          mt = c;
-          mk = k;
+          mejorCorrido = corrido;
+          mejorPaso = freno;
         }
       }
     }
-    o.mt = mt;
-    o.mk = mk;
+    andante.mt = mejorCorrido;
+    andante.mk = mejorPaso;
   }
-  function avanza(o, d, dt) {
-    // un paso de d metros, solo si el lugar está libre; devuelve true cuando llegó
-    if (o.fila) {
-      const [x, y] = en(o.tr, 0);
-      const b = pie(x, y);
-      if (zV.de(b.x, b.y, 20).some(w => tapa(w.b, b, 0.4) || w.fu.some(f => f.d < 6 && tapa(f.b, b, 0.3)))) return false;
-      const junto = w => w !== o && Math.hypot(w.X - x, w.Y - y) < (w.path && w.tr && o.fila < 6 ? 2.6 : 0.7);
-      if ((o.fila += dt) < 14 && (zP.de(x, y, 5).some(junto) || zQ.de(x, y, 4).some(junto))) return false;
-      o.fila = 0;
-      o.hold = 0;
-      o.b = pie(o.X, o.Y);
-      PI.push(o);
-      zP.pon(o, o.X, o.Y);
-      return false;
-    } // de una puerta sale de a uno
-    if (o.hold) {
-      if (o.hold > 25) {
-        o.hold = 0;
-        o.car = null;
-        o.path = null;
-        if (o.p) {
-          const G = garage[o.p.h];
-          if (G) G.res = null;
-          o.wait = 6;
-          return false;
-        }
-        return true;
-      }
-      return false;
+  function buscaPaso(andante, velocidad) {
+    // elige por dónde seguir: prueba correrse a un lado, al otro o aflojar el paso, y se queda con lo que menos molesta en los próximos tres segundos
+    const inmoviles = fijos(),
+      autos = [...zonaAutos.de(andante.X, andante.Y, 11), ...zonaVehiculos.de(andante.X, andante.Y, 13).filter(w => w.sp < 0.3)]
+        .filter(w => estaCerca(andante, w.b.x, w.b.y, 10))
+        .map(w => [w.b, 0.42]);
+    miraLoFijo(andante, inmoviles);
+    juntaGente(andante);
+    const solidos = solidosCerca(andante, autos),
+      arboles = andante.arb.filter(t => estaCerca(andante, t[0], t[1], 7)),
+      gente = andante.jun.map(w => (w.path ? [w.X, w.Y, w.vx || 0, w.vy || 0] : [w.X, w.Y, 0, 0]));
+    if (!solidos.length && !gente.length && !arboles.length) {
+      andante.mt = 0;
+      andante.mk = 1;
+      return;
     }
-    if (o.fade < 1) {
-      o.fade -= dt * 1.6;
-      if (o.fade > 0) return false;
-      o.fade = 1;
-      return llega(o);
-    }
-    if (!o.p || o.car) {
-      const s = Math.min(o.tr.L, o.s + d),
-        b = caja(o, s),
-        b0 = o.b || b,
-        mal = w => w !== o && pega(w.b, b, b0) && !tapa(b0, w.b, -0.1);
-      const t =
-        zV.de(b.x, b.y, 17).find(mal) || zP.de(b.x, b.y, 10).find(mal) || zE.de(b.x, b.y, 12).find(w => !(o.p && w.h === o.p.h) && mal(w));
-      if (t) {
-        o.sp = 0;
-        o.tope = t;
+    eligeCorrido(andante, velocidad, autos, solidos, arboles, gente);
+  }
+  function saleDeLaPuerta(andante, segundos) {
+    // de una puerta sale de a uno
+    const [x, y] = puntoEn(andante.tr, 0);
+    const cuerpo = cajaPie(x, y);
+    if (
+      zonaVehiculos
+        .de(cuerpo.x, cuerpo.y, 20)
+        .some(otro => seTocan(otro.b, cuerpo, 0.4) || otro.fu.some(f => f.d < 6 && seTocan(f.b, cuerpo, 0.3)))
+    )
+      return;
+    const junto = otro => otro !== andante && Math.hypot(otro.X - x, otro.Y - y) < (otro.path && otro.tr && andante.fila < 6 ? 2.6 : 0.7);
+    if ((andante.fila += segundos) < 14 && (zonaPeatones.de(x, y, 5).some(junto) || zonaParados.de(x, y, 4).some(junto))) return;
+    andante.fila = 0;
+    andante.hold = 0;
+    andante.b = cajaPie(andante.X, andante.Y);
+    peatones.push(andante);
+    zonaPeatones.pon(andante, andante.X, andante.Y);
+  }
+  function esperaParaSalir(andante) {
+    // si esperó demasiado deja el viaje; devuelve true cuando lo da por llegado
+    if (andante.hold > 25) {
+      andante.hold = 0;
+      andante.car = null;
+      andante.path = null;
+      if (andante.p) {
+        const coche = garage[andante.p.h];
+        if (coche) coche.res = null;
+        andante.wait = 6;
         return false;
       }
-      if (Math.abs(d) > 1e-4) o.tope = null;
-      o.s = Math.max(0, s);
-      o.b = b;
-      o.X = b.x;
-      o.Y = b.y;
-      o.r = b.r;
-      o.pos = plano(b.x / M6, b.y / M6);
-      return s >= o.tr.L - 0.05 ? llega(o) : false;
+      return true;
     }
-    const pon = (s, lt) => {
-        const a = en(o.tr, s),
-          z = en(o.tr, s + 0.4),
-          m = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1,
-          u = [(z[0] - a[0]) / m, (z[1] - a[1]) / m];
-        return { s, lt, r: Math.atan2(u[1], u[0]), b: pie(a[0] - u[1] * lt, a[1] + u[0] * lt) };
-      },
-      va = q => {
-        const f = Math.min(1, dt * 6);
-        o.vx += ((q.b.x - o.X) / Math.max(dt, 1e-4) - o.vx) * f;
-        o.vy += ((q.b.y - o.Y) / Math.max(dt, 1e-4) - o.vy) * f;
-        o.s = q.s;
-        o.lt = q.lt;
-        o.r = q.r;
-        o.X = q.b.x;
-        o.Y = q.b.y;
-        o.b = q.b;
-        o.pos = plano(q.b.x / M6, q.b.y / M6);
-      },
-      s = Math.min(o.tr.L, o.s + d),
-      p0 = pie(o.X, o.Y),
-      ya = encima(p0);
-    const tr = zV.de(p0.x, p0.y, 23).filter(w => w.pide && cercaDe(w.b, p0, 20));
-    if (tr.length && !ya) {
-      // hay un auto frenado esperando: se corre de por donde va a pasar
-      const Z = tr.flatMap(w => [w.b, ...w.fu.filter(f => f.d < 7.3).map(f => f.b)]),
-        aire = p =>
-          Math.min(
-            ...Z.map(z => {
-              const x = p.x - z.x,
-                y = p.y - z.y,
-                a = Math.abs(x * z.c + y * z.s) - z.L,
-                b = Math.abs(y * z.c - x * z.s) - z.A;
-              return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b);
-            })
-          ),
-        a0 = aire(p0);
-      if (a0 < 0.78) {
-        const paso = (k, l) => {
-            const n = Math.hypot(k, l),
-              e = Math.min(1, d / n);
-            return pon(o.s + k * e, o.lt + l * e);
-          },
-          libre = (k, l) => {
-            const n = Math.hypot(k, l);
-            for (let i = 0.3; i < n + 0.3; i += 0.3) {
-              const e = Math.min(1, i / n);
-              if (ocupa(o, pon(o.s + k * e, o.lt + l * e).b, p0)) return false;
-            }
-            return true;
-          };
-        let g = o.va;
-        if (g && (Math.hypot(g[0] - o.s, g[1] - o.lt) < 0.05 || aire(pon(g[0], g[1]).b) < 0.8 || !libre(g[0] - o.s, g[1] - o.lt))) g = null; // busca el lugar libre más cercano y camina hasta ahí
-        for (let R = 0.4; !g && R <= 6; R += 0.4) {
-          let ma = 0.8;
-          for (let i = 0; i < 12; i++) {
-            const k = R * Math.cos((i * Math.PI) / 6),
-              l = R * Math.sin((i * Math.PI) / 6);
-            if (o.s + k < 0 || o.s + k > o.tr.L || Math.abs(o.lt + l) > 7) continue;
-            const a = aire(pon(o.s + k, o.lt + l).b);
-            if (a >= ma && libre(k, l)) {
-              g = [o.s + k, o.lt + l];
-              ma = a + 1e-6;
-            }
-          }
-        }
-        o.va = g;
-        if (g) {
-          va(paso(g[0] - o.s, g[1] - o.lt));
-          return false;
+    return false;
+  }
+  function desvanece(andante, segundos) {
+    andante.fade -= segundos * 1.6;
+    if (andante.fade > 0) return false;
+    andante.fade = 1;
+    return llega(andante);
+  }
+  function avanzaVehiculo(andante, metros) {
+    const avance = Math.min(andante.tr.L, andante.s + metros),
+      cuerpo = cajaDeAuto(andante, avance),
+      antes = andante.b || cuerpo,
+      mal = otro => otro !== andante && chocaria(otro.b, cuerpo, antes) && !seTocan(antes, otro.b, -0.1);
+    const traba =
+      zonaVehiculos.de(cuerpo.x, cuerpo.y, 17).find(mal) ||
+      zonaPeatones.de(cuerpo.x, cuerpo.y, 10).find(mal) ||
+      zonaAutos.de(cuerpo.x, cuerpo.y, 12).find(w => !(andante.p && w.h === andante.p.h) && mal(w));
+    if (traba) {
+      andante.sp = 0;
+      andante.tope = traba;
+      return false;
+    }
+    if (Math.abs(metros) > 1e-4) andante.tope = null;
+    andante.s = Math.max(0, avance);
+    andante.b = cuerpo;
+    andante.X = cuerpo.x;
+    andante.Y = cuerpo.y;
+    andante.r = cuerpo.r;
+    andante.pos = plano(cuerpo.x / POR_CASILLA, cuerpo.y / POR_CASILLA);
+    return avance >= andante.tr.L - 0.05 ? llega(andante) : false;
+  }
+  function pruebaPaso(andante, avance, corrido) {
+    // cómo quedaría a pie en esa distancia de su recorrido y corrido ese tanto al costado
+    const aqui = puntoEn(andante.tr, avance),
+      z = puntoEn(andante.tr, avance + 0.4),
+      modulo = Math.hypot(z[0] - aqui[0], z[1] - aqui[1]) || 1,
+      rumbo = [(z[0] - aqui[0]) / modulo, (z[1] - aqui[1]) / modulo];
+    return {
+      s: avance,
+      lt: corrido,
+      r: Math.atan2(rumbo[1], rumbo[0]),
+      b: cajaPie(aqui[0] - rumbo[1] * corrido, aqui[1] + rumbo[0] * corrido)
+    };
+  }
+  function mueveA(andante, intento, segundos) {
+    const mezcla = Math.min(1, segundos * 6);
+    andante.vx += ((intento.b.x - andante.X) / Math.max(segundos, 1e-4) - andante.vx) * mezcla;
+    andante.vy += ((intento.b.y - andante.Y) / Math.max(segundos, 1e-4) - andante.vy) * mezcla;
+    andante.s = intento.s;
+    andante.lt = intento.lt;
+    andante.r = intento.r;
+    andante.X = intento.b.x;
+    andante.Y = intento.b.y;
+    andante.b = intento.b;
+    andante.pos = plano(intento.b.x / POR_CASILLA, intento.b.y / POR_CASILLA);
+  }
+  function aireHasta(cuerpo, zonaAuto) {
+    // cuánto le falta a ese cuerpo para tocar por donde va a pasar el auto
+    return Math.min(
+      ...zonaAuto.map(z => {
+        const x = cuerpo.x - z.x,
+          y = cuerpo.y - z.y,
+          largoLibre = Math.abs(x * z.c + y * z.s) - z.L,
+          anchoLibre = Math.abs(y * z.c - x * z.s) - z.A;
+        return largoLibre > 0 && anchoLibre > 0 ? Math.hypot(largoLibre, anchoLibre) : Math.max(largoLibre, anchoLibre);
+      })
+    );
+  }
+  function caminoLibre(andante, adelante, alCostado, cuerpoAhora) {
+    const modulo = Math.hypot(adelante, alCostado);
+    for (let i = 0.3; i < modulo + 0.3; i += 0.3) {
+      const parte = Math.min(1, i / modulo);
+      if (ocupa(andante, pruebaPaso(andante, andante.s + adelante * parte, andante.lt + alCostado * parte).b, cuerpoAhora)) return false;
+    }
+    return true;
+  }
+  function buscaRefugio(andante, zonaAuto, cuerpoAhora) {
+    // busca el lugar libre más cercano; sigue con el que ya había elegido si todavía sirve
+    const aire = cuerpo => aireHasta(cuerpo, zonaAuto),
+      libre = (adelante, alCostado) => caminoLibre(andante, adelante, alCostado, cuerpoAhora);
+    let meta = andante.va;
+    if (
+      meta &&
+      (Math.hypot(meta[0] - andante.s, meta[1] - andante.lt) < 0.05 ||
+        aire(pruebaPaso(andante, meta[0], meta[1]).b) < 0.8 ||
+        !libre(meta[0] - andante.s, meta[1] - andante.lt))
+    )
+      meta = null;
+    for (let radio = 0.4; !meta && radio <= 6; radio += 0.4) {
+      let mejorAire = 0.8;
+      for (let i = 0; i < 12; i++) {
+        const adelante = radio * Math.cos((i * Math.PI) / 6),
+          alCostado = radio * Math.sin((i * Math.PI) / 6);
+        if (andante.s + adelante < 0 || andante.s + adelante > andante.tr.L || Math.abs(andante.lt + alCostado) > 7) continue;
+        const espacio = aire(pruebaPaso(andante, andante.s + adelante, andante.lt + alCostado).b);
+        if (espacio >= mejorAire && libre(adelante, alCostado)) {
+          meta = [andante.s + adelante, andante.lt + alCostado];
+          mejorAire = espacio + 1e-6;
         }
       }
     }
-    if (o.cl && Math.hypot(o.X - o.cl[0], o.Y - o.cl[1]) < 0.5) o.clav += dt;
-    else if (!o.cl || o.clav < 20 || Math.hypot(o.X - o.cl[0], o.Y - o.cl[1]) > 2) {
-      o.cl = [o.X, o.Y];
-      o.clav = 0;
-    } // clav: hace cuánto que no avanza; a los veinte segundos se abre paso
-    const V = d / Math.max(dt, 1e-4);
-    if ((o.piensa = (o.piensa || 0) - dt) <= 0) {
-      o.piensa = 0.22 + (o.id % 5) * 0.012;
-      mira(o, V);
+    return meta;
+  }
+  function seCorreDelAuto(andante, metros, segundos, cuerpoAhora, pidenPaso) {
+    // hay un auto frenado esperando: se corre de por donde va a pasar. Devuelve true si dio ese paso
+    const zonaAuto = pidenPaso.flatMap(w => [w.b, ...w.fu.filter(f => f.d < 7.3).map(f => f.b)]),
+      aireAhora = aireHasta(cuerpoAhora, zonaAuto);
+    if (!(aireAhora < 0.78)) return false;
+    const meta = buscaRefugio(andante, zonaAuto, cuerpoAhora);
+    andante.va = meta;
+    if (!meta) return false;
+    const adelante = meta[0] - andante.s,
+      alCostado = meta[1] - andante.lt,
+      modulo = Math.hypot(adelante, alCostado),
+      parte = Math.min(1, metros / modulo);
+    mueveA(andante, pruebaPaso(andante, andante.s + adelante * parte, andante.lt + alCostado * parte), segundos);
+    return true;
+  }
+  function cuentaAtasco(andante, segundos) {
+    // clav: hace cuánto que no avanza; a los veinte segundos se abre paso
+    if (andante.cl && Math.hypot(andante.X - andante.cl[0], andante.Y - andante.cl[1]) < 0.5) andante.clav += segundos;
+    else if (!andante.cl || andante.clav < 20 || Math.hypot(andante.X - andante.cl[0], andante.Y - andante.cl[1]) > 2) {
+      andante.cl = [andante.X, andante.Y];
+      andante.clav = 0;
     }
-    o.kk = (o.kk === undefined ? 1 : o.kk) + (o.mk - (o.kk === undefined ? 1 : o.kk)) * Math.min(1, dt * 4);
-    const dl = Math.max(-d * 0.5, Math.min(d * 0.5, o.mt - o.lt)),
-      ds = o.kk * Math.sqrt(d * d - dl * dl),
-      afl = o.topa > 6 ? 0.2 : o.topa > 2.5 ? 0.36 : 0.5,
-      choca = b =>
-        ya
+  }
+  function piensaElPaso(andante, metros, segundos) {
+    const velocidad = metros / Math.max(segundos, 1e-4);
+    if ((andante.piensa = (andante.piensa || 0) - segundos) <= 0) {
+      andante.piensa = 0.22 + (andante.id % 5) * 0.012;
+      buscaPaso(andante, velocidad);
+    }
+    andante.kk =
+      (andante.kk === undefined ? 1 : andante.kk) + (andante.mk - (andante.kk === undefined ? 1 : andante.kk)) * Math.min(1, segundos * 4);
+  }
+  function esquivaPersona(andante, metros, segundos, alCostado, paso) {
+    // alguien en el camino: se corre al costado sin avanzar
+    const { choca, cuerpoAhora } = paso;
+    andante.topa = (andante.topa || 0) + segundos;
+    andante.piensa = Math.min(andante.piensa, 0.05);
+    if (andante.tr.L - andante.s < 1.2) return llega(andante);
+    const z = [
+      pruebaPaso(andante, andante.s, andante.lt + alCostado),
+      pruebaPaso(andante, andante.s, andante.lt - metros * 0.5),
+      pruebaPaso(andante, andante.s, andante.lt + metros * 0.5)
+    ].find(z => z.lt !== andante.lt && !choca(z.b) && !ocupa(andante, z.b, cuerpoAhora));
+    if (z && !viene(z.b, cuerpoAhora)) mueveA(andante, z, segundos);
+    return false;
+  }
+  function bordeaEstorbo(andante, metros, segundos, intento, paso) {
+    // quedó contra algo que no vio venir: da el paso al costado que ya eligió, y si no puede lo bordea pegado
+    const { choca, cuerpoAhora } = paso;
+    if (andante.piensa > 0.06) andante.piensa = 0.06;
+    const falta = andante.mt - andante.lt;
+    if (Math.abs(falta) > 0.04) {
+      const corrido = andante.lt + Math.sign(falta) * Math.min(metros * 0.85, Math.abs(falta));
+      for (const z of [
+        pruebaPaso(andante, Math.min(andante.tr.L, andante.s + metros * 0.5), corrido),
+        pruebaPaso(andante, andante.s, corrido)
+      ])
+        if (
+          !ocupa(andante, z.b, cuerpoAhora) &&
+          !choca(z.b) &&
+          !zonaVehiculos
+            .de(z.b.x, z.b.y, 24)
+            .some(otro => otro.sp > 0.4 && otro.fu.some(f => f.d < otro.sp * 1.3 + 0.3 && seTocan(f.b, z.b, 0.3)))
+        ) {
+          mueveA(andante, z, segundos);
+          return;
+        }
+    }
+    if (
+      (andante.cede += segundos) > 0.3 &&
+      !zonaVehiculos.de(intento.b.x, intento.b.y, 14).some(w => !(w.quieto > 6) && chocaria(w.b, intento.b, cuerpoAhora))
+    ) {
+      if (!andante.lad) andante.lad = bordea(andante, intento);
+      const z = pruebaPaso(andante, andante.s, andante.lt + andante.lad * metros);
+      if (ocupa(andante, z.b, cuerpoAhora) || Math.abs(z.lt) > 7) andante.lad = -andante.lad;
+      else mueveA(andante, z, segundos);
+    }
+  }
+  function daUnPaso(andante, metros, segundos) {
+    // el paso de quien va a pie
+    const cuerpoAhora = cajaPie(andante.X, andante.Y),
+      encimado = encima(cuerpoAhora);
+    const pidenPaso = zonaVehiculos.de(cuerpoAhora.x, cuerpoAhora.y, 23).filter(w => w.pide && cercaDe(w.b, cuerpoAhora, 20));
+    if (pidenPaso.length && !encimado && seCorreDelAuto(andante, metros, segundos, cuerpoAhora, pidenPaso)) return false;
+    cuentaAtasco(andante, segundos);
+    piensaElPaso(andante, metros, segundos);
+    const alCostado = Math.max(-metros * 0.5, Math.min(metros * 0.5, andante.mt - andante.lt)),
+      adelante = andante.kk * Math.sqrt(metros * metros - alCostado * alCostado),
+      afl = andante.topa > 6 ? 0.2 : andante.topa > 2.5 ? 0.36 : 0.5,
+      choca = cuerpo =>
+        encimado
           ? null
-          : (o.jun || []).find(w => {
-              if (!w.path && !(w.stay > 0)) return false;
-              const r = Math.hypot(w.X - b.x, w.Y - b.y);
-              return r < afl && r < Math.hypot(w.X - p0.x, w.Y - p0.y) - 1e-6;
-            });
-    let q = pon(Math.min(o.tr.L, o.s + ds), o.lt + dl);
-    const w = choca(q.b);
-    if (w) {
-      o.topa = (o.topa || 0) + dt;
-      o.piensa = Math.min(o.piensa, 0.05);
-      if (o.tr.L - o.s < 1.2) return llega(o);
-      const z = [pon(o.s, o.lt + dl), pon(o.s, o.lt - d * 0.5), pon(o.s, o.lt + d * 0.5)].find(
-        z => z.lt !== o.lt && !choca(z.b) && !ocupa(o, z.b, p0)
-      );
-      if (z && !viene(z.b, p0)) va(z);
+          : (andante.jun || []).find(cerca => {
+              if (!cerca.path && !(cerca.stay > 0)) return false;
+              const distancia = Math.hypot(cerca.X - cuerpo.x, cerca.Y - cuerpo.y);
+              return distancia < afl && distancia < Math.hypot(cerca.X - cuerpoAhora.x, cerca.Y - cuerpoAhora.y) - 1e-6;
+            }),
+      paso = { choca, cuerpoAhora };
+    const intento = pruebaPaso(andante, Math.min(andante.tr.L, andante.s + adelante), andante.lt + alCostado);
+    if (choca(intento.b)) return esquivaPersona(andante, metros, segundos, alCostado, paso);
+    andante.topa = Math.max(0, (andante.topa || 0) - segundos);
+    if (!encimado && ocupa(andante, intento.b, cuerpoAhora)) {
+      bordeaEstorbo(andante, metros, segundos, intento, paso);
       return false;
     }
-    o.topa = Math.max(0, (o.topa || 0) - dt);
-    if (!ya && ocupa(o, q.b, p0)) {
-      // quedó contra algo que no vio venir: da el paso al costado que ya eligió, y si no puede lo bordea pegado
-      if (o.piensa > 0.06) o.piensa = 0.06;
-      const e = o.mt - o.lt;
-      if (Math.abs(e) > 0.04) {
-        const l = o.lt + Math.sign(e) * Math.min(d * 0.85, Math.abs(e));
-        for (const z of [pon(Math.min(o.tr.L, o.s + d * 0.5), l), pon(o.s, l)])
-          if (
-            !ocupa(o, z.b, p0) &&
-            !choca(z.b) &&
-            !zV.de(z.b.x, z.b.y, 24).some(w => w.sp > 0.4 && w.fu.some(f => f.d < w.sp * 1.3 + 0.3 && tapa(f.b, z.b, 0.3)))
-          ) {
-            va(z);
-            return false;
-          }
-      }
-      if ((o.cede += dt) > 0.3 && !zV.de(q.b.x, q.b.y, 14).some(w => !(w.quieto > 6) && pega(w.b, q.b, p0))) {
-        if (!o.lad) o.lad = bordea(o, q);
-        const z = pon(o.s, o.lt + o.lad * d);
-        if (ocupa(o, z.b, p0) || Math.abs(z.lt) > 7) o.lad = -o.lad;
-        else va(z);
-      }
+    if (!encimado && viene(intento.b, cuerpoAhora) && (andante.esp += segundos) < (pidenPaso.length ? 20 : andante.to === 'igl' ? 4 : 12))
+      return false;
+    if (andante.esp && !viene(intento.b, null)) andante.esp = 0;
+    andante.cede = Math.max(0, andante.cede - segundos * 0.5);
+    if (!andante.cede) andante.lad = 0;
+    mueveA(andante, intento, segundos);
+    return intento.s >= andante.tr.L - 0.02 ? llega(andante) : false;
+  }
+  function avanza(andante, metros, segundos) {
+    // un paso de esos metros, solo si el lugar está libre; devuelve true cuando llegó
+    if (andante.fila) {
+      saleDeLaPuerta(andante, segundos);
       return false;
     }
-    if (!ya && viene(q.b, p0) && (o.esp += dt) < (tr.length ? 20 : o.to === 'igl' ? 4 : 12)) return false;
-    if (o.esp && !viene(q.b, null)) o.esp = 0;
-    o.cede = Math.max(0, o.cede - dt * 0.5);
-    if (!o.cede) o.lad = 0;
-    va(q);
-    return q.s >= o.tr.L - 0.02 ? llega(o) : false;
+    if (andante.hold) return esperaParaSalir(andante);
+    if (andante.fade < 1) return desvanece(andante, segundos);
+    if (!andante.p || andante.car) return avanzaVehiculo(andante, metros);
+    return daUnPaso(andante, metros, segundos);
   }
   const CLOTH = ['#d8402c', '#257de0', '#f2a600', '#6a4ce2', '#00a888', '#e24d8b', '#f4f1e8', '#24454b', '#f47230', '#8c5a2b'];
-  const born = p => ({ id: p.id, p, at: p.h, wait: Math.random() * 9, pos: null, c: CLOTH[(p.id * 7 + 3) % 10] });
+  const naceAndante = persona => ({
+    id: persona.id,
+    p: persona,
+    at: persona.h,
+    wait: Math.random() * 9,
+    pos: null,
+    c: CLOTH[(persona.id * 7 + 3) % 10]
+  });
   function people() {
-    walkers = W.p.map(born);
+    walkers = W.p.map(naceAndante);
     garage = {};
     cruces = {};
-    VE = [];
-    PI = [];
-    ES = [];
+    vehiculos = [];
+    peatones = [];
+    estacionados = [];
   }
   function census() {
     // altas, bajas y mudanzas: cada caminante sigue a su persona por id
-    const m = new Map(W.p.map(p => [p.id, p]));
-    if (walkers.length === m.size && walkers.every(o => m.get(o.id) === o.p)) return;
-    const k = new Set();
-    walkers = walkers.filter(o => {
-      const p = m.get(o.id);
-      if (!p) return false;
-      o.p = p;
-      k.add(o.id);
+    const porId = new Map(W.p.map(p => [p.id, p]));
+    if (walkers.length === porId.size && walkers.every(o => porId.get(o.id) === o.p)) return;
+    const yaEstan = new Set();
+    walkers = walkers.filter(andante => {
+      const persona = porId.get(andante.id);
+      if (!persona) return false;
+      andante.p = persona;
+      yaEstan.add(andante.id);
       return true;
     });
-    for (const p of W.p) if (!k.has(p.id)) walkers.push(born(p));
+    for (const persona of W.p) if (!yaEstan.has(persona.id)) walkers.push(naceAndante(persona));
   }
   let hora = 12; // el reloj del pueblo, de 0 a 24
-  const turno = (o, l, k = 0) => l[(o.id + W.day + k) % l.length]; // cada uno va alternando sus lugares de siempre, de un día para el otro
+  const turno = (andante, lista, corre = 0) => lista[(andante.id + W.day + corre) % lista.length]; // cada uno va alternando sus lugares de siempre, de un día para el otro
   const duenoL = id => (typeof id === 'string' && W && W.sed && W.sed[id]) || id,
-    suLocal = (o, id) => {
+    suLocal = (andante, id) => {
       if (!W.sed || typeof id !== 'string') return id;
       if (W.a[id] && W.a[id].lug) return W.a[id].lug;
       if (!Motor.BARRIAL[id] && !Motor.PUBLICO[id]) return id;
-      const p = o.p;
-      return p.job && (p.job === 'gob' ? Motor.place(p) : p.job) === id ? Motor.puesto(W, p) : Motor.localDe(W, id, p.h);
+      const persona = andante.p;
+      return persona.job && (persona.job === 'gob' ? Motor.place(persona) : persona.job) === id
+        ? Motor.puesto(W, persona)
+        : Motor.localDe(W, id, persona.h);
     }; // de quién es un lugar de barrio, y a cuál de los lugares de un rubro va cada uno: donde trabaja, o el que le queda cerca de la casa
   let APODO = [],
-    NEG0 = null;
+    negociosVistos = null;
   function apoda() {
     for (const id of APODO) delete PLACES[id];
     APODO = [];
-    NEG0 = (W && W.neg) || null;
-    for (const id of NEG0 || []) {
-      const b = PLACES[W.a[id].lug];
-      if (b) {
-        Object.defineProperty(PLACES, id, { value: b, configurable: true });
+    negociosVistos = (W && W.neg) || null;
+    for (const id of negociosVistos || []) {
+      const edificio = PLACES[W.a[id].lug];
+      if (edificio) {
+        Object.defineProperty(PLACES, id, { value: edificio, configurable: true });
         APODO.push(id);
       }
     }
   } // un negocio de barrio se encuentra también por su nombre de cuenta: es el mismo lugar que su lote, y no se cuenta dos veces al recorrer el mapa
-  function next(o) {
+  function proximoLugar(andante) {
     // lo mismo que en las cuentas: donde la ley manda cerrar no va nadie, y los proyectos de cada uno se ven en la calle
-    const p = o.p,
-      home = p.h,
-      z = rumbo(o),
-      zf = duenoL(z),
-      d = z !== home && W.a[zf] && Motor.cerrado(W, zf) ? home : z,
-      C = Motor.calW(W, Math.max(1, W.day)),
-      h = hora,
-      en = (x, y) => h >= x + ((o.id * 7) % 17) * 0.11 && h < y + ((o.id * 5) % 13) * 0.13;
-    if (d !== home && d !== 'plaza') return d;
-    if (p.sick || p.age < 14 || o.err || o.bag || (p.tx && p.tx.at) || p.job === 'igl') return d;
-    const u = W.acts && W.acts[0];
-    if (u && u.on && W.day - u.d <= 1 && p.age > 17 && o.id % 5 === W.day % 5 && en(9, 18.5) && PLACES.cong) return 'cong'; // cuando se sanciona una ley, parte del pueblo va a escuchar
-    if (!C.hab || !p.pl || d !== home) return d;
-    if (p.pl.k === 'estudiar' && !C.rec && p.age > 17 && en(18.4, 20.8)) return 'esc';
-    const e = p.pl.e;
-    if (p.pl.k === 'trabajo' && W.a[e] && W.a[e].op > 0 && PLACES[e] && !Motor.cerrado(W, e) && en(16.2, 17.2)) return e;
-    return d;
+    const persona = andante.p,
+      home = persona.h,
+      z = rumbo(andante),
+      dueño = duenoL(z),
+      elegido = z !== home && W.a[dueño] && Motor.cerrado(W, dueño) ? home : z,
+      fecha = Motor.calW(W, Math.max(1, W.day)),
+      ahora = hora,
+      esEntre = (x, y) => ahora >= x + ((andante.id * 7) % 17) * 0.11 && ahora < y + ((andante.id * 5) % 13) * 0.13;
+    if (elegido !== home && elegido !== 'plaza') return elegido;
+    if (persona.sick || persona.age < 14 || andante.err || andante.bag || (persona.tx && persona.tx.at) || persona.job === 'igl')
+      return elegido;
+    const ultimaLey = W.acts && W.acts[0];
+    if (
+      ultimaLey &&
+      ultimaLey.on &&
+      W.day - ultimaLey.d <= 1 &&
+      persona.age > 17 &&
+      andante.id % 5 === W.day % 5 &&
+      esEntre(9, 18.5) &&
+      PLACES.cong
+    )
+      return 'cong'; // cuando se sanciona una ley, parte del pueblo va a escuchar
+    if (!fecha.hab || !persona.pl || elegido !== home) return elegido;
+    if (persona.pl.k === 'estudiar' && !fecha.rec && persona.age > 17 && esEntre(18.4, 20.8)) return 'esc';
+    const empresa = persona.pl.e;
+    if (
+      persona.pl.k === 'trabajo' &&
+      W.a[empresa] &&
+      W.a[empresa].op > 0 &&
+      PLACES[empresa] &&
+      !Motor.cerrado(W, empresa) &&
+      esEntre(16.2, 17.2)
+    )
+      return empresa;
+    return elegido;
   }
   const MISA = 11; // los domingos y las fiestas de guardar a las once, y dura una hora
   const deFamilia = () => W.r.fie > 0 && Motor.fiestaDe(W.day).some(f => f === 'nav' || f === 'pas' || f === 'ano');
-  let ANF = {};
-  function anfitrion(h) {
+  let anfitriones = {};
+  function anfitrion(casa) {
     // en las fiestas grandes los parientes comen juntos: recibe siempre la misma casa
-    if (ANF.d !== W.day) ANF = { d: W.day };
-    if (ANF[h]) return ANF[h];
-    ANF[h] = h;
-    const k = Motor.quienesAyudan(W, h)
-      .filter(z => z.kin && z.h < h && PLACES[z.h] && W.a[z.h].np && !W.p.some(p => p.h === z.h && p.away))
+    if (anfitriones.d !== W.day) anfitriones = { d: W.day };
+    if (anfitriones[casa]) return anfitriones[casa];
+    anfitriones[casa] = casa;
+    const mayor = Motor.quienesAyudan(W, casa)
+      .filter(z => z.kin && z.h < casa && PLACES[z.h] && W.a[z.h].np && !W.p.some(p => p.h === z.h && p.away))
       .map(z => z.h)
       .sort()
       .find(z => anfitrion(z) === z);
-    return (ANF[h] = k || h);
+    return (anfitriones[casa] = mayor || casa);
   }
-  const ritmo = o => 0.93 + ((o.id * 13) % 8) * 0.02; // cada uno tiene su paso
-  let TRE = {};
+  const ritmo = andante => 0.93 + ((andante.id * 13) % 8) * 0.02; // cada uno tiene su paso
+  let trechoDeHoy = {};
   const TRECHO0 = 19;
   function trecho() {
     // cuánto más lejos queda el trabajo que en el pueblo del comienzo: la mitad de la gente camina por lo menos eso. Se mira una vez por día
     if (!W) return 1;
-    const k = W.day + '|' + W.p.length;
-    if (TRE.k === k) return TRE.v;
-    const l = [];
-    for (const p of W.p) {
-      if (!p.job || p.away) continue;
-      const a = PLACES[p.h],
-        b = PLACES[real(Motor.puesto(W, p))];
-      if (a && b && a !== b) l.push(Math.abs(a.x + a.w / 2 - b.x - b.w / 2) + Math.abs(a.y + a.d / 2 - b.y - b.d / 2));
+    const clave = W.day + '|' + W.p.length;
+    if (trechoDeHoy.k === clave) return trechoDeHoy.v;
+    const distancias = [];
+    for (const persona of W.p) {
+      if (!persona.job || persona.away) continue;
+      const casa = PLACES[persona.h],
+        trabajo = PLACES[lugarReal(Motor.puesto(W, persona))];
+      if (casa && trabajo && casa !== trabajo)
+        distancias.push(
+          Math.abs(casa.x + casa.w / 2 - trabajo.x - trabajo.w / 2) + Math.abs(casa.y + casa.d / 2 - trabajo.y - trabajo.d / 2)
+        );
     }
-    l.sort((x, y) => x - y);
-    TRE = { k, d: l.length ? l[l.length >> 1] : 0, v: 1 };
-    TRE.v = Math.max(1, Math.min(2.5, TRE.d / TRECHO0));
-    return TRE.v;
+    distancias.sort((x, y) => x - y);
+    trechoDeHoy = { k: clave, d: distancias.length ? distancias[distancias.length >> 1] : 0, v: 1 };
+    trechoDeHoy.v = Math.max(1, Math.min(2.5, trechoDeHoy.d / TRECHO0));
+    return trechoDeHoy.v;
   }
   const segHora = () => (W && hora >= 5 && hora < MISA && Motor.deMisa(W.day) ? 45 : 28) * trecho(); // cuántos segundos dura una hora del pueblo. La mañana de misa va más despacio, así quien vive lejos llega caminando. En un pueblo más grande las horas duran más (`trecho`): si no, con el mismo paso nadie llegaría a ningún lado
-  function apuro(o) {
+  function apuro(andante) {
     // quien vive lejos camina más ligero para no llegar tarde
-    if (o.to !== 'igl')
-      return o.p.fe === 2 && o.to === o.p.h && (hora > 19 ? Motor.deMisa(W.day + 1) : hora < MISA && Motor.deMisa(W.day)) ? 1.2 : 1;
+    if (andante.to !== 'igl')
+      return andante.p.fe === 2 && andante.to === andante.p.h && (hora > 19 ? Motor.deMisa(W.day + 1) : hora < MISA && Motor.deMisa(W.day))
+        ? 1.2
+        : 1;
     if (hora >= MISA) return 1;
-    const l = (o.tr.L - o.s) / M6,
-      t = Math.max(0.5, (MISA - 0.3 - hora) * segHora());
-    return Math.max(1, Math.min(1.25, l / PASO / t));
+    const falta = (andante.tr.L - andante.s) / POR_CASILLA,
+      tiempo = Math.max(0.5, (MISA - 0.3 - hora) * segHora());
+    return Math.max(1, Math.min(1.25, falta / PASO / tiempo));
   }
-  let FM = {};
-  function lugarMisa(o) {
+  let filaMisa = {};
+  function lugarMisa(andante) {
     // en qué orden llega cada uno: primero los de cerca y al final los de lejos, de a uno
-    const k = W.day + '|' + W.p.filter(p => p.fe).length;
-    if (FM.k !== k) {
-      const l = walkers
+    const clave = W.day + '|' + W.p.filter(p => p.fe).length;
+    if (filaMisa.k !== clave) {
+      const fieles = walkers
         .filter(w => w.p.fe && w.p.job !== 'igl' && PLACES[w.p.h])
-        .map(w => [w.id, aPie(route(w.p.h, 'igl'), w.id).L])
+        .map(w => [w.id, porVereda(route(w.p.h, 'igl'), w.id).L])
         .sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-      FM = { k, n: l.length, m: new Map(l.map((x, i) => [x[0], i])) };
+      filaMisa = { k: clave, n: fieles.length, m: new Map(fieles.map((x, i) => [x[0], i])) };
     }
-    return [FM.m.get(o.id) || 0, Math.max(1, FM.n)];
+    return [filaMisa.m.get(andante.id) || 0, Math.max(1, filaMisa.n)];
   }
-  function saleMisa(o) {
+  function saleMisa(andante) {
     // cada uno sale según su turno para llegar y lo que tarda desde donde está. Los turnos van de las nueve menos cuarto a las diez y media
-    if (o.at === 'igl' || (o.p.fe === 2 && o.at !== o.p.h && hora > 4)) return 0;
-    if (!o.mi || o.mi[0] !== o.at) {
-      o.mi = [o.at, aPie(route(o.at, 'igl'), o.id).L / M6];
+    if (andante.at === 'igl' || (andante.p.fe === 2 && andante.at !== andante.p.h && hora > 4)) return 0;
+    if (!andante.mi || andante.mi[0] !== andante.at) {
+      andante.mi = [andante.at, porVereda(route(andante.at, 'igl'), andante.id).L / POR_CASILLA];
     }
-    const [i, n] = lugarMisa(o);
-    return Math.max(5.6, MISA - 0.45 - 1.8 * (1 - (i + 1) / n) - o.mi[1] / PASO / segHora());
+    const [i, cuantos] = lugarMisa(andante);
+    return Math.max(5.6, MISA - 0.45 - 1.8 * (1 - (i + 1) / cuantos) - andante.mi[1] / PASO / segHora());
   }
-  const vuelveMisa = o => {
-    const [i, n] = lugarMisa(o);
-    return MISA + 1 + i * Math.min(0.16, 2 / n);
+  const vuelveMisa = andante => {
+    const [i, cuantos] = lugarMisa(andante);
+    return MISA + 1 + i * Math.min(0.16, 2 / cuantos);
   }; // a la salida se quedan charlando y se van de a uno
-  function paseo(o) {
+  function paseo(andante) {
     // la mañana de un domingo o un feriado: unos salen a caminar, a tomar algo o a ver a los suyos, cada uno a su hora, y muchos se quedan en casa
-    if (!o.pa || o.pa.d !== W.day) {
-      const p = o.p,
-        k = (o.id * 37 + W.day * 11) % 100,
-        g = Motor.quienesAyudan(W, p.h)
+    if (!andante.pa || andante.pa.d !== W.day) {
+      const persona = andante.p,
+        suerte = (andante.id * 37 + W.day * 11) % 100,
+        parientes = Motor.quienesAyudan(W, persona.h)
           .map(z => z.h)
           .filter(h => PLACES[h] && W.a[h].np),
-        a = k < 14 ? 'plaza' : k < 24 ? 'bar' : k < 48 && g.length ? g[(o.id + W.day) % g.length] : p.h,
-        sale = 7.6 + (((o.id * 53 + W.day * 7) % 97) / 97) * 3.6;
-      o.pa = { d: W.day, a: p.age < 14 ? p.h : a, x: sale, y: sale + 2.4 + (o.id % 7) * 0.2 };
+        destino =
+          suerte < 14
+            ? 'plaza'
+            : suerte < 24
+              ? 'bar'
+              : suerte < 48 && parientes.length
+                ? parientes[(andante.id + W.day) % parientes.length]
+                : persona.h,
+        sale = 7.6 + (((andante.id * 53 + W.day * 7) % 97) / 97) * 3.6;
+      andante.pa = { d: W.day, a: persona.age < 14 ? persona.h : destino, x: sale, y: sale + 2.4 + (andante.id % 7) * 0.2 };
     }
-    return hora >= o.pa.x && hora < o.pa.y ? o.pa.a : o.p.h;
+    return hora >= andante.pa.x && hora < andante.pa.y ? andante.pa.a : andante.p.h;
   }
-  function rumbo(o) {
-    // dónde tiene que estar a esta hora: trabajo o escuela, los mandados y la casa. Sin sorpresas
-    const p = o.p,
-      home = p.h,
-      a = W.a[home],
-      C = Motor.calW(W, Math.max(1, W.day)),
-      h = hora,
-      en = (x, y) => h >= x + ((o.id * 7) % 17) * 0.11 && h < y + ((o.id * 5) % 13) * 0.13;
-    if (o.at === home && !o.err) o.bag = 0;
-    if (p.tx && p.tx.at) return en(9, 13) ? p.tx.at : home;
-    if (p.sick || p.age < 4) return home;
-    const w = p.job && Motor.puesto(W, p),
-      va = C.hab && w && p.vac !== 1 && !p.leave && en(7.2, 16);
-    if (p.job === 'igl') return (Motor.deMisa(W.day) ? h >= 8 && h < 13 : en(8, 13)) || en(17, 19) ? 'igl' : home;
-    if (va) return w;
-    if (p.fe && h < 15 && Motor.deMisa(W.day) && (h < MISA + 1 || o.at === 'igl') && h < vuelveMisa(o))
-      return h >= saleMisa(o) ? 'igl' : home;
-    if (o.err) return o.err.to;
-    if (o.bag && o.at !== home) return home; // los mandados, a la salida
-    if (p.fe === 2 && h > 19 && Motor.deMisa(W.day + 1)) return home; // la víspera de misa vuelven temprano
-    if (en(12.6, 18) && deFamilia()) {
-      const g = anfitrion(home);
-      if (g !== home) return g;
+  function sinObligaciones(andante, fecha, esEntre) {
+    // adónde va en su tiempo libre, según quién es y qué día es
+    const persona = andante.p,
+      home = persona.h,
+      ahora = hora;
+    if (persona.t === 'activo' && persona.age > 17 && esEntre(20.3, 22.8)) {
+      if (Motor.noche(W, home) === fecha.wd) return turno(andante, ['bar', 'bar', home]);
+      if (fecha.wd === 5 || fecha.wd === 6) return turno(andante, [home, home, 'plaza', home]);
     }
-    if (Motor.malTiempo(W)) return home;
-    if (p.t === 'activo' && p.age > 17 && en(20.3, 22.8)) {
-      if (Motor.noche(W, home) === C.wd) return turno(o, ['bar', 'bar', home]);
-      if (C.wd === 5 || C.wd === 6) return turno(o, [home, home, 'plaza', home]);
-    }
-    if (!C.hab && h < 14 && !p.fe) return paseo(o);
-    if (!C.hab) return en(15, 18) ? turno(o, ['plaza', home, 'plaza', 'bar']) : home;
-    if (p.t === 'menor') return !C.rec && p.age > 4 && en(7.2, 12.5) ? 'esc' : en(16, 18.5) ? turno(o, ['plaza', home]) : home;
-    if (p.t === 'jubilado')
-      return en(9.5, 11.5)
-        ? turno(o, ['plaza', 'farm', p.fe ? 'igl' : 'plaza', 'super'])
-        : en(16, 18)
-          ? turno(o, ['plaza', home], 1)
+    if (!fecha.hab && ahora < 14 && !persona.fe) return paseo(andante);
+    if (!fecha.hab) return esEntre(15, 18) ? turno(andante, ['plaza', home, 'plaza', 'bar']) : home;
+    if (persona.t === 'menor')
+      return !fecha.rec && persona.age > 4 && esEntre(7.2, 12.5) ? 'esc' : esEntre(16, 18.5) ? turno(andante, ['plaza', home]) : home;
+    if (persona.t === 'jubilado')
+      return esEntre(9.5, 11.5)
+        ? turno(andante, ['plaza', 'farm', persona.fe ? 'igl' : 'plaza', 'super'])
+        : esEntre(16, 18)
+          ? turno(andante, ['plaza', home], 1)
           : home;
-    if (p.t === 'inactivo') return en(9.5, 11.5) ? turno(o, ['super', 'esc', 'plaza', home]) : home;
-    if (p.t === 'activo' && !p.job && en(8.5, 13)) {
-      const l = Object.keys(W.a).filter(f => W.a[f].op && PLACES[f]);
-      return turno(o, l.length ? [...l, 'gob'] : ['gob', 'plaza']);
+    if (persona.t === 'inactivo') return esEntre(9.5, 11.5) ? turno(andante, ['super', 'esc', 'plaza', home]) : home;
+    if (persona.t === 'activo' && !persona.job && esEntre(8.5, 13)) {
+      const empresas = Object.keys(W.a).filter(f => W.a[f].op && PLACES[f]);
+      return turno(andante, empresas.length ? [...empresas, 'gob'] : ['gob', 'plaza']);
     }
     return home; // quien busca trabajo recorre los lugares que toman gente
   }
-
+  function rumbo(andante) {
+    // dónde tiene que estar a esta hora: trabajo o escuela, los mandados y la casa. Sin sorpresas
+    const persona = andante.p,
+      home = persona.h,
+      cuenta = W.a[home],
+      fecha = Motor.calW(W, Math.max(1, W.day)),
+      ahora = hora,
+      esEntre = (x, y) => ahora >= x + ((andante.id * 7) % 17) * 0.11 && ahora < y + ((andante.id * 5) % 13) * 0.13;
+    if (andante.at === home && !andante.err) andante.bag = 0;
+    if (persona.tx && persona.tx.at) return esEntre(9, 13) ? persona.tx.at : home;
+    if (persona.sick || persona.age < 4) return home;
+    const trabajo = persona.job && Motor.puesto(W, persona),
+      vaATrabajar = fecha.hab && trabajo && persona.vac !== 1 && !persona.leave && esEntre(7.2, 16);
+    if (persona.job === 'igl') return (Motor.deMisa(W.day) ? ahora >= 8 && ahora < 13 : esEntre(8, 13)) || esEntre(17, 19) ? 'igl' : home;
+    if (vaATrabajar) return trabajo;
+    if (persona.fe && ahora < 15 && Motor.deMisa(W.day) && (ahora < MISA + 1 || andante.at === 'igl') && ahora < vuelveMisa(andante))
+      return ahora >= saleMisa(andante) ? 'igl' : home;
+    if (andante.err) return andante.err.to;
+    if (andante.bag && andante.at !== home) return home; // los mandados, a la salida
+    if (persona.fe === 2 && ahora > 19 && Motor.deMisa(W.day + 1)) return home; // la víspera de misa vuelven temprano
+    if (esEntre(12.6, 18) && deFamilia()) {
+      const anfitrionHoy = anfitrion(home);
+      if (anfitrionHoy !== home) return anfitrionHoy;
+    }
+    if (Motor.malTiempo(W)) return home;
+    return sinObligaciones(andante, fecha, esEntre);
+  }
   // ───── aeropuerto: todo sale de un pago. «Turistas» trae un avión con gente de afuera, que va al hotel y vuelve; «Pasajes» lleva a la familia que viaja, y a la vuelta la trae ─────
-  // Las posiciones de los aviones van en el marco de la terminal (RIG.aero). La pista es de a uno: los demás esperan su turno.
+  // Las posiciones de los aviones van en el marco de la terminal (MARCOS.aero). La pista es de a uno: los demás esperan su turno.
   let aviones = [],
     pista = null,
     viajes = [],
     foras = [],
-    diaV = -1,
-    tDia = -99,
+    diaVisto = -1,
+    momentoDia = -99,
     nForas = 0; // foras: visitantes, son solo dibujo y no están en W.p
-  const YP = 16.9,
+  const PISTA_Y = 16.9,
     PUESTO = { A: [37.4, 20.2], B: [37.4, 17.2] },
-    enAero = (x, y) => plano(...enc3('aero', x, y));
-  const pistaA = s => {
-    const [x, y] = PUESTO[s];
+    enAero = (x, y) => plano(...enMarco('aero', x, y));
+  const pistaA = puesto => {
+    const [x, y] = PUESTO[puesto];
     return [
       [x - 0.8, y + 0.3],
       [x - 1.7, y + 0.3],
@@ -2649,15 +3115,15 @@
   }; // de la puerta del avión al costado de la terminal
   function limpiaAero() {
     // al cargar un pueblo o al pasar un mes de golpe: nadie en camino y un avión esperando
-    for (const g of viajes)
-      if (g.k === 'fam')
-        for (const o of g.l) {
-          o.vj = null;
-          o.path = null;
-          o.car = null;
-          o.hold = 0;
-          o.at = o.p.h;
-          o.stay = 0;
+    for (const grupo of viajes)
+      if (grupo.k === 'fam')
+        for (const andante of grupo.l) {
+          andante.vj = null;
+          andante.path = null;
+          andante.car = null;
+          andante.hold = 0;
+          andante.at = andante.p.h;
+          andante.stay = 0;
         }
     trucks = trucks.filter(o => !viajes.some(g => g.m === o));
     viajes = [];
@@ -2665,377 +3131,438 @@
     pista = null;
     aviones = [{ s: 'A', f: 'pie', x: PUESTO.A[0], y: PUESTO.A[1], z: 0, a: Math.PI, al: 1 }];
   }
-  const suave = k => k * k * (3 - 2 * k);
-  function maniobra(av, llega) {
-    // los tramos de un aterrizaje o un despegue: [segundos, dónde está]. Baja del lado del campo y sale para el mismo lado, así nunca pasa por encima de la terminal
-    const [xs, ys] = PUESTO[av.s],
-      V = 7,
-      G = 1.2,
-      S = Math.PI,
-      XT = 41.6,
-      R = 1.2,
-      set = (x, y, z, a, inc = 0, al = 1) => Object.assign(av, { x, y, z, a, inc, al }),
-      recta = (x0, y0, x1, y1, a) => [Math.hypot(x1 - x0, y1 - y0) / G + 0.05, k => set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 0, a)],
-      ida = [],
-      cu = (R * S) / 2 / G;
-    av.t = 0;
-    if (av.s === 'A')
-      ida.push(
+  const suave = parte => parte * parte * (3 - 2 * parte);
+  const SALIDA_PISTA = 41.6,
+    RADIO_GIRO = 1.2,
+    RODAJE = 1.2; // en casillas: dónde deja la pista, con qué radio dobla y a cuánto rueda por segundo
+  const ubicador =
+    avion =>
+    (x, y, z, angulo, inc = 0, opacidad = 1) =>
+      Object.assign(avion, { x, y, z, a: angulo, inc, al: opacidad });
+  const tramoRecto = (ubica, desdeX, desdeY, hastaX, hastaY, angulo) => [
+    Math.hypot(hastaX - desdeX, hastaY - desdeY) / RODAJE + 0.05,
+    parte => ubica(desdeX + (hastaX - desdeX) * parte, desdeY + (hastaY - desdeY) * parte, 0, angulo)
+  ];
+  function rodajeAlPuesto(avion, ubica) {
+    // los tramos desde que deja la pista hasta que queda en su puesto
+    const [puestoX, puestoY] = PUESTO[avion.s],
+      MEDIA = Math.PI,
+      cuarto = (RADIO_GIRO * MEDIA) / 2 / RODAJE;
+    if (avion.s === 'A')
+      return [
         [
-          cu,
-          k => {
-            const f = (k * S) / 2;
-            set(XT + R * (1 - Math.sin(f)), YP + R * (1 - Math.cos(f)), 0, S - f);
+          cuarto,
+          parte => {
+            const giro = (parte * MEDIA) / 2;
+            ubica(SALIDA_PISTA + RADIO_GIRO * (1 - Math.sin(giro)), PISTA_Y + RADIO_GIRO * (1 - Math.cos(giro)), 0, MEDIA - giro);
           }
         ],
-        recta(XT, YP + R, XT, ys - R, S / 2),
+        tramoRecto(ubica, SALIDA_PISTA, PISTA_Y + RADIO_GIRO, SALIDA_PISTA, puestoY - RADIO_GIRO, MEDIA / 2),
         [
-          cu,
-          k => {
-            const f = (k * S) / 2;
-            set(XT - R * (1 - Math.cos(f)), ys - R * (1 - Math.sin(f)), 0, S / 2 + f);
+          cuarto,
+          parte => {
+            const giro = (parte * MEDIA) / 2;
+            ubica(SALIDA_PISTA - RADIO_GIRO * (1 - Math.cos(giro)), puestoY - RADIO_GIRO * (1 - Math.sin(giro)), 0, MEDIA / 2 + giro);
           }
         ],
-        recta(XT - R, ys, xs, ys, S)
-      );
-    else
-      ida.push(
-        [
-          3.4,
-          k => {
-            const q = 6 * k * (1 - k);
-            set(XT + R - 3.4 * k, YP + (ys - YP) * suave(k), 0, S - Math.atan2((ys - YP) * q, 3.4));
-          }
-        ],
-        recta(XT + R - 3.4, ys, xs, ys, S)
-      );
-    if (llega) {
-      const x0 = 86,
-        a = 0.62,
-        T = (V - G) / a,
-        x1 = x0 - V * T + (a * T * T) / 2;
-      av.seg = [
-        [5.5, k => set(x0 + V * 5.5 * (1 - k), YP, 6 * Math.pow(1 - k, 1.35), S, k > 0.72 ? 0.09 : -0.03, Math.min(1, k * 6))],
-        [
-          T,
-          k => {
-            const t = k * T;
-            set(x0 - V * t + (a * t * t) / 2, YP, 0, S, 0.09 * Math.max(0, 1 - k * 5));
-          }
-        ],
-        recta(x1, YP, XT + R, YP, S),
-        ...ida
+        tramoRecto(ubica, SALIDA_PISTA - RADIO_GIRO, puestoY, puestoX, puestoY, MEDIA)
       ];
-    } else {
-      const D = 8,
-        a = 1.05,
-        vf = a * D,
-        x1 = XT + R + (a * D * D) / 2,
-        vuelta = ida.reverse().map(([s, f]) => [
-          s,
-          k => {
-            f(1 - k);
-            av.a += S;
-          }
-        ]);
-      av.seg = [
-        [1.2, () => {}],
-        [3.2, k => set(xs, ys, 0, S + S * suave(k))],
-        ...vuelta,
-        [1, () => {}],
-        [
-          D,
-          k => {
-            const t = k * D;
-            set(XT + R + (a * t * t) / 2, YP, 0, 0, k > 0.85 ? (k - 0.85) * 0.9 : 0);
-          }
-        ],
-        [
-          7,
-          k => {
-            const t = k * 7,
-              w = 0.07;
-            set(
-              x1 + (vf / w) * Math.sin(w * t),
-              YP - (vf / w) * (1 - Math.cos(w * t)),
-              0.16 * t * t,
-              -w * t,
-              0.135 + 0.1 * Math.min(1, k * 4),
-              Math.min(1, (1 - k) * 5)
-            );
-          }
-        ]
-      ];
-    }
+    return [
+      [
+        3.4,
+        parte => {
+          const curva = 6 * parte * (1 - parte);
+          ubica(
+            SALIDA_PISTA + RADIO_GIRO - 3.4 * parte,
+            PISTA_Y + (puestoY - PISTA_Y) * suave(parte),
+            0,
+            MEDIA - Math.atan2((puestoY - PISTA_Y) * curva, 3.4)
+          );
+        }
+      ],
+      tramoRecto(ubica, SALIDA_PISTA + RADIO_GIRO - 3.4, puestoY, puestoX, puestoY, MEDIA)
+    ];
   }
-  function trae(g, orden) {
+  function aterrizaje(ubica, tramos) {
+    const rapidez = 7,
+      MEDIA = Math.PI,
+      desdeX = 86,
+      frenado = 0.62,
+      cuanto = (rapidez - RODAJE) / frenado,
+      finX = desdeX - rapidez * cuanto + (frenado * cuanto * cuanto) / 2;
+    return [
+      [
+        5.5,
+        parte =>
+          ubica(
+            desdeX + rapidez * 5.5 * (1 - parte),
+            PISTA_Y,
+            6 * Math.pow(1 - parte, 1.35),
+            MEDIA,
+            parte > 0.72 ? 0.09 : -0.03,
+            Math.min(1, parte * 6)
+          )
+      ],
+      [
+        cuanto,
+        parte => {
+          const tiempo = parte * cuanto;
+          ubica(desdeX - rapidez * tiempo + (frenado * tiempo * tiempo) / 2, PISTA_Y, 0, MEDIA, 0.09 * Math.max(0, 1 - parte * 5));
+        }
+      ],
+      tramoRecto(ubica, finX, PISTA_Y, SALIDA_PISTA + RADIO_GIRO, PISTA_Y, MEDIA),
+      ...tramos
+    ];
+  }
+  function despegue(avion, ubica, tramos) {
+    // el mismo rodaje al revés, y la carrera
+    const [puestoX, puestoY] = PUESTO[avion.s],
+      MEDIA = Math.PI,
+      cuanto = 8,
+      empuje = 1.05,
+      alDespegar = empuje * cuanto,
+      despegueX = SALIDA_PISTA + RADIO_GIRO + (empuje * cuanto * cuanto) / 2,
+      vuelta = tramos.reverse().map(([segundos, hace]) => [
+        segundos,
+        parte => {
+          hace(1 - parte);
+          avion.a += MEDIA;
+        }
+      ]);
+    return [
+      [1.2, () => {}],
+      [3.2, parte => ubica(puestoX, puestoY, 0, MEDIA + MEDIA * suave(parte))],
+      ...vuelta,
+      [1, () => {}],
+      [
+        cuanto,
+        parte => {
+          const tiempo = parte * cuanto;
+          ubica(SALIDA_PISTA + RADIO_GIRO + (empuje * tiempo * tiempo) / 2, PISTA_Y, 0, 0, parte > 0.85 ? (parte - 0.85) * 0.9 : 0);
+        }
+      ],
+      [
+        7,
+        parte => {
+          const tiempo = parte * 7,
+            curvaAlSubir = 0.07;
+          ubica(
+            despegueX + (alDespegar / curvaAlSubir) * Math.sin(curvaAlSubir * tiempo),
+            PISTA_Y - (alDespegar / curvaAlSubir) * (1 - Math.cos(curvaAlSubir * tiempo)),
+            0.16 * tiempo * tiempo,
+            -curvaAlSubir * tiempo,
+            0.135 + 0.1 * Math.min(1, parte * 4),
+            Math.min(1, (1 - parte) * 5)
+          );
+        }
+      ]
+    ];
+  }
+  function maniobra(avion, llega) {
+    // los tramos de un aterrizaje o un despegue: [segundos, dónde está]. Baja del lado del campo y sale para el mismo lado, así nunca pasa por encima de la terminal
+    const ubica = ubicador(avion),
+      tramos = rodajeAlPuesto(avion, ubica);
+    avion.t = 0;
+    avion.seg = llega ? aterrizaje(ubica, tramos) : despegue(avion, ubica, tramos);
+  }
+  function traeAvion(grupo, orden) {
     // pide que baje un avión a un puesto libre; si no hay, el que está sin nadie se va
-    const s = orden.find(s => !aviones.some(a => a.s === s));
-    if (s) {
-      const av = { s, f: 'cola', q: 'llega', g, x: 0, y: 0, z: 9, a: 0, al: 0 };
-      aviones.push(av);
-      return av;
+    const puesto = orden.find(s => !aviones.some(a => a.s === s));
+    if (puesto) {
+      const avion = { s: puesto, f: 'cola', q: 'llega', g: grupo, x: 0, y: 0, z: 9, a: 0, al: 0 };
+      aviones.push(avion);
+      return avion;
     }
-    const v = aviones.find(a => a.f === 'pie' && !a.g && !a.q);
-    if (v) v.q = 'sale';
+    const vacio = aviones.find(a => a.f === 'pie' && !a.g && !a.q);
+    if (vacio) vacio.q = 'sale';
     return null;
   }
-  function camina(o, path, i) {
-    parte(o, path, aPie(path, 0));
-    o.car = null;
-    o.hold = 0.01;
-    o.tar = i * 1.5;
+  function camina(andante, path, i) {
+    parte(andante, path, porVereda(path, 0));
+    andante.car = null;
+    andante.hold = 0.01;
+    andante.tar = i * 1.5;
   } // sale a pie, uno atrás del otro
-  function lleva(g, a, b) {
+  function lleva(grupo, origen, destino) {
     // la familia va junta: en su auto si lo tiene ahí; si no, a pie cuando queda cerca o en micro
-    g.a = a;
-    g.b = b;
-    g.t = 0;
-    g.m = null;
-    for (const o of g.l)
-      if (o.p.age >= 18) {
-        go(o, b);
-        if (o.car) {
-          g.m = o;
-          o.val = 0;
+    grupo.a = origen;
+    grupo.b = destino;
+    grupo.t = 0;
+    grupo.m = null;
+    for (const andante of grupo.l)
+      if (andante.p.age >= 18) {
+        vaHacia(andante, destino);
+        if (andante.car) {
+          grupo.m = andante;
+          andante.val = 0;
           return;
         }
-        o.path = null;
-        o.hold = 0;
+        andante.path = null;
+        andante.hold = 0;
       }
-    const r = route(a, b);
-    let l = 0;
-    for (let i = 1; i < r.length; i++) l += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]);
-    if (l < 24) {
-      g.l.forEach((o, i) => {
-        camina(o, r, i);
-        o.to = b;
-        o.val = i < 3;
+    const camino = route(origen, destino);
+    let largo = 0;
+    for (let i = 1; i < camino.length; i++) largo += Math.hypot(camino[i][0] - camino[i - 1][0], camino[i][1] - camino[i - 1][1]);
+    if (largo < 24) {
+      grupo.l.forEach((andante, i) => {
+        camina(andante, camino, i);
+        andante.to = destino;
+        andante.val = i < 3;
       });
       return;
     }
-    g.m = { own: 'trans', at: a, bus: 1 };
-    go(g.m, b);
-    trucks.push(g.m);
+    grupo.m = { own: 'trans', at: origen, bus: 1 };
+    vaHacia(grupo.m, destino);
+    trucks.push(grupo.m);
   }
-  function llego(g) {
+  function llego(grupo) {
     // ¿terminó el viaje por la calle?
-    const m = g.m;
-    if (g.t > 260) return true;
-    if (!m) return g.l.every(o => !o.path);
-    if (m.bus ? trucks.includes(m) : m.path) return false;
-    if (m.at === g.b) return true;
-    g.m = { own: 'trans', at: g.a, bus: 1 };
-    go(g.m, g.b);
-    trucks.push(g.m);
+    const vehiculo = grupo.m;
+    if (grupo.t > 260) return true;
+    if (!vehiculo) return grupo.l.every(o => !o.path);
+    if (vehiculo.bus ? trucks.includes(vehiculo) : vehiculo.path) return false;
+    if (vehiculo.at === grupo.b) return true;
+    grupo.m = { own: 'trans', at: grupo.a, bus: 1 };
+    vaHacia(grupo.m, grupo.b);
+    trucks.push(grupo.m);
     return false;
   }
-  function viajan(h) {
+  function viajan(casa) {
     // salió el pago de los pasajes: esa familia deja la casa
-    const l = walkers.filter(o => o.p.h === h && o.p.away && !o.vj);
-    if (!l.length) return;
-    const g = { k: 'fam', h, l, f: 'camino', t: 0 };
-    for (const o of l) {
-      o.vj = g;
-      o.err = null;
-      o.bag = 0;
-      o.stay = 0;
-      o.path = null;
-      o.car = null;
-      o.hold = 0;
-      o.at = h;
+    const familia = walkers.filter(o => o.p.h === casa && o.p.away && !o.vj);
+    if (!familia.length) return;
+    const grupo = { k: 'fam', h: casa, l: familia, f: 'camino', t: 0 };
+    for (const andante of familia) {
+      andante.vj = grupo;
+      andante.err = null;
+      andante.bag = 0;
+      andante.stay = 0;
+      andante.path = null;
+      andante.car = null;
+      andante.hold = 0;
+      andante.at = casa;
     }
-    viajes.push(g);
-    lleva(g, h, 'aero');
+    viajes.push(grupo);
+    lleva(grupo, casa, 'aero');
   }
   function llegan(x) {
     // cuántos se dibujan depende de lo que gastan: de uno a cuatro
     if (viajes.some(g => g.k === 'tur')) return;
-    const n = Math.max(1, Math.min(4, Math.round(x / (W.tc / Motor.TC0) / 170))),
-      l = [];
-    for (let i = 0; i < n; i++) {
-      const k = nForas++;
-      l.push({
-        id: 90000 + k * 37,
-        p: { id: 90000 + k * 37, n: ['Ana', 'Pedro', 'Marta', 'Juan'][k % 4], h: '', t: 'visita', age: [34, 41, 66, 27, 52][k % 5] },
+    const cuantos = Math.max(1, Math.min(4, Math.round(x / (W.tc / Motor.TC0) / 170))),
+      turistas = [];
+    for (let i = 0; i < cuantos; i++) {
+      const numero = nForas++;
+      turistas.push({
+        id: 90000 + numero * 37,
+        p: {
+          id: 90000 + numero * 37,
+          n: ['Ana', 'Pedro', 'Marta', 'Juan'][numero % 4],
+          h: '',
+          t: 'visita',
+          age: [34, 41, 66, 27, 52][numero % 5]
+        },
         val: 1,
         at: 'aero',
         path: null
       });
     }
-    viajes.push({ k: 'tur', l, f: 'llega', t: 0 });
+    viajes.push({ k: 'tur', l: turistas, f: 'llega', t: 0 });
   }
-  function aeropuerto(dt) {
-    if (W.day !== diaV) {
-      const golpe = diaV >= 0 && time - tDia < 20;
-      diaV = W.day;
-      tDia = time;
-      if (golpe) limpiaAero();
-      for (const t of W.trips || [])
-        if (t.on && t.via === 'avion' && W.a[t.h] && W.a[t.h].trip !== W.day && !viajes.some(g => g.h === t.h)) {
-          const l = walkers.filter(o => o.p.h === t.h && o.p.away && !o.vj);
-          if (l.length) {
-            const g = { k: 'fam', h: t.h, l, f: 'vuela', t: 0 };
-            for (const o of l) {
-              o.vj = g;
-              o.path = null;
-              o.car = null;
-              o.hold = 0;
-              o.at = 'aero';
-            }
-            viajes.push(g);
+  function anotaViajesEnCurso() {
+    // las familias que ya estaban de viaje: las trae el avión
+    for (const viaje of W.trips || [])
+      if (viaje.on && viaje.via === 'avion' && W.a[viaje.h] && W.a[viaje.h].trip !== W.day && !viajes.some(g => g.h === viaje.h)) {
+        const familia = walkers.filter(o => o.p.h === viaje.h && o.p.away && !o.vj);
+        if (familia.length) {
+          const grupo = { k: 'fam', h: viaje.h, l: familia, f: 'vuela', t: 0 };
+          for (const andante of familia) {
+            andante.vj = grupo;
+            andante.path = null;
+            andante.car = null;
+            andante.hold = 0;
+            andante.at = 'aero';
           }
+          viajes.push(grupo);
         }
+      }
+  }
+  function revisaElDia() {
+    if (W.day === diaVisto) return;
+    const golpe = diaVisto >= 0 && time - momentoDia < 20;
+    diaVisto = W.day;
+    momentoDia = time;
+    if (golpe) limpiaAero();
+    anotaViajesEnCurso();
+  }
+  function usaLaPista(segundos) {
+    // la pista es de a uno
+    if (!pista) {
+      const avion = aviones.find(a => a.q);
+      if (avion) {
+        pista = avion;
+        avion.f = avion.q;
+        avion.q = null;
+        maniobra(avion, avion.f === 'llega');
+      }
+      return;
     }
-    if (pista) {
-      const av = pista;
-      av.t += dt;
-      let s;
-      while ((s = av.seg[0]) && av.t >= s[0]) {
-        av.t -= s[0];
-        s[1](1);
-        av.seg.shift();
-      }
-      if (s) s[1](av.t / s[0]);
-      else {
-        pista = null;
-        if (av.f === 'llega') {
-          av.f = 'pie';
-          av.a = Math.PI;
-        } else aviones = aviones.filter(a => a !== av);
-      }
-    } else {
-      const av = aviones.find(a => a.q);
-      if (av) {
-        pista = av;
-        av.f = av.q;
-        av.q = null;
-        maniobra(av, av.f === 'llega');
-      }
+    const avion = pista;
+    avion.t += segundos;
+    let tramoAvion;
+    while ((tramoAvion = avion.seg[0]) && avion.t >= tramoAvion[0]) {
+      avion.t -= tramoAvion[0];
+      tramoAvion[1](1);
+      avion.seg.shift();
     }
-    for (const o of [...foras, ...walkers])
-      if (o.tar !== undefined && o.path && !o.car && (o.vj || !o.p.h)) {
-        if ((o.tar -= dt) <= 0) {
-          o.hold = 0;
-          o.tar = undefined;
-        }
-      }
-    for (const o of foras) if (o.path && avanza(o, dt * PASO * M6, dt)) o.path = null;
-    for (const g of viajes.slice()) {
-      g.t += dt;
-      const pie = g.av && g.av.f === 'pie',
-        quietos = g.l.every(o => !o.path),
-        fin = () => {
-          if (g.av && g.av.g === g) g.av.g = null;
-          for (const o of g.l)
-            if (o.vj === g) {
-              o.vj = null;
-              o.tar = undefined;
-              o.val = 0;
-              o.hold = 0;
-            }
-          viajes = viajes.filter(v => v !== g);
-        },
-        baja = pasa =>
-          g.l.forEach((o, i) => {
-            const q = pistaA(g.av.s);
-            camina(o, pasa ? [...q, ...pasa] : [...q, PLACES.aero.acc[0]], i);
-            o.at = o.to = 'aero';
-            o.val = 1;
-          }),
-        sube = desde =>
-          g.l.forEach((o, i) => {
-            camina(o, [...desde, ...pistaA(g.av.s).reverse()], i);
-            o.at = o.to = 'aero';
-            o.val = 1;
-          });
-      if (g.k === 'fam') {
-        g.l = g.l.filter(o => walkers.includes(o));
-        if (!g.l.length) {
-          fin();
-          continue;
-        }
-        const aca = g.l.every(o => !o.p.away);
-        if (g.f === 'camino') {
-          if (llego(g)) {
-            for (const o of g.l) {
-              o.path = null;
-              o.car = null;
-              o.at = 'aero';
-              o.hold = 0;
-            }
-            g.f = 'espera';
-          }
-        } else if (g.f === 'espera') {
-          if (aca) {
-            g.f = 'vuelve';
-            lleva(g, 'aero', g.h);
-            continue;
-          }
-          if (!g.av) {
-            const a = aviones.find(a => a.f === 'pie' && !a.g && !a.q);
-            if (a) {
-              a.g = g;
-              g.av = a;
-            } else g.av = trae(g, ['A', 'B']);
-          } else if (pie) {
-            g.f = 'sube';
-            sube([PLACES.aero.acc[0]]);
-          }
-        } else if (g.f === 'sube') {
-          if (quietos) {
-            g.f = 'vuela';
-            g.av.q = 'sale';
-            g.av = null;
-          }
-        } else if (g.f === 'vuela') {
-          if (aca && !g.av) g.av = trae(g, ['A', 'B']);
-          if (g.av && pie) {
-            g.f = 'baja';
-            baja();
-          }
-        } else if (g.f === 'baja') {
-          if (quietos) {
-            g.av.g = null;
-            g.av = null;
-            g.f = 'vuelve';
-            lleva(g, 'aero', g.h);
-          }
-        } else if (llego(g)) {
-          for (const o of g.l) {
-            o.path = null;
-            o.car = null;
-            o.at = g.h;
-            o.wait = 2;
-          }
-          fin();
-        }
-      } else if (g.f === 'llega') {
-        if (!g.av) g.av = trae(g, ['B', 'A']);
-        else if (pie) {
-          g.f = 'va';
-          foras.push(...g.l);
-          baja(route('aero', 'bar'));
-        }
-      } else if (g.f === 'va') {
-        if (quietos) {
-          g.f = 'hotel';
-          g.t = 0;
-        }
-      } else if (g.f === 'hotel') {
-        if (g.t > 150 && hora > 8.5 && hora < 18) {
-          g.f = 'vuelve';
-          sube(route('bar', 'aero'));
-        }
-      } else if (quietos) {
-        g.av.q = 'sale';
-        foras = foras.filter(o => !g.l.includes(o));
-        g.av = null;
-        fin();
-      }
+    if (tramoAvion) tramoAvion[1](avion.t / tramoAvion[0]);
+    else {
+      pista = null;
+      if (avion.f === 'llega') {
+        avion.f = 'pie';
+        avion.a = Math.PI;
+      } else aviones = aviones.filter(a => a !== avion);
     }
   }
-
+  function saleEnFila(segundos) {
+    for (const andante of [...foras, ...walkers])
+      if (andante.tar !== undefined && andante.path && !andante.car && (andante.vj || !andante.p.h)) {
+        if ((andante.tar -= segundos) <= 0) {
+          andante.hold = 0;
+          andante.tar = undefined;
+        }
+      }
+  }
+  function terminaViaje(grupo) {
+    if (grupo.av && grupo.av.g === grupo) grupo.av.g = null;
+    for (const andante of grupo.l)
+      if (andante.vj === grupo) {
+        andante.vj = null;
+        andante.tar = undefined;
+        andante.val = 0;
+        andante.hold = 0;
+      }
+    viajes = viajes.filter(v => v !== grupo);
+  }
+  function bajaDelAvion(grupo, pasa) {
+    grupo.l.forEach((andante, i) => {
+      const camino = pistaA(grupo.av.s);
+      camina(andante, pasa ? [...camino, ...pasa] : [...camino, PLACES.aero.acc[0]], i);
+      andante.at = andante.to = 'aero';
+      andante.val = 1;
+    });
+  }
+  function subeAlAvion(grupo, desde) {
+    grupo.l.forEach((andante, i) => {
+      camina(andante, [...desde, ...pistaA(grupo.av.s).reverse()], i);
+      andante.at = andante.to = 'aero';
+      andante.val = 1;
+    });
+  }
+  function esperaAvion(grupo, enPuesto, volvieron) {
+    // la familia está en la terminal: si ya pasó el viaje se vuelve; si no, consigue avión y sube
+    if (volvieron) {
+      grupo.f = 'vuelve';
+      lleva(grupo, 'aero', grupo.h);
+      return;
+    }
+    if (!grupo.av) {
+      const libre = aviones.find(a => a.f === 'pie' && !a.g && !a.q);
+      if (libre) {
+        libre.g = grupo;
+        grupo.av = libre;
+      } else grupo.av = traeAvion(grupo, ['A', 'B']);
+    } else if (enPuesto) {
+      grupo.f = 'sube';
+      subeAlAvion(grupo, [PLACES.aero.acc[0]]);
+    }
+  }
+  function vuelveACasa(grupo) {
+    for (const andante of grupo.l) {
+      andante.path = null;
+      andante.car = null;
+      andante.at = grupo.h;
+      andante.wait = 2;
+    }
+    terminaViaje(grupo);
+  }
+  function llegaAlAeropuerto(grupo) {
+    for (const andante of grupo.l) {
+      andante.path = null;
+      andante.car = null;
+      andante.at = 'aero';
+      andante.hold = 0;
+    }
+    grupo.f = 'espera';
+  }
+  function avanzaFamilia(grupo, enPuesto, quietos) {
+    grupo.l = grupo.l.filter(o => walkers.includes(o));
+    if (!grupo.l.length) {
+      terminaViaje(grupo);
+      return;
+    }
+    const volvieron = grupo.l.every(o => !o.p.away);
+    if (grupo.f === 'camino') {
+      if (llego(grupo)) llegaAlAeropuerto(grupo);
+    } else if (grupo.f === 'espera') esperaAvion(grupo, enPuesto, volvieron);
+    else if (grupo.f === 'sube') {
+      if (quietos) {
+        grupo.f = 'vuela';
+        grupo.av.q = 'sale';
+        grupo.av = null;
+      }
+    } else if (grupo.f === 'vuela') {
+      if (volvieron && !grupo.av) grupo.av = traeAvion(grupo, ['A', 'B']);
+      if (grupo.av && enPuesto) {
+        grupo.f = 'baja';
+        bajaDelAvion(grupo);
+      }
+    } else if (grupo.f === 'baja') {
+      if (quietos) {
+        grupo.av.g = null;
+        grupo.av = null;
+        grupo.f = 'vuelve';
+        lleva(grupo, 'aero', grupo.h);
+      }
+    } else if (llego(grupo)) vuelveACasa(grupo);
+  }
+  function avanzaTuristas(grupo, enPuesto, quietos) {
+    if (grupo.f === 'llega') {
+      if (!grupo.av) grupo.av = traeAvion(grupo, ['B', 'A']);
+      else if (enPuesto) {
+        grupo.f = 'va';
+        foras.push(...grupo.l);
+        bajaDelAvion(grupo, route('aero', 'bar'));
+      }
+    } else if (grupo.f === 'va') {
+      if (quietos) {
+        grupo.f = 'hotel';
+        grupo.t = 0;
+      }
+    } else if (grupo.f === 'hotel') {
+      if (grupo.t > 150 && hora > 8.5 && hora < 18) {
+        grupo.f = 'vuelve';
+        subeAlAvion(grupo, route('bar', 'aero'));
+      }
+    } else if (quietos) {
+      grupo.av.q = 'sale';
+      foras = foras.filter(o => !grupo.l.includes(o));
+      grupo.av = null;
+      terminaViaje(grupo);
+    }
+  }
+  function aeropuerto(segundos) {
+    revisaElDia();
+    usaLaPista(segundos);
+    saleEnFila(segundos);
+    for (const andante of foras) if (andante.path && avanza(andante, segundos * PASO * POR_CASILLA, segundos)) andante.path = null;
+    for (const grupo of viajes.slice()) {
+      grupo.t += segundos;
+      const enPuesto = grupo.av && grupo.av.f === 'pie',
+        quietos = grupo.l.every(o => !o.path);
+      if (grupo.k === 'fam') avanzaFamilia(grupo, enPuesto, quietos);
+      else avanzaTuristas(grupo, enPuesto, quietos);
+    }
+  }
   // ───── transacciones: un camión que sale, una persona que va, y la plata arriba de quien paga y de quien cobra ─────
   const FREIGHT = {
     'Importación de gas licuado': ['puerto', 'gas', '#d8402c'],
@@ -3061,23 +3588,23 @@
   };
   let floats = [];
   const money = x => '$' + Motor.plataAbreviada(x);
-  function float(at, t, neg) {
+  function float(donde, texto, neg) {
     if (!still && floats.length < 34) {
-      const n = floats.filter(f => f.at === at && f.u < 0.5).length;
-      floats.push({ at, t, neg, u: -0.22 * n });
+      const apilados = floats.filter(f => f.at === donde && f.u < 0.5).length;
+      floats.push({ at: donde, t: texto, neg, u: -0.22 * apilados });
     }
   }
-  const headOf = o => (o.pos && !o.hold && (o.path || o.stay > 0) ? o : null);
+  const headOf = andante => (andante.pos && !andante.hold && (andante.path || andante.stay > 0) ? andante : null);
   function where(id, name) {
     // de un hogar: la persona que esté a la vista; si no, su casa
     if (PLACES[id] && PLACES[id].t === 'casa') {
-      const l = walkers.filter(o => o.p.h === id && (!name || name.startsWith(o.p.n)));
-      return l.find(o => headOf(o) && o.p.age > 13) || id;
+      const familia = walkers.filter(o => o.p.h === id && (!name || name.startsWith(o.p.n)));
+      return familia.find(o => headOf(o) && o.p.age > 13) || id;
     }
     return id;
   }
-  function ride(t) {
-    if (!still && !rides.some(r => r.t === t)) rides.push({ t, u: 0 });
+  function pasaBarco(pago) {
+    if (!still && !rides.some(r => r.t === pago)) rides.push({ t: pago, u: 0 });
   }
   function mandaCamion(pago, flete) {
     // el camión de un pago que mueve mercadería: de dónde sale y adónde va
@@ -3086,331 +3613,371 @@
     const destino = destinoFijo === 1 ? pago.f : destinoFijo || (pago.k === 'Construcción de viviendas' ? pago.t : pago.f);
     const esDelSuper = pago.k === 'Compra mayorista' && pago.f === 'super';
     const desdeDondeLlega = lugar => (noHay(lugar) ? 'ext' : lugar); // lo que vendía un lugar que no hay llega de afuera
-    send(desdeDondeLlega(origen), desdeDondeLlega(destino), color, esDelSuper ? pago.q : 0);
+    mandaViaje(desdeDondeLlega(origen), desdeDondeLlega(destino), color, esDelSuper ? pago.q : 0);
   }
-  function send(from, to, c, q, s) {
-    if (from === to || !PLACES[from] || !PLACES[to] || trucks.length >= 10) return false;
-    const o = { own: from === 'puerto' || from === 'ext' ? to : from, at: from, c, q, s };
-    go(o, to);
-    trucks.push(o);
+  function mandaViaje(from, destino, color, unidades, distancia) {
+    if (from === destino || !PLACES[from] || !PLACES[destino] || trucks.length >= 10) return false;
+    const camion = { own: from === 'puerto' || from === 'ext' ? destino : from, at: from, c: color, q: unidades, s: distancia };
+    vaHacia(camion, destino);
+    trucks.push(camion);
     return true;
   }
-  const VISIT =
-    /^(Compra en el súper|Ropa|Bar y|Peluq|Remedios|Tratamiento|Compra de (heladera|computadora|auto)|Celulares|Materiales para la casa|Taller mec|Donativo|Regalos)/;
-  function feed(ev, quiet, one) {
+  const VISIT = new RegExp(
+    '^(Compra en el súper|Ropa|Bar y|Peluq|Remedios|Tratamiento|Compra de (heladera|computadora|auto)|' +
+      'Celulares|Materiales para la casa|Taller mec|Donativo|Regalos)'
+  );
+  function viajaOTraeGente(pago) {
+    // lo que mueve aviones, micros y barcos
+    if (pago.k === 'Pasajes') {
+      if (pago.t === 'ext') viajan(pago.f);
+      else {
+        const micro = { own: 'trans', at: 'trans', bus: 1 };
+        vaHacia(micro, 'ext');
+        trucks.push(micro);
+      }
+    }
+    if (pago.k === 'Turistas') llegan(pago.x);
+    if (
+      pago.k === 'Importación de gas licuado' ||
+      pago.k === 'Exportación de aceite' ||
+      pago.k === 'Exportación de granos' ||
+      (pago.k === 'Importación' && Math.random() < 0.3)
+    )
+      pasaBarco('barco');
+  }
+  function mandaPorEfectivo(pago, kid, one) {
+    // alguien va a sacar plata o a comprar dólares. Devuelve true si salió (o va a salir) en persona a la vista
+    const casa = kid ? pago.t : pago.f,
+      adonde = kid ? pago.f : lugarReal('bc'),
+      andante = walkers.find(o => o.p.h === casa && o.p.age > 17 && !o.err && !o.p.away && !o.p.sick);
+    if (andante && !andante.path && andante.at === casa) {
+      andante.err = { to: adonde, get: kid, e: one ? pago : null };
+      andante.wait = 0;
+      return true;
+    }
+    return false;
+  }
+  function mandaDeCompras(pago, one) {
+    // va quien está en casa; si no hay nadie, alguien pasa a la vuelta del trabajo
+    const libres = walkers.filter(o => o.p.h === pago.f && o.p.age > 13 && !o.err && !o.p.away && !o.p.sick),
+      andante = libres.find(o => o.at === pago.f && !o.path) || libres.find(o => !o.path || o.to !== pago.f);
+    if (andante) {
+      andante.err = { to: Motor.lugarVenta(W, pago.t, pago.f), k: pago.k, e: one ? pago : null };
+      if (andante.at === pago.f && !andante.path) andante.wait = 0;
+      return true;
+    }
+    return false;
+  }
+  function flotaPago(pago, sumas) {
+    // el menos de quien paga y el más de quien cobra; lo que no se le ve a una persona se suma por lugar
+    const nombre = /^Sueldo|Aguinaldo/.test(pago.k) ? (pago.n || '').split(',')[0] : '';
+    for (const [id, signo] of [
+      [pago.f, -1],
+      [cobraEn(pago), 1]
+    ]) {
+      if (!PLACES[lugarReal(id)]) continue;
+      const donde = where(id, signo > 0 ? nombre : '');
+      if (typeof donde === 'object') float(donde, (signo < 0 ? '−' : '+') + money(pago.x), signo < 0);
+      else {
+        const clave = donde + signo;
+        (sumas[clave] = sumas[clave] || { at: donde, s: signo, x: 0 }).x += pago.x;
+      }
+    }
+  }
+  function reparteUno(original, one, flotar) {
+    // lo que se ve en la calle por un pago; flotar: si además le toca mostrar el número
+    const sitioPaga = Motor.sitio(W, original.f),
+      sitioCobra = Motor.sitio(W, original.t),
+      pago = sitioPaga !== original.f || sitioCobra !== original.t ? { ...original, f: sitioPaga, t: sitioCobra } : original,
+      flete = FREIGHT[pago.k],
+      home = PLACES[pago.f] && PLACES[pago.f].t === 'casa';
+    viajaOTraeGente(pago);
+    if (flete) mandaCamion(pago, flete);
+    const kid = PLACES[pago.t] && PLACES[pago.t].t === 'casa';
+    if ((pago.k === 'Retiro de efectivo' && kid) || (pago.k === 'Compra de dólares para ahorrar' && home && W.runs.dolar)) {
+      if (mandaPorEfectivo(pago, kid, one) && one) return;
+    }
+    if (home && VISIT.test(pago.k) && PLACES[pago.t] && pago.t !== 'ext' /* lo que se trae de afuera no se va a buscar a pie */) {
+      if (mandaDeCompras(pago, one) && one) return;
+    }
+    if (one) {
+      muestraPago(pago);
+      return;
+    }
+    if (flotar) flotaPago(pago, flotar);
+  }
+  function reparte(pagos, quiet, one) {
     // one: modo lento, una sola transacción bien visible
     if (still || quiet) return;
-    const m = ev.length > 40 ? Math.ceil(ev.length / 24) : 1,
-      big = {};
-    ev.forEach((e0, i) => {
-      const sf = Motor.sitio(W, e0.f),
-        st = Motor.sitio(W, e0.t),
-        e = sf !== e0.f || st !== e0.t ? { ...e0, f: sf, t: st } : e0,
-        T = FREIGHT[e.k],
-        home = PLACES[e.f] && PLACES[e.f].t === 'casa';
-      if (e.k === 'Pasajes') {
-        if (e.t === 'ext') viajan(e.f);
-        else {
-          const o = { own: 'trans', at: 'trans', bus: 1 };
-          go(o, 'ext');
-          trucks.push(o);
-        }
-      }
-      if (e.k === 'Turistas') llegan(e.x);
-      if (
-        e.k === 'Importación de gas licuado' ||
-        e.k === 'Exportación de aceite' ||
-        e.k === 'Exportación de granos' ||
-        (e.k === 'Importación' && Math.random() < 0.3)
-      )
-        ride('barco');
-      if (T) mandaCamion(e, T);
-      const kid = PLACES[e.t] && PLACES[e.t].t === 'casa';
-      if ((e.k === 'Retiro de efectivo' && kid) || (e.k === 'Compra de dólares para ahorrar' && home && W.runs.dolar)) {
-        const h = kid ? e.t : e.f,
-          b = kid ? e.f : real('bc'),
-          o = walkers.find(o => o.p.h === h && o.p.age > 17 && !o.err && !o.p.away && !o.p.sick);
-        if (o && !o.path && o.at === h) {
-          o.err = { to: b, get: kid, e: one ? e : null };
-          o.wait = 0;
-          if (one) return;
-        }
-      }
-      if (home && VISIT.test(e.k) && PLACES[e.t] && e.t !== 'ext' /* lo que se trae de afuera no se va a buscar a pie */) {
-        const L = walkers.filter(o => o.p.h === e.f && o.p.age > 13 && !o.err && !o.p.away && !o.p.sick),
-          o = L.find(o => o.at === e.f && !o.path) || L.find(o => !o.path || o.to !== e.f);
-        if (o) {
-          o.err = { to: Motor.lugarVenta(W, e.t, e.f), k: e.k, e: one ? e : null };
-          if (o.at === e.f && !o.path) o.wait = 0;
-          if (one) return;
-        }
-      } // va quien está en casa; si no hay nadie, alguien pasa a la vuelta del trabajo
-      if (one) {
-        paga(e);
-        return;
-      }
-      if (i % m && !one) return;
-      const nm = /^Sueldo|Aguinaldo/.test(e.k) ? (e.n || '').split(',')[0] : '';
-      for (const [id, s] of [
-        [e.f, -1],
-        [cobraEn(e), 1]
-      ]) {
-        if (!PLACES[real(id)]) continue;
-        const at = where(id, s > 0 ? nm : '');
-        if (typeof at === 'object') float(at, (s < 0 ? '−' : '+') + money(e.x), s < 0);
-        else {
-          const k = at + s;
-          (big[k] = big[k] || { at, s, x: 0 }).x += e.x;
-        }
-      }
-    });
-    for (const b of Object.values(big)) float(b.at, (b.s < 0 ? '−' : '+') + money(b.x), b.s < 0);
+    const salteo = pagos.length > 40 ? Math.ceil(pagos.length / 24) : 1,
+      sumas = {};
+    pagos.forEach((original, i) => reparteUno(original, one, i % salteo && !one ? null : sumas));
+    for (const suma of Object.values(sumas)) float(suma.at, (suma.s < 0 ? '−' : '+') + money(suma.x), suma.s < 0);
   }
-  const cobraEn = e => (PLACES[e.f] && PLACES[e.f].t === 'casa' ? Motor.lugarVenta(W, e.t, e.f) : e.t); // lo que paga una casa se cobra en el local donde compra
-  function paga(e) {
+  const cobraEn = pago => (PLACES[pago.f] && PLACES[pago.f].t === 'casa' ? Motor.lugarVenta(W, pago.t, pago.f) : pago.t); // lo que paga una casa se cobra en el local donde compra
+  function muestraPago(pago) {
     // la plata cambia de manos: un menos arriba de quien paga y un más arriba de quien cobra
-    if (e.k === 'Compra en el súper' && e.q) {
-      float('stock', `−${Math.round(e.q).toLocaleString('es-AR')} u.`, 1);
+    if (pago.k === 'Compra en el súper' && pago.q) {
+      float('stock', `−${Math.round(pago.q).toLocaleString('es-AR')} u.`, 1);
     }
-    const nm = /^Sueldo|Aguinaldo/.test(e.k) ? (e.n || '').split(',')[0] : '';
-    for (const [id, s] of [
-      [e.f, -1],
-      [cobraEn(e), 1]
+    const nombre = /^Sueldo|Aguinaldo/.test(pago.k) ? (pago.n || '').split(',')[0] : '';
+    for (const [id, signo] of [
+      [pago.f, -1],
+      [cobraEn(pago), 1]
     ])
-      if (PLACES[real(id)]) float(where(id, s > 0 ? nm : ''), (s < 0 ? '−' : '+') + money(e.x), s < 0);
+      if (PLACES[lugarReal(id)]) float(where(id, signo > 0 ? nombre : ''), (signo < 0 ? '−' : '+') + money(pago.x), signo < 0);
   }
-  function arrive(o) {
+  function arrive(andante) {
     // quien llega paga y se lleva lo que compró
-    const e = o.err;
-    if (!e || o.at !== e.to) return;
-    o.err = null;
-    if (e.e) paga(e.e);
-    o.bag = e.get ? 0 : 1;
-    o.stay = e.get ? 5 : 2;
+    const mandado = andante.err;
+    if (!mandado || andante.at !== mandado.to) return;
+    andante.err = null;
+    if (mandado.e) muestraPago(mandado.e);
+    andante.bag = mandado.get ? 0 : 1;
+    andante.stay = mandado.get ? 5 : 2;
   }
   // si no sos gobierno nacional, el Banco Central y el Congreso no están en el pueblo
   let solo = false; // al empezar de cero: solo el territorio, la iglesia y quienes adoran
   const monte = ([x, y]) =>
       Math.abs(y - 9) > 0.8 &&
       !(x > 4 && x < 15 && y > 3 && y < 9) &&
-      !(x > 4 + QX && x < 21.6 + QX && y < -1.6 + QY && y > -9.4 + QY) &&
-      !(y > -2 && y < 23 && RX.some(q => Math.abs(q - x) < 0.8)) &&
-      !(x > WEST && x < 40 && RY.some(q => Math.abs(q - y) < 0.8)),
+      !(x > 4 + COUNTRY_X && x < 21.6 + COUNTRY_X && y < -1.6 + COUNTRY_Y && y > -9.4 + COUNTRY_Y) &&
+      !(y > -2 && y < 23 && CENTRO_NS.some(q => Math.abs(q - x) < 0.8)) &&
+      !(x > BORDE_OESTE && x < 40 && CENTRO_EO.some(q => Math.abs(q - y) < 0.8)),
     fieles = () => W.p.filter(p => p.fe === 2 || p.job === 'igl');
   const campo = id =>
       !solo && !!W && (W.a[id] ? W.a[id].lot === 3 : PLACES[id] && PLACES[id].lc ? !(W.sed && W.sed[id]) : !!(PLACES[id] && PLACES[id].vx)),
     noHay = id => !!W && typeof id === 'string' && (!!(W.a[id] && W.a[id].nunca) || Motor.sinLugar(W, id)),
-    /* un lugar que este pueblo no tiene: queda el terreno */ away = id =>
+    /* un lugar que este pueblo no tiene: queda el terreno */ noEsta = id =>
       solo ? id !== 'igl' : ((id === 'bc' || id === 'cong') && W && W.border !== 'pais') || campo(id) || noHay(id),
-    real = id => (away(id) ? 'ext' : (W && W.a[id] && W.a[id].lug) || id);
+    lugarReal = id => (noEsta(id) ? 'ext' : (W && W.a[id] && W.a[id].lug) || id);
 
   // ───── el sol: sale por el este, al mediodía está al norte y se pone por el oeste; en verano el día es más largo ─────
-  function sol() {
+  function luzDelDia() {
     // a esta hora: color de la luz, cuánta noche hay, hacia dónde cae la sombra y cuánto mide
-    const m = Motor.calW(W, Math.max(1, W.day)).m,
-      largo = 12 + 2.2 * Math.cos((m / 6) * Math.PI),
-      s0 = 13 - largo / 2,
-      s1 = 13 + largo / 2,
-      h = hora,
-      N = [74, 90, 150],
-      K = [
-        [0, N],
-        [s0 - 1.2, N],
-        [s0 - 0.3, [168, 146, 184]],
-        [s0 + 0.5, [255, 208, 172]],
-        [s0 + 2.2, [255, 250, 240]],
+    const numeroMes = Motor.calW(W, Math.max(1, W.day)).m,
+      largo = 12 + 2.2 * Math.cos((numeroMes / 6) * Math.PI),
+      amanece = 13 - largo / 2,
+      atardece = 13 + largo / 2,
+      ahora = hora,
+      NOCHE = [74, 90, 150],
+      tonos = [
+        [0, NOCHE],
+        [amanece - 1.2, NOCHE],
+        [amanece - 0.3, [168, 146, 184]],
+        [amanece + 0.5, [255, 208, 172]],
+        [amanece + 2.2, [255, 250, 240]],
         [13, [255, 255, 255]],
-        [s1 - 1.8, [255, 246, 228]],
-        [s1 - 0.4, [255, 192, 142]],
-        [s1 + 0.3, [186, 138, 168]],
-        [s1 + 1.3, N],
-        [24, N]
+        [atardece - 1.8, [255, 246, 228]],
+        [atardece - 0.4, [255, 192, 142]],
+        [atardece + 0.3, [186, 138, 168]],
+        [atardece + 1.3, NOCHE],
+        [24, NOCHE]
       ];
     let i = 0;
-    while (i < K.length - 2 && h > K[i + 1][0]) i++;
-    const t = Math.max(0, Math.min(1, (h - K[i][0]) / (K[i + 1][0] - K[i][0] || 1))),
-      c = K[i][1].map((v, j) => v + (K[i + 1][1][j] - v) * t),
-      u = (h - s0) / largo,
-      dia = u > 0 && u < 1,
-      e = dia ? Math.sin(u * Math.PI) : 0,
-      r = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
+    while (i < tonos.length - 2 && ahora > tonos[i + 1][0]) i++;
+    const mezcla = Math.max(0, Math.min(1, (ahora - tonos[i][0]) / (tonos[i + 1][0] - tonos[i][0] || 1))),
+      color = tonos[i][1].map((v, j) => v + (tonos[i + 1][1][j] - v) * mezcla),
+      recorrido = (ahora - amanece) / largo,
+      dia = recorrido > 0 && recorrido < 1,
+      altura = dia ? Math.sin(recorrido * Math.PI) : 0,
+      rampa = (desde, hasta) => Math.max(0, Math.min(1, (ahora - desde) / (hasta - desde)));
     return {
-      c,
-      n: h > 13 ? r(s1 - 0.3, s1 + 0.6) : 1 - r(s0 - 0.5, s0 + 0.2),
-      a: dia ? 0.25 * Math.min(1, e * 4) : 0,
-      x: dia ? -Math.cos(u * Math.PI) : 0,
-      y: dia ? 0.25 + 0.3 * e : 0,
-      l: Math.min(2.6, 0.5 / Math.max(0.16, e))
+      c: color,
+      n: ahora > 13 ? rampa(atardece - 0.3, atardece + 0.6) : 1 - rampa(amanece - 0.5, amanece + 0.2),
+      a: dia ? 0.25 * Math.min(1, altura * 4) : 0,
+      x: dia ? -Math.cos(recorrido * Math.PI) : 0,
+      y: dia ? 0.25 + 0.3 * altura : 0,
+      l: Math.min(2.6, 0.5 / Math.max(0.16, altura))
     };
   }
-  const TODA = ['hosp', 'clin', 'comi', 'luz', 'agua', 'gas', 'acei', 'puerto', 'aero'],
+  const SIEMPRE_CON_LUZ = ['hosp', 'clin', 'comi', 'luz', 'agua', 'gas', 'acei', 'puerto', 'aero'],
     prende = id => {
       // quién tiene la luz prendida a esta hora
       if (solo) return id === 'igl';
-      const b = PLACES[id],
-        h = hora,
-        z = b.i || id.charCodeAt(0) + id.length;
-      if (b.t === 'casa')
+      const edificio = PLACES[id],
+        ahora = hora,
+        z = edificio.i || id.charCodeAt(0) + id.length;
+      if (edificio.t === 'casa')
         return (
           !!W.a[id] &&
           W.a[id].np > 0 &&
           !W.p.some(p => p.h === id && p.away) &&
-          (h > 12 ? h < 22.6 + ((z * 7) % 12) * 0.11 : h > 5.6 + ((z * 5) % 10) * 0.1)
+          (ahora > 12 ? ahora < 22.6 + ((z * 7) % 12) * 0.11 : ahora > 5.6 + ((z * 5) % 10) * 0.1)
         );
-      return TODA.includes(id) || (id === 'bar' ? h > 12 || h < 1 : id === 'igl' ? h > 12 && h < 22 : h > 12 ? h < 20.6 : h > 6.6);
+      return (
+        SIEMPRE_CON_LUZ.includes(id) ||
+        (id === 'bar' ? ahora > 12 || ahora < 1 : id === 'igl' ? ahora > 12 && ahora < 22 : ahora > 12 ? ahora < 20.6 : ahora > 6.6)
+      );
     };
   let sinLuz = [0, 0];
   const falta3 = () => {
-      const k = W.day * 100 + (W.nor || []).length;
-      if (sinLuz[0] !== k) sinLuz = [k, Motor.corte(W, 'luz')];
+      const clave = W.day * 100 + (W.nor || []).length;
+      if (sinLuz[0] !== clave) sinLuz = [clave, Motor.corte(W, 'luz')];
       return sinLuz[1];
     },
     conLuz = (x, y) => {
-      const c = falta3();
-      return !(c > 0.05 && Math.abs(Math.sin(x * 7 + y * 3)) < c * 1.6);
+      const cuanto = falta3();
+      return !(cuanto > 0.05 && Math.abs(Math.sin(x * 7 + y * 3)) < cuanto * 1.6);
     }; // con cortes, algunos faroles quedan apagados
   const PASO = 0.22;
   let oculto = false; // la gente camina despacio, para poder elegirla. Mientras se mira una casa por dentro, el pueblo sigue andando pero no se dibuja
-  function frame(dt) {
+  function mueveVacas(segundos) {
+    const potreros = LOTS.map((l, i) => i).filter(i => lotUse(i) === 'vacas'),
+      cuantas = Math.min(90, Math.round((W.herd.estan + W.herd.coop) / 8));
+    cows = [];
+    for (let i = 0; i < cuantas && potreros.length; i++) {
+      const numLote = potreros[i % potreros.length],
+        lote = LOTS[numLote],
+        tiempo = still ? 0 : time * 0.02,
+        x = lote.x + 0.3 + (lote.w - 0.6) * (0.5 + 0.5 * Math.sin(i * 12.9 + tiempo)),
+        y = lote.y + 0.35 + (lote.d - 0.6) * (0.5 + 0.5 * Math.sin(i * 7.3 + tiempo * 1.3));
+      cows.push([x, y, numLote, i]);
+    }
+    fallen = fallen.filter(o => (o.u += segundos) < 9);
+  }
+  function terminaDeLlegar(andante) {
+    if (andante.car) {
+      const coche = garage[andante.p.h];
+      garage[andante.p.h] = { at: andante.at, by: andante.id, slot: coche && coche.res && coche.res.v !== 9 ? coche.res : null };
+    }
+    andante.car = null;
+    andante.wait =
+      andante.at === 'plaza' || Motor.rubro(duenoL(andante.at)) === 'bar' ? 12 + ((andante.id * 13) % 53) : 2 + (andante.id % 3);
+    arrive(andante);
+    /* quien llega a la plaza o al bar se queda un rato, cada uno el suyo: si no, pegan todos la vuelta juntos */ if (
+      andante.at === andante.p.h
+    )
+      andante.bag = 0;
+  }
+  function saleAlSiguiente(andante) {
+    const destino = suLocal(andante, proximoLugar(andante)),
+      adonde = noHay(destino) ? null : lugarReal(destino);
+    /* si el lugar adonde iría no existe, se queda */ if (adonde && PLACES[adonde] && PLACES[andante.at] && adonde !== andante.at)
+      vaHacia(andante, adonde);
+    else {
+      if (andante.err && andante.err.to === andante.at) arrive(andante);
+      andante.wait = 1.2 + (andante.id % 4) * 0.4;
+    }
+  }
+  function mueveAndante(andante, segundos) {
+    if (andante === hoverP || (!speed && !(andante.err && andante.err.s))) return;
+    if (andante.path) {
+      const metros = segundos * (andante.car ? andante.sp || 0 : PASO * POR_CASILLA * apuro(andante) * ritmo(andante));
+      if (avanza(andante, metros, segundos)) terminaDeLlegar(andante);
+    } else if (andante.vj) {
+      andante.stay = 0;
+    } else if (andante.p.away) {
+      andante.at = andante.p.h;
+    } else if (andante.stay > 0) andante.stay -= segundos;
+    else if ((andante.wait -= segundos) < 0) saleAlSiguiente(andante);
+  }
+  function mueveElPueblo(segundos) {
+    // tránsito, aviones, gente, camiones y barcos
+    const rapidez = 1.5 * Math.min(3, Math.sqrt(speed || 0) + 0.2);
+    traffic(segundos);
+    if (speed) aeropuerto(segundos);
+    for (const andante of walkers) mueveAndante(andante, segundos);
+    trucks = trucks.filter(camion => {
+      if (!speed && !camion.s) return true;
+      if (!avanza(camion, segundos * (camion.sp || 0), segundos)) return true;
+      if (camion.q) float('stock', `+${Math.round(camion.q).toLocaleString('es-AR')} u.`);
+      return false;
+    });
+    if (speed) rides = rides.filter(o => (o.u += segundos * 0.026 * Math.min(2, rapidez)) < 1);
+  }
+  function frame(segundos) {
     // un paso del pueblo: se mueven las vacas, la gente, los autos, los camiones y los aviones
     if (!W) return;
-    if ((W.neg || null) !== NEG0) apoda();
+    if ((W.neg || null) !== negociosVistos) apoda();
     census();
     if (solo) cows = [];
-    else {
-      const g = LOTS.map((l, i) => i).filter(i => lotUse(i) === 'vacas'),
-        n = Math.min(90, Math.round((W.herd.estan + W.herd.coop) / 8));
-      cows = [];
-      for (let i = 0; i < n && g.length; i++) {
-        const lk = g[i % g.length],
-          l = LOTS[lk],
-          t = still ? 0 : time * 0.02,
-          x = l.x + 0.3 + (l.w - 0.6) * (0.5 + 0.5 * Math.sin(i * 12.9 + t)),
-          y = l.y + 0.35 + (l.d - 0.6) * (0.5 + 0.5 * Math.sin(i * 7.3 + t * 1.3));
-        cows.push([x, y, lk, i]);
-      }
-      fallen = fallen.filter(o => (o.u += dt) < 9);
-    }
-    const v = 1.5 * Math.min(3, Math.sqrt(speed || 0) + 0.2);
+    else mueveVacas(segundos);
     if (still && viajes.length) limpiaAero();
-    if (!still && (speed || busy())) {
-      traffic(dt);
-      if (speed) aeropuerto(dt);
-      for (const o of walkers) {
-        if (o === hoverP || (!speed && !(o.err && o.err.s))) continue;
-        if (o.path) {
-          if (avanza(o, dt * (o.car ? o.sp || 0 : PASO * M6 * apuro(o) * ritmo(o)), dt)) {
-            if (o.car) {
-              const G = garage[o.p.h];
-              garage[o.p.h] = { at: o.at, by: o.id, slot: G && G.res && G.res.v !== 9 ? G.res : null };
-            }
-            o.car = null;
-            o.wait = o.at === 'plaza' || Motor.rubro(duenoL(o.at)) === 'bar' ? 12 + ((o.id * 13) % 53) : 2 + (o.id % 3);
-            arrive(o);
-            /* quien llega a la plaza o al bar se queda un rato, cada uno el suyo: si no, pegan todos la vuelta juntos */ if (
-              o.at === o.p.h
-            )
-              o.bag = 0;
-          }
-        } else if (o.vj) {
-          o.stay = 0;
-        } else if (o.p.away) {
-          o.at = o.p.h;
-        } else if (o.stay > 0) o.stay -= dt;
-        else if ((o.wait -= dt) < 0) {
-          const destino = suLocal(o, next(o)),
-            t = noHay(destino) ? null : real(destino);
-          /* si el lugar adonde iría no existe, se queda */ if (t && PLACES[t] && PLACES[o.at] && t !== o.at) go(o, t);
-          else {
-            if (o.err && o.err.to === o.at) arrive(o);
-            o.wait = 1.2 + (o.id % 4) * 0.4;
-          }
-        }
-      }
-      trucks = trucks.filter(o => {
-        if (!speed && !o.s) return true;
-        if (!avanza(o, dt * (o.sp || 0), dt)) return true;
-        if (o.q) float('stock', `+${Math.round(o.q).toLocaleString('es-AR')} u.`);
-        return false;
-      });
-      if (speed) rides = rides.filter(o => (o.u += dt * 0.026 * Math.min(2, v)) < 1);
-    }
-    floats = floats.filter(f => (f.u += dt / 2.1) < 1);
-    nube(dt);
-    if (V3 && !oculto) V3.cuadro(dt);
+    if (!still && (speed || busy())) mueveElPueblo(segundos);
+    floats = floats.filter(f => (f.u += segundos / 2.1) < 1);
+    pasaNube(segundos);
+    if (vista3d && !oculto) vista3d.cuadro(segundos);
   }
   let cloud = null,
-    seen = null; // lo que cae del cielo cuando se manda o toca una inclemencia
-  function nube(dt) {
-    const k = W.sky;
-    if (k && k !== seen) {
-      if (seen !== null || W.day - k.d < 2) cloud = { k: k.k, lot: k.one ? k.lot : null, u: 0 };
-      seen = k;
+    cieloVisto = null; // lo que cae del cielo cuando se manda o toca una inclemencia
+  function pasaNube(segundos) {
+    const cielo = W.sky;
+    if (cielo && cielo !== cieloVisto) {
+      if (cieloVisto !== null || W.day - cielo.d < 2) cloud = { k: cielo.k, lot: cielo.one ? cielo.lot : null, u: 0 };
+      cieloVisto = cielo;
     }
     if (!cloud) return;
-    cloud.u += dt / 9;
+    cloud.u += segundos / 9;
     if (cloud.u >= 1) cloud = null;
   }
   const ARBOL = [8.95, 5.95],
     hayArbol = () => {
-      const c = Motor.cal(Math.max(1, W.day));
-      return W.r.fie > 0 && ((c.m === 11 && c.d >= 8) || (c.m === 0 && c.d <= 6));
+      const fecha = Motor.cal(Math.max(1, W.day));
+      return W.r.fie > 0 && ((fecha.m === 11 && fecha.d >= 8) || (fecha.m === 0 && fecha.d <= 6));
     }; // del 8 de diciembre al 6 de enero
   function tratos(W, id) {
     // con quién movió más plata el mes pasado, hasta doce. a y b: el lugar que se puede tocar en cada punta
     if (!id || !W.pairs) return [];
-    const G = {},
-      en1 = (z, k) => (z === 'ext' ? (/^(Pasajes|Turistas|Gastos de viaje)/.test(k) ? 'aero' : 'puerto') : z);
-    for (const p of Object.values(W.pairs))
-      if ((p.f === id || p.t === id) && p.f !== p.t && PLACES[p.f] && PLACES[p.t]) {
-        const a = en1(p.f, p.k),
-          b = en1(p.t, p.k);
-        if (a === b) continue;
-        const g = (G[a + '>' + b] = G[a + '>' + b] || { f: p.f, t: p.t, a, b, x: 0, l: [] });
-        g.x += p.x;
-        g.l.push(p);
+    const grupos = {},
+      lugarDe = (z, clave) => (z === 'ext' ? (/^(Pasajes|Turistas|Gastos de viaje)/.test(clave) ? 'aero' : 'puerto') : z);
+    for (const par of Object.values(W.pairs))
+      if ((par.f === id || par.t === id) && par.f !== par.t && PLACES[par.f] && PLACES[par.t]) {
+        const desde = lugarDe(par.f, par.k),
+          hasta = lugarDe(par.t, par.k);
+        if (desde === hasta) continue;
+        const grupo = (grupos[desde + '>' + hasta] = grupos[desde + '>' + hasta] || {
+          f: par.f,
+          t: par.t,
+          a: desde,
+          b: hasta,
+          x: 0,
+          l: []
+        });
+        grupo.x += par.x;
+        grupo.l.push(par);
       }
-    const l = Object.values(G)
+    const mayores = Object.values(grupos)
       .sort((a, b) => b.x - a.x)
       .slice(0, 12);
-    for (const g of l) g.l.sort((a, b) => b.x - a.x);
-    return l;
+    for (const grupo of mayores) grupo.l.sort((a, b) => b.x - a.x);
+    return mayores;
   }
 
   // ───── cámara: la maneja la vista en 3D ─────
-  let sigo = null; // a quién sigue la cámara
-  const look = (id, near) => V3 && V3.look(id, near),
-    whole = () => V3 && V3.whole();
-  function sueloDe(gx, gy) {
+  let aQuienSigue = null; // a quién sigue la cámara
+  const look = (id, near) => vista3d && vista3d.look(id, near),
+    whole = () => vista3d && vista3d.whole();
+  function sueloDe(enX, enY) {
     // qué hay en ese punto cuando no se tocó gente, autos ni edificios
     if (solo) return null;
-    if (gx < -11.2 && gy > orilla(gx) - 1.2 && gy < lejos(gx) + 0.8) return 'luz';
-    const k = LOTS.findIndex(l => gx > l.x && gx < l.x + l.w && gy > l.y && gy < l.y + l.d);
-    if (k >= 0) return 'lote' + k;
-    if (enPlaza([gx, gy])) return 'plaza';
-    if (gy > orilla(gx) - 0.2 && gy < lejos(gx)) return 'puerto';
-    const R = red();
+    if (enX < -11.2 && enY > orilla(enX) - 1.2 && enY < lejos(enX) + 0.8) return 'luz';
+    const lote = LOTS.findIndex(l => enX > l.x && enX < l.x + l.w && enY > l.y && enY < l.y + l.d);
+    if (lote >= 0) return 'lote' + lote;
+    if (enPlaza([enX, enY])) return 'plaza';
+    if (enY > orilla(enX) - 0.2 && enY < lejos(enX)) return 'puerto';
+    const mapaCalles = red();
     if (
-      R.XL.some(q => Math.abs(q - gx) < 0.5 && enX(R, q, gy)) ||
-      R.YL.some(q => Math.abs(q - gy) < 0.5 && enY(R, q, gx)) ||
-      (Math.abs(gy - CAL) < 0.5 && gx > ESTE0 && gx < 20.8 + QX) ||
-      (Math.abs(gy - TIE) < 0.35 && gx > 28 && gx < 36.2)
+      mapaCalles.XL.some(q => Math.abs(q - enX) < 0.5 && hayCalleNS(mapaCalles, q, enY)) ||
+      mapaCalles.YL.some(q => Math.abs(q - enY) < 0.5 && hayCalleEO(mapaCalles, q, enX)) ||
+      (Math.abs(enY - CAL) < 0.5 && enX > ESTE0 && enX < 20.8 + COUNTRY_X) ||
+      (Math.abs(enY - TIE) < 0.35 && enX > 28 && enX < 36.2)
     )
       return 'calle';
     return null;
   }
-  function init(on) {
-    onPick = on.pick;
-    onHover = on.hover || onHover;
-    onMenu = on.menu || onMenu;
-    onDoble = on.doble || onDoble;
+  function conecta(avisos) {
+    onPick = avisos.pick;
+    onHover = avisos.hover || onHover;
+    onMenu = avisos.menu || onMenu;
+    onDoble = avisos.doble || onDoble;
   }
-  function fall(id) {
-    const w = cows.find(w => w[3] === +id.split('_')[1]);
-    if (w) fallen.push({ x: w[0], y: w[1], i: w[3], u: 0 });
+  function tumbaVaca(id) {
+    const vaca = cows.find(w => w[3] === +id.split('_')[1]);
+    if (vaca) fallen.push({ x: vaca[0], y: vaca[1], i: vaca[3], u: 0 });
   }
-  let V3 = null; // la vista en 3D: dibuja lo que decide este archivo y se queda con la cámara
-  const CAMI = [
+  let vista3d = null; // la vista en 3D: dibuja lo que decide este archivo y se queda con la cámara
+  const HUELLA_IGLESIA = [
       [4.3, 5.97],
       [5, 5.98],
       [5.75, 6.12]
@@ -3439,54 +4006,54 @@
       monte,
       enPlaza,
       PZR,
-      RUR,
-      caj,
-      CAMI,
+      RUR: CALLE_RURAL,
+      caj: huellaDe,
+      CAMI: HUELLA_IGLESIA,
       TRAZA,
       W,
       PLACES,
-      RIG,
+      RIG: MARCOS,
       LOTS,
       TREES,
       LAMPS,
       POSTES,
       ISLAS,
-      RX,
-      RY,
-      XS,
-      YS,
+      RX: CENTRO_NS,
+      RY: CENTRO_EO,
+      XS: POSIBLES_NS,
+      YS: POSIBLES_EO,
       CAL,
-      QX,
-      QY,
+      QX: COUNTRY_X,
+      QY: COUNTRY_Y,
       TIE,
       SENDA,
       TRAZADO,
-      MANZ,
+      MANZ: MANZANAS,
       red,
-      loteo: () => LOT,
+      loteo: () => claveLoteo,
       local: id => (W && W.sed && W.sed[id] ? { f: Motor.rubro(W.sed[id]), cer: !!W.sedc[id] } : null),
       esquina: (x, y) => cruce(red(), x, y),
-      WEST,
-      VY,
-      CO,
-      HW,
+      WEST: BORDE_OESTE,
+      VY: BORDE_SUR,
+      CO: PREDIO,
+      HW: largoCalle,
       orilla,
       lejos,
       enIsla,
       doblar,
       plano,
       enAero,
-      RUTA,
-      KOL,
+      RUTA: rutaBarco,
+      KOL: colorDeAuto,
       ARBOL,
       hayArbol,
       conLuz,
       prende,
-      away,
+      away: noEsta,
       campo,
       lotUse,
       parked,
-      MED,
+      MED: MEDIDAS,
       sitios3,
       tipoDe,
       sueloDe,
@@ -3494,11 +4061,11 @@
       corte,
       desde,
       CORTE,
-      real,
-      sol,
+      real: lugarReal,
+      sol: luzDelDia,
       month,
       leafCol,
-      enc3
+      enc3: enMarco
     }),
     vivos3 = () => ({
       W,
@@ -3516,36 +4083,36 @@
       V: 1
     });
   window.Pueblo = {
-    trecho: () => (trecho(), TRE),
+    trecho: () => (trecho(), trechoDeHoy),
     puerta: id => (PLACES[id] ? PLACES[id].acc[0] : null),
-    camino: (a, b) => (PLACES[a] && PLACES[b] ? route(a, b) : null),
+    camino: (origen, destino) => (PLACES[origen] && PLACES[destino] ? route(origen, destino) : null),
     segHora,
     datos3,
     vivos3,
     avisos3: () => ({
-      pick: (id, ...q) => onPick(duenoL(id), ...q),
-      hover: (id, ...q) => onHover(duenoL(id), ...q),
-      menu: (id, ...q) => onMenu(duenoL(id), ...q),
-      doble: (id, ...q) => (PLACES[id] && PLACES[id].lc && !(W && W.sed && W.sed[id] && !W.sedc[id]) ? false : onDoble(id, ...q)),
-      toca: o => {
-        hoverP = o;
+      pick: (id, ...extra) => onPick(duenoL(id), ...extra),
+      hover: (id, ...extra) => onHover(duenoL(id), ...extra),
+      menu: (id, ...extra) => onMenu(duenoL(id), ...extra),
+      doble: (id, ...extra) => (PLACES[id] && PLACES[id].lc && !(W && W.sed && W.sed[id] && !W.sedc[id]) ? false : onDoble(id, ...extra)),
+      toca: andante => {
+        hoverP = andante;
       },
       hover3: id => {
         hover = id;
       }
     }),
-    set vista3(v) {
-      V3 = v;
+    set vista3(vista) {
+      vista3d = vista;
     },
     get vista3() {
-      return V3;
+      return vista3d;
     },
-    sol,
+    sol: luzDelDia,
     get solo() {
       return solo;
     },
-    set solo(v) {
-      solo = !!v;
+    set solo(valor) {
+      solo = !!valor;
       sel = hover = null;
     },
     en: id =>
@@ -3553,10 +4120,13 @@
         ? id === 'igl'
           ? fieles()
           : []
-        : walkers.filter(o => o.at === real(id) && (!o.path || o.hold) && !o.p.away && !o.vj).map(o => o.p),
-    dentro: h => walkers.filter(o => o.p.h === h && o.at === h && (!o.path || o.hold) && !o.p.away && !o.vj).map(o => o.p),
-    set oculto(v) {
-      oculto = v;
+        : walkers.filter(o => o.at === lugarReal(id) && (!o.path || o.hold) && !o.p.away && !o.vj).map(o => o.p),
+    dentro: casa =>
+      walkers
+        .filter(andante => andante.p.h === casa && andante.at === casa && (!andante.path || andante.hold) && !andante.p.away && !andante.vj)
+        .map(o => o.p),
+    set oculto(valor) {
+      oculto = valor;
     },
     get inset() {
       return inset;
@@ -3571,78 +4141,84 @@
       walkers,
       trucks,
       garage,
-      VE,
-      PI,
-      ES,
-      caja,
-      pie,
-      tapa,
+      VE: vehiculos,
+      PI: peatones,
+      ES: estacionados,
+      caja: cajaDeAuto,
+      pie: cajaPie,
+      tapa: seTocan,
       traza,
       viaje,
       route,
       sitios,
       lugares,
       cruces,
-      met,
+      met: aMetros,
       zonas,
       W
     }),
-    autoDe: h => {
-      const w = walkers.find(o => o.p.h === h && o.car && o.path),
-        G = garage[h];
-      return w ? { drv: w.p, to: w.to } : { at: G ? G.at : h };
+    autoDe: casa => {
+      const andante = walkers.find(o => o.p.h === casa && o.car && o.path),
+        coche = garage[casa];
+      return andante ? { drv: andante.p, to: andante.to } : { at: coche ? coche.at : casa };
     },
-    init,
+    init: conecta,
     busy,
-    frame: dt => {
-      time += dt;
-      frame(dt);
+    frame: segundos => {
+      time += segundos;
+      frame(segundos);
     },
-    feed,
+    feed: reparte,
     LABEL,
     PLACES,
     look,
     whole,
-    fall,
+    fall: tumbaVaca,
     float,
-    setZoom: f => V3 && V3.zoom(f),
+    setZoom: factor => vista3d && vista3d.zoom(factor),
     lotUse,
-    set inset(v) {
-      inset = v;
+    set inset(valor) {
+      inset = valor;
     },
     person: id => walkers.find(o => o.id === id),
     que: id => {
-      const o = walkers.find(o => o.id === id);
+      const andante = walkers.find(o => o.id === id);
       return (
-        o && {
-          at: o.at,
-          to: o.path && !o.hold ? o.to : o.vj && o.vj.f === 'vuelve' ? o.vj.h : null,
-          car: !!o.car,
-          bag: !!o.bag,
-          err: o.err && o.err.to,
-          away: o.p.away
+        andante && {
+          at: andante.at,
+          to: andante.path && !andante.hold ? andante.to : andante.vj && andante.vj.f === 'vuelve' ? andante.vj.h : null,
+          car: !!andante.car,
+          bag: !!andante.bag,
+          err: andante.err && andante.err.to,
+          away: andante.p.away
         }
       );
     },
-    trae: h => {
-      const o = walkers.find(o => o.p.h === h && ((o.err && o.err.k === 'Compra en el súper') || o.bag));
-      return o ? (o.bag ? 'viene en camino' : o.path && o.to === o.err.to ? 'yendo a hacerla' : 'pendiente') : '';
+    trae: casa => {
+      const andante = walkers.find(o => o.p.h === casa && ((o.err && o.err.k === 'Compra en el súper') || o.bag));
+      return andante
+        ? andante.bag
+          ? 'viene en camino'
+          : andante.path && andante.to === andante.err.to
+            ? 'yendo a hacerla'
+            : 'pendiente'
+        : '';
     },
-    set hora(v) {
-      hora = v;
+    set hora(valor) {
+      hora = valor;
     },
     get hora() {
       return hora;
     },
     get sigue() {
-      return sigo;
+      return aQuienSigue;
     },
-    set sigue(v) {
-      sigo = v;
-      if (V3) V3.sigue(v);
+    set sigue(valor) {
+      aQuienSigue = valor;
+      if (vista3d) vista3d.sigue(valor);
     },
-    set world(w) {
-      W = w;
+    set world(mundo) {
+      W = mundo;
       apoda();
       asienta();
       people();
@@ -3650,22 +4226,22 @@
       floats = [];
       rides = [];
       fallen = [];
-      diaV = -1;
+      diaVisto = -1;
       limpiaAero();
       cloud = null;
-      seen = w.sky || 0;
+      cieloVisto = mundo.sky || 0;
     },
-    set sel(v) {
-      sel = v;
+    set sel(valor) {
+      sel = valor;
     },
     get sel() {
       return sel;
     },
-    set still(v) {
-      still = v;
+    set still(valor) {
+      still = valor;
     },
-    set speed(v) {
-      speed = v;
+    set speed(valor) {
+      speed = valor;
     },
     tratos
   };
