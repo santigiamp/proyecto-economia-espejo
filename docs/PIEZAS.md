@@ -12,7 +12,7 @@ Entran con lo que el motor ya ofrece, sin tocar el resto.
 |---|---|---|
 | **Dar mercadería** | «El súper regala al cerrar el pan que no se vendió», «la cooperativa reparte verdura entre las casas del barrio». Lo guardado pasa de un lugar a las casas, sin plata de por medio. La pieza `pierde` es el ejemplo más parecido | Chico |
 | **Una votación** | «Se vota si los domingos se abre», y si gana, la regla empieza a valer. Ya hay una armada como ejemplo en `pruebas/piezas.js`: falta que sea una pieza que se pueda pedir con palabras | Chico |
-| **Un sorteo** | «Se sortea un subsidio entre diez casas». Tiene que salir de `dice`, para que la misma semilla dé lo mismo | Chico |
+| **Un sorteo** | «Se sortea un subsidio entre diez casas». Tiene que salir de `tiraDado`, para que la misma semilla dé lo mismo | Chico |
 | **Otro cambio técnico** | Algo que rinde más o gasta menos y hoy no está en la lista (`TECN`): el agua de riego, el boleto, el tiempo de un trámite | Chico |
 | **Otra cosa que la gente tiene** | Hoy la única cosa que «da» algo es el celular, que da internet (`DAN` en `motor/cosas.js`). Una bicicleta que da cómo moverse, una heladera que da dónde guardar comida | Chico a mediano |
 | **Otro problema para el comienzo** | Un pueblo donde casi nadie tiene nada, o uno que recién empieza (`CONDS`, en `motor/partida.js`). El problema no se pone como número: algo pasa meses antes y se empieza con lo que quedó | Mediano |

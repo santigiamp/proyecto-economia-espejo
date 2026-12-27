@@ -73,18 +73,18 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 - **Lo ajeno se anota.** Un modelo, una imagen, una tipografía o una biblioteca que no se hizo acá va con su origen y su permiso en `docs/CREDITOS.md`, en el mismo cambio.
 - **El motor no nombra a los lugares de este pueblo.** No se escribe `'bar'` ni `W.a.super`, sino `PAPEL.bar` y `W.a[PAPEL.super]`. Los datos de cada empresa van en `motor/datos.js`.
 - Un archivo nuevo del motor va en `index.html` y en la lista de `pantalla/futuros.js`, en el mismo orden.
-- El azar sale de `dice` y `noise`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
-- La plata no aparece ni desaparece: `Motor.audit(W)` tiene que dar casi cero después de cualquier cambio.
+- El azar sale de `tiraDado` y `azarFijo`, así que la misma semilla da lo mismo. No usar `Math.random` en el motor.
+- La plata no aparece ni desaparece: `Motor.revisaLasCuentas(W)` tiene que dar casi cero después de cualquier cambio.
 
 ## Cómo se edita y se prueba
 
 @docs/CODIGO.md
 
-- En lo viejo hay líneas muy largas: no poner `//` en el medio de una. Lo nuevo no se escribe así. Editar con reemplazos que comprueben que el texto aparece una sola vez.
+- Editar con reemplazos que comprueben que el texto aparece una sola vez.
 - **Antes de tocar algo, preguntarle al mapa del código:** `node pruebas/mapa.js nombre` dice dónde está y quién lo usa; con un número al final, hasta dónde llega el cambio; `.dato` dice quién lo lee y quién lo escribe; con un archivo, qué toma de otros y quién lo usa.
 - **Después de cada edición: `node pruebas/calidad.js`** (un segundo). Si falla, se arregla lo nuevo; no se sube la medida.
 - **Al terminar un cambio: `node pruebas/todas.js`** (unos quince minutos). Una conducta nueva suma su prueba en `pruebas/`, y si cambia una fórmula o un supuesto principal, se actualiza `docs/MOTOR.md`.
-- Un cambio del motor se mide con varias semillas y por lo menos un año, mirando `audit`, reservas y precios.
+- Un cambio del motor se mide con varias semillas y por lo menos un año, mirando `revisaLasCuentas`, reservas y precios.
 - Lo visual se mira en pantalla, de día y de noche, en computadora y celular.
 - En pruebas, no borrar los experimentos guardados del usuario.
 - **Dónde va una regla nueva:** acá solo si vale para todo el proyecto, en una o dos líneas. Lo demás, en el `CLAUDE.md` de su carpeta.

@@ -24,7 +24,7 @@ Las fórmulas de abajo son las reglas escritas: lo que hace cada uno cuando no d
 
 ## La plata no aparece ni desaparece
 
-Cada pago tiene dos lados: sale de alguien y le llega a alguien. Pasa siempre por la misma función, `pay`, en [`cuentas.js`](../motor/cuentas.js).
+Cada pago tiene dos lados: sale de alguien y le llega a alguien. Pasa siempre por la misma función, `pagaA`, en [`cuentas.js`](../motor/cuentas.js).
 
 Lo que tiene cada uno, menos lo que debe, se calcula así:
 
@@ -36,7 +36,7 @@ Lo que tiene cada uno, menos lo que debe, se calcula así:
 | Banco Central | dólares + adelantos al Estado + préstamos a bancos − reservas de los bancos − cuenta del Estado − billetes |
 | Resto del mundo | la contrapartida de los dólares del pueblo |
 
-La auditoría (`Motor.audit`) comprueba tres cosas y devuelve el mayor desvío que encuentra:
+La auditoría (`Motor.revisaLasCuentas`) comprueba tres cosas y devuelve el mayor desvío que encuentra:
 
 1. lo que tiene cada uno coincide con la suma de todos sus movimientos;
 2. los depósitos y préstamos que anota cada banco coinciden con los de sus clientes;
@@ -80,7 +80,7 @@ Gasta 80 de cada 100 pesos que entran. Si el banco paga más de lo que espera qu
 
 Primero paga lo fijo (alquiler, servicios, transporte). Después, comida. Lo que sobra se reparte entre ropa, salidas, tecnología y arreglos, según sus gustos.
 
-Está en `deSiempre`, en [`criterio.js`](../motor/criterio.js), y en `budget`, en [`compras.js`](../motor/compras.js).
+Está en `deSiempre`, en [`criterio.js`](../motor/criterio.js), y en `presupuestoDeCasa`, en [`compras.js`](../motor/compras.js).
 
 ### Qué compra en el súper
 
@@ -88,7 +88,7 @@ Está en `deSiempre`, en [`criterio.js`](../motor/criterio.js), y en `budget`, e
 
 *e* es distinta para cada uno de los 32 productos: 0,1 en la sal y 1,3 en el queso. Con más plata se compra casi la misma sal y bastante más queso. Si un producto se encarece más que el resto, se lleva menos. No se vuelve a comprar lo que quedó en casa.
 
-Está en `shop`, en [`compras.js`](../motor/compras.js).
+Está en `compraEnElSuper`, en [`compras.js`](../motor/compras.js).
 
 ### Qué espera cada uno de los precios
 
@@ -96,7 +96,7 @@ Está en `shop`, en [`compras.js`](../motor/compras.js).
 
 Lo que notó sale de comparar su propia canasta con lo que recordaba. En cada compra habla con un vecino al azar y se acerca 12% a lo que espera el otro. Nadie lee el índice oficial para decidir.
 
-Está en `look`, en [`compras.js`](../motor/compras.js).
+Está en `miraPrecios`, en [`compras.js`](../motor/compras.js).
 
 ### A qué precio vende una empresa
 
@@ -108,7 +108,7 @@ El precio al que quiere llegar es su costo más un margen. En el súper:
 
 Si la góndola se está vaciando, lo sube. En los demás comercios y servicios cada uno tiene su mezcla de sueldos, nafta e insumos de afuera, y cobra más cuando no da abasto. Cuando cambia el IVA no lo pasa todo de golpe: cerca de la mitad de una baja y 95% de una suba.
 
-Está en `PRICE`, `services` y `traslado`, en [`empresas.js`](../motor/empresas.js).
+Está en `PRICE`, `ajustaPreciosDeServicios` y `traslado`, en [`empresas.js`](../motor/empresas.js).
 
 ### Cuánto se produce
 
@@ -122,7 +122,7 @@ Busca a alguien si trabaja a más del 102% de su capacidad dos meses seguidos y 
 
 Quien busca trabajo no se entera de todos los puestos, y un conocido adentro ayuda. Pide casi lo que ganaba y acepta 4% menos cada mes.
 
-Está en `cierraMes`, en [`mes.js`](../motor/mes.js), y en `market`, en [`trabajo.js`](../motor/trabajo.js).
+Está en `cierraMes`, en [`mes.js`](../motor/mes.js), y en `mercadoLaboral`, en [`trabajo.js`](../motor/trabajo.js).
 
 ### Cómo cambia un sueldo
 
@@ -136,7 +136,7 @@ El 85% es un punto de partida: cada persona lo arregla con quien la dirige. En p
 
 La base son dos meses de ingreso para una casa y 1,2 meses de costos para una empresa. El multiplicador queda entre 0,1 y 1,8. Además, el banco no presta más de lo que le permiten el encaje (10%) y su capital, y corta el crédito si está perdiendo depósitos.
 
-Está en `limit`, `cupoDeCredito` y `borrow`, en [`pagos.js`](../motor/pagos.js).
+Está en `topeDeDeuda`, `cupoDeCredito` y `pideAlBanco`, en [`pagos.js`](../motor/pagos.js).
 
 ### Cuánto vale el dólar
 
@@ -144,13 +144,13 @@ Está en `limit`, `cupoDeCredito` y `borrow`, en [`pagos.js`](../motor/pagos.js)
 
 Cada día se acerca un 4% a ese precio, y nunca se mueve más de 2%. Con la mitad de los dólares sube 23%; si sobran, baja con la misma fuerza. El Gobierno también puede fijarlo. Si nadie dirige el Banco Central con IA y las reservas caen al 12% de las iniciales, un dólar fijo salta 35%.
 
-Está en `flota` y `step`, en [`dia.js`](../motor/dia.js).
+Está en `flota` y `pasaUnDia`, en [`dia.js`](../motor/dia.js).
 
 ### Qué se compra afuera
 
 > parte importada = 1 ÷ (1 + [precio de afuera ÷ precio de acá]^6)
 
-A igual precio, mitad y mitad. Si lo de afuera cuesta 20% menos, casi 80%. Está en `share`, en [`leyes.js`](../motor/leyes.js).
+A igual precio, mitad y mitad. Si lo de afuera cuesta 20% menos, casi 80%. Está en `parteQueSeTraeDeAfuera`, en [`leyes.js`](../motor/leyes.js).
 
 ### Cómo se miden los totales
 

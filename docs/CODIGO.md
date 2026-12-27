@@ -3,7 +3,7 @@
 Para que alguien que no lo escribió, persona o IA, entienda una función leyéndola una vez. Vale para el código nuevo y para lo que se toca. Lo viejo no se reescribe todo junto.
 
 ## Nombres
-- **En español**, como el resto del juego. Hay nombres viejos en inglés (`mortgage`, `works`): se cambian cuando se toca esa función.
+- **En español**, como el resto del juego. Si aparece uno viejo en inglés, se cambia cuando se toca esa función.
 - **Una función dice qué hace**, con un verbo: `prestaParaVivienda`, `cierraMes`. Si contesta sí o no, se lee como una pregunta: `puedePagar`, `esFeriado`, `hayLugar`.
 - **Una variable dice qué guarda**: `cuota`, `tasa`, `casa`. No `q`, `th`, `h`.
 - **Una sola palabra para cada cosa** en todo el proyecto. Antes de inventar un nombre, buscar con `node pruebas/mapa.js nombre` si eso ya existe.

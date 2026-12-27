@@ -13,7 +13,7 @@ La idea es que lo que falta lo sume quien lo necesite, con su propia IA si quier
 
 1. **Es general.** Sirve para muchos casos. «Un comercio vende más barato algunos productos» es una pieza; «la oferta de asado del viernes» es un caso.
 2. **Pone el hecho, no la conducta.** Dice qué pasa y qué cambia en lo material. Qué hace la gente con eso lo decide cada uno.
-3. **La plata cierra.** Cada peso sale de alguien y le llega a alguien. `Motor.audit` tiene que dar casi cero.
+3. **La plata cierra.** Cada peso sale de alguien y le llega a alguien. `Motor.revisaLasCuentas` tiene que dar casi cero.
 4. **Trae su prueba** en `pruebas/`.
 
 Además, el juego es neutral: cuenta lo que pasó, sin puntajes ni juicios. Y el pueblo no está en ningún país: no se nombran lugares reales.
