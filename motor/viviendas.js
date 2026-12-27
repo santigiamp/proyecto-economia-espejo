@@ -145,7 +145,7 @@ function terminaLaObra(W, casa, cuentaObra) {
     `${W.a[obra.f].n} terminó una casa ${obra.fin ? 'de fin de semana' : 'nueva'} para ${obra.who === 'gob' ? 'el Gobierno' : cuentaObra.n}.`,
     'bien'
   );
-  if (hijo && hijo.h === obra.who) ocupanCasaNueva(W, casa, [hijo, ...sinCasa(W).filter(p => p.h !== hijo.h)]);
+  if (hijo && hijo.h === obra.who) preguntas.hayCasaPara(W, casa, [hijo, ...sinCasa(W).filter(p => p.h !== hijo.h)]);
 }
 function avanzaLaObra(W, casa) {
   const cuenta = W.a[casa],

@@ -143,7 +143,7 @@ function traeGenteDeOficio(W, oficio, cuantas) {
       .sort((x, y) => W.a[x].np - W.a[y].np || (x < y ? -1 : 1))[0];
     if (!casa) return false;
     const edad = 21 + Math.floor(tiraDado(W, 'ed' + i) * 24),
-      ficha = Ficha.familia((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0],
+      ficha = preguntas.familiaNueva((W.seed || 1) ^ (W.az || 0), 'of' + W.nid, { tipo: 'solo', nv: 1, ya: usados(W) }).l[0],
       persona = creaPersona(W, casa, ficha.n, ficha.ap, edad, 'activo', 'Busca trabajo', { mu: ficha.mu, ge: ficha.ge });
     persona.of = oficio;
     persona.hu = 1;

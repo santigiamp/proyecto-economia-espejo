@@ -212,3 +212,26 @@ function vendeAuto(W, casa) {
   anotaNovedad(W, casa, `${cuenta.n} le vendió el auto usado a ${W.a[compradora].n}.`, 'regla');
   return true;
 }
+function pierdeElAuto(W, casa, motivo) {
+  // se queda sin auto; se lo paga el seguro si era contra todo. Devuelve qué seguro tenía
+  const cuenta = W.a[casa],
+    valor = precioDeUsado(W, cuenta) / 0.75,
+    seguro = seguroDelAuto(W, cuenta);
+  delete cuenta.dur.auto;
+  cuenta.da = 0;
+  if (seguro === 2) pagaElSeguro(W, casa, valor, motivo);
+  return seguro;
+}
+function pagaUnChoque(W, casa, otra, gravedad) {
+  // los arreglos del auto propio y del otro, si lo hay. gravedad: 0 un raspón … 1 destrucción total. Devuelve qué seguro tenía
+  const valor = precioDelDurable(W, 'auto'),
+    seguro = seguroDelAuto(W, W.a[casa]);
+  if (gravedad > 0.95) pierdeElAuto(W, casa, 'Destrucción total');
+  else danaAuto(W, casa, valor * (0.05 + 0.45 * gravedad * gravedad), 1);
+  if (!otra) return seguro;
+  const arreglo = valor * (0.04 + 0.3 * gravedad * gravedad);
+  danaAuto(W, otra, arreglo);
+  if (seguro) pagaElSeguro(W, otra, arreglo, 'Daño a terceros');
+  else pagaA(W, casa, otra, reunePlata(W, casa, arreglo), 'Daños del choque');
+  return seguro;
+}

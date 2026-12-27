@@ -5,16 +5,7 @@
 'use strict';
 
 const Ficha = (() => {
-  const azar = (semilla, clave) => {
-    let mezcla = Math.imul((semilla | 0) + 77, 2654435761);
-    for (let i = 0; i < clave.length; i++) mezcla = Math.imul(mezcla ^ clave.charCodeAt(i), 16777619);
-    mezcla ^= mezcla >>> 15;
-    mezcla = Math.imul(mezcla, 2246822507);
-    mezcla ^= mezcla >>> 13;
-    mezcla = Math.imul(mezcla, 3266489909);
-    mezcla ^= mezcla >>> 16;
-    return (mezcla >>> 0) / 4294967296;
-  }; // azar en [0,1): depende de la semilla y de la clave, nunca del día
+  const azar = azarDeLaClave;
   const uno = (semilla, clave, lista) => lista[Math.floor(azar(semilla, clave) * lista.length)],
     acota = (x, minimo, maximo) => (x < minimo ? minimo : x > maximo ? maximo : x);
   const pesa = (semilla, clave, lista) => {

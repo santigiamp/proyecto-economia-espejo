@@ -172,3 +172,10 @@ function pasanLosReposos(W) {
     if (persona.leave) persona.leave--;
   }
 }
+function fallece(W, persona, motivo) {
+  if (persona.fijo) return;
+  Ficha.pierde(W, persona);
+  const pareja = W.p.find(q => q.id === persona.par);
+  if (pareja && pareja.job) pareja.leave = Math.max(pareja.leave || 0, 10);
+  cierraUnaVida(W, persona, motivo);
+}

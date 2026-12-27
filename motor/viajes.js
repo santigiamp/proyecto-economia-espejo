@@ -2,8 +2,6 @@
 'use strict';
 
 // ───────── viajes y ahorro en dólares ─────────
-const VIA = { avion: ['Avión', 130, 26], bus: ['Ómnibus', 35, 13], auto: ['Auto', 12, 13] }; // pasaje y gasto por persona y por día, a precios iniciales
-const costoDelViaje = (W, cuantos, dias, medio) => (cuantos * (VIA[medio][1] + VIA[medio][2] * dias) * W.tc) / TC0;
 function plan(W, casa, ids, desde, hasta, medio) {
   // reserva un viaje; se paga al salir y durante la estadía
   if (!(hasta > desde) || desde <= W.day || !VIA[medio] || (medio === 'auto' && !autoAnda(W.a[casa]))) return false;
@@ -27,51 +25,21 @@ function terminaElViaje(W, viaje, viajan, motivo) {
 }
 function saleDeViaje(W, viaje, viajan, nombre) {
   // paga el pasaje y parte; dice si pudo
-  const cuenta = W.a[viaje.h],
-    cuantos = viajan.length,
-    termina = motivo => terminaElViaje(W, viaje, viajan, motivo);
-  const pasaje = (cuantos * VIA[viaje.via][1] * W.tc) / TC0,
-    semana = (cuantos * VIA[viaje.via][2] * 7 * W.tc) / TC0;
-  if (viajan.some(p => p.sick) || (viaje.via !== 'auto' && cupoDeDolares(W, viaje.h, pasaje + semana) < (pasaje + semana) * 0.5)) {
-    termina(viajan.some(p => p.sick) ? `${nombre} suspendió el viaje por enfermedad.` : `${nombre} no pudo viajar: no consiguió dólares.`);
+  const problema = viajan.some(p => p.sick)
+    ? 'suspendió el viaje por enfermedad'
+    : compraPasajes(W, viaje.h, viajan.length, viaje.via);
+  if (problema) {
+    terminaElViaje(W, viaje, viajan, `${nombre} ${problema}.`);
     return false;
   }
-  if (cuenta.dep < pasaje + semana) pagaConTarjeta(W, viaje.h, pasaje + semana - cuenta.dep);
-  if (cuenta.dep < pasaje) {
-    termina(`${nombre} suspendió el viaje: no le alcanzó la plata.`);
-    return false;
-  }
-  if (viaje.via === 'bus' && !hay(W, PAPEL.colectivo)) {
-    termina(`${nombre} no pudo viajar: no hay colectivo.`);
-    return false;
-  }
-  if (viaje.via === 'avion') gastaAfuera(W, viaje.h, pasaje, 'Pasajes');
-  else
-    vendeAlHogar(
-      W,
-      viaje.h,
-      viaje.via === 'bus' ? PAPEL.colectivo : PAPEL.combustible,
-      pasaje,
-      viaje.via === 'bus' ? 'Pasajes' : 'Nafta y gasoil'
-    );
   viaje.on = 1;
-  cuenta.trip = W.day;
+  W.a[viaje.h].trip = W.day;
   viajan.forEach(p => {
     p.away = 1;
     if (p.job) p.vac = 1;
   });
   anotaNovedad(W, viaje.h, `${nombre} salió de viaje en ${VIA[viaje.via][0].toLowerCase()}.`, 'bien');
   return true;
-}
-function pagaLaEstadia(W, viaje, viajan, nombre) {
-  // una semana de gastos; si no alcanza, vuelven antes
-  const cuenta = W.a[viaje.h],
-    cuantos = viajan.length,
-    termina = motivo => terminaElViaje(W, viaje, viajan, motivo);
-  const gasto = (cuantos * VIA[viaje.via][2] * Math.min(7, viaje.to - W.day) * W.tc) / TC0;
-  if (cuenta.dep < gasto) pagaConTarjeta(W, viaje.h, gasto - cuenta.dep);
-  const x = gastaAfuera(W, viaje.h, Math.min(gasto, cuenta.dep), 'Gastos de viaje');
-  if (x < gasto * 0.4) termina(`${nombre} volvió antes: ${cuenta.dep < gasto * 0.5 ? 'se quedó sin plata' : 'llegó al tope de dólares'}.`);
 }
 function salenDeViaje(W) {
   const viajeros = viaje => W.p.filter(p => viaje.ids.includes(p.id) && p.h === viaje.h);
@@ -90,7 +58,10 @@ function salenDeViaje(W) {
       anotaNovedad(W, viaje.h, `${nombre} volvió del viaje.`, '');
       continue;
     }
-    if ((W.day - viaje.from) % 7 === 0) pagaLaEstadia(W, viaje, viajan, nombre);
+    if ((W.day - viaje.from) % 7) continue;
+    // cada semana paga la que viene; si no alcanza, vuelven antes
+    const problema = pagaLaEstadia(W, viaje.h, viajan.length, viaje.via, Math.min(7, viaje.to - W.day));
+    if (problema) terminaElViaje(W, viaje, viajan, `${nombre} volvió antes: ${problema}.`);
   }
 }
 function planeanVacaciones(W, casas) {

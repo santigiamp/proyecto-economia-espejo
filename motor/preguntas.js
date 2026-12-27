@@ -3,6 +3,11 @@
    Quien sabe la respuesta la enchufa con `enchufa`. Un aviso no contesta nada: es el momento del día o del mes en que lo enchufado hace lo suyo. */
 'use strict';
 
+const familiaSencilla = (semilla, clave) => {
+  // una pareja con un hijo, sin nada propio más que el nombre
+  const persona = (nombre, edad, esMujer, rol, padres) => ({ n: nombre + ' ' + clave, ap: 'Vecinos', edad, mu: esMujer, rol, pa: padres });
+  return { ap: 'Vecinos', l: [persona('Ana', 35, 1, 'a', []), persona('Juan', 37, 0, 'b', []), persona('Luz', 10, 1, 'hijo', [0, 1])] };
+};
 const preguntas = {
   // ── ¿quién puede trabajar hoy? Todos los que tienen trabajo ──
   estaEnfermo: () => false,
@@ -45,7 +50,32 @@ const preguntas = {
   quiereEntrarAhi: () => false,
   // cómo es cada uno al hablar de plata
   razonesDelTrato: () => [], // [puntos que suma o resta al sueldo, por qué]
-  razonesDeQuienDirige: () => [] // cuánto suma o resta cada una a la chance de un aumento
+  razonesDeQuienDirige: () => [], // cuánto suma o resta cada una a la chance de un aumento
+
+  // ── ¿hoy se trabaja? De lunes a viernes ──
+  esFeriado: () => '', // cómo se llama el feriado de ese día
+  feriadosDelMes: () => 0, // cuántos días de trabajo se pierden
+  feriadosDeSiempre: () => ({}),
+  cuantosVisitan: () => 1, // cuántas veces más gente de afuera viene este mes
+  hayMalTiempo: () => false, // si llueve tan fuerte que nadie sale a la calle
+  cambioElAlmanaque() {}, // quien recuerda en qué fecha cae algo, lo olvida
+
+  // ── la gente: sin nadie enchufado, la población queda quieta ──
+  conQueGanasTrabaja: () => 1, // cuánto rinde hoy, en veces lo suyo
+  familiaNueva: familiaSencilla,
+  hayCasaPara() {}, // se terminó una casa y hay quien la espera
+  llegoAlguien() {},
+  empiezaElPueblo() {},
+  completaLaGente() {}, // al abrir una partida guardada
+
+  // ── avisos: el día y el mes ──
+  correLaVoz() {},
+  empiezaElDia() {},
+  avanzanLosProyectos() {},
+  // al cerrar el mes, en este orden
+  creceLaGente() {},
+  cambiaElClimaDelMes() {},
+  seMudaLaGente() {}
 };
 const enchufa = loSuyo => Object.assign(preguntas, loSuyo);
 const faltaConPermiso = persona => preguntas.estaEnfermo(persona) || preguntas.estaDeLicencia(persona); // no va, pero el puesto sigue siendo suyo

@@ -148,14 +148,9 @@ const SACUDIDAS = {
     'Sequía',
     'El campo rinde 60% menos durante 3 meses',
     W => {
-      W.shock.sequia = 90;
-      anotaNovedad(W, PAPEL.cooperativa, 'Sequía: el campo rinde 60% menos por tres meses.', 'mal');
+      empiezaUnaSequia(W);
     }
   ],
-  granizo: ['Granizo', CLIMAS.granizo[1], W => cambiaElClima(W, 'granizo')],
-  helada: ['Helada', CLIMAS.helada[1], W => cambiaElClima(W, 'helada')],
-  inundacion: ['Inundación', CLIMAS.inundacion[1], W => cambiaElClima(W, 'inundacion')],
-  tormenta: ['Tormenta fuerte', CLIMAS.tormenta[1], W => cambiaElClima(W, 'tormenta')],
   deva: [
     'Devaluar 40%',
     'El dólar salta de un día para el otro',
@@ -171,39 +166,6 @@ const SACUDIDAS = {
     (W, x = 500 * W.gIdx) => {
       for (const casa of hogaresHabitados(W)) pagaElEstado(W, casa, x, 'Bono extraordinario');
       anotaNovedad(W, 'gob', `El Gobierno repartió un bono de ${enPesosEnteros(x)} a cada hogar.`, 'bien');
-    }
-  ],
-  bebes: [
-    'Nacen ocho bebés',
-    'Más bocas hoy, más trabajadores dentro de 18 años',
-    W => {
-      const parejas = W.p.filter(p => p.par !== undefined && p.age >= 20 && p.age < 46 && p.id < p.par).slice(0, 8);
-      if (!parejas.length) return false;
-      parejas.forEach(p => nacimiento(W, p.h, p));
-      anotaNovedad(W, 'gob', `Nacieron ${parejas.length} bebés.`, 'bien');
-    }
-  ],
-  viejo: [
-    'El pueblo envejece 10 años',
-    'Todos cumplen diez años de golpe',
-    W => {
-      for (const persona of W.p) persona.mm += 120;
-      anotaNovedad(W, 'gob', 'Pasaron diez años en un día: todos envejecieron.', 'regla');
-    }
-  ],
-  joven: [
-    'Llegan familias jóvenes',
-    'Una por cada casa vacía',
-    W => {
-      const vacias = paraQuien(W);
-      if (!vacias.length) return false;
-      const listos = [];
-      listos.force = 1;
-      vacias.forEach((casa, i) => {
-        W.seed += 17;
-        ocupanCasaNueva(W, casa, listos);
-        W.seed -= 17;
-      });
     }
   ],
   exodo: [
@@ -322,9 +284,7 @@ const Motor = {
   lleva,
   cosasHoy,
   cambiaTec,
-  ficha: Ficha,
   mujer,
-  doceJustos,
   vistazo,
   lePaso,
   brecha,
@@ -346,17 +306,7 @@ const Motor = {
   ponFecha,
   arranque,
   mesDe,
-  FIESTAS,
-  FERIA0,
-  fiestaDe,
-  feriadoDe,
-  feriado,
   calW,
-  cuandoEs,
-  gana,
-  festeja,
-  deMisa,
-  seVienen,
   amplia,
   socio,
   presta,
@@ -377,11 +327,10 @@ const Motor = {
   donar,
   sinDespido,
   limpiaPlanta,
-  limpiaGasto,
   RIGE,
-  MIRA,
   gastoDe,
-  gastaP,
+  macetas,
+  compraPlanta,
   gastaTot,
   conIVA,
   tocaIVA,
@@ -395,13 +344,6 @@ const Motor = {
   consumoElegido,
   quejas,
   comoEstan,
-  RATOS,
-  ratosDe,
-  macetas,
-  compraPlanta,
-  rigeHoy,
-  tieneCri,
-  deLaCasa,
   tomaGente,
   olvida,
   mira,
@@ -436,9 +378,6 @@ const Motor = {
   propias,
   ponePx,
   decide,
-  decidenP,
-  caracter,
-  opina,
   alcanza,
   leLlega,
   jefe,
@@ -449,7 +388,6 @@ const Motor = {
   encarga,
   leManda,
   parte,
-  PLANES,
   cerrado,
   marca,
   saldo,
@@ -524,13 +462,9 @@ const Motor = {
   USDK,
   plataAbreviada,
   BOOK,
-  cambiaElClima,
-  CLIMAS,
   empiezaRumor,
   rescataAlBanco,
   CORRIDAS,
-  chocaElAuto,
-  leRobanElAuto,
   vendeAuto,
   precioDeUsado,
   seguroDelAuto,
@@ -554,7 +488,6 @@ const Motor = {
   cambiaConsumoDe,
   cambiaLaDieta,
   consumoMensual,
-  cambiaLaComunidadDe,
   fondoComun,
   traeGenteDeOficio,
   buscanGenteDeOficio,
@@ -587,14 +520,8 @@ const Motor = {
   loQueSabeHacer,
   guardaBilletesEnCasa,
   billetesEnCasas,
-  known,
-  vaAMisa,
-  todosLosVinculos,
   daPlataAOtraCasa,
-  quienesAyudan,
-  conocidoEnLaEmpresa,
   saldoEntreCasas,
-  ENFERMEDADES,
   QUIEN_TRABAJA_EL_LOTE,
   arriendoDelLote,
   precioDelCampo,
@@ -618,7 +545,6 @@ const Motor = {
   MES,
   DIA,
   VIA,
-  plan,
   costoDelViaje,
   cupoDeTarjeta,
   dolaresGuardados,
@@ -645,7 +571,6 @@ const Motor = {
   GRUPOS,
   FRONTERAS,
   DIETAS,
-  pasaEnLaVida,
   costoDeLaCanasta,
   canastaRecordada,
   encarecimiento,
@@ -667,8 +592,6 @@ const Motor = {
   empleadosDe,
   acotaEntre,
   sumaDe,
-  presupuestoDeCasa,
-  SITUACIONES,
-  situacionArmada
+  presupuestoDeCasa
 };
 globalThis.Motor = Motor;

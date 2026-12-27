@@ -468,3 +468,15 @@ function pagaEnBonos(W, casa, x, detalle) {
     W.ev.push({ ...pago, n: detalle });
   }
 }
+function empiezaUnaSequia(W) {
+  W.shock.sequia = 90;
+  anotaNovedad(W, PAPEL.cooperativa, 'Sequía: el campo rinde 60% menos por tres meses.', 'mal');
+}
+function pierdeLaCosecha(W, empresa, parte, porQue) {
+  // se pierde esa parte de lo sembrado; el seguro cubre algo. Devuelve cuánto valía
+  const cuenta = W.a[empresa],
+    perdida = parte * W.yl[empresa] * (cuenta.rev || 0) * 1.6;
+  W.yl[empresa] *= 1 - parte;
+  if (cuenta.asg !== false) pagaElSeguro(W, empresa, perdida * 0.6, 'Cosecha perdida por ' + porQue);
+  return perdida;
+}

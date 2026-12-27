@@ -20,7 +20,7 @@ function hechoDia(W) {
     for (const persona of W.p) if (destinos.has(persona.h) || (persona.job && destinos.has(persona.job))) seEntera(W, persona, 'les');
     return;
   }
-  if (malTiempo(W)) return;
+  if (preguntas.hayMalTiempo(W)) return;
   const hab = calW(W, W.day).hab,
     destinos = new Set(enCurso.paso);
   for (const persona of W.p)

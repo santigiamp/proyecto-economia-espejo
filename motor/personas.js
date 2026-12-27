@@ -185,37 +185,6 @@ function cambiaElAnimo(W, { tipo, casas, destino, nombre, x }) {
     x > 0 && tipo === 'futuro' ? 'bien' : 'mal'
   );
 }
-// qué se le puede hacer pasar a alguien desde afuera; cada uno devuelve false si no se pudo
-const SUCESOS_DE_VIDA = {
-  enfermo: enfermaVecinos,
-  trata: mandaATratarse,
-  hijo: naceUnHijo,
-  canasta: cambiaLaCanasta,
-  muerte: muereOSeAccidenta,
-  accidente: muereOSeAccidenta,
-  jubila: dejaElTrabajo,
-  despide: dejaElTrabajo,
-  seva: dejaElTrabajo,
-  plata: reparteDineroNuevo,
-  loto: ganaLaLoto,
-  compu: entregaCompus,
-  choque: (W, { casas, x }) => casas.length === 1 && chocaElAuto(W, casas[0], x || 0.5),
-  robo: (W, { casas }) => casas.length === 1 && leRobanElAuto(W, casas[0]),
-  vendeauto: (W, { casas }) => casas.length === 1 && vendeAuto(W, casas[0]),
-  incendio: incendiaLaCasa,
-  acopio: adelantaCompras,
-  vicio: cambiaElAnimo,
-  futuro: cambiaElAnimo
-};
-function pasaEnLaVida(W, tipo, destino, x) {
-  const { hh: casas, pp: personas } = destinos(W, destino || ''),
-    varias = casas.length > 1,
-    nombre = varias ? (destino ? GRUPOS[destino][0] : 'Todo el pueblo') : casas.length ? W.a[casas[0]].n : '';
-  if (!casas.length) return false;
-  if (!Object.hasOwn(SUCESOS_DE_VIDA, tipo)) return true;
-  const salio = SUCESOS_DE_VIDA[tipo](W, { tipo, destino, casas, personas, varias, nombre, x });
-  return salio === undefined ? true : salio;
-}
 const usados = W => new Set([...W.p, ...W.dead].map(p => p.n + ' ' + p.ap)); // para que nadie se llame igual que otro
 function creaPersona(W, casa, nombre, apellido, edad, situacion, puesto, x = {}) {
   // x: { mu, ge, edu, pa: [de quiénes es hijo], f: su ficha si ya viene hecha }
@@ -238,7 +207,7 @@ function creaPersona(W, casa, nombre, apellido, edad, situacion, puesto, x = {})
   if (x.mu !== undefined) persona.mu = x.mu;
   if (x.ge) persona.ge = x.ge;
   W.p.push(persona);
-  Ficha.nueva(W, persona, x.pa, x.f);
+  preguntas.llegoAlguien(W, persona, x.pa, x.f);
   actualizaHogar(W, casa);
   return persona;
 }
@@ -249,9 +218,8 @@ function seJubila(W, persona) {
   dejaElPuesto(W, persona, 'Jubilado/a');
   anotaNovedad(W, persona.h, `${persona.n} ${persona.ap} se jubiló${empresa ? ' y deja su puesto en ' + W.a[empresa].n : ''}.`, 'bien');
 }
-function fallece(W, persona, motivo) {
-  if (persona.fijo) return;
-  Ficha.pierde(W, persona);
+function cierraUnaVida(W, persona, motivo) {
+  // las cuentas de quien murió: el puesto que deja, el sepelio y la herencia
   const casa = persona.h,
     cuenta = W.a[casa];
   W.dead.unshift({ n: persona.n, ap: persona.ap, age: persona.age, d: W.day, why: motivo });
@@ -259,10 +227,7 @@ function fallece(W, persona, motivo) {
   W.p = W.p.filter(q => q !== persona);
   if (persona.job) dejaElPuesto(W, persona, '');
   const pareja = W.p.find(q => q.id === persona.par);
-  if (pareja) {
-    delete pareja.par;
-    if (pareja.job) pareja.leave = Math.max(pareja.leave || 0, 10);
-  }
+  if (pareja) delete pareja.par;
   anotaNovedad(W, casa, `Murió ${persona.n} ${persona.ap}, a los ${persona.age} años${motivo ? ', ' + motivo : ''}.`, 'mal');
   actualizaHogar(W, casa);
   const x = pagaA(W, casa, 'igl', Math.min(260 * W.gIdx, cuenta.dep * 0.25), 'Sepelio', persona.n);

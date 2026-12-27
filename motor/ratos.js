@@ -56,28 +56,6 @@ function ratosDe(W, persona) {
   for (const z of gustos) pon(...z);
   return lista;
 }
-const deFabrica = (W, casa) => {
-    const nivel = W.a[casa].niv;
-    return nivel === 'villa' ? 0 : nivel === 'country' ? 2 : 1;
-  },
-  macetas = (W, casa) => deFabrica(W, casa) + (W.a[casa].mac || 0),
-  MACMAX = 4; // con cuántas plantas se arma cada casa, más las que compraron
-const PLANTA = 4.3; // una planta en maceta, unos $15.000: estimado
-function compraPlanta(W, casa, cuantas) {
-  // la paga en Ropa y hogar; devuelve cuántas pudo comprar
-  const cuenta = W.a[casa],
-    tienda = cuenta && cuenta.np ? negocio(W, PAPEL.ropa, casa) : PAPEL.ropa;
-  if (!cuenta || !cuenta.np || W.a[tienda].shut) return 0;
-  const precio = PLANTA * W.px[tienda],
-    compra = Math.min(Math.round(cuantas), MACMAX - macetas(W, casa), Math.floor((cuenta.dep * 0.2) / precio));
-  if (!(compra > 0)) return 0;
-  const y = pagaA(W, casa, tienda, compra * precio, 'Plantas y macetas');
-  if (y < compra * precio * 0.99) return 0;
-  W.cons += y;
-  W.a[tienda].iva += (y * W.r.iva) / (100 + W.r.iva);
-  cuenta.mac = (cuenta.mac || 0) + compra;
-  return compra;
-}
 function suRato(W, persona, decision) {
   // lo que dijo que hace en su casa; devuelve lo que compró
   const elegidos = enLista(decision.rato)

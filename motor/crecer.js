@@ -23,7 +23,7 @@ function nacimiento(W, casa, padre) {
   if (trabaja) trabaja.leave = 90;
   const semilla = (W.seed || 1) ^ (W.az || 0),
     clave = 'nace' + W.nid,
-    esMujer = Ficha.az(semilla, clave) < 0.5,
+    esMujer = azarDeLaClave(semilla, clave) < 0.5,
     apellido = padre ? padre.ap : '',
     existentes = usados(W),
     nombre = Ficha.nombre(semilla, clave, 0, esMujer, n => existentes.has(n + ' ' + apellido) || deCasa(W, casa).some(q => q.n === n));

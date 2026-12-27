@@ -5,27 +5,14 @@ function chocaElAuto(W, casa, gravedad) {
   // gravedad: 0 un raspón … 1 destrucción total
   const cuenta = W.a[casa];
   if (!autoAnda(cuenta)) return false;
-  const valor = precioDelDurable(W, 'auto'),
-    seguro = seguroDelAuto(W, cuenta),
-    conAuto = hogaresHabitados(W).filter(g => g !== casa && autoAnda(W.a[g])),
+  const conAuto = hogaresHabitados(W).filter(g => g !== casa && autoAnda(W.a[g])),
     otra =
       conAuto.length && tiraDado(W, 'choca' + casa) < 0.55
         ? conAuto[Math.floor(tiraDado(W, 'conq' + casa) * conAuto.length * 0.999)]
-        : null;
+        : null,
+    seguro = pagaUnChoque(W, casa, otra, gravedad);
   let texto = `${cuenta.n} chocó ${otra ? 'con el auto de ' + W.a[otra].n : 'en la calle'}`;
-  if (gravedad > 0.95) {
-    const x = precioDeUsado(W, cuenta) / 0.75;
-    delete cuenta.dur.auto;
-    cuenta.da = 0;
-    if (seguro === 2) pagaElSeguro(W, casa, x, 'Destrucción total');
-    texto += ' y el auto quedó destruido';
-  } else danaAuto(W, casa, valor * (0.05 + 0.45 * gravedad * gravedad), 1);
-  if (otra) {
-    const x = valor * (0.04 + 0.3 * gravedad * gravedad);
-    danaAuto(W, otra, x);
-    if (seguro) pagaElSeguro(W, otra, x, 'Daño a terceros');
-    else pagaA(W, casa, otra, reunePlata(W, casa, x), 'Daños del choque');
-  }
+  if (gravedad > 0.95) texto += ' y el auto quedó destruido';
   if (gravedad > 0.7) {
     const adultos = deCasa(W, casa).filter(p => p.age >= 18 && !p.away),
       persona = adultos[Math.floor(tiraDado(W, 'mane' + casa) * adultos.length * 0.999)];
@@ -47,11 +34,7 @@ function chocaElAuto(W, casa, gravedad) {
 function leRobanElAuto(W, casa) {
   const cuenta = W.a[casa];
   if (!cuenta.dur.auto) return false;
-  const x = precioDeUsado(W, cuenta) / 0.75,
-    seguro = seguroDelAuto(W, cuenta);
-  delete cuenta.dur.auto;
-  cuenta.da = 0;
-  if (seguro === 2) pagaElSeguro(W, casa, x, 'Robo del auto');
+  const seguro = pierdeElAuto(W, casa, 'Robo del auto');
   anotaNovedad(
     W,
     casa,
@@ -89,8 +72,4 @@ function percancesDelMes(W) {
       danaEmpresa(W, empresa, x, 'Incendio o rotura');
       anotaNovedad(W, empresa, `Un incendio dañó ${W.a[empresa].n}: arreglar cuesta $${plataAbreviada(Math.round(x))}.`, 'mal');
     }
-  if (W.r.cli) {
-    const sorteo = tiraDado(W, 'cielo');
-    if (sorteo < W.r.cli / 12) cambiaElClima(W, SKY0[Math.floor(tiraDado(W, 'tipo') * 3.999)]);
-  }
 }

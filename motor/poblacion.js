@@ -1,5 +1,5 @@
 /* Economía Espejo · La población: quiénes viven acá. Está aparte de todo lo demás para que pueda crecer sin tocar el resto.
-   El comienzo es siempre la gente de `FAMILIAS` (datos.js). De ahí en más, cada casa se arma sola: la familia sale de `Ficha.familia` (nadie se repite: nombre, carácter, historia, gustos, sueño y contradicción propios) y acá se le da casa, trabajo, cuentas y vecinos.
+   El comienzo es siempre la gente de `FAMILIAS` (datos.js). De ahí en más, cada casa se arma sola: la familia sale de `preguntas.familiaNueva` (la contesta la vida: nadie se repite) y acá se le da casa, trabajo, cuentas y vecinos.
    Lo que entrega es lo mismo que está escrito a mano en `FAMILIAS`: una lista de casas con su gente. `creaPueblo` (mundo.js) no sabe si las escribió alguien o salieron de acá. Otra manera de poblar (un censo, una IA, otra cultura) solo tiene que devolver esa lista. */
 'use strict';
 
@@ -58,7 +58,7 @@ function lugar(ficha) {
 }
 function sorteaPorPeso(semilla, que, opciones) {
   // opciones: [cosa, peso]
-  let resto = Ficha.az(semilla, que) * opciones.reduce((t, x) => t + x[1], 0);
+  let resto = azarDeLaClave(semilla, que) * opciones.reduce((t, x) => t + x[1], 0);
   for (const x of opciones) if ((resto -= x[1]) < 0) return x[0];
   return opciones.at(-1)[0];
 }
@@ -90,18 +90,18 @@ function armaVecino(semilla, quienEs, persona, familia, oficios, integrantes) {
   const base = [persona.n, persona.edad],
     extra = { fi: persona.f, ge: persona.ge, mu: persona.mu, pa: persona.pa.filter(x => x < integrantes) };
   if (persona.edad < 18 || persona.edad >= 65) return [...base, undefined, 0, undefined, extra];
-  const suerte = Ficha.az(semilla, quienEs + 'tr');
+  const suerte = azarDeLaClave(semilla, quienEs + 'tr');
   if (suerte > 0.95) return [...base, false, 0, 'Se ocupa de la casa', extra];
   if (suerte > 0.9) return [...base, null, 0, undefined, extra];
   const quiere = 330 + familia.nv * 95,
     trabajo = [0, 1, 2]
       .map(z => sorteaPorPeso(semilla, quienEs + 'of' + z, oficios))
       .sort((a, b) => Math.abs(a[1] - quiere) - Math.abs(b[1] - quiere))[0];
-  return [...base, trabajo[0], Math.round((trabajo[1] * (0.9 + 0.2 * Ficha.az(semilla, quienEs + 'su'))) / 10) * 10, trabajo[2], extra];
+  return [...base, trabajo[0], Math.round((trabajo[1] * (0.9 + 0.2 * azarDeLaClave(semilla, quienEs + 'su'))) / 10) * 10, trabajo[2], extra];
 }
 function armaCasaNueva(semilla, clave, familia, integrantes, oficios, queda) {
   // ocupa un lote de `queda`
-  const azar = Ficha.az,
+  const azar = azarDeLaClave,
     comoVive = CASAS[familia.nv],
     alguno = (que, opciones) => opciones[Math.floor(azar(semilla, clave + que) * opciones.length)],
     niv = eligeNivelDeCasa(queda, comoVive[0]);
@@ -132,7 +132,7 @@ function vecinosNuevos(cuantos, semilla, ficha) {
   let sumados = 0;
   for (let i = 0; sumados < cuantos; i++) {
     if (casas.length === LOTES) break; // no entra más gente en este mapa
-    const familia = Ficha.familia(semilla, 'nac' + i, {
+    const familia = preguntas.familiaNueva(semilla, 'nac' + i, {
         ya: usados,
         nv: sorteaPorPeso(semilla, 'nv' + i, niveles),
         tipo: sorteaPorPeso(semilla, 'ti' + i, HOGARES)

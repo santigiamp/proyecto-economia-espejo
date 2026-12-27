@@ -30,7 +30,7 @@ function empiezaLaPartida(W, condiciones, partida) {
 function vuelveALasReglasDePartida(W) {
   for (const ley of W.laws.slice()) derogaUnaLey(W, ley.id);
   W.r = W.par ? { ...reglasIniciales(), ...W.par.r } : reglasIniciales();
-  W.fer = { ...FERIA0 };
+  W.fer = { ...preguntas.feriadosDeSiempre() };
   for (const regla of ['tas', 'cop']) W.r[regla] = valorDePartida(W, regla);
   W.ov = W.par ? JSON.parse(JSON.stringify(W.par.ov)) : {};
   W.aj = {};
@@ -94,7 +94,6 @@ Object.assign(Motor, {
   escribeLaCultura,
   eligeQueInvestigar,
   dejaElDolarAlBancoCentral,
-  curaA,
   vuelveASuCanasta,
   olvidaElHecho,
   anotaQueLoPensaron,

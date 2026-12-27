@@ -75,7 +75,6 @@ function renuevaCupos(W, hoy) {
   const { dia, casas } = hoy;
   if (dia === 1) {
     for (const casa of casas) W.a[casa].cq = reglaPara(W, 'cup', casa) * deCasa(W, casa).filter(p => p.age >= 18).length;
-    planeanVacaciones(W, casas);
   }
 }
 // el campo produce, se reponen las góndolas y a quien le toca cambia precios
@@ -146,7 +145,7 @@ function recibeTuristas(W, hoy) {
     W,
     'ext',
     PAPEL.bar,
-    ((((420 * reglas.tur) / 100) * (fecha.m < 2 || fecha.m === 6 ? 2 : 0.7) * visitas(W) * W.tc) / TC0) *
+    ((((420 * reglas.tur) / 100) * (fecha.m < 2 || fecha.m === 6 ? 2 : 0.7) * preguntas.cuantosVisitan(W) * W.tc) / TC0) *
       Math.pow(W.tc / TC0 / W.px[PAPEL.bar], 0.8),
     'Turistas'
   );
@@ -898,15 +897,14 @@ function abreElDia(W, hoy) {
   W.dayDem = Array(CANTIDAD_DE_PRODUCTOS).fill(0);
   mueveElDolar(W, hoy);
   renuevaCupos(W, hoy);
-  if (W.trips.length) salenDeViaje(W);
-  fiestasDia(W, casas);
+  preguntas.empiezaElDia(W, casas);
 }
 // normas, paro, proyectos, comida y compra en el súper
 function viveLaGente(W, hoy) {
   const { toca } = hoy;
   normasDia(W, toca);
   anotaParo(W);
-  if (toca(12)) proyectos(W);
+  if (toca(12)) preguntas.avanzanLosProyectos(W);
   comer(W);
   for (const casa of hogares(W)) if (W.a[casa].np && vaAlSuper(W, casa)) compraEnElSuper(W, casa);
   // demanda suavizada (cada hogar compra una vez por semana)
@@ -1030,7 +1028,7 @@ function pasaUnDia(W) {
     desde = W.dn + 1,
     toca = vence => vence >= desde && vence <= hasta;
   if (hasta) W.dn = hasta; // toca(n): hoy toca lo que vencía el día n
-  if (W.he) hechoDia(W);
+  if (W.he) preguntas.correLaVoz(W);
   if (W.guion) seguir(W);
   seRompeLaHeladera(W);
   const casas = hogaresHabitados(W),

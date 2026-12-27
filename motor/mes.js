@@ -254,12 +254,9 @@ function pasaElMesDeLaGente(W) {
   mesLocales(W);
   W.pro.exr *= 0.985;
   nacenTerneros(W);
-  cumplenAños(W);
-  saludDelMes(W);
-  percancesDelMes(W);
-  estudian(W);
-  mudanzasDelMes(W);
-  Ficha.animos(W);
+  preguntas.creceLaGente(W);
+  preguntas.cambiaElClimaDelMes(W);
+  preguntas.seMudaLaGente(W);
 }
 function actualizaPreciosDelMes(W) {
   const reglas = W.r;

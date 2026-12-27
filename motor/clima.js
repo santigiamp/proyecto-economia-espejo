@@ -16,11 +16,8 @@ function pierdeCosechas(W, clima, lote, unLote, informe) {
     golpe = CLIMA[clima];
   for (const cultivo in golpe) {
     if (unLote && QUIEN_TRABAJA_EL_LOTE[lote] !== cultivo) continue;
-    const x = golpe[cultivo] * (unLote ? 1.6 / Math.max(1, lotesDe(cultivo)) : 1),
-      perdida = x * W.yl[cultivo] * (W.a[cultivo].rev || 0) * 1.6;
-    W.yl[cultivo] *= 1 - x;
-    informe.campo += perdida;
-    if (W.a[cultivo].asg !== false) pagaElSeguro(W, cultivo, perdida * 0.6, 'Cosecha perdida por ' + CLIMAS[clima][0].toLowerCase());
+    const parte = golpe[cultivo] * (unLote ? 1.6 / Math.max(1, lotesDe(cultivo)) : 1);
+    informe.campo += pierdeLaCosecha(W, cultivo, parte, CLIMAS[clima][0].toLowerCase());
   }
 }
 const RIESGO_POR_CLIMA = {
@@ -66,8 +63,7 @@ function cambiaElClima(W, clima, lote) {
     informe = { d: W.day, k: clima, one: unLote, lot: lote, campo: 0, casas: 0, autos: 0, emp: 0, cub: 0 },
     pagadoAntes = W.a[PAPEL.seguros].sq || 0;
   if (clima === 'sequia') {
-    W.shock.sequia = 90;
-    anotaNovedad(W, PAPEL.cooperativa, 'Sequía: el campo rinde 60% menos por tres meses.', 'mal');
+    empiezaUnaSequia(W);
     W.sky = informe;
     return true;
   }
@@ -97,3 +93,15 @@ const malTiempo = W => {
     W.day >= cielo.d
   );
 }; // ese día y el siguiente nadie sale a hacer mandados
+function cambiaElClimaDelMes(W) {
+  if (tiraDado(W, 'cielo') < W.r.cli / 12) cambiaElClima(W, SKY0[Math.floor(tiraDado(W, 'tipo') * 3.999)]);
+}
+// ───── lo que contesta y lo que se usa desde afuera ─────
+Object.assign(SACUDIDAS, {
+  granizo: ['Granizo', CLIMAS.granizo[1], W => cambiaElClima(W, 'granizo')],
+  helada: ['Helada', CLIMAS.helada[1], W => cambiaElClima(W, 'helada')],
+  inundacion: ['Inundación', CLIMAS.inundacion[1], W => cambiaElClima(W, 'inundacion')],
+  tormenta: ['Tormenta fuerte', CLIMAS.tormenta[1], W => cambiaElClima(W, 'tormenta')]
+});
+enchufa({ hayMalTiempo: malTiempo, cambiaElClimaDelMes });
+Object.assign(Motor, { cambiaElClima, CLIMAS, malTiempo });

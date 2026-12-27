@@ -237,7 +237,7 @@ function casaHijo(W, casa, hijo, lote) {
 function completa(W, ref) {
   // una partida guardada antes de que existiera el barrio: se le agregan los terrenos que faltan
   if (!W.bar) W.bar = BAR0();
-  Ficha.pon(W, ref);
+  preguntas.completaLaGente(W, ref);
   if (HOGARES_INICIALES.every(h => W.a[h])) return;
   const nuevo = creaPueblo(W.seed, false, W.border);
   for (const casa of HOGARES_INICIALES)

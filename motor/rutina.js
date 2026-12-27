@@ -47,7 +47,7 @@ function vaAlSuper(W, casa) {
   // una vez por semana, su día. Si no pudo, vuelve cuando puede, y no espera a quedarse sin nada
   const cuenta = W.a[casa];
   if (cuenta.sp !== undefined && W.day >= cuenta.sp) {
-    if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) return false;
+    if (cerrado(W, PAPEL.super) || preguntas.hayMalTiempo(W) || !quedan(W, casa).length) return false;
     delete cuenta.sp;
     cuenta.us = W.day;
     cuenta.fu = 1;
@@ -55,7 +55,7 @@ function vaAlSuper(W, casa) {
   } /* dijo que iba este día */
   const dias = cuenta.us === undefined ? 5 : W.day - cuenta.us;
   if (dias < 4 || (fechaDelDia(W.day).wd !== diaSuper(W, casa) && dias < 7)) return false;
-  if (cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) return false;
+  if (cerrado(W, PAPEL.super) || preguntas.hayMalTiempo(W) || !quedan(W, casa).length) return false;
   if (dias < 9 && tiraDado(W, 'rsup' + casa) > (dias > 7 ? 0.55 : 0.92)) return false;
   cuenta.us = W.day;
   return true;
@@ -71,7 +71,7 @@ function saleA(W, casa, salida) {
   if (!fecha.last) {
     if (
       fecha.d < x + Math.floor(fija(W, 'r' + salida + casa) * (y - x + 1)) ||
-      malTiempo(W) ||
+      preguntas.hayMalTiempo(W) ||
       (lugar && cerrado(W, lugar)) ||
       !quedan(W, casa).some(p => p.age > 13 && (salida === 'rem' || !preguntas.estaEnfermo(p)))
     )
@@ -93,7 +93,7 @@ function alBar(W, casa) {
   // su noche de la semana; si llueve fuerte, la que sigue
   const cuenta = W.a[casa];
   if (fechaDelDia(W.day).wd !== noche(W, casa) && !cuenta.bp) return false;
-  if (malTiempo(W)) {
+  if (preguntas.hayMalTiempo(W)) {
     cuenta.bp = 1;
     return false;
   }

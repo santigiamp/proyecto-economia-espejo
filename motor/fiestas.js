@@ -201,3 +201,7 @@ const seVienen = (W, dias = 45) => {
   for (let dia = W.day; dia <= W.day + dias; dia++) for (const fiesta of fiestaDe(dia)) lista.push([fiesta, dia]);
   return lista;
 };
+function olvidaEnQueFechaCaen() {
+  fieMemo.clear();
+  ferM.clear();
+}

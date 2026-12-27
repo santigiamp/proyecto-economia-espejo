@@ -32,7 +32,7 @@ function puebloSinSuministros() {
     v: 11,
     ep: EPOCH,
     bar: BAR0(),
-    fer: { ...FERIA0 },
+    fer: { ...preguntas.feriadosDeSiempre() },
     aj: {},
     dmd: {},
     rat: {},
@@ -191,7 +191,6 @@ function creaLosIntegrantes(W, id, apellido, opciones, miembros) {
     if (extra) {
       const { pa: padres, ...resto } = extra;
       Object.assign(persona, resto);
-      persona.an = { v: 0, w: '', d: W.day };
       if (padres.length) persona.hp = padres;
     }
   });
@@ -315,9 +314,7 @@ function preparaLosHogares(W) {
   actualizaHogar(W, FIJA);
   W.a[FIJA].n = W.a[FIJA].s = 'Santino Giampietro';
   abreLocales(W);
-  armaAmistades(W);
-  Ficha.pon(W);
-  nucleo(W);
+  preguntas.empiezaElPueblo(W);
   for (const casa of hogares(W)
     .filter(casa => W.a[casa].np && !W.a[casa].lot && deCasa(W, casa).some(p => p.job === PAPEL.cooperativa || p.job === PAPEL.estancia))
     .slice(0, 5))
@@ -427,7 +424,7 @@ const gente = (W, empresa) => {
   let activa = 0,
     falta = 0;
   for (const persona of empleadosDe(W, empresa)) {
-    const fuerza = persona.k * Ficha.brio(W, persona);
+    const fuerza = persona.k * preguntas.conQueGanasTrabaja(W, persona);
     if (vaATrabajar(persona)) activa += fuerza;
     else falta += fuerza;
   }

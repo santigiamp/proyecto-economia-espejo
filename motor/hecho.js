@@ -36,7 +36,7 @@ const esFondo = reg => enLista(reg).some(r => r.queda) && enLista(reg).every(deU
 function vanYa(W, casas) {
   for (const casa of casas) {
     const cuenta = W.a[casa];
-    if (cuenta.sp !== W.day || cerrado(W, PAPEL.super) || malTiempo(W) || !quedan(W, casa).length) continue;
+    if (cuenta.sp !== W.day || cerrado(W, PAPEL.super) || preguntas.hayMalTiempo(W) || !quedan(W, casa).length) continue;
     delete cuenta.sp;
     cuenta.us = W.day;
     cuenta.fu = 1;

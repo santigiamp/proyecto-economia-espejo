@@ -44,10 +44,7 @@ function ponFecha(momento) {
   ANO0 = fecha.getUTCFullYear();
   MES0 = fecha.getUTCMonth();
   calMemo.clear();
-  if (typeof fieMemo !== 'undefined') {
-    fieMemo.clear();
-    ferM.clear();
-  }
+  preguntas.cambioElAlmanaque();
 }
 function arranque(hoy = new Date()) {
   // [desde cuándo hay que hacer andar el pueblo, qué día se empieza a jugar]: hoy, con un año entero vivido antes
@@ -139,7 +136,17 @@ const fija = (W, clave) => {
 }; // un rasgo de cada hogar que no cambia
 const calW = (W, day) => {
   const fecha = fechaDelDia(day),
-    fer = feriadoDe(W, day);
+    fer = preguntas.esFeriado(W, day);
   return fer ? { ...fecha, fer, hab: false } : fecha;
 }; // el almanaque con los feriados que rigen en ese pueblo
-const habiles = (W, empresa) => (ABRE.has(rubro(empresa)) ? 1 : 1 - perdidos(W) / 22); // un feriado en día de semana es un día menos de los veintidós que se trabajan
+const habiles = (W, empresa) => (ABRE.has(rubro(empresa)) ? 1 : 1 - preguntas.feriadosDelMes(W) / 22); // un feriado en día de semana es un día menos de los veintidós que se trabajan
+const azarDeLaClave = (semilla, clave) => {
+  let mezcla = Math.imul((semilla | 0) + 77, 2654435761);
+  for (let i = 0; i < clave.length; i++) mezcla = Math.imul(mezcla ^ clave.charCodeAt(i), 16777619);
+  mezcla ^= mezcla >>> 15;
+  mezcla = Math.imul(mezcla, 2246822507);
+  mezcla ^= mezcla >>> 13;
+  mezcla = Math.imul(mezcla, 3266489909);
+  mezcla ^= mezcla >>> 16;
+  return (mezcla >>> 0) / 4294967296;
+}; // azar en [0,1): depende de la semilla y de la clave, nunca del día
