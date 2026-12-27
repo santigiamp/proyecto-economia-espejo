@@ -61,12 +61,6 @@ const eligeQueInvestigar = (W, tema) => {
 const dejaElDolarAlBancoCentral = (W, hasta) => {
   W.a.bc.li = hasta; // hasta ese día lo maneja quien dirige el Banco Central, y no salta solo
 };
-
-// ───── las personas ─────
-function curaA(persona) {
-  persona.sick = 0;
-  delete persona.tx;
-}
 function vuelveASuCanasta(W, persona) {
   delete persona.can;
   cambiaConsumoDe(W, persona, 0, null);

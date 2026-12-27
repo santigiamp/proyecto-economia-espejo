@@ -6,17 +6,6 @@ const quedan = (W, casa) => deCasa(W, casa).filter(p => !p.away),
     const adultos = quedan(W, casa).filter(p => p.age >= 18);
     return adultos.length > 0 && adultos.every(p => p.job);
   };
-const malTiempo = W => {
-  const cielo = W.sky;
-  return (
-    !!cielo &&
-    !cielo.one &&
-    cielo.k !== 'sequia' &&
-    cielo.k !== 'helada' &&
-    W.day - cielo.d <= (cielo.k === 'inundacion' ? 2 : 1) &&
-    W.day >= cielo.d
-  );
-}; // ese día y el siguiente nadie sale a hacer mandados
 const elige = (W, clave, opciones) => {
   let x = fija(W, clave);
   for (const [dia, peso] of opciones) if ((x -= peso) < 0) return dia;
@@ -126,16 +115,3 @@ function conRutina(W) {
     delete cuenta.pnd;
   });
 }
-const horaSalida = (W, casa, salida) => {
-  // a qué hora: quien trabaja, a la salida o el sábado; los demás, a la mañana o a la tarde
-  const costumbre = fija(W, 'rh' + salida + casa),
-    ruido = tiraDado(W, 'rh' + salida + casa) * 0.8;
-  if (salida === 'bar') return 20.4 + costumbre * 1.4 + ruido * 0.5;
-  if (salida === 'don') return 11.6 + costumbre * 0.8;
-  const diaSemana = fechaDelDia(W.day).wd;
-  return trabajanTodos(W, casa) && diaSemana > 0 && diaSemana < 6
-    ? 16.4 + costumbre * 2 + ruido
-    : costumbre < 0.6
-      ? 8.8 + costumbre * 4.6 + ruido
-      : 15.8 + (costumbre - 0.6) * 6 + ruido;
-};

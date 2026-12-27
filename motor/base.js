@@ -130,3 +130,16 @@ function azarFijo(W, clave) {
 }
 
 const tiraDado = (W, clave) => (azarFijo(W, clave) + 1) / 2; // en [0,1]
+const fija = (W, clave) => {
+  let huella = W.seed ^ 77;
+  for (const letra of clave) huella = Math.imul(huella ^ letra.charCodeAt(0), 16777619);
+  huella ^= huella >>> 15;
+  huella = Math.imul(huella, 2246822507);
+  return ((huella ^ (huella >>> 13)) >>> 0) / 4294967296;
+}; // un rasgo de cada hogar que no cambia
+const calW = (W, day) => {
+  const fecha = fechaDelDia(day),
+    fer = feriadoDe(W, day);
+  return fer ? { ...fecha, fer, hab: false } : fecha;
+}; // el almanaque con los feriados que rigen en ese pueblo
+const habiles = (W, empresa) => (ABRE.has(rubro(empresa)) ? 1 : 1 - perdidos(W) / 22); // un feriado en día de semana es un día menos de los veintidós que se trabajan

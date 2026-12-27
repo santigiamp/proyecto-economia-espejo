@@ -50,11 +50,6 @@ const feriadoDe = (W, day) => {
     z = feriados[`${fecha.m + 1}-${fecha.d}`];
   return fiesta ? FIESTAS[fiesta].n : z || '';
 };
-const calW = (W, day) => {
-  const fecha = fechaDelDia(day),
-    fer = feriadoDe(W, day);
-  return fer ? { ...fecha, fer, hab: false } : fecha;
-}; // el almanaque con los feriados que rigen en ese pueblo
 const cuandoEs = (day, clave) => {
   for (let dia = day; dia < day + 370; dia++)
     if (FIESTAS[clave] ? fiestaDe(dia).includes(clave) : `${fechaDelDia(dia).m + 1}-${fechaDelDia(dia).d}` === clave) return dia;
@@ -81,7 +76,6 @@ function perdidos(W) {
   ferM.set(mesCorrido, cantidad);
   return cantidad;
 }
-const habiles = (W, empresa) => (ABRE.has(rubro(empresa)) ? 1 : 1 - perdidos(W) / 22); // un feriado en día de semana es un día menos de los veintidós que se trabajan
 function feriado(W, clave, poner, nombre) {
   // lo decide el Gobierno: clave es una fiesta o una fecha, «mes-día»
   const feriados = (W.fer = { ...(W.fer || FERIA0) }),
