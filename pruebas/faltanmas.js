@@ -15,7 +15,7 @@ const ARGUMENTOS = process.argv.slice(2);
 const VER = ARGUMENTOS.includes('--ver');
 const SEMILLA = Number(ARGUMENTOS.find(texto => /^\d+$/.test(texto)) || 7);
 const AFUERA = 'ext'; // «Resto del mundo»: la salida del pueblo
-const TOPE_DE_LA_PANTALLA = 9 * 60 * 1000; // milisegundos
+const TOPE_DE_LA_PANTALLA = 11 * 60 * 1000; // milisegundos
 
 const enUnRenglon = texto => String(texto).replace(/\n+/g, ' · ');
 const muestra = (titulo, texto) => {
@@ -267,7 +267,11 @@ const LO_QUE_NO_SE_SACA = [
   ['No hay ni banco ni cine', ['ni banco', 'ni cine'], 2],
   ['No falta banco ni cine', ['No falta banco', 'ni cine'], 0],
   ['No falta banco ni cine', ['falta banco', 'ni cine'], 0],
-  ['Sin desempleo. No falta banco ni cine', ['No falta banco', 'ni cine'], 0]
+  ['Sin desempleo. No falta banco ni cine', ['No falta banco', 'ni cine'], 0],
+  ['Un pueblo sin súper, donde no falta banco ni cine', ['no falta banco', 'ni cine'], 0],
+  ['Un pueblo sin súper, donde no falta banco ni cine', ['sin súper, donde no falta banco', 'ni cine'], 0],
+  ['Que no haya banco ni cine', ['no haya banco', 'ni cine'], 2],
+  ['Un pueblo que no tenga banco ni cine', ['no tenga banco', 'ni cine'], 2]
 ];
 
 async function pruebaLosImposibles(juego, anota) {
@@ -633,6 +637,113 @@ async function pruebaQueSiEstanSeNombran(juego, anota) {
   );
 }
 
+// ───────── la Bolsa, las reglas, los insumos, el hospital y un hecho ─────────
+const SIN_QUIEN_VENDA_EL_GRANO = ['estancia', 'combustible', 'clinica', 'colectivo', 'super'];
+const SIN_QUIEN_LO_COMPRE = ['aceitera'];
+const PRECIO_DEL_GRANO = /por cada 100|El grano, contra lo que paga el puerto/g;
+// Lo que corre dentro del juego. Las solapas cerradas no se dibujan: se le pide el texto a cada una
+const LO_QUE_DEPENDE_DE_OTRO = `(() => {
+  const leeHtml = html => Object.assign(document.createElement('div'), { innerHTML: html }).innerText;
+  const fichaDel = id => { abrir(id); return $('ficha').textContent; };
+  const renglones = [...Object.assign(document.createElement('div'), { innerHTML: PANEL.balanza.din.ins() }).querySelectorAll('tbody tr')];
+  const comercios = Motor.firmas(A).filter(id => !A.a[id].shut && DESC[id]);
+  const visto = {
+    granos: leeHtml(PANEL.bolsa.din.gr()),
+    bolsa: fichaDel('bolsa'),
+    ofrece: actosPosibles('bolsa').some(accion => accion.id === 'futuro'),
+    vende: Motor.vendeAFuturo(structuredClone(A), 6),
+    reglas: leeHtml(PANEL.reglas.html()),
+    ajuste: leeHtml(PANEL.aju.din.s()),
+    insumos: renglones.map(renglon => renglon.textContent),
+    hospital: fichaDel('hosp'),
+    comercios: comercios.map(id => id + ': ' + DESC[id])
+  };
+  abrir(null);
+  return visto;
+})()`;
+// Un rumor sobre dos productos, en una copia: lo que leería cada casa y lo que se le pide a quien lo pasa al juego
+const LO_QUE_SE_LE_CUENTA = `(() => {
+  const pueblo = A;
+  A = structuredClone(A);
+  try {
+    Motor.ocurre(A, { tit: 'Rumor', txt: 'Se dice que va a faltar aceite.', ve: 'todos', reg: [], dias: 4 });
+    A.he.g = [7, 12];
+    Motor.pasaUnDia(A);
+    estadoIA.he = 1;
+    return pedidoPersonas(Motor.hogaresHabitados(A), null) + sabeHecho();
+  } finally { A = pueblo; estadoIA.he = 0; }
+})()`;
+// El gráfico y la lista de «Dos mundos» después de haber elegido eso, contra los de todo el pueblo
+const MIRA_EN_DOS_MUNDOS = `(elegido => {
+  const mira = id => { interfaz.dq = id; interfaz.panel = null; panel('dos'); return [$('dq').value, PANEL.dos.din.graf()].join(); };
+  const igual = mira(elegido) === mira('plaza');
+  interfaz.panel = null; abrir(null);
+  return igual;
+})`;
+const NOMBRA_AL_SUPER = /.{0,30}(?:AL SÚPER|al súper|del súper).{0,20}/g;
+
+function pruebaElGrano(anota, visto, hayTrato, pueblo) {
+  const precios = [...(visto.granos.match(PRECIO_DEL_GRANO) || []), ...(visto.bolsa.match(PRECIO_DEL_GRANO) || [])];
+  anota(hayTrato === /por cada 100/.test(visto.granos), `${pueblo}: el panel de la Bolsa ${hayTrato ? 'da' : 'no da'} el precio del grano`);
+  anota(
+    hayTrato === /El grano, contra/.test(visto.bolsa),
+    `${pueblo}: la ficha de la Bolsa ${hayTrato ? 'da' : 'no da'} el precio del grano${precios.length ? ' · dice: ' + precios.join(' | ') : ''}`
+  );
+  anota(
+    visto.ofrece === hayTrato && visto.vende === hayTrato,
+    `${pueblo}: la cosecha ${hayTrato ? '' : 'no '}se ofrece ni se vende por adelantado (se ofrece: ${visto.ofrece}; se vende: ${visto.vende})`
+  );
+}
+
+function pruebaLoQueDependeDeOtro(anota, visto, estan, pueblo) {
+  // estan: si en ese pueblo hay colectivo, hidrocarburos y clínica; cada texto tiene que nombrarlos solo entonces
+  const casos = [
+    ['«Todas las reglas» y las automáticas, el boleto y las regalías', [/Subsidio al boleto/g, /Regalías petroleras/g], visto.reglas],
+    ['«Precio o cantidad», la clínica', [/clínica/gi], visto.ajuste],
+    ['«Insumos», la clínica', [/clínica/gi], visto.insumos.join('\n')],
+    ['la ficha del hospital, la clínica', [/clínica/gi], visto.hospital],
+    ['las descripciones de los comercios, los colectivos', [/colectivo/gi], visto.comercios.join('\n')]
+  ];
+  for (const [donde, nombres, texto] of casos) {
+    const veces = nombres.map(nombre => (texto.match(nombre) || []).length);
+    anota(
+      texto.length > 100 && veces.every(cuantas => cuantas > 0 === estan),
+      `${pueblo}: ${donde}: ${estan ? 'aparecen' : 'no aparecen'} (${veces.join(' y ')} veces)`
+    );
+  }
+}
+
+async function pruebaElPuebloSinGrano(juego, anota) {
+  const { armado } = await armaElPuebloSin(juego, SIN_QUIEN_VENDA_EL_GRANO);
+  anota(armado, `se arma el pueblo sin ${SIN_QUIEN_VENDA_EL_GRANO.join(', ')}`);
+  await juego.evalua(PASAN_CUARENTA_DIAS); // para que la balanza tenga un mes cerrado
+  const visto = await juego.evalua(LO_QUE_DEPENDE_DE_OTRO);
+  pruebaElGrano(anota, visto, false, 'sin estancia');
+  pruebaLoQueDependeDeOtro(anota, visto, false, 'sin colectivo, hidrocarburos ni clínica');
+  const contado = await juego.evalua(LO_QUE_SE_LE_CUENTA);
+  const alSuper = contado.match(NOMBRA_AL_SUPER) || [];
+  anota(
+    /LES QUEDA: /.test(contado) && !alSuper.length,
+    `sin súper, a nadie se le cuenta que va al súper${alSuper.length ? ' · dice: ' + alSuper.slice(0, 3).join(' | ') : ''}`
+  );
+  for (const elegido of ['super', 'estan', 'trans', 'p99999', 'h999'])
+    anota(await juego.evalua(`${MIRA_EN_DOS_MUNDOS}('${elegido}')`), `«Dos mundos» muestra todo el pueblo si se había elegido ${elegido}, que no está`);
+
+  await armaElPuebloSin(juego, SIN_QUIEN_LO_COMPRE);
+  pruebaElGrano(anota, await juego.evalua(LO_QUE_DEPENDE_DE_OTRO), false, 'sin aceitera');
+}
+
+async function pruebaElPuebloConGrano(juego, anota) {
+  // con los 25 lugares tiene que seguir todo: corre sobre el pueblo de siempre
+  await juego.evalua(PASAN_CUARENTA_DIAS);
+  const visto = await juego.evalua(LO_QUE_DEPENDE_DE_OTRO);
+  pruebaElGrano(anota, visto, true, 'pueblo completo');
+  pruebaLoQueDependeDeOtro(anota, visto, true, 'pueblo completo');
+  const contado = await juego.evalua(LO_QUE_SE_LE_CUENTA);
+  anota(/AL SÚPER suelen ir/.test(contado) && /va al súper un día/.test(contado), 'pueblo completo: se cuenta qué día va cada casa al súper');
+  anota(!(await juego.evalua(`${MIRA_EN_DOS_MUNDOS}('super')`)), 'pueblo completo: «Dos mundos» muestra el súper si se lo eligió');
+}
+
 // ───────── el título de una ley ─────────
 const TITULOS_CON_CODIGO = [
   '<img src=x class=colado onerror="window.__colado = 1">Mala',
@@ -720,7 +831,7 @@ async function pruebaLaPantalla() {
     process.exit(3);
   }
   const tope = setTimeout(() => {
-    anota(false, 'tardó más de nueve minutos');
+    anota(false, 'tardó más de once minutos');
     tribunal.fin();
     juego.cierra();
     process.exit(1);
@@ -747,8 +858,10 @@ async function pruebaLaPantalla() {
     await pruebaLosLotes(juego, anota);
     await pruebaLosBarrios(juego, anota);
     await pruebaQueNadaLosNombra(juego, anota);
+    await pruebaElPuebloSinGrano(juego, anota);
     await pruebaElPuebloDeSiempre(juego, anota);
     await pruebaQueSiEstanSeNombran(juego, anota);
+    await pruebaElPuebloConGrano(juego, anota);
     await pruebaElTituloDeLaLey(juego, anota);
     const errores = await juego.evalua('__mal');
     anota(!errores.length, `sin errores en la consola${errores.length ? ' · ' + errores.slice(0, 3).join(' | ') : ''}`);
