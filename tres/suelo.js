@@ -463,7 +463,7 @@ function ponTerreno(obra) {
 function pintaQuintas(datos, azarDe, pincel) {
   pincel.scale(9, 9);
   pincel.translate(-LEJOS[0], -LEJOS[1]);
-  const colores = ['#5f8238', '#7f9544', '#587a34', '#a39c50', '#6b8a3c', '#4f7230', '#77903f', '#668539'];
+  const colores = ['#6a7d3f', '#8a9150', '#5f7439', '#b0a062', '#75803f', '#8b7650', '#a39a58', '#6d8142'];
   let cuenta = 0;
   for (let x = LEJOS[0]; x < LEJOS[0] + LEJOS[2]; x += 7.4)
     for (let y = LEJOS[1]; y < 24; y += 5.6) {
@@ -483,7 +483,7 @@ function pintaQuintas(datos, azarDe, pincel) {
       pincel.globalAlpha = 0.82;
       pincel.fillStyle = colores[(cuenta * 5 + (cuenta >> 3)) % 8];
       pincel.fillRect(x, y, ancho, fondo);
-      pincel.globalAlpha = 0.1;
+      pincel.globalAlpha = 0.2;
       if (cuenta % 3)
         for (let i = 0.15; i < fondo; i += 0.34) {
           pincel.fillStyle = cuenta % 2 ? '#22300f' : '#d9e6a0';
@@ -523,10 +523,11 @@ function creaLienzos(obra) {
 
 const TERRENO_COLOR = `
         float dc=distance(vW,cameraPosition);vec2 w=vW.xz;float g1=texture2D(tR,w*.0015).r,g2=texture2D(tR,w*.0069+.3).r;
-        vec3 p0=texture2D(tP,w/2.6).rgb,p1=texture2D(tP,w.yx/17.+.3).rgb,p=mix(p0,p1,.30+.45*smoothstep(18.,120.,dc));p=mix(vec3(.118,.196,.044),p,.85-.35*smoothstep(10.,70.,dc));p*=1.-.18*smoothstep(15.,60.,dc);float lu=dot(p,vec3(.35,.5,.15));
+        vec3 p0=texture2D(tP,w/2.6).rgb,p1=texture2D(tP,w.yx/17.+.3).rgb,p=mix(p0,p1,.30+.45*smoothstep(18.,120.,dc));p=mix(vec3(.150,.186,.060),p,.85-.35*smoothstep(10.,70.,dc));p*=1.-.18*smoothstep(15.,60.,dc);float lu=dot(p,vec3(.35,.5,.15));
         p*=mix(vec3(.90,.94,.62),vec3(1.40,1.18,.80),g1*.75+g2*.35);p=mix(p,vec3(dot(p,vec3(.3,.6,.1)))*vec3(1.02,1.06,.62),.16);p=mix(p,vec3(.40,.33,.17)*(.55+lu*2.1),smoothstep(.70,.90,g2)*.22+seco*.6);
         vec3 t=texture2D(tT,w/3.).rgb;float lt=dot(t,vec3(.34));
         vec2 ul=(vC-vec2(${LEJOS[0]}.,${LEJOS[1]}.))/vec2(${LEJOS[2]}.,${LEJOS[3]}.);if(ul.x>0.&&ul.x<1.&&ul.y>0.&&ul.y<1.){vec4 l=texture2D(tL,vec2(ul.x,1.-ul.y));float e=l.a*smoothstep(0.,.04,min(min(ul.x,1.-ul.x),min(ul.y,1.-ul.y)));p=mix(p,l.rgb/max(l.a,.01)*(.42+lu*2.6),e*.8*(1.-vir));}
+        p*=mix(vec3(.46,.60,.34),vec3(1.),smoothstep(24.,190.,dc));
         vec2 uc=(vC-vec2(${ZONA[0].toFixed(1)},${ZONA[1].toFixed(1)}))/vec2(${ZONA[2]}.,${ZONA[3]}.);float moj=0.;if(uc.x>0.&&uc.x<1.&&uc.y>0.&&uc.y<1.){vec4 c=texture2D(tC,vec2(uc.x,1.-uc.y));float a=smoothstep(.18,.82,c.a+(texture2D(tR,w*.13).g-.5)*.6*step(.02,c.a));p=mix(p,c.rgb/max(c.a,.01)*(.5+lt*1.75),a);}
         vec3 ar=vec3(.62,.53,.37)*(.62+lt*1.35);float hu=smoothstep(-.35,-1.25,vW.y+g2*.25);ar*=mix(vec3(1.),vec3(.42,.42,.40),hu);float sa=smoothstep(.25,.75,vA+(g2-.45)*.7);p=mix(p,ar,sa);p=mix(p,vec3(.10,.115,.085),smoothstep(-1.4,-2.8,vW.y));
         diffuseColor.rgb*=p;`;
@@ -555,7 +556,7 @@ function creaMaterialDelSuelo(obra) {
       'uniform sampler2D tP,tT,tL,tC,tR;uniform float seco,vir;varying float vA;varying vec2 vC;varying vec3 vW;\n' +
       programa.fragmentShader.replace('#include <map_fragment>', TERRENO_COLOR).replace('#include <normal_fragment_maps>', TERRENO_NORMAL);
   };
-  material.customProgramCacheKey = () => 'suelo5';
+  material.customProgramCacheKey = () => 'suelo6';
   obra.mat.suelo = material;
   return material;
 }

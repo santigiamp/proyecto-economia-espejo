@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { METROS, Malla, acota, lin, mezcla, suave } from './util.js';
 import { suelo, calzaSuperficies, texturas, AGUA } from './suelo.js';
+import { arboledas } from './arboledas.js';
 import { verde } from './verde.js';
 import { cielo } from './cielo.js';
 import { efectos } from './efectos.js';
@@ -59,7 +60,7 @@ async function levanta(ren, esc, datos, sobre, opciones) {
   avisaCarga(0.25, 'Plantando los árboles');
   await aire();
   const plantas = verde(datos, terreno);
-  esc.add(plantas.grupo);
+  esc.add(plantas.grupo, arboledas(datos, terreno));
   await aire();
   const firmamento = cielo(ren, esc),
     pases = efectos(ren);

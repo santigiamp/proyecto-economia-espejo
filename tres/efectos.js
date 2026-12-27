@@ -25,7 +25,7 @@ const FINAL_COLOR =
         if(ok>.5){vec2 b=smoothstep(vec2(0.),vec2(.08),uh)*smoothstep(vec2(0.),vec2(.08),1.-uh);c=mix(c,texture2D(tC,uh).rgb*.86,b.x*b.y*clamp(fr*1.7+.06,0.,.82));}}
       float o=mix(1.,texture2D(tO,vUv).r,ao);float lu=dot(c,vec3(.3,.6,.1));c*=mix(o,1.,smoothstep(.9,2.6,lu)*.6);
       if(dia>.05&&di<2400.){vec2 pn=(w.xz+sol.xz/max(sol.y,.12)*(260.-w.y))*.0031+vec2(t*.0075,t*.0033);float nu=smoothstep(.56-nub*.26,.72-nub*.14,texture2D(tM,pn*.125).r);c*=1.-nu*.40*dia*(1.-oro*.7)*(1.-lluvia*.85)*(1.-smoothstep(1300.,2400.,di));}
-      vec3 rv=normalize(w-ojo);float hN=max(0.,ojo.y),f=1.-exp2(-pow(di*den,1.25));float ba=exp2(-max(0.,w.y)*.035-hN*.012);f=clamp(f*(.55+.75*ba)+lluvia*.12*(1.-exp2(-di*.012)),0.,.94);vec3 cn=nie+vec3(1.,.62,.32)*pow(max(0.,dot(rv,sol)),6.)*(.10+.5*oro)*(1.-noc);c=mix(c,cn,f);}
+      vec3 rv=normalize(w-ojo);float hN=max(0.,ojo.y),f=1.-exp2(-pow(di*den,1.25));float ba=exp2(-max(0.,w.y)*.035-hN*.012);f=clamp(f*(.55+.75*ba)+smoothstep(300.,1150.,di)*.55*ba+lluvia*.12*(1.-exp2(-di*.012)),0.,.94);vec3 cn=nie+vec3(1.,.62,.32)*pow(max(0.,dot(rv,sol)),6.)*(.10+.5*oro)*(1.-noc);c=mix(c,cn,f);}
     if(ray>.004){float sa=max(0.,dot(normalize(w-ojo),sol));c+=mix(vec3(1.,.86,.66),vec3(1.,.62,.30),oro)*texture2D(tO,vUv).g*(pow(sa,5.)*.13+pow(sa,26.)*.62)*ray;}
     c+=texture2D(tB,vUv).rgb;c*=expo;
     c=aces(c*1.02);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.12-.17*noc);c=mix(c,c*c*(3.-2.*c),.18);c*=mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),smoothstep(.15,.75,l));vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;

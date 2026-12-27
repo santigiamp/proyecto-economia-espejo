@@ -1009,7 +1009,7 @@ function creaCruz(cantidad, radio) {
 
 // corre cada mata para que siga a la cámara, y le da el alto y el piso que dice la máscara
 const LUGAR_DE_CADA_MATA = `
-    vec2 o=instanceMatrix[3].xz;vec2 w=o+floor((uC-o)/${LADO_DE_PASTO}.+.5)*${LADO_DE_PASTO}.;vec4 mm=texture2D(tM,(w-vec2(${MASCARA_X}.,${MASCARA_Z}.))/vec2(${MASCARA_ANCHO}.,${MASCARA_FONDO}.));float ma=mm.r;float d=distance(w,uC),ca=1.-smoothstep(${LADO_DE_PASTO}.*.3,${LADO_DE_PASTO}.*.5,d);float al=(.72+.5*texture2D(tM,vec2(0.)).r*h1(floor(w*.5)))*ma*ca*uH;al*=step(.12,al);
+    vec2 o=instanceMatrix[3].xz;vec2 w=o+floor((uC-o)/${LADO_DE_PASTO}.+.5)*${LADO_DE_PASTO}.;vec4 mm=texture2D(tM,(w-vec2(${MASCARA_X}.,${MASCARA_Z}.))/vec2(${MASCARA_ANCHO}.,${MASCARA_FONDO}.));float ma=mm.r;float d=distance(w,uC),ca=1.-smoothstep(${LADO_DE_PASTO}.*.16,${LADO_DE_PASTO}.*.5,d);float al=(.72+.5*texture2D(tM,vec2(0.)).r*h1(floor(w*.5)))*ma*ca*uH;al*=step(.12,al);vL=1.-ca;al*=step(h1(o*1.7),ca*1.5);
     vec3 q=vec3(transformed.x,0.,transformed.z)*mat3(instanceMatrix)*1.;float hh=transformed.y;vec3 pw=vec3(w.x+transformed.x*instanceMatrix[0].x+transformed.z*instanceMatrix[2].x,hh*instanceMatrix[1].y*al,w.y+transformed.x*instanceMatrix[0].z+transformed.z*instanceMatrix[2].z);pw.x+=hh*hh*(.07*sin(uT*1.7+w.x*.35+w.y*.2)+.03*sin(uT*4.+w.y))*al;pw.y+=max(0.,mm.r-mm.b);if(al<=0.)pw.y=-50.;vQ=h1(floor(w*.2))*.35+uS;
     vec4 mvPosition=viewMatrix*vec4(pw,1.);gl_Position=projectionMatrix*mvPosition;`;
 
@@ -1025,7 +1025,7 @@ function creaMaterialDePasto(tYuyo, uniformes) {
   material.onBeforeCompile = programa => {
     Object.assign(programa.uniforms, uniformes);
     programa.vertexShader =
-      'uniform float uT,uS,uH;uniform vec2 uC;uniform sampler2D tM;varying float vQ;\nfloat h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\n' +
+      'uniform float uT,uS,uH;uniform vec2 uC;uniform sampler2D tM;varying float vQ,vL;\nfloat h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\n' +
       programa.vertexShader
         .replace(
           '#include <project_vertex>',
@@ -1037,7 +1037,7 @@ function creaMaterialDePasto(tYuyo, uniformes) {
         )
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;');
     programa.fragmentShader =
-      'varying float vQ;uniform vec3 uAm;\n' +
+      'varying float vQ,vL;uniform vec3 uAm;\n' +
       programa.fragmentShader
         .replace(
           '#include <normal_fragment_begin>',
@@ -1046,10 +1046,10 @@ function creaMaterialDePasto(tYuyo, uniformes) {
         .replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uAm;\n#include <opaque_fragment>')
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vec3(1.34,1.08,.8),clamp(vQ,0.,1.));'
+          '#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vec3(1.34,1.08,.8),clamp(vQ,0.,1.));\n// lejos se aclara hasta el tono del suelo, para que no se vea dónde termina\ndiffuseColor.rgb*=mix(vec3(1.),vec3(1.35,1.25,1.5),vL);'
         );
   };
-  material.customProgramCacheKey = () => 'pasto3';
+  material.customProgramCacheKey = () => 'pasto4';
   return material;
 }
 
