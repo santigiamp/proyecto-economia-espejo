@@ -44,7 +44,9 @@ importScripts(
     'ordenes',
     'situaciones',
     'golpes',
-    'partida'
+    'partida',
+    'cambios',
+    'libreta'
   ].map(x => `../motor/${x}.js`)
 );
 let copiasPedidas = [],
@@ -68,10 +70,10 @@ onmessage = evento => {
     claves = pedido.claves;
     for (const [i, suerte] of pedido.mu) {
       const mundo = structuredClone(pedido.T[i]);
-      if (suerte) mundo.az = suerte * 7919;
+      if (suerte) Motor.cambiaLaSuerte(mundo, suerte * 7919);
       while (mundo.day < pedido.hasta) {
         Motor.pasaUnDia(mundo);
-        mundo.ev = [];
+        Motor.olvidaLosPagos(mundo);
       }
       postMessage({ mu: { i, s: suerte, a: lee(mundo) } });
     }
@@ -84,8 +86,8 @@ onmessage = evento => {
     copiasPedidas = pedido.az.map(azar => {
       const [con, sin] = [pedido.con, pedido.sin].map(foto => {
         const copiado = structuredClone(foto);
-        copiado.az = azar;
-        copiado.log = false;
+        Motor.cambiaLaSuerte(copiado, azar);
+        Motor.anotaCadaPago(copiado, false);
         return copiado;
       });
       return { az: azar, a: con, b: sin };
@@ -107,7 +109,7 @@ function sigue() {
   for (let i = 0; i < 10 && z.a.day < fin; i++)
     for (const mundo of [z.a, z.b]) {
       Motor.pasaUnDia(mundo);
-      mundo.ev = [];
+      Motor.olvidaLosPagos(mundo);
     }
   if (z.a.day >= fin) postMessage({ az: z.az, dia: z.a.day, a: lee(z.a), b: lee(z.b), hu: rastro(z.a, z.b) });
   setTimeout(sigue);

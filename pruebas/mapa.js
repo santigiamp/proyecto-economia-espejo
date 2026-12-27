@@ -25,6 +25,7 @@ try {
   process.exit(2);
 }
 
+const { escriturasDeAfuera } = require('./escrituras.js');
 const RAIZ = path.join(__dirname, '..'),
   lee = archivo => fs.readFileSync(path.join(RAIZ, archivo), 'utf8');
 const clasicos = [...lee('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !/^http/.test(f)),
@@ -374,6 +375,9 @@ function fronteras() {
         const hallado = TAG.exec(renglon) || /\$\('|\bdocument\./.exec(renglon);
         if (hallado) faltas.add(`${archivo}:${i + 1}: los agentes no dibujan («${hallado[0].slice(0, 40)}»)`);
       });
+  const deAfuera = [...clasicos.filter(archivo => !motor(archivo)), ...sueltos, ...modulos];
+  for (const { f, l } of escriturasDeAfuera(acorn, RAIZ, deAfuera))
+    faltas.add(`${f}:${l}: escribe en el pueblo desde afuera del motor. Va en una función de motor/ (cambios.js o libreta.js)`);
   const A = clasicos.filter(motor).join(),
     B = [...(/importScripts\(\s*\.\.\.\[([^\]]+)\]/.exec(lee('pantalla/futuros.js')) || ['', ''])[1].matchAll(/'([^']+)'/g)]
       .map(m => 'motor/' + m[1] + '.js')

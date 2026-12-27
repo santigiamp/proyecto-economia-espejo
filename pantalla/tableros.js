@@ -76,9 +76,7 @@ function foto(W) {
   };
 }
 function muestra(W) {
-  W.sem = (W.sem || []).filter(x => x.d !== W.day);
-  W.sem.push(foto(W));
-  if (W.sem.length > 130) W.sem = W.sem.filter((x, i) => i > 70 || i % 2); // lo viejo queda más espaciado
+  Motor.anotaSemana(W, foto(W));
 }
 const HOYF = new WeakMap(),
   semanal = W => {

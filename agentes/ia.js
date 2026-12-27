@@ -387,7 +387,7 @@ const sancionar = () => {
     enchufesIA.redibuja();
     const respuestas = await piensan(ley, 'Cada persona está decidiendo qué hacer con la ley');
     enchufesIA.haceElCambio('Ley: ' + ley.tit, 'cong', clave, () => {
-      ley.res = aplica(respuestas, ley);
+      Motor.anotaRespuestaALaLey(ley, aplica(respuestas, ley));
     });
   });
 };
@@ -510,7 +510,7 @@ async function decidenExp(quienes, hasta) {
     paralelos.solo = copia(A);
     paralelos.solo0 = separado.d;
   }
-  A.a.bc.li = hasta || 0;
+  Motor.dejaElDolarAlBancoCentral(A, hasta || 0);
   /* mientras dura, el dólar lo maneja quien dirige el Banco Central */ if (A.day === separado.d) Motor.avisaIVA(A);
   let respuestas = null;
   estadoIA.exp = 1;
@@ -678,8 +678,7 @@ function anotaPendientes(id, casa, hechas, falla) {
   if (!(A.dic && A.dic[0] && A.dic[0].id === casa)) return;
   const quien = tipo(id) === 'persona' ? persona(id) : null;
   falla.push(...pendTxt(A.dic[0]).map(x => x + '.'));
-  A.dic[0].z = hechas;
-  if (quien && quien.dj) quien.dj[0].l = '';
+  Motor.anotaLoQueHizo(A, quien, hechas);
 }
 const ordenar = (id, txt) =>
   conCalma('Lo está pensando…', async () => {
@@ -693,7 +692,10 @@ const ordenar = (id, txt) =>
     const movidas = aplicaPedido(id, casa, listo, hechas);
     anotaPendientes(id, casa, hechas, falla);
     estadoIA.res[id] = { q: txt, dice: String(listo.dice || ''), hizo: [...hechas, ...movidas.map(cuentaH)], falla };
-    if (separados.antes && separados.antes.key === 'ia' + id + A.day) separados.antes.n = A.marks.at(-1).t = `Pedido a ${NAME(id)}`;
+    if (separados.antes && separados.antes.key === 'ia' + id + A.day) {
+      separados.antes.n = `Pedido a ${NAME(id)}`;
+      Motor.nombraLaUltimaMarca(A, separados.antes.n);
+    }
     estadoIA.ord[id] = '';
   });
 const cuentaH = movida => {

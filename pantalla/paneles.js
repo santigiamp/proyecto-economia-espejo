@@ -39,15 +39,6 @@ const alguienUsaElInsumo = insumo =>
 const REGLA_SOBRE_LUGAR = { bol: 'colectivo', reg: 'combustible', sob: 'seguros', cie: 'instituto' };
 const rigeAca = regla => !faltaLugar(Motor.PAPEL[REGLA_SOBRE_LUGAR[regla.id]]);
 const reglasDeLugaresQueHay = () => PLA.filter(([clave]) => !faltaLugar(clave));
-const valorDePartida = id => {
-  if (A.par && id in A.par.r) return A.par.r[id];
-  const porDefecto = Motor.reglasIniciales();
-  if (A.border !== 'pais') {
-    porDefecto.tas = 3;
-    porDefecto.cop = A.border === 'provincia' ? 25 : 32;
-  }
-  return porDefecto[id];
-};
 const reglaVigente = (id, quien) =>
   quien ? (A.ov[id] && A.ov[id][quien] !== undefined ? A.ov[id][quien] : A.a[quien] ? Motor.reglaPara(A, id, quien) : A.r[id]) : A.r[id];
 const htmlDeOpciones = lista => lista.map(x => `<option value="${x}">${NAME(x)}</option>`).join(''),
@@ -69,7 +60,7 @@ function htmlDePalanca(regla, quien) {
       ? `<label><input type="checkbox" id="lv_${clave}" data-l="${regla.id}" data-w="${quien || ''}" ${valor ? 'checked' : ''} aria-label="${regla.l}"></label>`
       : `<input type="range" id="lv_${clave}" data-l="${regla.id}" data-w="${quien || ''}" min="${regla.min}" max="${regla.max}" step="${regla.st}" value="${valor}" aria-label="${regla.l}" aria-valuetext="${textoDelValor(regla, valor)}" ${bloqueada ? 'disabled' : ''}>`;
   return (
-    `<details class="lev ${valor !== valorDePartida(regla.id) ? 'mod' : ''}" name="lev"><summary><span>${regla.l}</span>` +
+    `<details class="lev ${valor !== Motor.valorDePartida(A, regla.id) ? 'mod' : ''}" name="lev"><summary><span>${regla.l}</span>` +
     `<output>${textoDelValor(regla, valor)}</output></summary>${control}<p>` +
     `${bloqueada ? 'Solo el gobierno nacional puede emitir.' : regla.h}` +
     `${ajena ? ` Lo decide la ${regla.id === 'reg' ? 'provincia' : 'Nación'}: movelo para ver qué pasaría si lo cambia.` : ''}` +
@@ -147,7 +138,7 @@ function ponerReglas() {
     }
     caja.querySelector('output').textContent = textoDelValor(regla, valor);
     i.setAttribute('aria-valuetext', textoDelValor(regla, valor));
-    caja.classList.toggle('mod', valor !== valorDePartida(regla.id));
+    caja.classList.toggle('mod', valor !== Motor.valorDePartida(A, regla.id));
   });
   document.querySelectorAll('#ficha [data-ov]').forEach(caja => {
     const propias = A.ov[caja.dataset.ov] || {},

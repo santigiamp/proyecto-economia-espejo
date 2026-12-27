@@ -1397,7 +1397,7 @@ function empezar(conecto) {
       hecho.lu || 'plaza',
       'xhecho',
       () => {
-        delete A.he;
+        Motor.olvidaElHecho(A);
         if (!Motor.ocurre(A, { ...hecho, paso: hecho.ve === 'puerta' ? pasanPor(hecho.lu) : [] })) return false;
         Motor.contar(A, ofertas, dias);
       },

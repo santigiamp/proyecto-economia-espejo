@@ -424,8 +424,7 @@ function agregaSaludDePersona(agrega, id, elegida) {
       'Vuelve a lo suyo mañana.',
       0,
       () => {
-        elegida.sick = 0;
-        delete elegida.tx;
+        Motor.curaA(elegida);
         return true;
       },
       { m: 1 }
@@ -1628,7 +1627,7 @@ function actosDeInstituto(agrega) {
       'No asegura el resultado: define cuál llega primero.',
       [campoOpciones('k', 'Tema', [['', 'Lo que vaya apareciendo'], ...temas], A.sci.foco)],
       v => {
-        A.sci.foco = v.k;
+        Motor.eligeQueInvestigar(A, v.k);
         return true;
       },
       { m: 1 }
@@ -1938,7 +1937,7 @@ function agregaTarifas(agrega) {
     'Congelado, ningún precio de la góndola puede subir.',
     0,
     () => {
-      A.r.tope = A.r.tope ? 0 : 1;
+      Motor.cambiaElCongelamiento(A);
       return true;
     }
   );

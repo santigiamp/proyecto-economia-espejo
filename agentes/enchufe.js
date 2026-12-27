@@ -9,7 +9,7 @@ let paralelos = { antes: null, nunca: null },
   separados = { antes: null, nunca: null }; // los pueblos paralelos y el día en que se separó cada uno
 const copia = W => {
   const copiaSinHistoria = copiaDe({ ...W, ev: [], tx: [], news: [], marks: [] });
-  copiaSinHistoria.log = false;
+  Motor.anotaCadaPago(copiaSinHistoria, false);
   return copiaSinHistoria;
 };
 

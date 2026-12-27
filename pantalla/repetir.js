@@ -101,9 +101,9 @@ function vuelveR() {
   Motor.completa(W, W);
   limpiaMapa();
   A = W;
-  A.log = true;
-  A.marks = marcas;
-  W.a.ext.n = Motor.FRONTERAS[W.border][4];
+  Motor.anotaCadaPago(A, true);
+  Motor.ponMarcas(A, marcas);
+  Motor.nombraLaFrontera(W);
   paralelos = { antes: null, nunca: null };
   separados = { antes: null, nunca: null };
   corridaEnCurso = null;
@@ -209,10 +209,11 @@ function reponeR(experimento) {
   }
   limpiaMapa();
   A = W;
-  A.log = true;
-  for (const pueblo of [W, sinCambio]) pueblo.a.ext.n = Motor.FRONTERAS[pueblo.border][4];
+  Motor.anotaCadaPago(A, true);
+  for (const pueblo of [W, sinCambio]) Motor.nombraLaFrontera(pueblo);
   const ramal = copiaDe(experimento.r);
-  A.marks = [{ m: mesConParte(A.day), d: A.day, key: ramal.key, t: ramal.n }];
+  Motor.ponMarcas(A, []);
+  Motor.anotaMarca(A, ramal.key, ramal.n);
   paralelos = { antes: sinCambio, nunca: sinCambio };
   separados = { antes: ramal, nunca: { d: ramal.d, z: ramal.z, lib: 0 } };
   corridaEnCurso = ramal;

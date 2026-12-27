@@ -123,8 +123,7 @@ function guardaCultura(formulario) {
     return;
   }
   cambio('Cambió la cultura del pueblo', 'plaza', 'culx', () => {
-    if (texto) A.culx = texto;
-    else delete A.culx;
+    Motor.escribeLaCultura(A, texto);
     return true;
   });
   aviso('Listo. Lo van a tener en cuenta la próxima vez que decidan con IA.');

@@ -74,7 +74,7 @@ async function decidenHecho(quienes) {
     if (!error || !error.code) console.error(error);
   }
   if (respuestas) {
-    for (const vecino of quienes) A.he.v[vecino.id].q = A.day;
+    Motor.anotaQueLoPensaron(A, quienes);
     const z = aplica(respuestas, null);
     (ensayo.ia = ensayo.ia || []).push({ d: A.day, r: z[0], n: z[1], t: z[2] });
   }
