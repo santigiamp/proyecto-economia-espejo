@@ -1,78 +1,19 @@
 /* Economía Espejo en 3D · Lo que se le hace a la imagen al final: sombra en los rincones, reflejos en el río, aire a la distancia, brillo de las luces y color. */
-import * as T from 'three';
+import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  PROF = `uniform sampler2D tD;uniform mat4 pI;vec3 vista(vec2 u){float z=texture2D(tD,u).r;vec4 p=pI*vec4(vec3(u,z)*2.-1.,1.);return p.xyz/p.w;}`;
-export function efectos(ren) {
-  const A = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(4, 4) }),
-    O1 = new T.WebGLRenderTarget(4, 4, { depthBuffer: false }),
-    O2 = O1.clone(),
-    pI = { value: new T.Matrix4() },
-    pr = { value: new T.Matrix4() },
-    cM = { value: new T.Matrix4() },
-    px = { value: new T.Vector2() },
-    tD = { value: A.depthTexture };
-  const mAO = new T.ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    defines: { NA: 11, NR: 12 },
-    uniforms: { tD, pI, pr, R: { value: 1.7 }, sp: { value: new T.Vector3() } },
-    vertexShader: VS,
-    fragmentShader: `varying vec2 vUv;uniform mat4 pr;uniform float R;uniform vec3 sp;${PROF}
+const VERTICES = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  PROFUNDIDAD = `uniform sampler2D tD;uniform mat4 pI;vec3 vista(vec2 u){float z=texture2D(tD,u).r;vec4 p=pI*vec4(vec3(u,z)*2.-1.,1.);return p.xyz/p.w;}`;
+const SOMBRA_COLOR = `varying vec2 vUv;uniform mat4 pr;uniform float R;uniform vec3 sp;${PROFUNDIDAD}
     void main(){float z=texture2D(tD,vUv).r,ra=0.,ru=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(sp.z>0.){vec2 st=(sp.xy-vUv)*(.92/float(NR)),u=vUv+st*ru;for(int i=0;i<NR;i++){u+=st;ra+=step(.999999,texture2D(tD,u).r)*(1.-float(i)/float(NR));}ra*=2./float(NR+1)*sp.z;}
     if(z>=.999999){gl_FragColor=vec4(1.,ra,0.,1.);return;}vec3 p=vista(vUv);if(-p.z>420.){gl_FragColor=vec4(1.,ra,0.,1.);return;}vec2 e=1./vec2(textureSize(tD,0));vec3 a=vista(vUv+vec2(e.x,0.))-p,b=p-vista(vUv-vec2(e.x,0.)),c=vista(vUv+vec2(0.,e.y))-p,d=p-vista(vUv-vec2(0.,e.y));vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
     float r=R*(1.+.012*-p.z),s=r*pr[1][1]/-p.z*.5,o=0.;ru*=6.2831;s=min(s,.16);vec2 as=vec2(pr[0][0]/pr[1][1],1.);for(int i=0;i<NA;i++){float k=(float(i)+.6)/float(NA),g=ru+float(i)*2.39996;vec3 q=vista(vUv+vec2(cos(g),sin(g))*as*s*k)-p;float l=length(q);o+=max(0.,dot(n,q)/(l+.001)-.10)*smoothstep(r*1.7,r*.35,l);}
-    gl_FragColor=vec4(pow(clamp(1.-o/float(NA)*2.3,0.,1.),1.25),ra,0.,1.);}`
-  });
-  const mBl = new T.ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    uniforms: { tA: { value: null }, tD, pI, dir: { value: new T.Vector2() } },
-    vertexShader: VS,
-    fragmentShader: `varying vec2 vUv;uniform sampler2D tA;uniform vec2 dir;${PROF}void main(){float z=vista(vUv).z,w=0.,w2=0.;vec2 s=vec2(0.);for(int i=-3;i<=3;i++){vec2 u=vUv+dir*float(i),a=texture2D(tA,u).rg;float g=exp(-float(i*i)*.16),k=g*step(abs(vista(u).z-z),.06*abs(z)*.2+.35);s+=vec2(a.r*k,a.g*g);w+=k;w2+=g;}gl_FragColor=vec4(s.x/max(w,.001),s.y/w2,0.,1.);}`
-  });
-  const F = {
-    tC: { value: A.texture },
-    tO: { value: O1.texture },
-    tB: { value: null },
-    tN: { value: null },
-    tD,
-    pI,
-    pr,
-    cM,
-    vP: { value: new T.Matrix4() },
-    ojo: { value: new T.Vector3() },
-    nie: { value: new T.Color() },
-    sol: { value: new T.Vector3() },
-    oro: { value: 0 },
-    noc: { value: 0 },
-    den: { value: 0.0011 },
-    expo: { value: 1 },
-    t: { value: 0 },
-    ao: { value: 1 },
-    ssr: { value: 1 },
-    agua: { value: -1.15 },
-    px,
-    lluvia: { value: 0 },
-    ray: { value: 0 },
-    dia: { value: 1 },
-    nub: { value: 0.42 },
-    tL: { value: null },
-    tM: { value: null },
-    nA: { value: 0 },
-    au: { value: Array.from({ length: 14 }, () => new T.Vector4()) }
-  };
-  const mF = new T.ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    uniforms: F,
-    vertexShader: VS,
-    fragmentShader:
-      `varying vec2 vUv;uniform sampler2D tC,tO,tB,tN,tL;uniform int nA;uniform vec4 au[14];uniform mat4 pr,cM,vP;uniform vec3 ojo,nie,sol;uniform float oro,noc,den,exp1,t,ao,ssr,agua,lluvia,dia,nub,ray;uniform float expo;uniform sampler2D tM;${PROF}
+    gl_FragColor=vec4(pow(clamp(1.-o/float(NA)*2.3,0.,1.),1.25),ra,0.,1.);}`;
+const SUAVIZADO_COLOR = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 dir;${PROFUNDIDAD}void main(){float z=vista(vUv).z,w=0.,w2=0.;vec2 s=vec2(0.);for(int i=-3;i<=3;i++){vec2 u=vUv+dir*float(i),a=texture2D(tA,u).rg;float g=exp(-float(i*i)*.16),k=g*step(abs(vista(u).z-z),.06*abs(z)*.2+.35);s+=vec2(a.r*k,a.g*g);w+=k;w2+=g;}gl_FragColor=vec4(s.x/max(w,.001),s.y/w2,0.,1.);}`;
+const FINAL_COLOR =
+  `varying vec2 vUv;uniform sampler2D tC,tO,tB,tN,tL;uniform int nA;uniform vec4 au[14];uniform mat4 pr,cM,vP;uniform vec3 ojo,nie,sol;uniform float oro,noc,den,exp1,t,ao,ssr,agua,lluvia,dia,nub,ray;uniform float expo;uniform sampler2D tM;${PROFUNDIDAD}
     vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
     void main(){vec3 c=texture2D(tC,vUv).rgb;float z=texture2D(tD,vUv).r;vec3 pv=vista(vUv),w=(cM*vec4(pv,1.)).xyz;float di=length(pv);
     if(z<.999999){
@@ -89,142 +30,266 @@ export function efectos(ren) {
     c+=texture2D(tB,vUv).rgb;c*=expo;
     c=aces(c*1.02);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.17-.22*noc);c=mix(c,c*c*(3.-2.*c),.27-.09*noc);c*=mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),smoothstep(.15,.75,l));vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
     c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(c,1.);}`.replace(
-        'den,exp1,t',
-        'den,t'
-      )
+    'den,exp1,t',
+    'den,t'
+  );
+const RECORTE_DEL_BRILLO =
+  'varying vec2 vUv;uniform sampler2D tDiffuse;uniform float luminosityThreshold;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.3,.59,.11));if(!(l<1e4))c=vec3(0.);c=min(c,vec3(30.));gl_FragColor=vec4(c*smoothstep(luminosityThreshold,luminosityThreshold+.5,l),1.);}';
+
+// cada pase dibuja un rectángulo que ocupa toda la pantalla, sin profundidad
+function creaPase(opciones) {
+  return new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, ...opciones });
+}
+
+function creaPasesDeSombra(compartidos) {
+  const { tD, pI, pr } = compartidos;
+  const sombreado = creaPase({
+    defines: { NA: 11, NR: 12 },
+    uniforms: { tD, pI, pr, R: { value: 1.7 }, sp: { value: new THREE.Vector3() } },
+    vertexShader: VERTICES,
+    fragmentShader: SOMBRA_COLOR
   });
-  const Z = new T.WebGLRenderTarget(4, 4, { depthBuffer: false }),
-    mZ = new T.ShaderMaterial({
-      depthTest: false,
-      depthWrite: false,
+  const suavizado = creaPase({
+    uniforms: { tA: { value: null }, tD, pI, dir: { value: new THREE.Vector2() } },
+    vertexShader: VERTICES,
+    fragmentShader: SUAVIZADO_COLOR
+  });
+  return { sombreado, suavizado };
+}
+
+function creaUniformesFinales(escena, sombra, compartidos) {
+  const { tD, pI, pr, cM, px } = compartidos;
+  return {
+    tC: { value: escena.texture },
+    tO: { value: sombra.texture },
+    tB: { value: null },
+    tN: { value: null },
+    tD,
+    pI,
+    pr,
+    cM,
+    vP: { value: new THREE.Matrix4() },
+    ojo: { value: new THREE.Vector3() },
+    nie: { value: new THREE.Color() },
+    sol: { value: new THREE.Vector3() },
+    oro: { value: 0 },
+    noc: { value: 0 },
+    den: { value: 0.0011 },
+    expo: { value: 1 },
+    t: { value: 0 },
+    ao: { value: 1 },
+    ssr: { value: 1 },
+    agua: { value: -1.15 },
+    px,
+    lluvia: { value: 0 },
+    ray: { value: 0 },
+    dia: { value: 1 },
+    nub: { value: 0.42 },
+    tL: { value: null },
+    tM: { value: null },
+    nA: { value: 0 },
+    au: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }
+  };
+}
+
+function creaPaseDeBordes() {
+  const destino = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }),
+    material = creaPase({
       toneMapped: false,
-      uniforms: T.UniformsUtils.clone(FXAAShader.uniforms),
+      uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms),
       vertexShader: FXAAShader.vertexShader,
       fragmentShader: FXAAShader.fragmentShader
     });
-  mZ.uniforms.tDiffuse.value = Z.texture;
-  const brillo = new UnrealBloomPass(new T.Vector2(4, 4), 1, 0.62, 0.95),
-    q = new FullScreenQuad(mAO);
-  brillo.materialHighPassFilter.fragmentShader =
-    'varying vec2 vUv;uniform sampler2D tDiffuse;uniform float luminosityThreshold;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.3,.59,.11));if(!(l<1e4))c=vec3(0.);c=min(c,vec3(30.));gl_FragColor=vec4(c*smoothstep(luminosityThreshold,luminosityThreshold+.5,l),1.);}';
-  for (const m of brillo.separableBlurMaterials) {
-    const c = m.uniforms.gaussianCoefficients.value,
-      s = c.length / 2.5;
-    for (let i = 0; i < c.length; i++) c[i] = Math.exp((-0.5 * i * i) / s / s);
+  material.uniforms.tDiffuse.value = destino.texture;
+  return { destino, material };
+}
+
+function creaBrillo() {
+  return new UnrealBloomPass(new THREE.Vector2(4, 4), 1, 0.62, 0.95);
+}
+
+function ajustaBrillo(brillo) {
+  brillo.materialHighPassFilter.fragmentShader = RECORTE_DEL_BRILLO;
+  for (const material of brillo.separableBlurMaterials) {
+    const pesos = material.uniforms.gaussianCoefficients.value,
+      apertura = pesos.length / 2.5;
+    for (let i = 0; i < pesos.length; i++) pesos[i] = Math.exp((-0.5 * i * i) / apertura / apertura);
   }
-  let W = 4,
-    H = 4;
-  F.tB.value = brillo.renderTargetsHorizontal[0].texture;
-  const caja = brillo.compositeMaterial;
-  const E = { ao: true, brillo: true, cine: false },
-    fino = v => {
-      if (E.cine === v) return;
-      E.cine = v;
-      mAO.defines.NA = v ? 20 : 11;
-      mAO.defines.NR = v ? 28 : 12;
-      mAO.needsUpdate = true;
+}
+
+function creaPunto(rgba) {
+  const textura = new THREE.DataTexture(new Uint8Array(rgba), 1, 1);
+  textura.needsUpdate = true;
+  return textura;
+}
+
+// dónde queda el sol en la pantalla y cuánto se ven sus rayos
+function ubicaRayosDeSol(pases, cam) {
+  const { uniformes, activos, vistaDelSol, frente } = pases;
+  const sol = pases.sombreado.uniforms.sp.value;
+  vistaDelSol.copy(uniformes.sol.value);
+  const deFrente = vistaDelSol.dot(cam.getWorldDirection(frente));
+  vistaDelSol.multiplyScalar(1e3).add(cam.position).project(cam);
+  sol.set(
+    vistaDelSol.x * 0.5 + 0.5,
+    vistaDelSol.y * 0.5 + 0.5,
+    deFrente > 0.05 && uniformes.ray.value > 0.004 && activos.ao
+      ? Math.max(0, Math.min(1, 2.1 - Math.max(Math.abs(vistaDelSol.x), Math.abs(vistaDelSol.y))))
+      : 0
+  );
+  if (!activos.ao) uniformes.ray.value = 0;
+}
+
+function sombreaRincones(pases) {
+  const { ren, activos, cuadrado, sombreado, suavizado, primera, segunda, medida } = pases;
+  cuadrado.material = sombreado;
+  ren.setRenderTarget(primera);
+  cuadrado.render(ren);
+  for (const [origen, destino, paso] of [
+    [primera, segunda, [(activos.cine ? 1 : 2) / medida.ancho, 0]],
+    [segunda, primera, [0, (activos.cine ? 1 : 2) / medida.alto]]
+  ]) {
+    cuadrado.material = suavizado;
+    suavizado.uniforms.tA.value = origen.texture;
+    suavizado.uniforms.dir.value.set(...paso);
+    ren.setRenderTarget(destino);
+    cuadrado.render(ren);
+  }
+  pases.uniformes.tO.value = primera.texture;
+}
+
+// hace a mano los pasos del brillo, con su propio rectángulo
+function dibujaBrillo(pases) {
+  const { ren, escena, brillo, mezclaDelBrillo, uniformes } = pases,
+    cuadrado = brillo.fsQuad;
+  brillo.highPassUniforms.tDiffuse.value = escena.texture;
+  brillo.highPassUniforms.luminosityThreshold.value = brillo.threshold;
+  cuadrado.material = brillo.materialHighPassFilter;
+  ren.setRenderTarget(brillo.renderTargetBright);
+  ren.clear();
+  cuadrado.render(ren);
+  let anterior = brillo.renderTargetBright;
+  for (let i = 0; i < brillo.nMips; i++) {
+    cuadrado.material = brillo.separableBlurMaterials[i];
+    cuadrado.material.uniforms.colorTexture.value = anterior.texture;
+    cuadrado.material.uniforms.direction.value.set(1, 0);
+    ren.setRenderTarget(brillo.renderTargetsHorizontal[i]);
+    ren.clear();
+    cuadrado.render(ren);
+    cuadrado.material.uniforms.colorTexture.value = brillo.renderTargetsHorizontal[i].texture;
+    cuadrado.material.uniforms.direction.value.set(0, 1);
+    ren.setRenderTarget(brillo.renderTargetsVertical[i]);
+    ren.clear();
+    cuadrado.render(ren);
+    anterior = brillo.renderTargetsVertical[i];
+  }
+  cuadrado.material = mezclaDelBrillo;
+  mezclaDelBrillo.uniforms.bloomStrength.value = brillo.strength;
+  mezclaDelBrillo.uniforms.bloomRadius.value = brillo.radius;
+  ren.setRenderTarget(brillo.renderTargetsHorizontal[0]);
+  ren.clear();
+  cuadrado.render(ren);
+  uniformes.tB.value = brillo.renderTargetsHorizontal[0].texture;
+}
+
+function dibujaCuadro(pases, esc, cam) {
+  const { ren, escena, uniformes, activos, cuadrado } = pases;
+  ren.setRenderTarget(escena);
+  ren.clear();
+  ren.render(esc, cam);
+  uniformes.pI.value.copy(cam.projectionMatrixInverse);
+  uniformes.pr.value.copy(cam.projectionMatrix);
+  uniformes.cM.value.copy(cam.matrixWorld);
+  uniformes.vP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  uniformes.ojo.value.copy(cam.position);
+  ubicaRayosDeSol(pases, cam);
+  if (activos.ao) sombreaRincones(pases);
+  else uniformes.tO.value = pases.blanco;
+  if (activos.brillo) dibujaBrillo(pases);
+  else uniformes.tB.value = pases.negro;
+  cuadrado.material = pases.final;
+  ren.setRenderTarget(activos.ao ? pases.bordes.destino : null);
+  cuadrado.render(ren);
+  if (activos.ao) {
+    cuadrado.material = pases.bordes.material;
+    ren.setRenderTarget(null);
+    cuadrado.render(ren);
+  }
+}
+
+export function efectos(ren) {
+  const escena = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) }),
+    primera = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }),
+    segunda = primera.clone(),
+    compartidos = {
+      pI: { value: new THREE.Matrix4() },
+      pr: { value: new THREE.Matrix4() },
+      cM: { value: new THREE.Matrix4() },
+      px: { value: new THREE.Vector2() },
+      tD: { value: escena.depthTexture }
+    };
+  const { sombreado, suavizado } = creaPasesDeSombra(compartidos);
+  const uniformes = creaUniformesFinales(escena, primera, compartidos);
+  const final = creaPase({ toneMapped: false, uniforms: uniformes, vertexShader: VERTICES, fragmentShader: FINAL_COLOR });
+  const bordes = creaPaseDeBordes();
+  const brillo = creaBrillo(),
+    cuadrado = new FullScreenQuad(sombreado);
+  ajustaBrillo(brillo);
+  const medida = { ancho: 4, alto: 4 };
+  uniformes.tB.value = brillo.renderTargetsHorizontal[0].texture;
+  const mezclaDelBrillo = brillo.compositeMaterial;
+  const activos = { ao: true, brillo: true, cine: false },
+    fino = enCine => {
+      if (activos.cine === enCine) return;
+      activos.cine = enCine;
+      sombreado.defines.NA = enCine ? 20 : 11;
+      sombreado.defines.NR = enCine ? 28 : 12;
+      sombreado.needsUpdate = true;
     },
-    vS = new T.Vector3(),
-    vF = new T.Vector3();
-  const negro = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-  negro.needsUpdate = true;
-  const blanco = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  blanco.needsUpdate = true;
+    vistaDelSol = new THREE.Vector3(),
+    frente = new THREE.Vector3();
+  const negro = creaPunto([0, 0, 0, 255]);
+  const blanco = creaPunto([255, 255, 255, 255]);
+  const pases = {
+    ren,
+    escena,
+    primera,
+    segunda,
+    sombreado,
+    suavizado,
+    final,
+    bordes,
+    brillo,
+    mezclaDelBrillo,
+    cuadrado,
+    medida,
+    uniformes,
+    activos,
+    vistaDelSol,
+    frente,
+    negro,
+    blanco
+  };
   return {
-    F,
-    E,
+    F: uniformes,
+    E: activos,
     fino,
     brillo,
-    A,
-    radio: mAO.uniforms.R,
-    tam(w, h) {
-      W = w;
-      H = h;
-      A.setSize(w, h);
-      Z.setSize(w, h);
-      mZ.uniforms.resolution.value.set(1 / w, 1 / h);
-      const k = E.cine ? 0 : 1;
-      O1.setSize(w >> k, h >> k);
-      O2.setSize(w >> k, h >> k);
-      brillo.setSize(w >> 1, h >> 1);
+    A: escena,
+    radio: sombreado.uniforms.R,
+    tam(ancho, alto) {
+      medida.ancho = ancho;
+      medida.alto = alto;
+      escena.setSize(ancho, alto);
+      bordes.destino.setSize(ancho, alto);
+      bordes.material.uniforms.resolution.value.set(1 / ancho, 1 / alto);
+      const mitad = activos.cine ? 0 : 1;
+      primera.setSize(ancho >> mitad, alto >> mitad);
+      segunda.setSize(ancho >> mitad, alto >> mitad);
+      brillo.setSize(ancho >> 1, alto >> 1);
     },
     dibuja(esc, cam) {
-      ren.setRenderTarget(A);
-      ren.clear();
-      ren.render(esc, cam);
-      pI.value.copy(cam.projectionMatrixInverse);
-      pr.value.copy(cam.projectionMatrix);
-      cM.value.copy(cam.matrixWorld);
-      F.vP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-      F.ojo.value.copy(cam.position);
-      {
-        const s = mAO.uniforms.sp.value;
-        vS.copy(F.sol.value);
-        const de = vS.dot(cam.getWorldDirection(vF));
-        vS.multiplyScalar(1e3).add(cam.position).project(cam);
-        s.set(
-          vS.x * 0.5 + 0.5,
-          vS.y * 0.5 + 0.5,
-          de > 0.05 && F.ray.value > 0.004 && E.ao ? Math.max(0, Math.min(1, 2.1 - Math.max(Math.abs(vS.x), Math.abs(vS.y)))) : 0
-        );
-        if (!E.ao) F.ray.value = 0;
-      }
-      if (E.ao) {
-        q.material = mAO;
-        ren.setRenderTarget(O1);
-        q.render(ren);
-        for (const [a, b, d] of [
-          [O1, O2, [(E.cine ? 1 : 2) / W, 0]],
-          [O2, O1, [0, (E.cine ? 1 : 2) / H]]
-        ]) {
-          q.material = mBl;
-          mBl.uniforms.tA.value = a.texture;
-          mBl.uniforms.dir.value.set(...d);
-          ren.setRenderTarget(b);
-          q.render(ren);
-        }
-        F.tO.value = O1.texture;
-      } else F.tO.value = blanco;
-      if (E.brillo) {
-        const b = brillo,
-          s = b.fsQuad;
-        b.highPassUniforms.tDiffuse.value = A.texture;
-        b.highPassUniforms.luminosityThreshold.value = b.threshold;
-        s.material = b.materialHighPassFilter;
-        ren.setRenderTarget(b.renderTargetBright);
-        ren.clear();
-        s.render(ren);
-        let i0 = b.renderTargetBright;
-        for (let i = 0; i < b.nMips; i++) {
-          s.material = b.separableBlurMaterials[i];
-          s.material.uniforms.colorTexture.value = i0.texture;
-          s.material.uniforms.direction.value.set(1, 0);
-          ren.setRenderTarget(b.renderTargetsHorizontal[i]);
-          ren.clear();
-          s.render(ren);
-          s.material.uniforms.colorTexture.value = b.renderTargetsHorizontal[i].texture;
-          s.material.uniforms.direction.value.set(0, 1);
-          ren.setRenderTarget(b.renderTargetsVertical[i]);
-          ren.clear();
-          s.render(ren);
-          i0 = b.renderTargetsVertical[i];
-        }
-        s.material = caja;
-        caja.uniforms.bloomStrength.value = b.strength;
-        caja.uniforms.bloomRadius.value = b.radius;
-        ren.setRenderTarget(b.renderTargetsHorizontal[0]);
-        ren.clear();
-        s.render(ren);
-        F.tB.value = b.renderTargetsHorizontal[0].texture;
-      } else F.tB.value = negro;
-      q.material = mF;
-      ren.setRenderTarget(E.ao ? Z : null);
-      q.render(ren);
-      if (E.ao) {
-        q.material = mZ;
-        ren.setRenderTarget(null);
-        q.render(ren);
-      }
+      dibujaCuadro(pases, esc, cam);
     }
   };
 }
