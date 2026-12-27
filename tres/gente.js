@@ -11,6 +11,7 @@
    Los modelos se rehacen con modelos/hacer_gente.py. */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rostros } from './rostros.js';
+import { HUESOS, ANCHO, PROP, azar, lineal, pieza, luzDelCuerpo, GLSL_HUESOS, GLSL_PROPIO } from './esqueleto.js';
 
 const acota = (x, minimo, maximo) => Math.max(minimo, Math.min(maximo, x)),
   mix = (desde, hasta, parte) => desde + (hasta - desde) * parte,
@@ -19,12 +20,6 @@ const acota = (x, minimo, maximo) => Math.max(minimo, Math.min(maximo, x)),
     return x * x * (3 - 2 * x);
   },
   MEDIA_VUELTA = Math.PI;
-export const azar = semilla => {
-  semilla = Math.imul((semilla ^ 0x9e3779b9) >>> 0, 0x85ebca6b);
-  semilla ^= semilla >>> 13;
-  semilla = Math.imul(semilla, 0xc2b2ae35);
-  return ((semilla ^ (semilla >>> 16)) >>> 0) / 4294967296;
-}; // un número fijo para cada semilla
 const SENT = new Set(['sentado', 'sienta', 'come', 'mate', 'lee', 'celu', 'teclea', 'piso', 'guitarra', 'teje', 'dibuja', 'arma', 'oye']); // poses en las que está sentado
 const talla = edad => (edad >= 17 ? 1 : edad < 1 ? 0.4 : 0.47 + edad * 0.0312);
 
@@ -498,12 +493,8 @@ function tejido(THREE) {
 }
 
 // ───── sombreado: mueve los huesos en la placa y pinta cada tela ─────
-const HUESOS = 23,
-  ANCHO = 84; // huesos y columnas del renglón de cada persona
 const VERT = `
-attribute vec4 _hueso; attribute vec4 _peso; attribute vec4 _dato; attribute vec4 _liga; attribute vec4 _lw; attribute float fila; uniform sampler2D tH; uniform highp sampler2DArray tR; varying vec3 vCa;
-mat4 hueso_(float i) { int c = int(i + .5) * 3, r = int(fila + .5); vec4 a = texelFetch(tH, ivec2(c, r), 0), b = texelFetch(tH, ivec2(c + 1, r), 0), d = texelFetch(tH, ivec2(c + 2, r), 0); return mat4(a.x, b.x, d.x, 0., a.y, b.y, d.y, 0., a.z, b.z, d.z, 0., a.w, b.w, d.w, 1.); }
-mat4 cuerpo_() { mat4 m = hueso_(_hueso.x) * _peso.x; if (_peso.y > .003) m += hueso_(_hueso.y) * _peso.y; if (_peso.z > .003) m += hueso_(_hueso.z) * _peso.z; if (_peso.w > .003) m += hueso_(_hueso.w) * _peso.w; return m; }
+attribute vec4 _hueso; attribute vec4 _peso; attribute vec4 _dato; attribute vec4 _liga; attribute vec4 _lw; attribute float fila; uniform sampler2D tH; uniform highp sampler2DArray tR; varying vec3 vCa;${GLSL_HUESOS}
 vec3 cor_(float i, int q, int c) { int k = int(i + .5); return texelFetch(tR, ivec3(k % 1600, k / 1600 + q * FILAS_R, c), 0).xyz; }
 void cara_(inout vec3 p, inout vec3 n) {
   vCa = vec3(uv, _lw.w); if (_lw.x <= 0.) return; int r = int(fila + .5); vec4 q4 = texelFetch(tH, ivec2(${HUESOS * 3 + 4}, r), 0), q9 = texelFetch(tH, ivec2(${HUESOS * 3 + 9}, r), 0), q10 = texelFetch(tH, ivec2(${HUESOS * 3 + 10}, r), 0); int c = int(q9.x + .02); float so = (q9.x - float(c)) * 2.5; vec3 d = vec3(0.), m = vec3(0.);
@@ -511,10 +502,8 @@ void cara_(inout vec3 p, inout vec3 n) {
   float ti = _dato.w * 255.; if (ti > 31.5 && ti < 32.5) { float e = _lw.w * q10.x * _dato.z; d += n * e * (.6 + .4 * _dato.z); d.y -= e * e * 14. * smoothstep(-.05, -.09, p.y - 1.627); }
   p += d; n = normalize(n + m); }
 vec3 panza_(vec3 p, vec3 n) { float ti = _dato.w * 255.; if (abs(_dato.x * 255. - 3.) < .1 && p.y > 1.64 && mod(texelFetch(tH, ivec2(${HUESOS * 3 + 7}, int(fila + .5)), 0).w, 2.) > .5) { vec3 c = vec3(0., 1.655, -.004), q = p - c; p = c + q * mix(1., .86, smoothstep(0., .03, q.y)); } if (abs(ti - 2.) < .1) { float w = texelFetch(tH, ivec2(${HUESOS * 3 + 7}, int(fila + .5)), 0).w, F = texelFetch(tH, ivec2(${HUESOS * 3 + 7}, int(fila + .5)), 0).z > 1.03 ? .932 : 1.; return p - n * .014 * (w > 1.5 ? smoothstep(.90, .915, p.y / F) : smoothstep(1.195, 1.215, p.y / F)); } if (ti < 2.5 || ti > 12.5) return p; float k = texelFetch(tH, ivec2(${HUESOS * 3 + 7}, int(fila + .5)), 0).x, y = p.y - 1.06; p.z += k * exp(-y * y * 42.) * smoothstep(-.02, .1, p.z); return p; }`;
-const PROP = HUESOS * 3;
 const FRAG = `
-varying vec3 vRe; varying vec3 vNr; flat varying float vFi; varying vec4 vDa; varying vec3 vCa; uniform sampler2D tH, tTela; uniform highp sampler2DArray tPiel, tPelo; float piel_ = 0.; vec3 cuero_ = vec3(0.);
-vec4 pr(int i) { return texelFetch(tH, ivec2(${PROP} + i, int(vFi + .5)), 0); }
+varying vec3 vRe; varying vec3 vNr; flat varying float vFi; varying vec4 vDa; varying vec3 vCa; uniform sampler2D tH, tTela; uniform highp sampler2DArray tPiel, tPelo; float piel_ = 0.; vec3 cuero_ = vec3(0.);${GLSL_PROPIO}
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ruidito(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1., 0.)), f.x), mix(hh(i + vec2(0., 1.)), hh(i + vec2(1.)), f.x), f.y); }
 vec3 tezD(vec4 k) { vec3 a = texture(tPiel, vec3(vCa.xy, k.y)).rgb; if (k.w > .01) a = mix(a, texture(tPiel, vec3(vCa.xy, k.z)).rgb, k.w); a = pow(a, vec3(2.2)) * 2.5; float l = dot(a, vec3(.35, .5, .15)); return mix(vec3(l), a, k.y > 5.5 ? .45 : .9); }
@@ -617,11 +606,6 @@ function ponVertices(sombreado, extra, propio) {
     .replace('#include <begin_vertex>', 'vec3 transformed = (mH_ * vec4(panza_(pC_, nC_), 1.)).xyz;');
 }
 
-// Con el sol detrás, el canto del cuerpo y del pelo se enciende y separa a la persona del fondo. La luz ya trae la sombra descontada
-const LUZ_DE_BORDE = `
-	float canto_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.) * smoothstep(-.1, .9, dot(-geometryViewDir, directLight.direction));
-	reflectedLight.directDiffuse += canto_ * directLight.color * BRDF_Lambert(material.diffuseColor * 1.6 + .10);`;
-
 function ponFragmentos(THREE, sombreado, extra, cerca, propio) {
   sombreado.fragmentShader = sombreado.fragmentShader
     .replace('#include <common>', '#include <common>\n' + (extra.frag || FRAG))
@@ -636,12 +620,7 @@ function ponFragmentos(THREE, sombreado, extra, cerca, propio) {
     )
     .replace(
       '#include <lights_physical_pars_fragment>',
-      THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-        'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
-        propio
-          ? 'if (piel_ > .5) { float nl_ = dot(geometryNormal, directLight.direction); vec3 w_ = vec3(.34, .13, .07); irradiance = clamp((nl_ + w_) / (1. + w_), 0., 1.) * directLight.color; } reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );' + LUZ_DE_BORDE
-          : 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );' + LUZ_DE_BORDE
-      )
+      luzDelCuerpo(THREE, propio)
     )
     .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= luzp; reflectedLight.indirectSpecular *= luzp * luzp;');
 }
@@ -690,52 +669,6 @@ export function armaSombra(THREE, texHuesos, extra) {
   material.customProgramCacheKey = () => (extra.clave || 'gente') + 's';
   return material;
 }
-/* Una pieza repetida muchas veces. Lo que se ve y lo que da sombra no son los mismos: `n` se dibujan y `ns` dan sombra. */
-export function pieza(THREE, geo, mat, som, max) {
-  const fila = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
-  fila.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('fila', fila);
-  const malla = new THREE.InstancedMesh(geo, mat, max);
-  malla.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  malla.frustumCulled = false;
-  malla.receiveShadow = true;
-  malla.castShadow = !!som;
-  malla.raycast = () => {};
-  malla.count = 0;
-  malla.n = malla.ns = 0;
-  malla.visible = false;
-  if (som) {
-    malla.customDepthMaterial = som;
-    malla.onBeforeShadow = () => {
-      malla.count = malla.ns;
-    };
-    malla.onAfterShadow = () => {
-      malla.count = malla.n;
-    };
-  }
-  malla.suma = (matriz, renglon) => {
-    const puesto = malla.ns++;
-    malla.instanceMatrix.array.set(matriz, puesto * 16);
-    fila.array[puesto] = renglon;
-  };
-  malla.cierra = () => {
-    malla.count = malla.n;
-    malla.visible = malla.ns > 0;
-    if (malla.ns) {
-      malla.instanceMatrix.clearUpdateRanges();
-      malla.instanceMatrix.addUpdateRange(0, malla.ns * 16);
-      malla.instanceMatrix.needsUpdate = true;
-      fila.clearUpdateRanges();
-      fila.addUpdateRange(0, malla.ns);
-      fila.needsUpdate = true;
-    }
-  };
-  return malla;
-}
-export const lineal = (THREE, color, brillo = 1) => {
-  const tono = new THREE.Color(color);
-  return [tono.r * brillo, tono.g * brillo, tono.b * brillo];
-};
 const apaga = (THREE, color, cuanto = 0.3) => {
   const tono = new THREE.Color(color),
     hsl = {};

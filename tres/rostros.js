@@ -4,7 +4,7 @@
    R.mezcla(q)    los rasgos de una persona: { nombre: cuánto }. q: { sem, edad, mujer, tono, ancho, padres, rasgos }. La misma persona da siempre lo mismo.
    R.uniforms     lo que lee el sombreado de la gente: tR (desplazamientos), tPiel y tPelo.
    Entran CUPO caras a la vez: las que hace más que no se ven dejan su lugar. */
-import { azar } from './gente.js';
+import { azar } from './esqueleto.js';
 const acota = (x, minimo, maximo) => Math.max(minimo, Math.min(maximo, x)),
   ANCHO_RASGOS = 1600,
   CUPO = 110,

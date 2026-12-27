@@ -8,7 +8,8 @@
    v.de(choque)        lo que devuelve un Raycaster → el id, o null.   v.medidas[tipo] = [largo, ancho, alto].   v.listo: promesa.
    La chapa refleja escena.environment: sin eso los autos se ven opacos. Los modelos se rehacen con modelos/hacer_vehiculos.py. */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { azar, armaMaterial, armaSombra, pieza, lineal } from './gente.js';
+import { armaMaterial, armaSombra } from './gente.js';
+import { azar, pieza, lineal } from './esqueleto.js';
 const acota = (x, minimo, maximo) => Math.max(minimo, Math.min(maximo, x)),
   mix = (desde, hasta, parte) => desde + (hasta - desde) * parte,
   suave = (desde, hasta, x) => {
