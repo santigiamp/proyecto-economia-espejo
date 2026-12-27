@@ -40,10 +40,15 @@ const PALABRAS_DEL_PAPEL = {
 const NEGACIONES = [
   'sin',
   'no hay',
+  'no haya',
   'no tiene',
   'no tienen',
+  'no tenga',
+  'no tengan',
   'no existe',
   'no existen',
+  'no exista',
+  'no existan',
   'no hubo',
   'no queda',
   'no quedan',
@@ -86,34 +91,34 @@ const SE_SALTEAN = new Set([
   'mecanico',
   'investigacion'
 ]);
-// Si después del nombre viene una de estas, la oración sigue hablando de un lugar que está: «…y la farmacia es grande»
-const SIGUE_HABLANDO_DEL_LUGAR = new Set([
-  'es',
-  'son',
-  'esta',
-  'estan',
-  'hay',
-  'tiene',
-  'tienen',
-  'vende',
-  'venden',
-  'anda',
-  'andan',
-  'funciona',
-  'funcionan',
-  'abre',
-  'abren',
-  'cierra',
-  'cierran',
-  'queda',
-  'quedan',
-  'sigue',
-  'siguen',
-  'da',
-  'dan',
-  'cobra',
-  'cobran'
+// Después del nombre tiene que terminar la frase o venir una de estas. Con cualquier otra no queda claro: «no hay súper barato»
+// habla de cómo es el súper, y «sin taller, la farmacia es grande», de otra cosa
+const CIERRAN_LA_FALTA = new Set([
+  'y',
+  'e',
+  'o',
+  'u',
+  'ni',
+  'pero',
+  'aunque',
+  'porque',
+  'cerca',
+  'aca',
+  'ahi',
+  'alli',
+  'ahora',
+  'hoy',
+  'todavia',
+  'tampoco'
 ]);
+const ARTICULOS = ['el', 'la', 'los', 'las'];
+const EN_TODO_EL_PUEBLO = / en (todo )?(el|este|mi|ese) pueblo\b/g;
+// lo que sigue es parte del nombre de ese lugar, y de ningún otro: «no hay escuela privada» no habla de la única escuela
+const NOMBRE_COMPLETO =
+  / (talleres|taller) mecanicos?\b| cooperativa agricola\b| clinica privada\b| instituto de investigacion\b| corralon de materiales\b/g;
+const soloElNombre = completo => ' ' + completo.trim().split(' ')[0];
+const EN_UNA_PARTE = / en (?=(todo )?el centro\b(?! (de|comercial|cultural|vecinal)\b))/g; // «sin súper en el centro» habla del pueblo; «en oferta» o «en la escuela», de otra cosa
+const NIEGA_EL_SIN = / no (es|era|sea|quiero)( un| el)?( pueblo| lugar)?( que)? (sin|no \w+|faltan?)$/; // «no es un pueblo sin súper», «no es que no haya súper»
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
 
@@ -133,43 +138,73 @@ function hayNegacionJustoAntes(palabras, fin) {
   // ¿las palabras anteriores a `fin` terminan en una negación?
   const anteriores = ' ' + palabras.slice(0, fin).join(' ');
   const negacion = NEGACIONES.find(frase => anteriores.endsWith(' ' + frase));
-  if (!negacion) return false;
+  if (!negacion || NIEGA_EL_SIN.test(anteriores)) return false;
   if (!NEGACIONES_DE_FALTA.includes(negacion)) return true;
-  const antesDeLaFalta = palabras.slice(0, fin - negacion.split(' ').length).filter(palabra => palabra !== 'le' && palabra !== 'les');
+  const antesDeLaFalta = palabras.slice(0, fin - negacion.split(' ').length).filter(palabra => !['le', 'les', 'hace'].includes(palabra));
   return !DA_VUELTA_LA_FALTA.includes(antesDeLaFalta.at(-1));
 }
 
 function estaNegado(palabras, lugarEn) {
   // del nombre hacia atrás, salteando lo permitido, hasta dar con la negación
   const tope = Math.max(0, lugarEn - PALABRAS_HASTA_LA_NEGACION);
+  let otraFrase = false; // «no hay súper y el bar…» empieza a hablar del bar; «sin el súper y la farmacia» sigue la lista
   for (let fin = lugarEn; fin > tope; fin--) {
-    if (hayNegacionJustoAntes(palabras, fin)) return true;
+    if (hayNegacionJustoAntes(palabras, fin)) return !otraFrase || ARTICULOS.includes(palabras[fin]);
     const palabra = palabras[fin - 1];
+    if (ARTICULOS.includes(palabra) && palabras[fin - 2] === 'y') otraFrase = true;
     if (!SE_SALTEAN.has(palabra) && !nombraAlgunLugar(palabra)) return false;
   }
   return false;
 }
 
 function oracionDiceQueFalta(oracion, papel) {
-  const palabras = llana(oracion).trim().split(' ');
+  const seguida = llana(oracion.replace(/[,()]/g, ' y ')); // una coma separa como un «y»
+  const palabras = seguida
+    .replace(EN_TODO_EL_PUEBLO, '')
+    .replace(NOMBRE_COMPLETO, soloElNombre)
+    .replace(EN_UNA_PARTE, ' y ')
+    .trim()
+    .split(' ');
   const nombres = PALABRAS_DEL_PAPEL[papel] || [];
   return palabras.some((palabra, lugarEn) => {
     if (!nombres.some(nombre => esFormaDe(palabra, nombre))) return false;
-    const loQueSigue = palabras.slice(lugarEn + 1).find(otra => !nombraAlgunLugar(otra) && otra !== 'mecanico');
-    return !SIGUE_HABLANDO_DEL_LUGAR.has(loQueSigue) && estaNegado(palabras, lugarEn);
+    const loQueSigue = palabras.slice(lugarEn + 1).find(otra => !nombraAlgunLugar(otra));
+    const terminaAhi = !loQueSigue || CIERRAN_LA_FALTA.has(loQueSigue);
+    return terminaAhi && estaNegado(palabras, lugarEn);
   });
 }
 
-const textoDiceQueFalta = (papel, texto) =>
-  String(texto)
-    .split(/[.;:!?\n]+/)
-    .some(oracion => oracionDiceQueFalta(oracion, papel));
+const oracionesDe = texto => String(texto).split(/[.;:!?\n]+/);
+const textoDiceQueFalta = (papel, texto) => oracionesDe(texto).some(oracion => oracionDiceQueFalta(oracion, papel));
+
+const traeNegacion = texto => NEGACIONES.some(frase => texto.includes(` ${frase} `));
+function ultimaNegacionVale(texto) {
+  // de las negaciones que trae el texto, la última manda: en «sin súper, donde no falta banco» es «no falta», que dice que lo hay
+  const palabras = llana(texto).trim().split(' ');
+  for (let fin = palabras.length; fin > 0; fin--) {
+    const hastaAca = ' ' + palabras.slice(0, fin).join(' ');
+    if (NEGACIONES.some(frase => hastaAca.endsWith(' ' + frase))) return hayNegacionJustoAntes(palabras, fin);
+  }
+  return false;
+}
 
 function citaQueNiega(cita, texto) {
-  // para lo que no se puede sacar: la cita está en el texto y empieza negando
+  // para lo que no se puede sacar: la cita está en una oración del texto y empieza negando.
+  // «sin banco ni cine»: el «ni» sigue la negación que viene antes
   const buscada = llana(cita);
-  if (buscada.trim().length < 3 || !llana(texto).includes(buscada)) return false;
-  return NEGACIONES.some(frase => buscada.startsWith(` ${frase} `));
+  if (buscada.trim().length < 3) return false;
+  const oraciones = [];
+  // «No hay banco. Ni cine. Ni plaza.»: una oración que empieza con «ni» sigue a la anterior
+  for (const una of oracionesDe(texto).map(llana)) {
+    if (una.startsWith(' ni ') && oraciones.length) oraciones.push(oraciones.pop() + una);
+    else oraciones.push(una);
+  }
+  const cual = oraciones.findIndex(una => una.includes(buscada));
+  if (cual < 0) return false;
+  const antes = oraciones[cual].slice(0, oraciones[cual].indexOf(buscada) + 1);
+  if (buscada.startsWith(' ni ')) return ultimaNegacionVale(traeNegacion(antes) ? antes : `${oraciones[cual - 1] || ''} ${antes}`);
+  const negacion = NEGACIONES.find(frase => buscada.startsWith(` ${frase} `));
+  return Boolean(negacion) && ultimaNegacionVale(antes + buscada);
 }
 
 function lugaresQueFaltan(pedidos, texto) {

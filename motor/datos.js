@@ -1191,6 +1191,22 @@ const RECORTE = [
   { fab: 2, acei: 2, estan: 1, dist: 2 },
   { fab: 3, acei: 2, estan: 2, dist: 2, super: 2 }
 ];
+// Cómo se cuenta quiénes achicaron su planta en cada uno de esos recortes: [papel, cómo se lo nombra]
+const ACHICARON = [
+  [
+    ['fabrica', 'la fábrica'],
+    ['aceitera', 'la aceitera'],
+    ['estancia', 'el campo'],
+    ['mayorista', 'la distribuidora']
+  ],
+  [
+    ['fabrica', 'la fábrica'],
+    ['aceitera', 'la aceitera'],
+    ['estancia', 'el campo'],
+    ['mayorista', 'la distribuidora'],
+    ['super', 'el súper']
+  ]
+];
 // Lo que una casa compra sin IVA
 const SINIVA = ['clin', 'farm', 'trans'];
 // Cuántos meses de costos guarda cada empresa antes de repartir ganancias; las demás, tres cuartos de mes

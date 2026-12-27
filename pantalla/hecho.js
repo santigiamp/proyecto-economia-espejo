@@ -53,11 +53,12 @@ function superTxt(casa) {
     hace = cuenta.us === undefined ? null : A.day - cuenta.us,
     dia = DIASE[Motor.diaSuper(A, casa)];
   const ultimaCompra = hace === null ? '' : `; la última compra fue ${hace ? `hace ${hace} ${hace > 1 ? 'días' : 'día'}` : 'hoy'}`;
-  return ` AL SÚPER suelen ir los ${dia}${dia.endsWith('s') ? '' : 's'}${ultimaCompra}. LES QUEDA: ${A.he.g.map(i => quedaTxt(casa, i)).join('; ')}.`;
+  const costumbre = faltaLugar(Motor.PAPEL.super) ? 'Suelen comprar los' : 'AL SÚPER suelen ir los';
+  return ` ${costumbre} ${dia}${dia.endsWith('s') ? '' : 's'}${ultimaCompra}. LES QUEDA: ${A.he.g.map(i => quedaTxt(casa, i)).join('; ')}.`;
 }
 const sabeHecho =
-  () => `super: va al súper un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.fechaDelDia(A.day).wd]}.
-lleva:NÚMERO: cuánto compra de más de un producto del súper. ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
+  () => `super: va ${faltaLugar(Motor.PAPEL.super) ? 'a comprar' : 'al súper'} un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.fechaDelDia(A.day).wd]}.
+lleva:NÚMERO: cuánto compra de más de un producto. ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
 cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries(Motor.ACUENTA)
     .map(([k, x]) => `${k} (${x})`)
     .join(', ')}.
@@ -143,7 +144,7 @@ function tablaDeCompras(hecho, conEsto, sinEsto) {
   if (!hecho.g.length) return '';
   const cuentaCasas = mirado => Object.keys(mirado.h).length,
     armaFila = (titulo, x, y, formatea = cifraEntera) => `<tr><td>${titulo}</td><td><b>${formatea(x)}</b></td><td>${formatea(y)}</td></tr>`;
-  const casas = armaFila('Casas que fueron al súper', cuentaCasas(conEsto), cuentaCasas(sinEsto));
+  const casas = armaFila('Casas que fueron a comprar', cuentaCasas(conEsto), cuentaCasas(sinEsto));
   const productos = hecho.g
     .map((i, j) =>
       armaFila(`${Motor.PRODUCTOS_DEL_PUEBLO[i].n}, en ${Motor.PRODUCTOS_DEL_PUEBLO[i].u}`, conEsto.q[j], sinEsto.q[j], x =>
@@ -151,7 +152,7 @@ function tablaDeCompras(hecho, conEsto, sinEsto) {
       )
     )
     .join('');
-  const ventas = armaFila('Lo que vendió el súper', conEsto.x, sinEsto.x, montoEnPesos);
+  const ventas = armaFila('Lo que se vendió', conEsto.x, sinEsto.x, montoEnPesos);
   return `<table class="xt"><thead><tr><th>Mientras duró</th><th>Con esto</th><th>Sin esto</th></tr></thead><tbody>${casas}${productos}${ventas}</tbody></table>`;
 }
 function listaDeComoSeSupo(noticias) {
@@ -162,8 +163,8 @@ function listaDeComoSeSupo(noticias) {
 }
 function fraseDeSalidas(hecho, salidas, deMas) {
   const cuantasCasas = new Set(salidas.map(z => z[1])).size;
-  if (!salidas.length) return hecho.g.length ? ' Nadie fue al súper por eso.' : '';
-  const casas = `${cuantasCasas} ${cuantasCasas > 1 ? 'casas fueron al súper por eso' : 'casa fue al súper por eso'}`;
+  if (!salidas.length) return hecho.g.length ? ' Nadie fue a comprar por eso.' : '';
+  const casas = `${cuantasCasas} ${cuantasCasas > 1 ? 'casas fueron a comprar por eso' : 'casa fue a comprar por eso'}`;
   const total = salidas.length > cuantasCasas ? `, ${salidas.length} salidas en total` : '';
   return ` ${casas}${total}.${deMas ? ` ${deMas} de las que compraron no habrían ido en esos días.` : ''}`;
 }

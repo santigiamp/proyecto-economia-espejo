@@ -508,7 +508,7 @@ function vinculosDeTodosLosDias(W, vinculos, jefes) {
         persona.h !== otra.h &&
         Math.abs(persona.age - otra.age) < 3
       )
-        anotaVinculo(vinculos, persona, otra, 'esc', 'Van juntos a la escuela');
+        anotaVinculo(vinculos, persona, otra, 'esc', sinLugar(W, PAPEL.escuela) ? 'Tienen edades parecidas' : 'Van juntos a la escuela');
     }
   });
 }

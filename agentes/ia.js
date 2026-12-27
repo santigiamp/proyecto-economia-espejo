@@ -71,7 +71,7 @@ const leeLey = (txt, modo) =>
       multa = Math.max(0, +respuesta.mul || 0) / Motor.PESO;
     estadoIA.ley = {
       modo: MODOS[respuesta.modo] ? respuesta.modo : '',
-      tit: String(respuesta.tit || 'Ley nueva').slice(0, 70),
+      tit: String(respuesta.tit || 'Ley nueva').replace(/[<>&"]/g, '').slice(0, 70),
       txt,
       reg: validas,
       ctl: multa ? control : 0,

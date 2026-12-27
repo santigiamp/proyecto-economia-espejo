@@ -1,8 +1,15 @@
 /* Economía Espejo · El punto de partida. Un problema no se pone a mano: pasa algo en los meses de antes, el pueblo lo vive con las reglas de siempre y se empieza a jugar con lo que quedó. */
 'use strict';
 
+function cuentaRecorte(quienes, sin) {
+  const nombres = quienes.filter(([papel]) => !sin.includes(papel)).map(([, nombre]) => nombre);
+  if (!nombres.length) return '';
+  const ultimo = nombres.pop(),
+    lista = nombres.length ? `${nombres.join(', ')} y ${ultimo}` : ultimo;
+  return `${lista[0].toUpperCase()}${lista.slice(1)} ${nombres.length ? 'achicaron' : 'achicó'} su planta.`;
+}
 const CONDS = {
-  // cada condición: [nombre, [niveles], [cómo se mide], qué pasó en cada nivel: [días antes de empezar, qué se cuenta, qué se hace]]
+  // cada condición: [nombre, [niveles], [cómo se mide], qué pasó en cada nivel: [días antes de empezar, qué se cuenta (un texto, o cómo se arma según los lugares que faltan), qué se hace]]
   tra: [
     'Trabajo',
     ['Hay', 'Falta', 'Falta mucho'],
@@ -16,7 +23,7 @@ const CONDS = {
             ponRegla(W, 'car', 14);
           }
         ],
-        [150, 'La fábrica, la aceitera, el campo y la distribuidora achicaron su planta.', W => recorta(W, RECORTE[0])]
+        [150, sin => cuentaRecorte(ACHICARON[0], sin), W => recorta(W, RECORTE[0])]
       ],
       [
         [
@@ -27,7 +34,7 @@ const CONDS = {
             ponRegla(W, 'car', 10);
           }
         ],
-        [180, 'La fábrica, la aceitera, el campo, la distribuidora y el súper achicaron su planta.', W => recorta(W, RECORTE[1])],
+        [180, sin => cuentaRecorte(ACHICARON[1], sin), W => recorta(W, RECORTE[1])],
         [150, 'Muchas casas empezaron a gastar menos, por las dudas.', W => empiezaRumor(W, 'gasto', '', 30)],
         [60, 'Llegaron seis personas a buscar trabajo.', W => traeGenteDeOficio(W, 'Albañil', 6)]
       ]
@@ -67,11 +74,11 @@ const CONDS = {
     ['Alcanzan', 'Quedan pocos', 'Casi no quedan'],
     [
       [
-        [180, 'El petróleo que se vende afuera bajó un tercio.', W => ponRegla(W, 'wex', Math.round(reglaPara(W, 'wex') * 0.67))],
+        [180, 'El precio del petróleo bajó un tercio afuera.', W => ponRegla(W, 'wex', Math.round(reglaPara(W, 'wex') * 0.67))],
         [120, 'Parte de la gente empezó a guardar sus ahorros en dólares.', W => ponRegla(W, 'dol', 20)]
       ],
       [
-        [210, 'El petróleo que se vende afuera bajó a la mitad.', W => sacude(W, 'petro')],
+        [210, 'El precio del petróleo bajó a la mitad afuera.', W => sacude(W, 'petro')],
         [150, 'Una sequía de tres meses arruinó la cosecha.', W => sacude(W, 'sequia')],
         [120, 'Mucha gente empezó a guardar sus ahorros en dólares.', W => ponRegla(W, 'dol', 45)]
       ]
@@ -183,9 +190,13 @@ function previa(W, niveles, comienzo) {
   for (const clave in CONDS)
     for (const [dias, , hacer] of CONDS[clave][2][(niveles[clave] || 0) - 1] || []) if (W.day === comienzo - dias) hacer(W);
 } // lo que pasa ese día, si toca; comienzo es el día en que se empieza a jugar
-const quePaso = niveles =>
+// sin: los papeles de los lugares que ese pueblo no tiene
+const quePaso = (niveles, sin = []) =>
   Object.keys(CONDS)
-    .flatMap(clave => (CONDS[clave][2][(niveles[clave] || 0) - 1] || []).filter(x => x[1]).map(x => [x[0], x[1], clave]))
+    .flatMap(clave =>
+      (CONDS[clave][2][(niveles[clave] || 0) - 1] || []).map(([dias, texto]) => [dias, typeof texto === 'function' ? texto(sin) : texto, clave])
+    )
+    .filter(([, texto]) => texto)
     .sort((a, b) => b[0] - a[0]);
 function situacion(W) {
   // cómo está el pueblo hoy, en hechos que se cuentan

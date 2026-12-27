@@ -65,7 +65,7 @@ const lapso = dias =>
 const COMPARA = [
   ['gdpR', 'Producto del mes, sin inflación', montoEnPesos, 1, 3, 1],
   ['un', 'Desempleo', porciento(1), 2, 1, 1],
-  ['com', 'Lo que se lleva la gente del súper', montoEnPesos, 1, 3, 1],
+  ['com', 'Lo que se lleva la gente de la góndola', montoEnPesos, 1, 3, 1],
   ['aho', 'Ahorro promedio de un hogar, sin inflación', montoEnPesos, 1, 5],
   ['gan', 'Ganancia de las empresas, sin inflación', montoEnPesos, 1, 4, 1, 1],
   ['wr', 'Sueldo promedio, sin inflación', montoEnPesos, 1, 3, 1],

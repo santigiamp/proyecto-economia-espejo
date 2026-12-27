@@ -248,7 +248,7 @@ PANEL.partida = {
     if (!A.par) return '<p>Esta partida empezó antes de que se pudiera elegir el punto de partida.</p>';
     const problemas = conProblema(),
       demas = Object.keys(Motor.CONDS).filter(k => !problemas.includes(k));
-    return `<p class="xn"><b>${nombreP(A.par.k)}</b></p>${huecoVivo('reto')}${huecoVivo('resto')}${Motor.quePaso(A.par.n).length ? desplegable('pp_antes', 'Qué había pasado antes', antesP(A.par.n)) : ''}${
+    return `<p class="xn"><b>${nombreP(A.par.k)}</b></p>${huecoVivo('reto')}${huecoVivo('resto')}${htmlAntes()}${
       A.marks.length
         ? `<h3>Lo que fuiste cambiando</h3><ul class="rows">${A.marks
             .slice(-10)
@@ -263,8 +263,8 @@ PANEL.partida = {
       previa: () =>
         NACE
           ? `<div class="xb" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((NACE.W.day / NACE.d1) * 100)}"><i style="width:${(NACE.W.day / NACE.d1) * 100}%"></i></div><p class="mut">Pasa el año de antes: ${mesYAno(mesConParte(NACE.W.day))}</p>`
-          : Motor.quePaso(interfaz.pp || {}).length
-            ? `<h3>Qué pasó antes</h3>${antesP(interfaz.pp)}`
+          : Motor.quePaso(interfaz.pp || {}, faltanEn(interfaz.lug)).length
+            ? `<h3>Qué pasó antes</h3>${antesP(interfaz.pp, interfaz.lug)}`
             : '',
       reto: () => retoP(),
       resto: () => {
@@ -278,8 +278,13 @@ PANEL.partida = {
     )
   )
 };
-const antesP = condiciones =>
-  `<ul class="rows">${Motor.quePaso(condiciones)
+const faltanEn = lugar => (lugar && lugar.sin) || [];
+function htmlAntes() {
+  if (!Motor.quePaso(A.par.n, faltanEn(A.lug)).length) return '';
+  return desplegable('pp_antes', 'Qué había pasado antes', antesP(A.par.n, A.lug));
+}
+const antesP = (condiciones, lugar) =>
+  `<ul class="rows">${Motor.quePaso(condiciones, faltanEn(lugar))
     .map(
       ([dias, texto]) =>
         `<li><span>${texto}</span><span class="mut">${!dias ? 'anoche' : dias < 45 ? `${dias} días antes` : `${Math.round(dias / 30)} meses antes`}</span></li>`

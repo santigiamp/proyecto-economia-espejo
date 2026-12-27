@@ -26,12 +26,13 @@ function seguroDelAuto(W, cuenta) {
 const tarifa = W => ((W.px[PAPEL.seguros] * W.r.tar) / 100) * (W.a[PAPEL.seguros].tar || 1);
 const carQ = (W, cuenta) => (W.a[PAPEL.seguros].shut ? 0 : [0, 12, 28][seguroDelAuto(W, cuenta)] * tarifa(W));
 const homeS = (W, cuenta) =>
-  cuenta.ch !== undefined && cuenta.ch !== null
+  hay(W, PAPEL.seguros) &&
+  (cuenta.ch !== undefined && cuenta.ch !== null
     ? !!cuenta.ch
     : cuenta.prop === cuenta.id &&
       !!cuenta.np &&
       !cuenta.lot &&
-      (cuenta.hipo > 1 || cuenta.dep > (cuenta.fijo || 400) * (1.4 + 2 * fija(W, 'cas' + cuenta.id)));
+      (cuenta.hipo > 1 || cuenta.dep > (cuenta.fijo || 400) * (1.4 + 2 * fija(W, 'cas' + cuenta.id))));
 const homeQ = (W, cuenta) => (W.a[PAPEL.seguros].shut || !homeS(W, cuenta) ? 0 : 8 * (KAS[cuenta.niv] || 1) * tarifa(W));
 function pagaElSeguro(W, id, x, motivo) {
   // paga lo que puede; lo que no llega a cubrir queda en espera

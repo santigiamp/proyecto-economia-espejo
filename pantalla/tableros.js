@@ -188,7 +188,7 @@ const HOYF = new WeakMap(),
 // [nombre, formato, modo de la diferencia: % o puntos]
 const GRAL = [
   ['Producto del mes', montoEnPesos, 1],
-  ['Compra de un adulto en el súper', montoEnPesos, 1],
+  ['Compra del mes de un adulto', montoEnPesos, 1],
   ['Desempleo', porciento(0), 2],
   ['Sueldo promedio', montoEnPesos, 1],
   ['Ahorro promedio por hogar', montoEnPesos, 1],
@@ -752,7 +752,7 @@ function llenaPersona({ id, casillas, casilla, anota }) {
     const z = Object.keys(Motor.lleva(A, habitante));
     if (z.length) anota('Lleva encima', mayus(z.join(', ')));
   }
-  anota('Su canasta en el súper, por mes', montoEnPesos(canasta));
+  anota('Su canasta, por mes', montoEnPesos(canasta));
   anota('Alimentación', iniciaEnMinuscula(Motor.DIETAS[habitante.diet || 'nor'][0]));
   anota('Vive en', `<button class="lk" data-ir="${habitante.h}">${casa.n}</button>`);
 }
@@ -793,7 +793,8 @@ function llenaBolsa({ mes, casilla, anota }) {
     'Empresas que cotizan',
     cotizan.length ? cotizan.map(f => `<button class="lk" data-ir="${f}">${A.a[f].n}</button>`).join(', ') : 'ninguna'
   );
-  anota('El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.paridadDeExportacion(A) - 1) * 100, 0) + '%');
+  if (haySociosDelGrano())
+    anota('El grano, contra lo que paga el puerto', conSigno((A.bol.gr.p / Motor.paridadDeExportacion(A) - 1) * 100, 0) + '%');
   if (A.bol.gr.fwd) anota('Cosecha vendida por adelantado', `${A.bol.gr.fwd.left} meses`);
   if (A.pro.reg !== 'priv') anota('Rueda de acciones', 'Suspendida');
 }
@@ -875,7 +876,7 @@ function anotaVivienda({ id, cuenta, anota }) {
       ? (cuenta.da > 1 ? 'Roto, arreglo por ' + montoEnPesos(cuenta.da) : 'Anda') + `. ${Motor.COVER[Motor.seguroDelAuto(A, cuenta)]}`
       : 'No tiene'
   );
-  anota('Seguro de la casa', Motor.homeS(A, cuenta) ? 'Sí' : 'No');
+  if (hayAseguradora()) anota('Seguro de la casa', Motor.homeS(A, cuenta) ? 'Sí' : 'No');
   if (cuenta.vaca) anota('Vaca', 'Una: toman la leche y venden la que sobra');
 }
 function anotaFamiliaYBienes({ id, cuenta, anota }) {
@@ -1082,7 +1083,7 @@ function anotaCapital({ id, cuenta, anota }) {
     const x = Motor.rendimientoTecnico(A, id);
     if (x > 1.001) anota('Rinde más por los avances', conSigno((x - 1) * 100, 1) + '%');
   }
-  anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
+  if (hayAseguradora()) anota('Asegurada', cuenta.asg === false ? 'No' : 'Sí');
   if (cuenta.op)
     anota(
       'Busca',
@@ -1208,7 +1209,7 @@ function llenaCampo({ id, clase, mes, casilla, anota }) {
     anota('Cada animal vale', montoEnPesos(Motor.precioPorCabeza(A)));
     const i = Motor.PRODUCTOS_DEL_PUEBLO.findIndex(g => /Asado/.test(g.n));
     casilla(
-      'Kilo de asado en el súper',
+      'Kilo de asado',
       montoEnPesos(A.ps[i]),
       deH(x => x.gp[i]),
       montoEnPesos,
@@ -1273,7 +1274,7 @@ function llenaServicio({ clase, mes, casilla, anota }) {
       1
     );
     anota('En tratamiento acá', cifra(A.p.filter(p => p.tx && p.tx.at === 'hosp').length));
-    anota('En tratamiento en la clínica', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
+    if (!faltaLugar(Motor.PAPEL.clinica)) anota('En tratamiento en la clínica', cifra(A.p.filter(p => p.tx && p.tx.at === 'clin').length));
   }
   if (clase === 'comi') {
     casilla(
@@ -1283,7 +1284,7 @@ function llenaServicio({ clase, mes, casilla, anota }) {
       cifraEntera,
       3
     );
-    anota('Multa por andar sin seguro', A.r.sob + '% de control');
+    if (hayAseguradora()) anota('Multa por andar sin seguro', A.r.sob + '% de control');
   }
 }
 function llenaCenso({ mes, casilla, anota }) {

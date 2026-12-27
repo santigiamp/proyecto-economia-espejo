@@ -367,11 +367,17 @@ function htmlProbar() {
   const apagado = estadoIA.est ? ' disabled' : '';
   const espera = estadoIA.leo ? pensando() : '',
     conectar = estadoIA.leo && estadoIA.err ? sinIA() : '';
-  return `<form class="form libre" data-ia="probar"><label for="iapro">Escribí con tus palabras qué pasa en el pueblo</label><textarea id="iapro" rows="3" maxlength="600" placeholder="${SUGIERE[sug % SUGIERE.length]}"${apagado}></textarea><button class="pri"${apagado}>Leerlo</button></form>${espera}${conectar}${entendido}`;
+  return `<form class="form libre" data-ia="probar"><label for="iapro">Escribí con tus palabras qué pasa en el pueblo</label><textarea id="iapro" rows="3" maxlength="600" placeholder="${ejemploDeHecho()}"${apagado}></textarea><button class="pri"${apagado}>Leerlo</button></form>${espera}${conectar}${entendido}`;
 }
 const sinIA = () =>
   !conexionIA.e || conexionIA.e.clave !== 'ok' ? '<div class="act"><button data-p="cx">Conectar una IA</button></div>' : '';
 let sug = 0; // qué ejemplo se ve en la caja vacía: cambia solo, y se queda quieto apenas se escribe
+function ejemploDeHecho() {
+  // el que toca ahora, sin los que hablan de un lugar que este pueblo no tiene
+  const conLugar = SUGIERE_CON_LUGAR.filter(([papel]) => !faltaLugar(Motor.PAPEL[papel])).map(([, texto]) => texto),
+    ejemplos = [...SUGIERE, ...conLugar];
+  return ejemplos[sug % ejemplos.length];
+}
 const cajaS = () => $('iapro') || $('ialug');
 setInterval(() => {
   const caja = cajaS();
@@ -381,8 +387,7 @@ setInterval(() => {
     sug++;
     const nueva = cajaS();
     if (nueva) {
-      const ejemplos = nueva.id === 'iapro' ? SUGIERE : SUGIEREL;
-      nueva.placeholder = ejemplos[sug % ejemplos.length];
+      nueva.placeholder = nueva.id === 'iapro' ? ejemploDeHecho() : SUGIEREL[sug % SUGIEREL.length];
       nueva.classList.remove('cam');
     }
   }, 400);

@@ -7,13 +7,13 @@
 const LEYES_DE_PRODUCTO = {
   max: ['Precio máximo', 'Nadie puede venderlo más caro en góndola.'],
   min: ['Precio mínimo', 'Nadie puede venderlo más barato en góndola.'],
-  sos: ['Precio sostén al productor', 'La distribuidora no puede pagarle menos al campo.'],
+  sos: ['Precio sostén al productor', 'Quien compra al por mayor no puede pagarle menos al campo.'],
   open: ['Apertura de importaciones', 'Se puede traer de afuera y compite con lo local.']
 };
 const LEYES_DE_REGLA = {
   giro: ['Prohibir girar ganancias al exterior', 'Los dueños de afuera no pueden llevarse dividendos.', 'cue', 0],
   cepo: ['Prohibir la compra de dólares a las personas', 'Ni viajes, ni compras afuera, ni ahorro en dólares.', 'cup', 0],
-  cong: ['Congelar todos los precios de góndola', 'Ningún precio del súper puede subir.', 'tope', 1],
+  cong: ['Congelar todos los precios de góndola', 'Ningún precio de góndola puede subir.', 'tope', 1],
   here: ['Impuesto a la herencia del 30%', 'Sobre la plata que deja un hogar cuando se queda sin nadie.', 'her', 30],
   tier: ['Prohibir la venta de tierras a extranjeros', 'Nadie de afuera puede comprar un lote.', 'tie', 1],
   sind: ['Derogar el salario mínimo', 'Cada sueldo se arregla sin piso legal.', 'min', 0],

@@ -763,9 +763,13 @@ function htmlDelActa(cuenta) {
       )
     : '';
 }
+function nombresDeVinculos() {
+  // sin escuela en el pueblo, los chicos se conocen por la edad
+  return faltaLugar(Motor.PAPEL.escuela) ? { ...Vinculos.TYPES, esc: 'De edades parecidas' } : Vinculos.TYPES;
+}
 function relaciones(id) {
-  // qué vínculo tiene cada uno con los demás; sale de Motor.links, igual que el grafo
-  const tipos = Vinculos.TYPES,
+  // qué vínculo tiene cada uno con los demás; sale de Motor.todosLosVinculos, igual que el grafo
+  const tipos = nombresDeVinculos(),
     lazos = Motor.todosLosVinculos(A),
     porId = new Map(A.p.map(q => [q.id, q]));
   return tipo(id) === 'persona' ? relacionesDePersona(id, tipos, lazos, porId) : relacionesDeCasa(id, tipos, lazos, porId);

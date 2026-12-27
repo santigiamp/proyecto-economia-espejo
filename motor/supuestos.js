@@ -56,7 +56,7 @@ const LISTA_DE_PALANCAS = [
     1,
     '',
     17,
-    'Escuela, hospital, comisaría, Censo, investigación y administración. Con menos gente se aprende menos y se tarda más en sanar. Cambia de a uno por mes.'
+    'Enseñanza, salud, seguridad, Censo, investigación y administración. Con menos gente se aprende menos y se tarda más en sanar. Cambia de a uno por mes.'
   ],
   [
     'obp',
@@ -330,7 +330,7 @@ const LISTA_DE_PALANCAS = [
     5,
     '%',
     45,
-    'El resto va a granos. Más vacas son menos granos para la aceitera, y al revés.'
+    'El resto va a granos. Más vacas son menos granos, y al revés.'
   ],
   ['pro', 'coop', 'Productividad del campo', 40, 180, 5, '%', 100, 'Cuánto rinde cada trabajador rural.'],
   ['des', 'hidro', 'Descuento al mercado interno', 0, 70, 5, '%', 0, 'Vende más barato en el pueblo que afuera.'],
@@ -444,9 +444,9 @@ const LISTA_DE_PALANCAS = [
     'Con 100, cada hogar sigue su propio gusto, que es distinto en cada uno. Lo que no se gasta acá va a la comida o al ahorro.',
     'hh'
   ],
-  ['p_bar', 'hh', 'Gusto por salir', 0, 300, 10, '%', 100, 'Bar, café y salidas.', 'hh'],
-  ['p_tec', 'hh', 'Gusto por la tecnología', 0, 300, 10, '%', 100, 'Celulares y electro.', 'hh'],
-  ['p_obr', 'hh', 'Gusto por arreglar la casa', 0, 300, 10, '%', 100, 'Le da trabajo a las constructoras y al corralón.', 'hh'],
+  ['p_bar', 'hh', 'Gusto por salir', 0, 300, 10, '%', 100, 'Comer afuera y salir.', 'hh'],
+  ['p_tec', 'hh', 'Gusto por la tecnología', 0, 300, 10, '%', 100, 'Celulares, computadoras y aparatos para la casa.', 'hh'],
+  ['p_obr', 'hh', 'Gusto por arreglar la casa', 0, 300, 10, '%', 100, 'Le da trabajo a quienes construyen y a quienes venden materiales.', 'hh'],
   ['p_via', 'hh', 'Gusto por viajar', 0, 300, 10, '%', 100, 'Se suma a las ganas de viajar de todo el pueblo.', 'hh'],
   [
     'p_tra',
@@ -791,7 +791,7 @@ const LISTA_DE_PALANCAS = [
     5,
     '%',
     30,
-    'El resto se cura con reposo y remedios. El tratamiento se hace en el hospital o en la clínica.'
+    'El resto se cura con reposo y remedios. El tratamiento se hace en un centro de salud.'
   ],
   [
     's_red',
@@ -850,7 +850,7 @@ const LISTA_DE_PALANCAS = [
     'Granizo, helada, inundación o tormenta que caen solas cada tanto. En 0 el clima es estable y solo cae lo que mandes vos.'
   ],
   ['s_cho', 'sup', 'Frecuencia de choques', 0, 500, 10, '%', 100, '100 es un choque cada seis años por auto.'],
-  ['s_rob', 'sup', 'Frecuencia de robos de autos', 0, 500, 10, '%', 100, 'Sube si faltan policías en la comisaría.'],
+  ['s_rob', 'sup', 'Frecuencia de robos de autos', 0, 500, 10, '%', 100, 'Sube si faltan policías.'],
   ['s_sin', 'sup', 'Incendios y roturas', 0, 500, 10, '%', 100, 'Percances en casas y empresas.'],
   [
     's_cgo',

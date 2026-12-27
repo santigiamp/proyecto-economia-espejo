@@ -138,7 +138,7 @@ const falsa = http.createServer((pedido, respuesta) => {
     });
   try {
     prueba.ve(
-      (await fetch(direccion + '/')).status === 200 && (await fetch(direccion + '/motor/valorDePartida.js')).status === 200,
+      (await fetch(direccion + '/')).status === 200 && (await fetch(direccion + '/motor/base.js')).status === 200,
       'sirve el juego'
     );
     const prohibidas = [

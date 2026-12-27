@@ -224,7 +224,15 @@ function agregaPrestamosDeBanco(agrega, id) {
       v => Motor.perdona(A, v.q, enUnidades(v.x)) > 0
     );
 }
+function dondeSeTrata() {
+  const lugares = [
+    ['hospital', 'gratis en el hospital'],
+    ['clinica', 'pagos en la clínica']
+  ].filter(([papel]) => !faltaLugar(Motor.PAPEL[papel]));
+  return lugares.length ? `Turnos semanales: ${lugares.map(([, texto]) => texto).join(', ')}.` : 'En este pueblo no hay dónde tratarse.';
+}
 function agregaFinanciacion(agrega, id) {
+  if (faltaLugar(Motor.PAPEL.instituto)) return; // nadie usaría esa plata
   agrega(
     'Capital',
     'finan',
@@ -468,7 +476,7 @@ function agregaSaludDePersona(agrega, id, elegida) {
       'Salud',
       'trata',
       'Que necesite tratamiento',
-      'Turnos semanales: gratis en el hospital, pagos en la clínica. Sin turno no mejora.',
+      `${dondeSeTrata()} Sin turno no mejora.`,
       [campoNumero('n', 'Semanas', 8, 1, 40)],
       v => viveHecho('trata', id, v.n)
     );
@@ -828,7 +836,7 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       'Auto y seguros',
       'robo',
       'Que le roben el auto',
-      'Lo cubre solo el seguro contra todo riesgo.',
+      hayAseguradora() ? 'Lo cubre solo el seguro contra todo riesgo.' : 'No hay seguro que lo cubra.',
       0,
       () => viveHecho('robo', id),
       { m: 1 }
@@ -842,26 +850,27 @@ function agregaAutoDeCasa(agrega, id, cuenta, auto, autoAndando) {
       () => Motor.vendeAuto(A, id),
       { no: 'Nadie en el pueblo puede pagarlo al contado.' }
     );
-    agrega(
-      'Auto y seguros',
-      'cober',
-      'Cambiar el seguro del auto',
-      `Ahora: ${iniciaEnMinuscula(Motor.COVER[Motor.seguroDelAuto(A, cuenta)])}.`,
-      [
-        campoOpciones(
-          'c',
-          'Cobertura',
-          [...Motor.COVER.map((c, i) => [i, c]), ['', 'Que decida según su bolsillo']],
-          Motor.seguroDelAuto(A, cuenta)
-        )
-      ],
-      valores => {
-        Motor.cambiaCobertura(A, id, valores.c === '' ? null : +valores.c);
-        return true;
-      }
-    );
+    if (hayAseguradora())
+      agrega(
+        'Auto y seguros',
+        'cober',
+        'Cambiar el seguro del auto',
+        `Ahora: ${iniciaEnMinuscula(Motor.COVER[Motor.seguroDelAuto(A, cuenta)])}.`,
+        [
+          campoOpciones(
+            'c',
+            'Cobertura',
+            [...Motor.COVER.map((c, i) => [i, c]), ['', 'Que decida según su bolsillo']],
+            Motor.seguroDelAuto(A, cuenta)
+          )
+        ],
+        valores => {
+          Motor.cambiaCobertura(A, id, valores.c === '' ? null : +valores.c);
+          return true;
+        }
+      );
   }
-  if (cuenta.prop === id)
+  if (cuenta.prop === id && hayAseguradora())
     agrega(
       'Auto y seguros',
       'scasa',
@@ -1419,7 +1428,7 @@ function agregaObrasDelEstado(agrega, hayPais) {
     'Obra',
     'compus',
     'Entregar computadoras',
-    'A los hogares que no tienen, con internet.',
+    'A los hogares que no tienen.',
     [campoOpciones('q', 'A quiénes', oQuien())],
     v => viveHecho('compu', v.q),
     { no: 'Ya tienen todos.' }
@@ -1522,12 +1531,12 @@ function actosDeCampo(agrega, id, queEs) {
     'Tierra',
     'vende',
     'Vender el lote',
-    `Hoy vale $ ${plataAbreviada(A.land.p)}. Lo sigue trabajando ${rodeo === 'estan' ? 'la estancia' : 'la cooperativa'}, que paga arriendo.`,
+    `Hoy vale $ ${plataAbreviada(A.land.p)}. ${faltaLugar(rodeo) ? 'No lo trabaja nadie.' : `Lo sigue trabajando ${rodeo === 'estan' ? 'la estancia' : 'la cooperativa'}, que paga arriendo.`}`,
     [
       campoOpciones('w', 'A quién', [
         ['ext', 'Un inversor de afuera'],
-        ...(dueño !== 'estan' ? [['estan', 'Estancia']] : []),
-        ...(dueño !== 'coop' ? [['coop', 'Cooperativa']] : []),
+        ...(dueño !== 'estan' && !faltaLugar('estan') ? [['estan', 'Estancia']] : []),
+        ...(dueño !== 'coop' && !faltaLugar('coop') ? [['coop', 'Cooperativa']] : []),
         ...otrosHogares(dueño)
       ])
     ],
@@ -1577,6 +1586,9 @@ function actosDeComercio(agrega, queEs) {
       }
     );
 }
+const hayAseguradora = () => !(A.a[Motor.PAPEL.seguros] || { shut: 1 }).shut;
+// la cosecha la vende la estancia y la compra la aceitera: si falta una, no hay trato
+const haySociosDelGrano = () => ['estancia', 'aceitera'].every(papel => (cuenta => cuenta && !cuenta.shut)(A.a[Motor.PAPEL[papel]]));
 function actosDeBolsa(agrega) {
   const cotizan = Object.keys(A.bol.on).filter(f => Motor.cotizaEnBolsa(A, f)),
     sinCotizar = [...Motor.firmas(A), ...Motor.BANKS].filter(
@@ -1584,7 +1596,7 @@ function actosDeBolsa(agrega) {
     ),
     opcionesFirma = lista => lista.map(f => [f, A.a[f].n]).sort((x, y) => x[1].localeCompare(y[1]));
   if (A.pro.reg === 'priv') agregaRumoresDeBolsa(agrega, cotizan, sinCotizar, opcionesFirma);
-  if (!A.bol.gr.fwd)
+  if (!A.bol.gr.fwd && haySociosDelGrano())
     agrega(
       'Granos',
       'futuro',
@@ -1717,7 +1729,8 @@ function actosDeCalle(agrega) {
 }
 function actosDePlaza(agrega) {
   const aQuienes = () => campoOpciones('q', 'A quiénes', oQuien());
-  for (const [clave, multitud] of Object.entries(Motor.CORRIDAS))
+  const rumores = Object.entries(Motor.CORRIDAS).filter(([clave]) => clave !== 'super' || !faltaLugar(Motor.PAPEL.super));
+  for (const [clave, multitud] of rumores)
     agrega(
       'Comportamientos masivos',
       'run_' + clave,
@@ -1769,7 +1782,7 @@ function agregaHechosDeGrupo(agrega, aQuienes) {
     'A un grupo',
     'dieta',
     'Cambio de dieta',
-    'Cambia qué se compra en el súper.',
+    'Cambia qué se compra para comer.',
     [aQuienes(), campoOpciones('d', 'Dieta', oDieta(), 'veg')],
     v => viveHecho('canasta', v.q, v.d)
   );
@@ -1962,7 +1975,7 @@ function agregaTarifas(agrega) {
   agrega(
     'Tarifas y precios',
     'congela',
-    Motor.hayLey(A, 'rule', 'cong') || A.r.tope ? 'Dejar libres los precios del súper' : 'Congelar los precios del súper',
+    Motor.hayLey(A, 'rule', 'cong') || A.r.tope ? 'Dejar libres los precios de góndola' : 'Congelar los precios de góndola',
     'Congelado, ningún precio de la góndola puede subir.',
     0,
     () => {
@@ -1995,7 +2008,7 @@ function agregaFeriados(agrega) {
     'Feriados',
     'feria',
     'Poner un feriado',
-    'Ese día no abren las oficinas, la escuela, las obras ni las fábricas, y el sueldo es el mismo. El súper, la salud, el transporte y el campo siguen.',
+    `Ese día no abren las oficinas${faltaLugar(Motor.PAPEL.escuela) ? '' : ', la escuela'}, las obras ni las fábricas, y el sueldo es el mismo. Los comercios, la salud, el transporte y el campo siguen.`,
     [
       campoOpciones('k', 'Cuál', [...libres.map(k => [k, `${nombraFeriado(k)}, ${fechaFeriado(k)}`]), ['otra', 'Otra fecha']]),
       { k: 'd', l: 'Si es otra, qué día', t: 'date', v: fechaISO(A.day + 30), a: fechaISO(A.day + 1) }
@@ -2030,9 +2043,10 @@ function agregaEmpleoPublico(agrega) {
     'Empleo público',
     'car',
     'Cambiar los cargos públicos',
-    'Son todos: escuela, hospital, comisaría, instituto, Censo y administración.',
+    'Son todos los que trabajan para el Estado: enseñanza, salud, seguridad, investigación, Censo y administración.',
     campoNumero('x', 'Cargos', A.r.car + 2, 3, 24)
   );
+  if (faltaLugar(Motor.PAPEL.instituto)) return;
   agrega(
     'Empleo público',
     'cie',

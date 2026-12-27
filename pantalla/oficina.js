@@ -66,6 +66,11 @@ const MED = {
     ]
   ]
 };
+const SIN_INSTITUTO = '<p class="mut">En este pueblo no hay instituto de investigación: nadie investiga.</p>';
+const COMO_INVESTIGA =
+  '<p class="mut">El instituto investiga todos los meses. Con más gente y mejores equipos se acerca antes a un resultado, ' +
+  'pero cuándo llega no se sabe. Después, cada avance tarda en llegar a todos.</p>';
+const IR_AL_INSTITUTO = '<div class="act"><button data-abre="inst">Ir al instituto</button></div>';
 const claveDe = id => (id === 'plaza' || !tipo(id) ? 'plaza' : id);
 function medidas(id) {
   // qué se puede mirar de cada uno: primero lo semanal, después lo que se mide una vez por mes
@@ -113,7 +118,7 @@ const PEST = {
   bolsa: ['Acciones', 'Granos', 'Operaciones', 'Conducta'],
   prop: ['Hoy', 'Cambiar la regla', 'Cuánto se trabaja', 'Empresas'],
   aju: ['Productos', 'Servicios'],
-  cie: ['El instituto', 'Avances', 'Reglas'],
+  cie: ['Quién investiga', 'Avances', 'Reglas'],
   dos: ['El gráfico', 'Quién quedó con más']
 };
 function enSolapas(panel, clave, titulos) {
@@ -157,8 +162,14 @@ function enSolapas(panel, clave, titulos) {
   }
   secciones[0].before(barra);
 }
+function aQuienSeMira() {
+  // lo elegido puede no estar más: otro pueblo sin ese lugar, o sin esa persona
+  const elegido = interfaz.dq || 'plaza';
+  const seFue = /^p\d+$/.test(elegido) && !A.p.some(p => 'p' + p.id === elegido);
+  return seFue || faltaLugar(elegido) ? 'plaza' : claveDe(elegido);
+}
 function bifurca() {
-  const id = claveDe(interfaz.dq || 'plaza'),
+  const id = aQuienSeMira(),
     lista = medidas(id),
     medida = lista.find(x => x.n === interfaz.dm) || lista[0];
   if (!medida) return '<p class="mut">De esto no hay una medida para comparar.</p>';
@@ -523,7 +534,7 @@ Object.assign(PANEL, {
       `<p>Si piden más de lo que hay, algo se tiene que mover. Por precio: sube hasta que alcanza, y compra quien puede pagarlo. Por cantidad: el precio no reacciona a lo que falta, y alguien se queda sin comprar. Los costos pasan al precio igual.</p><p class="mut">${B ? 'Los cambios son contra el otro mundo.' : 'Los cambios son contra tres meses atrás.'}</p><h3>Productos</h3><p class="mut">Todos a la vez</p>${todosAj('g')}${huecoVivo('g')}<h3>Servicios</h3><p class="mut">Todos a la vez</p>${todosAj('s')}${huecoVivo('s')}<p class="mut">La luz tiene tarifa del Estado: si elegís precio, lo que cuesta comprar energía afuera pasa a la factura. El agua no está porque su tarifa la fija el Estado.</p>`,
     din: {
       g: () => filasAj(Motor.AJUSTES_POSIBLES.goods()),
-      s: () => filasAj(Motor.AJUSTES_POSIBLES.serv().map(f => [f, Pueblo.LABEL[f] || A.a[f].n]))
+      s: () => filasAj(Motor.AJUSTES_POSIBLES.serv().filter(f => !faltaLugar(f) || hayEnBarrio(f)).map(f => [f, Pueblo.LABEL[f] || A.a[f].n]))
     }
   },
   gente: {
@@ -638,6 +649,8 @@ Object.assign(PANEL, {
         const granos = A.bol.gr,
           semanal = semanas(granos.h.slice(-104), 100 / Motor.paridadDeExportacion(A)),
           puntos = Object.values({ 0: semanal })[0];
+        if (!haySociosDelGrano())
+          return '<p class="mut">Acá no hay trato entre quien vende y quien compra el grano: lo que falta se trae de afuera y lo que sobra se exporta.</p>';
         const hoy = `<p>Lo que la aceitera le paga hoy a la estancia: <b>${cifra((granos.p / Motor.paridadDeExportacion(A)) * 100)}</b> por cada 100 que se cobran exportando el grano.`;
         const adelantado = granos.fwd
           ? ` La cosecha está vendida por adelantado: faltan ${granos.fwd.left} meses a ${cifra((granos.fwd.p / Motor.paridadDeExportacion(A)) * 100)}.`
@@ -648,7 +661,7 @@ Object.assign(PANEL, {
             : '';
         const existencias = listaDeDatos([
           ['Granos guardados en los silos', cifra(A.silo)],
-          ['Un animal de la estancia', montoEnPesos(Motor.precioPorCabeza(A))]
+          ['Una cabeza de ganado', montoEnPesos(Motor.precioPorCabeza(A))]
         ]);
         return `${hoy}${adelantado}</p>${grafico}${existencias}`;
       },
@@ -735,7 +748,8 @@ Object.assign(PANEL, {
   cie: {
     t: 'Ciencia y técnica',
     html: () =>
-      `<p class="mut">El instituto investiga todos los meses. Con más gente y mejores equipos se acerca antes a un resultado, pero cuándo llega no se sabe. Después, cada avance tarda en llegar a todos.</p>${huecoVivo('es')}<div class="act"><button data-abre="inst">Ir al instituto</button></div><h3>Qué se puede llegar a descubrir</h3>${huecoVivo('av')}<h3>Reglas</h3>${palancasHtml(['cie', 's_ava', 's_dif'])}`,
+      `${faltaLugar(Motor.PAPEL.instituto) ? SIN_INSTITUTO : COMO_INVESTIGA + huecoVivo('es') + IR_AL_INSTITUTO}` +
+      `<h3>Qué se puede llegar a descubrir</h3>${huecoVivo('av')}<h3>Reglas</h3>${palancasHtml(faltaLugar(Motor.PAPEL.instituto) ? ['s_ava', 's_dif'] : ['cie', 's_ava', 's_dif'])}`,
     din: {
       es: () => {
         const ciencia = A.sci,
@@ -762,12 +776,14 @@ Object.assign(PANEL, {
     t: 'Contabilidad',
     w: 1,
     html: () => {
-      const empresa = A.lib[interfaz.emp] ? interfaz.emp : 'super',
+      const conLibros = Object.keys(A.lib).filter(id => !faltaLugar(id));
+      if (!conLibros.length) return '<p class="mut">En este pueblo no hay empresas.</p>';
+      const empresa = conLibros.includes(interfaz.emp) ? interfaz.emp : conLibros.includes('super') ? 'super' : conLibros[0],
         esChica = chica(empresa);
       interfaz.emp = empresa;
       if (esChica && interfaz.ct === 'may') interfaz.ct = 'res';
       return `<label class="mut" for="emp">Empresa</label><select id="emp" data-ui="emp">${opcionesHtml(
-        Object.keys(A.lib)
+        conLibros
           .map(x => [x, A.a[x].n])
           .sort((x, y) => x[1].localeCompare(y[1])),
         empresa
