@@ -2,7 +2,8 @@
    Lo que tiene que cumplir: un lugar falta solo si el texto dice que falta, cite lo que cite la IA; lo que no queda claro se avisa aparte de
    lo que no se puede; nadie camina hacia la salida del pueblo porque falte un lugar y ningún camión sale de un lote vacío; la ficha de un
    lugar que no hay no trae números, solapas ni «Ver por dentro»; «Todo el pueblo» cuenta solo compras; los lotes sin estancia ni cooperativa
-   no los trabaja nadie; la góndola sin súper dice «se trae de afuera»; y el pueblo de siempre sigue como estaba.
+   no los trabaja nadie; la góndola sin súper dice «se trae de afuera»; y el pueblo de siempre sigue como estaba. Además, ninguna
+   pantalla habla de un lugar que falta como si estuviera, y el título de una ley que escribe la IA nunca mete HTML.
    Uso: node pruebas/faltanmas.js [semilla]         la calle, sin pantalla: caminantes y camiones
         node pruebas/faltanmas.js --pantalla        el juego abierto en Chrome, con una IA de mentira (no gasta nada)
         node pruebas/faltanmas.js --pantalla --ver  además muestra lo que se lee en cada ficha */
@@ -260,6 +261,26 @@ async function pruebaLasDudas(juego, anota) {
   );
 }
 
+// Lo que no se puede sacar: el texto, qué cita la IA y cuántos avisos tiene que haber
+const LO_QUE_NO_SE_SACA = [
+  ['Un pueblo sin banco ni cine', ['sin banco', 'ni cine'], 2],
+  ['No hay ni banco ni cine', ['ni banco', 'ni cine'], 2],
+  ['No falta banco ni cine', ['No falta banco', 'ni cine'], 0],
+  ['No falta banco ni cine', ['falta banco', 'ni cine'], 0],
+  ['Sin desempleo. No falta banco ni cine', ['No falta banco', 'ni cine'], 0]
+];
+
+async function pruebaLosImposibles(juego, anota) {
+  for (const [texto, citas, avisos] of LO_QUE_NO_SE_SACA) {
+    const marcas = citas.map((cita, i) => [['banco', 'cine'][i], cita]);
+    const leido = await leeElTexto(juego, texto, marcas);
+    anota(
+      leido.no.length === avisos && !leido.sin.length,
+      `«${texto}», citando «${citas.join('» y «')}»: ${avisos || 'ningún'} aviso${avisos > 1 ? 's' : ''} (${JSON.stringify(leido.no)})`
+    );
+  }
+}
+
 // ───────── el juego abierto ─────────
 async function escribeElLugar(juego, texto, respuesta) {
   // lo escribe en «Punto de partida» y espera a que el pueblo esté armado
@@ -384,6 +405,8 @@ const CASI_TODO_AFUERA = [
   'clinica',
   'seguros'
 ];
+const NOMBRES_DE_LOS_QUE_SE_TRAEN = `A.lug.sin.filter(papel => Motor.TRAE.has(papel))
+  .map(papel => iniciaEnMinuscula(Pueblo.LABEL[Motor.PAPEL[papel]]))`;
 const NO_SE_MIDE = ['terminal', 'clínica', 'aseguradora']; // como los nombra «Todo el pueblo»
 
 function problemasDeLaFicha(ficha) {
@@ -441,9 +464,17 @@ async function pruebaTodoElPueblo(juego, anota) {
   const antes = await fichaDe(juego, 'plaza');
   muestra('todo el pueblo', antes);
   anota(/Lugares que no hay\nEscuela, Bar y hotel, Supermercado/.test(antes), '«Todo el pueblo» lista los lugares que no hay');
+  const seTraen = await juego.evalua(NOMBRES_DE_LOS_QUE_SE_TRAEN);
+  const malDichos = seTraen.filter(
+    nombre => !antes.includes(`\nLo que vendía ${nombre}\nSe trae de afuera, si alcanza para pagarlo\n`) || renglonDe(antes, nombre)
+  );
   anota(
-    /^\$\s?[\d.,]+(\s(mil|M))?\. Se trajo de afuera lo que se pudo pagar$/.test(renglonDe(antes, 'supermercado') || ''),
-    `lo que se quiso comprar en el súper tiene un monto (${renglonDe(antes, 'supermercado')})`
+    seTraen.includes('supermercado') && !malDichos.length,
+    `de los ${seTraen.length} que vendían cosas dice que se traen de afuera, sin monto${malDichos.length ? ' · mal: ' + malDichos.join(', ') : ''}`
+  );
+  anota(
+    /^\$\s?[\d.,]+(\s(mil|M))?\. No se consiguió$/.test(renglonDe(antes, 'bar y hotel') || ''),
+    `lo que se quiso comprar en el bar, que no se trae, tiene un monto (${renglonDe(antes, 'bar y hotel')})`
   );
   anota(
     /No cuenta lo que habrían gastado las casas/.test(renglonDe(antes, 'internet') || ''),
@@ -456,18 +487,18 @@ async function pruebaTodoElPueblo(juego, anota) {
   );
 
   const noSonCompras = `{ 'Sueldos': 9e5, 'Alquiler': 9e5, 'Dividendos': 9e5, 'Arriendo de tierras': 9e5 }`;
-  await juego.evalua(`window.__antes = A.nohay.super; A.nohay.super = { ...__antes, ...${noSonCompras} }; dibujaFicha(true); 1`);
+  await juego.evalua(`window.__antes = A.nohay.bar; A.nohay.bar = { ...__antes, ...${noSonCompras} }; dibujaFicha(true); 1`);
   const conSueldos = await fichaDe(juego, 'plaza');
-  await juego.evalua(`A.nohay.super = { ...__antes, 'Honorarios contables': 9e5 }; dibujaFicha(true); 1`);
+  await juego.evalua(`A.nohay.bar = { ...__antes, 'Honorarios contables': 9e5 }; dibujaFicha(true); 1`);
   const conHonorarios = await fichaDe(juego, 'plaza');
-  await juego.evalua(`A.nohay.super = __antes; dibujaFicha(true); 1`);
+  await juego.evalua(`A.nohay.bar = __antes; dibujaFicha(true); 1`);
   anota(
-    renglonDe(conSueldos, 'supermercado') === renglonDe(antes, 'supermercado'),
-    `sueldos, alquileres, dividendos y arriendos no cuentan como compras (${renglonDe(conSueldos, 'supermercado')})`
+    renglonDe(conSueldos, 'bar y hotel') === renglonDe(antes, 'bar y hotel'),
+    `sueldos, alquileres, dividendos y arriendos no cuentan como compras (${renglonDe(conSueldos, 'bar y hotel')})`
   );
   anota(
-    renglonDe(conHonorarios, 'supermercado') !== renglonDe(antes, 'supermercado'),
-    `los honorarios contables sí cuentan (${renglonDe(conHonorarios, 'supermercado')})`
+    renglonDe(conHonorarios, 'bar y hotel') !== renglonDe(antes, 'bar y hotel'),
+    `los honorarios contables sí cuentan (${renglonDe(conHonorarios, 'bar y hotel')})`
   );
 }
 
@@ -530,6 +561,119 @@ async function pruebaLosBarrios(juego, anota) {
   anota(await juego.evalua('Math.abs(Motor.revisaLasCuentas(A)) < 1e-6'), 'la plata cierra');
 }
 
+// ───────── ninguna pantalla lo nombra ─────────
+const LOS_QUE_SE_SACAN = ['super', 'taller', 'cooperativa', 'colectivo'];
+const LOS_NOMBRA = /.{0,40}(?:s[úu]per(?!vis|e[ns]?\b)|taller|cooperativa|colectivo|terminal).{0,30}/gi;
+const TODOS_LOS_EJEMPLOS = `(() => {
+  const antes = sug, vistos = new Set();
+  for (sug = 0; sug < 60; sug++) vistos.add(ejemploDeHecho());
+  sug = antes;
+  return [...vistos];
+})()`;
+const FICHAS_DE_TODOS = `[...A.p.map(p => 'p' + p.id), ...Motor.QUIEN_TRABAJA_EL_LOTE.map((quien, i) => 'lote' + i), 'dist', 'estan']
+  .map(id => { abrir(id); return [id, $('ficha').textContent]; })`;
+
+const loQueNombra = texto => [...new Set(texto.match(LOS_NOMBRA) || [])];
+
+async function textoDelPanel(juego, panel, antes = '') {
+  // todo lo que trae el panel, también lo que está en otra solapa o en una lista cerrada
+  await juego.evalua(`abrir(null); interfaz.panel = null; ${antes}; panel(${JSON.stringify(panel)}); 1`);
+  await juego.espera(400);
+  return juego.evalua(`$('ficha').textContent`);
+}
+
+async function textosDeLasPantallas(juego) {
+  return {
+    'libros contables': await textoDelPanel(juego, 'conta', `interfaz.emp = 'super'`),
+    precios: await textoDelPanel(juego, 'gond'),
+    'Todas las reglas': await textoDelPanel(juego, 'reglas'),
+    'Dos mundos': await textoDelPanel(juego, 'dos'),
+    'Dos mundos, si antes se miraba el súper': await textoDelPanel(juego, 'dos', `interfaz.dq = 'super'`),
+    ejemplos: (await juego.evalua(TODOS_LOS_EJEMPLOS)).join('\n'),
+    'fichas de personas, lotes, distribuidora y estancia': (await juego.evalua(FICHAS_DE_TODOS)).map(([, texto]) => texto).join('\n')
+  };
+}
+
+async function pruebaQueNadaLosNombra(juego, anota) {
+  const { armado } = await armaElPuebloSin(juego, LOS_QUE_SE_SACAN);
+  anota(armado, `se arma el pueblo sin ${LOS_QUE_SE_SACAN.join(', ')}`);
+  await juego.evalua(`cambio('El IVA', 'gob', 'iva', () => { Motor.ponRegla(A, 'iva', 5); return true; }); 1`);
+  const textos = await textosDeLasPantallas(juego);
+  await juego.evalua(`interfaz.dq = 'plaza'; abrir(null); 1`);
+  for (const [pantalla, texto] of Object.entries(textos)) {
+    const dichos = loQueNombra(texto);
+    anota(texto.length > 100 && !dichos.length, `${pantalla}: no nombra ninguno de los cuatro${dichos.length ? ' · dice: ' + dichos.join(' | ') : ''}`);
+  }
+}
+
+// Lo que corre dentro del juego: el asado sube sin que cierre el mes, y tiene que verse en la ficha y en su serie
+const SUBE_EL_ASADO = `(() => {
+  const mira = () => {
+    const casilla = tablero('lote0').T.find(([nombre]) => nombre === 'Kilo de asado');
+    return { valor: casilla[1], serie: casilla[6] && serieViva('lote0', casilla[6])(A).at(-1)[1], canasta: AHORA['Compra del mes de un adulto'](A) };
+  };
+  const meses = A.hist.length, precios = A.ps, antes = mira();
+  A.ps = precios.map(precio => precio * 1.5);
+  const despues = mira();
+  A.ps = precios;
+  return { antes, despues, mismoMes: meses === A.hist.length };
+})()`;
+
+async function pruebaQueSiEstanSeNombran(juego, anota) {
+  const textos = await textosDeLasPantallas(juego);
+  await juego.evalua(`interfaz.dq = 'plaza'; interfaz.panel = null; dibujaFicha(true); 1`);
+  const mudas = ['libros contables', 'precios', 'Todas las reglas', 'Dos mundos', 'ejemplos'].filter(
+    pantalla => !loQueNombra(textos[pantalla]).length
+  );
+  anota(!mudas.length, `con los 25 lugares, esas pantallas los siguen nombrando${mudas.length ? ' · no: ' + mudas.join(', ') : ''}`);
+  const { antes, despues, mismoMes } = await juego.evalua(SUBE_EL_ASADO);
+  anota(
+    mismoMes && antes.valor !== despues.valor && despues.serie > antes.serie && despues.canasta > antes.canasta,
+    `el kilo de asado se ve sin esperar el cierre del mes (${antes.valor} y ${despues.valor})`
+  );
+}
+
+// ───────── el título de una ley ─────────
+const TITULOS_CON_CODIGO = [
+  '<img src=x class=colado onerror="window.__colado = 1">Mala',
+  '"><b class=colado>negrita</b>',
+  '&lt;b class=colado&gt;negrita&lt;/b&gt;'
+];
+const SANCIONA_UNA_LEY = `(async titulo => {
+  estadoIA.fn = null; // para que vuelva a pedir la IA y tome esta, de mentira
+  window.claude.use = async clase => clase === 'sample'
+    ? { json: async () => ({ tit: titulo, reg: [{ v: 'cierra', a: ['bar'], d: [0] }], no: [], ctl: 0, mul: 0 }) } : null;
+  await leeLey('El bar cierra los domingos', '');
+  interfaz.panel = null; panel('leyes');
+  const alLeerla = document.querySelectorAll('.colado').length, leida = estadoIA.ley;
+  if (!leida || !leida.reg.length) return null;
+  cambio('Ley: ' + leida.tit, 'cong', 'nor' + A.lid, () => !!Motor.sanciona(A, leida));
+  estadoIA.ley = null;
+  let colados = alLeerla;
+  const mira = () => { dibujaFicha(true); colados += document.querySelectorAll('.colado').length; };
+  for (const cual of ['leyes', 'noti', 'evol', 'partida']) { interfaz.panel = null; panel(cual); mira(); }
+  interfaz.panel = null;
+  for (const id of ['plaza', 'cong', 'gob', 'bar']) { abrir(id); mira(); }
+  abrir(null);
+  return { colados, titulo: leida.tit, vigente: Motor.leyesHoy(A).length };
+})`;
+
+async function pruebaElTituloDeLaLey(juego, anota) {
+  for (const titulo of TITULOS_CON_CODIGO) {
+    const visto = await juego.evalua(`${SANCIONA_UNA_LEY}(${JSON.stringify(titulo)})`);
+    await juego.espera(300);
+    const corrio = await juego.evalua('!!window.__colado');
+    anota(
+      visto && visto.vigente > 0 && !visto.colados && !corrio,
+      `una ley titulada «${titulo}» se lee, se sanciona y se ve en los paneles sin meter HTML (${JSON.stringify(visto)})`
+    );
+  }
+  const crudo = await juego.evalua(
+    `(caja => { caja.innerHTML = ${JSON.stringify(TITULOS_CON_CODIGO[1])}; return caja.querySelectorAll('.colado').length; })(document.createElement('div'))`
+  );
+  anota(crudo === 1, 'control: ese título, puesto sin limpiar, sí metería HTML');
+}
+
 async function pruebaElPuebloDeSiempre(juego, anota) {
   await juego.evalua(`reset(); $('comenzar').click(); 1`);
   await juego.espera(500);
@@ -587,6 +731,7 @@ async function pruebaLaPantalla() {
     await pruebaLosCasos(juego, anota, LO_QUE_SE_PIDIO, 'lo pedido');
     await pruebaLosCasos(juego, anota, FRASES_PARA_ROMPERLO, 'otra frase');
     await pruebaLasDudas(juego, anota);
+    await pruebaLosImposibles(juego, anota);
     await pruebaLaCaja(juego, anota);
 
     const { armado, panel } = await armaElPuebloSin(juego, CASI_TODO_AFUERA);
@@ -601,7 +746,10 @@ async function pruebaLaPantalla() {
     await pruebaTodoElPueblo(juego, anota);
     await pruebaLosLotes(juego, anota);
     await pruebaLosBarrios(juego, anota);
+    await pruebaQueNadaLosNombra(juego, anota);
     await pruebaElPuebloDeSiempre(juego, anota);
+    await pruebaQueSiEstanSeNombran(juego, anota);
+    await pruebaElTituloDeLaLey(juego, anota);
     const errores = await juego.evalua('__mal');
     anota(!errores.length, `sin errores en la consola${errores.length ? ' · ' + errores.slice(0, 3).join(' | ') : ''}`);
   } catch (error) {

@@ -545,7 +545,7 @@ if (!ARG.includes('--pantalla')) {
       await espera(400);
       const entiende = (z, texto) =>
           evalua(
-            `(R => ({ sin: R.L.sin || [], gente: R.L.gente, no: R.no }))(entiendeLugar(${JSON.stringify(z)}, ${JSON.stringify(texto)}))`
+            `(R => ({ sin: R.L.sin || [], gente: R.L.gente, no: R.no, duda: R.duda }))(entiendeLugar(${JSON.stringify(z)}, ${JSON.stringify(texto)}))`
           ),
         TEXTO_SIN_DOS = 'Un pueblo sin súper ni taller mecánico.',
         MARCA_SIN_DOS = {
@@ -613,7 +613,10 @@ if (!ARG.includes('--pantalla')) {
           { falta: (await evalua(`Object.keys(Motor.PAPEL)`)).map(k => ({ k, n: 'no hay nada' })) },
           'Un pueblo donde no hay nada.'
         );
-        informe.ve(leido.sin.length === 25, `si el texto lo dice, pueden faltar los 25 (${leido.sin.length})`);
+        informe.ve(
+          !leido.sin.length && leido.duda.length === 25,
+          `«no hay nada» no nombra ningún lugar: no falta ninguno y de los 25 dice que no quedó claro (faltan ${leido.sin.length}, dudas ${leido.duda.length})`
+        );
       }
       {
         const leido = await entiende({ falta: [], no: ['Sacar el banco', 'Sacar la iglesia'] }, 'Un pueblo donde no hay banco ni iglesia.');
@@ -793,17 +796,16 @@ if (!ARG.includes('--pantalla')) {
         await evalua(`for (let i = 0; i < 3; i++) { Motor.pasaUnDia(A); A.ev = []; } dibujaFicha(true); 1`);
         const fichaPlaza = await ficha('plaza');
         ver('todo el pueblo', fichaPlaza);
-        const enSuper = (fichaPlaza.match(/Se quiso comprar en supermercado, desde que empezaste\n([^\n]+)/) || [])[1],
+        const enSuper = (fichaPlaza.match(/Lo que vendía supermercado\n([^\n]+)/) || [])[1],
           enTaller = (fichaPlaza.match(/Se quiso comprar en taller, desde que empezaste\n([^\n]+)/) || [])[1];
         informe.ve(/Lugares que no hay\nSupermercado, Taller/.test(fichaPlaza), '«Todo el pueblo» lista los lugares que no hay');
         informe.ve(
-          !!enSuper &&
-            /^\$\s?\d[\d.,]*/.test(enSuper) &&
-            /Se trajo de afuera/.test(enSuper) &&
+          enSuper === 'Se trae de afuera, si alcanza para pagarlo' &&
+            !/Se quiso comprar en supermercado/.test(fichaPlaza) &&
             !!enTaller &&
             /^\$\s?\d[\d.,]*/.test(enTaller) &&
             /No se consiguió/.test(enTaller),
-          `y, tres días después de empezar, cuánto se quiso comprar en cada uno (súper: ${enSuper}; taller: ${enTaller})`
+          `y, tres días después de empezar, del súper dice que se trae de afuera, sin monto, y del taller cuánto se quiso comprar (súper: ${enSuper}; taller: ${enTaller})`
         );
         informe.ve(
           await evalua(`(n => Object.values(n).every(q => Object.values(q).every(x => Number.isFinite(x) && x >= 0)))(A.nohay)`),
