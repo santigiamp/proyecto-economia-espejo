@@ -1,5 +1,5 @@
 /* Economía Espejo · grafo de relaciones: un punto por persona, una línea por vínculo.
-   Los vínculos salen del motor (Motor.links); acá solo se acomodan y se dibujan. */
+   Los vínculos salen del motor (Motor.todosLosVinculos); acá solo se acomodan y se dibujan. */
 (function () {
   'use strict';
   const TYPES = {

@@ -764,7 +764,7 @@ function htmlDelActa(cuenta) {
     : '';
 }
 function relaciones(id) {
-  // qué vínculo tiene cada uno con los demás; sale de Motor.links, igual que el grafo
+  // qué vínculo tiene cada uno con los demás; sale de Motor.todosLosVinculos, igual que el grafo
   const tipos = Vinculos.TYPES,
     lazos = Motor.todosLosVinculos(A),
     porId = new Map(A.p.map(q => [q.id, q]));

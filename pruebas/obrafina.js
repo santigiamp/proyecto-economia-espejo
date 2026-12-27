@@ -178,7 +178,7 @@ function anotaElPago(seguida, caso, { obra, eventos, pago, x }) {
   corrida.u += avance;
   corrida.P.push({ d: W.day, p: pago, x, u: avance, c: cuota, f: constructora });
 }
-// vive un día y mira la plata. Dentro del día de pago, el gancho corre en medio de `step`: la foto para empezar un caso desde ahí se saca la víspera
+// vive un día y mira la plata. Dentro del día de pago, el gancho corre en medio de `pasaUnDia`: la foto para empezar un caso desde ahí se saca la víspera
 function viveElDia(familia, caso) {
   const { W, corrida, fotos } = caso,
     previa = fotos ? structuredClone(W) : null,

@@ -850,7 +850,7 @@ if (!ARG.includes('--pantalla')) {
           await evalua(`document.querySelector('[data-repe=reglas]').click(); 1`);
           await espera(300);
           await hasta(`interfaz.x.paso === 'repe' && !estadoIA.est && !!avisoDelExperimento`, 90);
-          const dicho = await evalua('EXM');
+          const dicho = await evalua('avisoDelExperimento');
           informe.ve(/^Dio lo mismo/.test(dicho), `repetido en el juego da lo mismo («${dicho}»)`);
           const archivo = path.join(perfil, 'exp.json');
           fs.writeFileSync(archivo, await evalua('cierraR(); JSON.stringify(experimentoAbierto)'));
@@ -878,7 +878,7 @@ if (!ARG.includes('--pantalla')) {
             await evalua(
               `/^Dio lo mismo/.test(avisoDelExperimento) && A.lug.sin.join() === 'super,taller' && Math.abs(Motor.revisaLasCuentas(A)) < 1e-6`
             ),
-            `y ahí también da lo mismo («${await evalua('EXM')}»)`
+            `y ahí también da lo mismo («${await evalua('avisoDelExperimento')}»)`
           );
           const dibujados = await evalua(`${dibujo}(['super', 'tall', 'bar'])`);
           informe.ve(
