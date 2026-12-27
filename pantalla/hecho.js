@@ -53,11 +53,12 @@ function superTxt(casa) {
     hace = cuenta.us === undefined ? null : A.day - cuenta.us,
     dia = DIASE[Motor.diaSuper(A, casa)];
   const ultimaCompra = hace === null ? '' : `; la última compra fue ${hace ? `hace ${hace} ${hace > 1 ? 'días' : 'día'}` : 'hoy'}`;
-  return ` AL SÚPER suelen ir los ${dia}${dia.endsWith('s') ? '' : 's'}${ultimaCompra}. LES QUEDA: ${A.he.g.map(i => quedaTxt(casa, i)).join('; ')}.`;
+  const costumbre = faltaLugar(Motor.PAPEL.super) ? 'Suelen comprar los' : 'AL SÚPER suelen ir los';
+  return ` ${costumbre} ${dia}${dia.endsWith('s') ? '' : 's'}${ultimaCompra}. LES QUEDA: ${A.he.g.map(i => quedaTxt(casa, i)).join('; ')}.`;
 }
 const sabeHecho =
-  () => `super: va al súper un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.fechaDelDia(A.day).wd]}.
-lleva:NÚMERO: cuánto compra de más de un producto del súper. ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
+  () => `super: va ${faltaLugar(Motor.PAPEL.super) ? 'a comprar' : 'al súper'} un día en particular. x: en cuántos días; hoy es 0. Si nombró un día, contá desde hoy, que es ${DIASE[Motor.fechaDelDia(A.day).wd]}.
+lleva:NÚMERO: cuánto compra de más de un producto. ${Motor.PRODUCTOS_DEL_PUEBLO.map((g, i) => `${i} (${g.n}, en ${g.u})`).join(', ')}.
 cuenta:A QUIÉN: le cuenta a alguien lo que pasó. Sin número. ${Object.entries(Motor.ACUENTA)
     .map(([k, x]) => `${k} (${x})`)
     .join(', ')}.

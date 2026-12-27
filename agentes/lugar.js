@@ -40,8 +40,11 @@ const PALABRAS_DEL_PAPEL = {
 const NEGACIONES = [
   'sin',
   'no hay',
+  'no haya',
   'no tiene',
   'no tienen',
+  'no tenga',
+  'no tengan',
   'no existe',
   'no existen',
   'no hubo',
@@ -160,21 +163,20 @@ function oracionDiceQueFalta(oracion, papel) {
   });
 }
 
-const textoDiceQueFalta = (papel, texto) =>
-  String(texto)
-    .split(/[.;:!?\n]+/)
-    .some(oracion => oracionDiceQueFalta(oracion, papel));
+const oracionesDe = texto => String(texto).split(/[.;:!?\n]+/);
+const textoDiceQueFalta = (papel, texto) => oracionesDe(texto).some(oracion => oracionDiceQueFalta(oracion, papel));
 
-// «sin banco ni cine»: el «ni» sigue la negación que viene de antes, salvo en «no falta banco ni cine»
+// «sin banco ni cine»: el «ni» sigue la negación que viene antes en la oración, salvo en «no falta banco ni cine»
 const hayNegacionAntes = texto =>
   NEGACIONES.some(frase => !NEGACIONES_DE_FALTA.includes(frase) && texto.includes(` ${frase} `));
 
 function citaQueNiega(cita, texto) {
-  // para lo que no se puede sacar: la cita está en el texto y empieza negando
-  const buscada = llana(cita),
-    completo = llana(texto);
-  if (buscada.trim().length < 3 || !completo.includes(buscada)) return false;
-  if (buscada.startsWith(' ni ')) return hayNegacionAntes(completo.slice(0, completo.indexOf(buscada) + 1));
+  // para lo que no se puede sacar: la cita está en una oración del texto y empieza negando
+  const buscada = llana(cita);
+  if (buscada.trim().length < 3) return false;
+  const oracion = oracionesDe(texto).map(llana).find(una => una.includes(buscada));
+  if (!oracion) return false;
+  if (buscada.startsWith(' ni ')) return hayNegacionAntes(oracion.slice(0, oracion.indexOf(buscada) + 1));
   return NEGACIONES.some(frase => buscada.startsWith(` ${frase} `));
 }
 

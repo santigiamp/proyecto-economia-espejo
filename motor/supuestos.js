@@ -446,7 +446,7 @@ const LISTA_DE_PALANCAS = [
   ],
   ['p_bar', 'hh', 'Gusto por salir', 0, 300, 10, '%', 100, 'Bar, café y salidas.', 'hh'],
   ['p_tec', 'hh', 'Gusto por la tecnología', 0, 300, 10, '%', 100, 'Celulares y electro.', 'hh'],
-  ['p_obr', 'hh', 'Gusto por arreglar la casa', 0, 300, 10, '%', 100, 'Le da trabajo a las constructoras y al corralón.', 'hh'],
+  ['p_obr', 'hh', 'Gusto por arreglar la casa', 0, 300, 10, '%', 100, 'Le da trabajo a quienes construyen y a quienes venden materiales.', 'hh'],
   ['p_via', 'hh', 'Gusto por viajar', 0, 300, 10, '%', 100, 'Se suma a las ganas de viajar de todo el pueblo.', 'hh'],
   [
     'p_tra',

@@ -252,7 +252,7 @@ function inviertePlataNueva(W, empresa, x) {
   if (STEADY.includes(empresa)) cuenta.n0++;
 }
 function vendeAFuturo(W, meses) {
-  if (W.bol.gr.fwd || !(meses > 0)) return false;
+  if (W.bol.gr.fwd || !(meses > 0) || !hay(W, PAPEL.estancia) || !hay(W, PAPEL.aceitera)) return false;
   W.bol.gr.fwd = { p: W.bol.gr.p, left: meses, n: meses };
   anotaNovedad(
     W,

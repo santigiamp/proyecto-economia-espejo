@@ -635,6 +635,7 @@ Object.assign(PANEL, {
         );
       },
       gr: () => {
+        if (!haySociosDelGrano()) return '<p class="mut">En este pueblo nadie vende o nadie compra el grano: no hay precio.</p>';
         const granos = A.bol.gr,
           semanal = semanas(granos.h.slice(-104), 100 / Motor.paridadDeExportacion(A)),
           puntos = Object.values({ 0: semanal })[0];

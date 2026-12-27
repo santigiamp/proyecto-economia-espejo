@@ -1577,6 +1577,8 @@ function actosDeComercio(agrega, queEs) {
       }
     );
 }
+// la cosecha la vende la estancia y la compra la aceitera: si falta una, no hay trato
+const haySociosDelGrano = () => ['estancia', 'aceitera'].every(papel => (cuenta => cuenta && !cuenta.shut)(A.a[Motor.PAPEL[papel]]));
 function actosDeBolsa(agrega) {
   const cotizan = Object.keys(A.bol.on).filter(f => Motor.cotizaEnBolsa(A, f)),
     sinCotizar = [...Motor.firmas(A), ...Motor.BANKS].filter(
@@ -1584,7 +1586,7 @@ function actosDeBolsa(agrega) {
     ),
     opcionesFirma = lista => lista.map(f => [f, A.a[f].n]).sort((x, y) => x[1].localeCompare(y[1]));
   if (A.pro.reg === 'priv') agregaRumoresDeBolsa(agrega, cotizan, sinCotizar, opcionesFirma);
-  if (!A.bol.gr.fwd)
+  if (!A.bol.gr.fwd && haySociosDelGrano())
     agrega(
       'Granos',
       'futuro',
