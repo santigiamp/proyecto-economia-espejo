@@ -54,7 +54,16 @@ function creaMaterial() {
   );
   lamina.colorSpace = THREE.SRGBColorSpace;
   lamina.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map: lamina, alphaTest: 0.4, side: THREE.DoubleSide });
+  const material = new THREE.MeshLambertMaterial({ map: lamina, alphaTest: 0.4, side: THREE.DoubleSide });
+  // Three.js da vuelta la luz en la cara de atrás: acá las dos caras miran al cielo, para que ninguna quede negra
+  material.onBeforeCompile = programa => {
+    programa.fragmentShader = programa.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;float faceDirection=1.;'
+    );
+  };
+  material.customProgramCacheKey = () => 'arboledas';
+  return material;
 }
 
 // ¿ese tramo cae en campo abierto, lejos del pueblo, de la ruta, del río y de cualquier lugar?
