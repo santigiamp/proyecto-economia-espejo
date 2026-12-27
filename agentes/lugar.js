@@ -118,7 +118,9 @@ const CIERRAN_LA_FALTA = new Set([
 ]);
 const ARTICULOS = ['el', 'la', 'los', 'las'];
 const EN_TODO_EL_PUEBLO = / en (todo )?(el|este|mi|ese) pueblo\b/g;
-const APELLIDO_DEL_LUGAR = / (mecanico|de investigacion)\b/g; // parte del nombre: «taller mecánico», «instituto de investigación»
+const APELLIDO_DEL_LUGAR = / (mecanico|agricola|privada|de investigacion)\b/g; // parte del nombre: «taller mecánico», «clínica privada»
+const EN_UNA_PARTE = / en (?=(el|la|los|las|todo|toda|este|esta|mi|ese|esa) )/g; // «sin súper en el centro» habla del pueblo; «en oferta», del súper
+const NIEGA_EL_SIN = / no (es|era|sea|quiero)( un| el)?( pueblo| lugar)? sin$/; // «no es un pueblo sin súper»
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
 
@@ -138,9 +140,9 @@ function hayNegacionJustoAntes(palabras, fin) {
   // ¿las palabras anteriores a `fin` terminan en una negación?
   const anteriores = ' ' + palabras.slice(0, fin).join(' ');
   const negacion = NEGACIONES.find(frase => anteriores.endsWith(' ' + frase));
-  if (!negacion) return false;
+  if (!negacion || NIEGA_EL_SIN.test(anteriores)) return false;
   if (!NEGACIONES_DE_FALTA.includes(negacion)) return true;
-  const antesDeLaFalta = palabras.slice(0, fin - negacion.split(' ').length).filter(palabra => palabra !== 'le' && palabra !== 'les');
+  const antesDeLaFalta = palabras.slice(0, fin - negacion.split(' ').length).filter(palabra => !['le', 'les', 'hace'].includes(palabra));
   return !DA_VUELTA_LA_FALTA.includes(antesDeLaFalta.at(-1));
 }
 
@@ -159,7 +161,7 @@ function estaNegado(palabras, lugarEn) {
 
 function oracionDiceQueFalta(oracion, papel) {
   const seguida = llana(oracion.replace(/[,()]/g, ' y ')); // una coma separa como un «y»
-  const palabras = seguida.replace(EN_TODO_EL_PUEBLO, '').replace(APELLIDO_DEL_LUGAR, '').trim().split(' ');
+  const palabras = seguida.replace(EN_TODO_EL_PUEBLO, '').replace(APELLIDO_DEL_LUGAR, '').replace(EN_UNA_PARTE, ' donde ').trim().split(' ');
   const nombres = PALABRAS_DEL_PAPEL[papel] || [];
   return palabras.some((palabra, lugarEn) => {
     if (!nombres.some(nombre => esFormaDe(palabra, nombre))) return false;
@@ -188,11 +190,15 @@ function citaQueNiega(cita, texto) {
   // «sin banco ni cine»: el «ni» sigue la negación que viene antes
   const buscada = llana(cita);
   if (buscada.trim().length < 3) return false;
-  const oraciones = oracionesDe(texto).map(llana),
-    cual = oraciones.findIndex(una => una.includes(buscada));
+  const oraciones = [];
+  // «No hay banco. Ni cine. Ni plaza.»: una oración que empieza con «ni» sigue a la anterior
+  for (const una of oracionesDe(texto).map(llana)) {
+    if (una.startsWith(' ni ') && oraciones.length) oraciones.push(oraciones.pop() + una);
+    else oraciones.push(una);
+  }
+  const cual = oraciones.findIndex(una => una.includes(buscada));
   if (cual < 0) return false;
   const antes = oraciones[cual].slice(0, oraciones[cual].indexOf(buscada) + 1);
-  // «No hay banco. Ni cine.»: una oración que empieza con «ni» sigue a la anterior
   if (buscada.startsWith(' ni ')) return ultimaNegacionVale(traeNegacion(antes) ? antes : `${oraciones[cual - 1] || ''} ${antes}`);
   const negacion = NEGACIONES.find(frase => buscada.startsWith(` ${frase} `));
   return Boolean(negacion) && ultimaNegacionVale(antes + buscada);

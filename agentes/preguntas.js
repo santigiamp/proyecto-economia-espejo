@@ -353,7 +353,7 @@ const nuevoIA = quien => {
   return novedades && novedades.length ? ` Desde la última vez que lo pensó: ${novedades.join('; ')}.` : '';
 };
 function trabajoDe(quien) {
-  if (quien.t === 'menor') return 'va a la escuela';
+  if (quien.t === 'menor') return faltaLugar(Motor.PAPEL.escuela) ? 'es menor de edad, no hay escuela' : 'va a la escuela';
   if (quien.t === 'jubilado') return 'jubilación';
   if (!quien.job) return quien.t === 'activo' ? 'busca trabajo' : 'no trabaja afuera';
   const puesto = `${quien.pos.toLowerCase()} en ${A.a[quien.job].n}, gana ${pesosRedondos(quien.w)}${sueldoTxt(quien)}`,

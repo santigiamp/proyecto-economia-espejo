@@ -56,7 +56,7 @@ const LISTA_DE_PALANCAS = [
     1,
     '',
     17,
-    'Escuela, hospital, comisaría, Censo, investigación y administración. Con menos gente se aprende menos y se tarda más en sanar. Cambia de a uno por mes.'
+    'Enseñanza, salud, seguridad, Censo, investigación y administración. Con menos gente se aprende menos y se tarda más en sanar. Cambia de a uno por mes.'
   ],
   [
     'obp',

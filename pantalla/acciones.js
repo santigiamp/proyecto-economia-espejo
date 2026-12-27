@@ -224,7 +224,15 @@ function agregaPrestamosDeBanco(agrega, id) {
       v => Motor.perdona(A, v.q, enUnidades(v.x)) > 0
     );
 }
+function dondeSeTrata() {
+  const lugares = [
+    ['hospital', 'gratis en el hospital'],
+    ['clinica', 'pagos en la clínica']
+  ].filter(([papel]) => !faltaLugar(Motor.PAPEL[papel]));
+  return lugares.length ? `Turnos semanales: ${lugares.map(([, texto]) => texto).join(', ')}.` : 'En este pueblo no hay dónde tratarse.';
+}
 function agregaFinanciacion(agrega, id) {
+  if (faltaLugar(Motor.PAPEL.instituto)) return; // nadie usaría esa plata
   agrega(
     'Capital',
     'finan',
@@ -468,7 +476,7 @@ function agregaSaludDePersona(agrega, id, elegida) {
       'Salud',
       'trata',
       'Que necesite tratamiento',
-      'Turnos semanales: gratis en el hospital, pagos en la clínica. Sin turno no mejora.',
+      `${dondeSeTrata()} Sin turno no mejora.`,
       [campoNumero('n', 'Semanas', 8, 1, 40)],
       v => viveHecho('trata', id, v.n)
     );
@@ -1420,7 +1428,7 @@ function agregaObrasDelEstado(agrega, hayPais) {
     'Obra',
     'compus',
     'Entregar computadoras',
-    'A los hogares que no tienen, con internet.',
+    'A los hogares que no tienen.',
     [campoOpciones('q', 'A quiénes', oQuien())],
     v => viveHecho('compu', v.q),
     { no: 'Ya tienen todos.' }
@@ -2000,7 +2008,7 @@ function agregaFeriados(agrega) {
     'Feriados',
     'feria',
     'Poner un feriado',
-    'Ese día no abren las oficinas, la escuela, las obras ni las fábricas, y el sueldo es el mismo. Los comercios, la salud, el transporte y el campo siguen.',
+    `Ese día no abren las oficinas${faltaLugar(Motor.PAPEL.escuela) ? '' : ', la escuela'}, las obras ni las fábricas, y el sueldo es el mismo. Los comercios, la salud, el transporte y el campo siguen.`,
     [
       campoOpciones('k', 'Cuál', [...libres.map(k => [k, `${nombraFeriado(k)}, ${fechaFeriado(k)}`]), ['otra', 'Otra fecha']]),
       { k: 'd', l: 'Si es otra, qué día', t: 'date', v: fechaISO(A.day + 30), a: fechaISO(A.day + 1) }
@@ -2035,9 +2043,10 @@ function agregaEmpleoPublico(agrega) {
     'Empleo público',
     'car',
     'Cambiar los cargos públicos',
-    'Son todos: escuela, hospital, comisaría, instituto, Censo y administración.',
+    'Son todos los que trabajan para el Estado: enseñanza, salud, seguridad, investigación, Censo y administración.',
     campoNumero('x', 'Cargos', A.r.car + 2, 3, 24)
   );
+  if (faltaLugar(Motor.PAPEL.instituto)) return;
   agrega(
     'Empleo público',
     'cie',
