@@ -219,6 +219,7 @@ const FRASES_PARA_ROMPERLO = [
   ['No hay súper barato', [['super', 'No hay súper barato']], []],
   ['No hay farmacia 24 horas', [['remedios', 'No hay farmacia']], []],
   ['No hay escuela privada', [['escuela', 'No hay escuela']], []],
+  ['No hay farmacia en el centro de salud', [['remedios', 'No hay farmacia']], []],
   ['No hay internet en la escuela', [['telefonia', 'No hay internet']], []],
   ['Sin súper, 400 personas', [['super', 'Sin súper']], ['super']],
   ['No hay escuela de música', [['escuela', 'No hay escuela de música']], []],

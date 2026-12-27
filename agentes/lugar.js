@@ -117,7 +117,7 @@ const EN_TODO_EL_PUEBLO = / en (todo )?(el|este|mi|ese) pueblo\b/g;
 const NOMBRE_COMPLETO =
   / (talleres|taller) mecanicos?\b| cooperativa agricola\b| clinica privada\b| instituto de investigacion\b| corralon de materiales\b/g;
 const soloElNombre = completo => ' ' + completo.trim().split(' ')[0];
-const EN_UNA_PARTE = / en (?=(todo )?el centro\b)/g; // «sin súper en el centro» habla del pueblo; «en oferta» o «en la escuela», de otra cosa
+const EN_UNA_PARTE = / en (?=(todo )?el centro\b(?! (de|comercial|cultural|vecinal)\b))/g; // «sin súper en el centro» habla del pueblo; «en oferta» o «en la escuela», de otra cosa
 const NIEGA_EL_SIN = / no (es|era|sea|quiero)( un| el)?( pueblo| lugar)?( que)? (sin|no \w+|faltan?)$/; // «no es un pueblo sin súper», «no es que no haya súper»
 const PALABRAS_HASTA_LA_NEGACION = 12;
 const NOMBRE_DEL_ESTADO = { escuela: 'escuela', hospital: 'hospital', comisaria: 'comisaría', instituto: 'instituto de investigación' };
