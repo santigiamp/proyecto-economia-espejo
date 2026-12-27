@@ -11,6 +11,14 @@ Para que alguien que no lo escribió, persona o IA, entienda una función leyén
 - Los scripts comparten el ámbito global: un nombre de arriba de todo tiene que ser largo y propio, para no pisar otro.
 - **No cambiar el nombre de los datos que se guardan en el pueblo** (`W.ep`, `a.dep`, `p.fi`): los experimentos guardados dejarían de abrir. Si uno no se entiende, se explica al lado de donde nace.
 
+## Nombres de archivos
+Para los archivos nuevos. Los viejos se renombran aparte y de a uno, corrigiendo todo lo que los menciona.
+
+- En español, en minúscula y sin acentos. Si hacen falta dos palabras, van con guion: `obra-fina.js`.
+- **El nombre dice de qué se ocupa el archivo.** Nada de comodines como `util` o `varios`.
+- **No repetir un nombre que ya está en otra carpeta.** La excepción es una prueba, que puede llamarse igual que lo que prueba.
+- Si un nombre está repetido, en las guías se escribe con su carpeta: `motor/hecho.js`.
+
 ## Forma
 - Una instrucción por renglón, y renglones de hasta 140 letras.
 - Una función hace una sola cosa. Si para contarla hace falta decir «y además», son dos.
