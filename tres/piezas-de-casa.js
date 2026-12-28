@@ -32,8 +32,7 @@ export function ponPersiana(taller, { x, y, w: ancho, h: alto }, baja, col) {
 }
 
 // celosía: dos hojas de tablillas a cada lado, abiertas contra la pared
-export function ponCelosias(taller, { x, y, w: ancho, h: alto }, col) {
-  const hoja = ancho * 0.48;
+export function ponCelosias(taller, { x, y, w: ancho, h: alto }, hoja, col) {
   for (const lado of [-1, 1]) {
     const centro = x + lado * (ancho / 2 + hoja / 2 + 0.05);
     taller.caja('madera', centro, y - 0.02, 0.035, hoja, alto + 0.04, 0.05, { col, sin: 'n', fijo: 1 });

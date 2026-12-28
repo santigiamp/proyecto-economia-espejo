@@ -81,12 +81,21 @@ const puerta = (x, ancho, alto, extras = {}) => ({ k: 'hoja', x, y: 0, w: ancho,
 const MANERAS = {
   // alta, angosta de aberturas, con cornisa y baranda de balaustres
   italiana(taller, casa) {
-    const { puertaX, cocheraX, ventanaX, madera } = casa,
+    const { ancho, puertaX, cocheraX, madera } = casa,
       col = taller.uno(PINTURAS.italiana),
       balaustres = taller.R() < 0.5,
       celosia = taller.R() < 0.6 ? taller.uno(['#3f5a4a', '#5b6a58', '#6e4a2f']) : 0,
+      // las dos ventanas y sus celosías se reparten el paño que queda entre la pilastra de la esquina y la de la puerta
+      desde = -ancho / 2 + 0.38,
+      largoDelPaño = puertaX - 1.18 - desde,
+      hojaDeCelosia = Math.min(0.43, (largoDelPaño / 2 - 1.2) / 2),
       vano = lado =>
-        ventana(ventanaX + lado * 1.12, 0.6, 1, 2.3, { marco: MARCO_CLARO, trav: [0.72], guarda: MARCO_CLARO, dintel: MARCO_CLARO });
+        ventana(desde + largoDelPaño * (0.5 + lado * 0.25), 0.6, 1, 2.3, {
+          marco: MARCO_CLARO,
+          trav: [0.72],
+          guarda: MARCO_CLARO,
+          dintel: MARCO_CLARO
+        });
     return {
       alto: ALTO_DE_LAS_PAREDES.italiana,
       col,
@@ -98,7 +107,7 @@ const MANERAS = {
       techo: { clase: 'azotea', pretil: balaustres ? 0.3 : 1.05 },
       adorna() {
         ponMoldurasItalianas(taller, casa, balaustres);
-        if (celosia) for (const lado of [-1, 1]) ponCelosias(taller, { ...vano(lado), w: 0.9 }, celosia);
+        if (celosia) for (const lado of [-1, 1]) ponCelosias(taller, vano(lado), hojaDeCelosia, celosia);
       }
     };
   },
@@ -295,6 +304,13 @@ function levantaParedes(taller, casa, frente, construye) {
   });
 }
 
+// el primer hueco de pared, abajo, donde el medidor no pisa una ventana, la puerta ni el portón
+function lugarDelMedidor({ ancho, puertaX }, { ventanas, entrada, porton }) {
+  const ALTURA = 0.95,
+    MEDIO = 0.36,
+    abajo = [...ventanas, entrada, porton].filter(vano => (vano.y || 0) < ALTURA + 0.08);
+  return [-ancho / 2 + 0.65, puertaX - 1.4, puertaX + 0.95].find(x => abajo.every(vano => Math.abs(x - vano.x) > vano.w / 2 + MEDIO));
+}
 function visteElFrente(taller, casa, frente) {
   const { ancho, fondo, hierro, persiana, colorPersiana } = casa;
   taller.lado('s', ancho, fondo, () => {
@@ -305,7 +321,8 @@ function visteElFrente(taller, casa, frente) {
     if (frente.porton.lamas) ponPortonDeLamas(taller, frente.porton, frente.porton.lamas);
     if (frente.porton.vidrios) ponVidriosDePorton(taller, frente.porton);
     if (frente.adorna) frente.adorna();
-    ponMedidorDeGas(taller, -ancho / 2 + 0.65);
+    const lugar = lugarDelMedidor(casa, frente);
+    if (lugar !== undefined) ponMedidorDeGas(taller, lugar);
   });
 }
 
