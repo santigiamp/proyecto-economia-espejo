@@ -1381,6 +1381,7 @@ function cambiaMarcha(persona, quiere, angulo) {
   if (quiere && !persona.anda) {
     persona.anda = 1;
     persona.marcha = eligeCaminata(persona);
+    persona.marcha.lleva = 0;
     persona.marcha.apoyado = cuantoApoya(sexoDe(persona), persona.marcha.cual);
     const seno = Math.sin(angulo + persona.mr),
       coseno = Math.cos(angulo + persona.mr),
@@ -1482,8 +1483,10 @@ function mueveUnPie(persona, i, paso, angulo, sent, segundos, suaviza) {
     { apoyado, cual } = persona.marcha,
     { avanza, alza, cabecea } = pisadaGrabada(sexoDe(persona), cual, ciclo),
     impulso = acota(paso / 1.2, 0.35, 1.1);
-  pie.cab = cabecea * impulso;
-  pie.alza = alza * impulso * persona.C.pierna;
+  // al arrancar, el talón se levanta de a poco
+  const arranca = suave(0, 0.2, persona.marcha.lleva);
+  pie.cab = mix(pie.cab, cabecea * impulso, arranca);
+  pie.alza = mix(pie.alza, alza * impulso * persona.C.pierna, arranca);
   pie.plano = ciclo < apoyado ? 1 : 1 - suave(0, 0.35, (ciclo - apoyado) / (1 - apoyado));
   if (ciclo < apoyado) apoyaPie(persona, pie, paso, ciclo, angulo, suaviza);
   else {
@@ -1507,7 +1510,10 @@ function pies(persona, segundos, angulo, dist) {
       return { l: lado, x: punto[0], z: punto[1], an: angulo + lado * 0.06, u: -1, dx: 0, dz: 0, cab: 0, alza: 0 };
     });
   cambiaMarcha(persona, quiere, angulo);
-  if (persona.anda) persona.fase = (persona.fase + (dist + Math.abs(persona.gv || 0) * segundos * 0.22) / paso + 1) % 1;
+  if (persona.anda) {
+    persona.fase = (persona.fase + (dist + Math.abs(persona.gv || 0) * segundos * 0.22) / paso + 1) % 1;
+    persona.marcha.lleva += segundos;
+  }
   persona.L = paso;
   const suaviza = 1 - Math.exp(-segundos * 11);
   persona.pies.forEach((pie, i) => mueveUnPie(persona, i, paso, angulo, sent, segundos, suaviza));
@@ -2157,6 +2163,12 @@ function reubicaPies(ahora) {
     }); // de rodillas: la pierna hacia atrás y la punta del pie en el piso
 }
 
+// a qué altura va la cadera con las piernas derechas. A los chicos el molde los deja más bajos de lo que miden sus piernas
+function caderaDerecha({ medidas, tramos, REPOSO }, largo) {
+  const delMolde = medidas.pierna + (REPOSO[0][1] - REPOSO[13][1]) * medidas.sy;
+  return Math.max(delMolde, medidas.tob + largo - tramos.mu[1]);
+}
+
 // la altura de la cadera: la que dejan las piernas
 function mideCadera(ahora) {
   const { persona, segundos, medidas, tramos, REPOSO, actual, rodilla, yace, tob } = ahora;
@@ -2166,7 +2178,7 @@ function mideCadera(ahora) {
     // parada, la pierna que sostiene va casi derecha; caminando afloja antes, para no estirarse de golpe
     margen = camina ? 0.02 : 0.003,
     l12 = (medidas.largo1 + medidas.largo2) * (camina ? 0.996 : 0.9995);
-  let altura = medidas.pierna - REPOSO[13][1] * medidas.sy + REPOSO[0][1] * medidas.sy - actual.baja * medidas.r;
+  let altura = caderaDerecha(ahora, l12) - actual.baja * medidas.r;
   const muslos = [aplica(giroCadera, tramos.mu), aplica(giroCadera, [-tramos.mu[0], tramos.mu[1], tramos.mu[2]])],
     tope = altura - 0.15 * medidas.pierna;
   if (rodilla < 0.001 && yace < 0.001)
