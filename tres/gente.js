@@ -977,6 +977,17 @@ function escalaHuesos(nombres, medida) {
   );
 }
 
+// Cuánto levanta el pecho en la cama para que la cabeza quede sobre la almohada. La almohada es igual para todos:
+// a un chico, con la espalda más finita y el cuerpo más corto, le toca levantarse más
+const ALTO_ALMOHADA = 0.075, // metros sobre el colchón, ya hundida
+  NUCA = 0.09; // metros del hueso de la cabeza a la nuca, en un adulto
+function cuantoSeRecuesta(molde, escalas, { talle, escalaCabeza, escalaTorso }) {
+  const altoCadera = LOMO * escalas[0][2] * Math.min(1, talle + 0.1),
+    altoCabeza = ALTO_ALMOHADA + NUCA * escalaCabeza - molde[4][2] * escalaCabeza,
+    largo = (molde[4][1] - molde[0][1]) * escalaTorso;
+  return acota((altoCabeza - altoCadera) / largo, 0.03, 0.5);
+}
+
 function armaFicha(persona, medida, escalas, REPOSO, molde) {
   const { edad, mujer, j, W, viejo, alto, escalaCabeza, escalaPierna, escala } = medida;
   persona.C = {
@@ -997,8 +1008,7 @@ function armaFicha(persona, medida, escalas, REPOSO, molde) {
     largo2: 0,
     tob: REPOSO[15][1] * escala,
     pie: escala,
-    // cuánto levanta el pecho en la cama quien tiene la cabeza más atrás que la espalda, para que no se hunda en la almohada
-    recuesta: Math.max(0, -molde[4][2]) / (molde[4][1] - REPOSO[0][1]) + (persona.visto ? 0.03 : 0),
+    recuesta: persona.visto ? cuantoSeRecuesta(molde, escalas, medida) : Math.max(0, -molde[4][2]) / (molde[4][1] - REPOSO[0][1]),
     // a los más chicos no les llega la rodilla al borde del asiento: se sientan más adelante
     adelanta: 0,
     sep: (mujer ? 0.062 : 0.078) * mix(1, 0.75, j) * W,
@@ -1006,6 +1016,7 @@ function armaFicha(persona, medida, escalas, REPOSO, molde) {
   };
 }
 
+const LOMO = 0.105; // metros de la cadera a la espalda, acostado
 const HASTA_EL_BORDE = 0.36; // metros de la cadera al borde del asiento
 // largo y dirección de cada tramo del esqueleto, ya a la medida
 function mideTramos(molde, medidas, escalas, REPOSO, escalaCabeza) {
@@ -1996,7 +2007,8 @@ function avanzaPersona(ahora) {
   const { persona, segundos } = ahora;
   let pasoX = persona.x - persona.ux,
     pasoZ = persona.z - persona.uz;
-  persona.salto = Math.hypot(pasoX, pasoZ) > 2.5;
+  persona.salto = persona.deGolpe || Math.hypot(pasoX, pasoZ) > 2.5;
+  persona.deGolpe = false;
   if (persona.salto) pasoX = pasoZ = 0;
   persona.ux = persona.x;
   persona.uz = persona.z;
@@ -2403,7 +2415,7 @@ function orientaCuerpo(ahora, matrizCuerpo) {
       centroZ = mix(persona.z, persona.z + cosAn * corrido, yace),
       centroY = mix(
         persona.y + altoDeCadera,
-        persona.y + (persona.lecho || 0.43) + 0.105 * medidas.S[0][2] * Math.min(1, medidas.r + 0.1),
+        persona.y + (persona.lecho || 0.43) + LOMO * medidas.S[0][2] * Math.min(1, medidas.r + 0.1),
         yace
       ),
       arriba = [-senAtras * senoAn, cosAtras, -senAtras * cosAn];
@@ -2669,6 +2681,8 @@ export function gente(THREE, { max = 300, sombra = 45, ruta = new URL('./modelos
     pon: lista => ponLista(mundo, lista),
     cuadro: (segundos, cam) => cuadro(mundo, segundos, cam),
     de: buscaId,
+    // al pasar de la calle a una casa ya están como tienen que estar: nadie se acuesta atravesando la frazada
+    cambiaDeLugar: () => mundo.gentes.forEach(persona => (persona.deGolpe = true)),
     calidad: nivel => {
       mundo.calidad = nivel;
       if (mundo.personas) mundo.personas.calidad(nivel);

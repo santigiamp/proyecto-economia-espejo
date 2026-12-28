@@ -2343,6 +2343,7 @@ function sumaLaGente(interior, paso) {
   const { escena, gente } = paso;
   if (interior.genteEn !== escena) {
     escena.add(gente.grupo);
+    gente.cambiaDeLugar();
     interior.genteEn = escena;
     for (const material of gente.materiales()) habita(material);
   }

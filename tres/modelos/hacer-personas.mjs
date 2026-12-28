@@ -44,23 +44,23 @@ const CUERPOS = {
   'cocina-mujer-01': ['Chef_Female_01', 'F', 16, 110, 'cocina', ''],
   'obra-mujer-01': ['Construction_Female_01', 'F', 16, 110, 'obra taller limpieza', ''],
   'policia-mujer-01': ['Security_Female_01', 'F', 16, 110, 'policia', ''],
-  'ropa-hombre-01': ['Male_Adult_01', 'M', 13, 60, '', 'ab', 'ap'],
+  'ropa-hombre-01': ['Male_Adult_01', 'M', 13, 60, '', 'ab', 'abp'],
   'ropa-hombre-02': ['Male_Adult_02', 'M', 20, 110, '', 'ab'],
   'ropa-hombre-03': ['Male_Adult_03', 'M', 45, 110, '', 'ab'],
   'ropa-hombre-04': ['Male_Adult_04', 'M', 13, 35, '', 'b'],
   'ropa-hombre-05': ['Male_Adult_05', 'M', 30, 85, '', 'b'],
-  'ropa-hombre-06': ['Male_Adult_06', 'M', 15, 60, ' pijama', 'ab'],
+  'ropa-hombre-06': ['Male_Adult_06', 'M', 15, 60, ' pijama', 'ab', 'a'],
   'ropa-hombre-07': ['Male_Adult_07', 'M', 25, 80, '', 'ab'],
-  'ropa-hombre-08': ['Male_Adult_08', 'M', 18, 90, '', 'ab'],
-  'ropa-hombre-09': ['Male_Adult_09', 'M', 13, 50, '', 'ab', 'a'],
+  'ropa-hombre-08': ['Male_Adult_08', 'M', 18, 90, '', 'ab', 'a'],
+  'ropa-hombre-09': ['Male_Adult_09', 'M', 13, 50, '', 'ab', 'ab'],
   'ropa-hombre-10': ['Male_Adult_10', 'M', 13, 50, '', 'ab'],
-  'ropa-hombre-11': ['Male_Adult_11', 'M', 18, 75, '', 'ab', 'a'],
+  'ropa-hombre-11': ['Male_Adult_11', 'M', 18, 75, '', 'ab', 'ab'],
   'ropa-hombre-12': ['Male_Adult_12', 'M', 15, 60, '', 'ab'],
   'ropa-hombre-13': ['Male_Adult_13', 'M', 35, 90, '', 'b'],
   'ropa-hombre-14': ['Male_Adult_14', 'M', 40, 110, '', 'ab'],
-  'ropa-hombre-15': ['Male_Adult_16', 'M', 13, 50, '', 'ab', 'a'],
+  'ropa-hombre-15': ['Male_Adult_16', 'M', 13, 50, '', 'ab', 'ab'],
   'ropa-hombre-16': ['Male_Adult_17', 'M', 13, 32, '', 'b'],
-  'ropa-hombre-17': ['Male_Adult_20', 'M', 15, 55, '', 'ab'],
+  'ropa-hombre-17': ['Male_Adult_20', 'M', 15, 55, '', 'ab', 'a'],
   'ropa-hombre-18': ['Business_Male_07', 'M', 40, 110, '', 'ab'],
   'ropa-hombre-19': ['Delivery_Male_01', 'M', 18, 75, ' chofer campo', 'ab'],
   'saco-hombre-01': ['Business_Male_01', 'M', 18, 110, 'oficina', ''],
@@ -87,7 +87,7 @@ const CUERPOS = {
 };
 
 /* id: [archivo de origen, esqueleto, edad desde, edad hasta, peinado, barba].
-   El peinado, con las palabras de Figuras.aspecto. No están las cabezas con la gorra pegada al pelo. */
+   El peinado, con las palabras de Figuras.aspecto. No están las cabezas con la gorra pegada al pelo, ni la que trae su marca en la frente. */
 const CABEZAS = {
   'cara-mujer-01': ['Female_Adult_01', 'F', 18, 48, 'cola', 0],
   'cara-mujer-02': ['Female_Adult_02', 'F', 25, 60, 'cola', 0],
@@ -107,7 +107,6 @@ const CABEZAS = {
   'cara-mujer-16': ['Business_Female_02', 'F', 40, 110, 'largo', 0],
   'cara-mujer-17': ['Business_Female_03', 'F', 35, 110, 'melena', 0],
   'cara-mujer-18': ['Business_Female_04', 'F', 18, 50, 'cola', 0],
-  'cara-mujer-19': ['Security_Female_01', 'F', 20, 55, 'cola', 0],
   'cara-hombre-01': ['Male_Adult_01', 'M', 13, 45, 'corto', 0],
   'cara-hombre-02': ['Male_Adult_02', 'M', 16, 50, 'rulos', 0],
   'cara-hombre-03': ['Male_Adult_03', 'M', 56, 110, 'corto', 0],
@@ -141,7 +140,7 @@ const CABEZAS = {
 };
 
 // un rubio que se confunde con la piel: al teñirlo quedaría a parches
-const PELO_SIN_TENIR = ['cara-mujer-11', 'cara-mujer-16', 'cara-nena-01'];
+const PELO_SIN_TENIR = ['cara-mujer-01', 'cara-mujer-04', 'cara-mujer-11', 'cara-mujer-14', 'cara-mujer-16', 'cara-nena-01'];
 
 const CADERA = 0,
   COLUMNA = 1,
@@ -152,7 +151,8 @@ const CADERA = 0,
   HUESOS = 23,
   LADO = 1024, // píxeles de cada baldosa de la imagen: cuerpo, cabeza y pelo suelto
   CORRIDO = 0.032, // metros: lo más que se corre un punto de la cara
-  TRIANGULOS = { cuerpo: [1500, 320], cabeza: [800, 140] }; // cuántos quedan a media distancia y de lejos; de cerca van todos
+  // cuántos quedan a media distancia y de lejos; de cerca van todos. Si con esos se nota en la silueta, van más
+  TRIANGULOS = { cuerpo: [1500, 320], cabeza: [800, 140] };
 
 // a cuál de los 23 huesos del juego va cada uno de los 80 de origen
 function huesoPropio(nombre) {
@@ -343,8 +343,17 @@ function seAparta(color, muestra, oscuro, claro) {
 }
 const sumaCanales = color => color[0] + color[1] + color[2];
 const esPiel = (color, piel) => seAparta(color, piel, 0.35, 1.6) < 0.062;
-// una tela marrón se parece a la piel en sombra: en el cuerpo, la piel nunca baja de la mitad de clara
-const esPielDelCuerpo = (color, piel) => esPiel(color, piel) && sumaCanales(color) > sumaCanales(piel) * 0.5;
+// Una tela marrón se parece a la piel en sombra, y una rosada, a la piel: en el cuerpo tiene que parecerse más a la piel que a la ropa de arriba,
+// y no ser más oscura que el punto medio entre las dos
+function esPielDelCuerpo(color, piel, arriba) {
+  const claro = sumaCanales(color) / sumaCanales(piel);
+  if (!arriba) return esPiel(color, piel) && claro > 0.5;
+  const parecida = seAparta(arriba, piel, 0.05, 3) < 0.12, // de un color parecido, solo las separa lo claro
+    medio = Math.sqrt(sumaCanales(arriba) / sumaCanales(piel));
+  if (parecida && medio < 0.9) return esPiel(color, piel) && claro > medio;
+  const dePiel = seAparta(color, piel, 0.3, 1.6);
+  return claro > 0.35 && dePiel < 0.08 && dePiel < seAparta(color, arriba, 0.45, 1.8);
+}
 
 const ZONA = { nada: 0, tela: 1, pelo: 3, suelto: 4 }; // suelto: los mechones recortados con transparencia
 // qué se puede teñir en cada punto. Las manos, los pies y la cara no
@@ -451,11 +460,14 @@ function puedeSerPelo(reposo, { altura, fondo, lado }, { tapaOrejas, esCola }, m
 }
 
 // lo que no cubre la ropa: las manos y el cuello, y lo que diga la tabla de cuerpos
-function estaDesnudo(reposo, desnudo, { altura, hueso }) {
-  if ([7, 8, 11, 12, CUELLO, CABEZA].includes(hueso)) return true;
+const ANCHO_DEL_CUELLO = 0.075; // metros del medio al costado: más afuera, ya es el hombro
+function estaDesnudo(reposo, desnudo, { altura, hueso, lado }) {
+  if ([7, 8, 11, 12].includes(hueso)) return true;
+  if ([CUELLO, CABEZA].includes(hueso)) return lado < ANCHO_DEL_CUELLO || desnudo.includes('b');
   if (hueso === 6 || hueso === 10) return desnudo.includes('a');
   if (hueso === 5 || hueso === 9) return desnudo.includes('b');
-  if (altura > reposo[PECHO][1]) return altura > reposo[CUELLO][1] - 0.02 || desnudo.includes('e');
+  const esElCuello = altura > reposo[CUELLO][1] - 0.02 && lado < ANCHO_DEL_CUELLO;
+  if (altura > reposo[PECHO][1]) return esElCuello || desnudo.includes('e');
   return desnudo.includes('p') && altura < reposo[14][1] + 0.03;
 }
 
@@ -482,7 +494,7 @@ function marcaCuerpo(malla, parte, colorDe, muestras, reposo, marcaPiel, marcaRo
   recorreImagen(malla, parte, (i, punto) => {
     const color = colorDe(i),
       esBrazo = [5, 6, 7, 9, 10, 11].includes(punto.hueso);
-    if (estaDesnudo(reposo, desnudo, punto) && esPielDelCuerpo(color, piel)) {
+    if (estaDesnudo(reposo, desnudo, punto) && esPielDelCuerpo(color, piel, arriba)) {
       marcaPiel[i] = CON_PIEL;
       return;
     }
@@ -556,6 +568,38 @@ function simplifica(malla, cuantos) {
   )[0];
 }
 
+// lo que asoma la figura hacia cada lado, cada tres centímetros de altura
+const FRANJA = 0.03;
+function mideSilueta(malla, indices) {
+  const silueta = new Map(),
+    anota = (clave, valor) => silueta.set(clave, Math.max(silueta.get(clave) ?? -9, valor));
+  for (let desde = 0; desde < indices.length; desde += 3)
+    for (let paso = 0; paso <= 12; paso++) {
+      const punta = paso % 4,
+        tramo = Math.floor(paso / 4) % 3,
+        uno = indices[desde + tramo] * 3,
+        otro = indices[desde + ((tramo + 1) % 3)] * 3,
+        [x, y, z] = [0, 1, 2].map(eje => malla.posicion[uno + eje] + ((malla.posicion[otro + eje] - malla.posicion[uno + eje]) * punta) / 4),
+        franja = Math.round(y / FRANJA);
+      anota(franja + 'x' + (x > 0), Math.abs(x));
+      anota(franja + 'z' + (z > 0), Math.abs(z));
+    }
+  return silueta;
+}
+
+// de lejos se nota si una pollera se afina o desaparecen las botas: se agregan triángulos hasta que la figura quede casi igual
+const SE_NOTA = 0.012; // metros, en promedio
+function simplificaSinDeformar(malla, tope) {
+  const entera = mideSilueta(malla, malla.indices);
+  for (let cuantos = tope; ; cuantos = Math.round(cuantos * 1.25)) {
+    const indices = simplifica(malla, cuantos),
+      silueta = mideSilueta(malla, indices);
+    let falta = 0;
+    for (const [clave, valor] of entera) falta += Math.min(0.1, Math.abs(valor - (silueta.get(clave) ?? 0)));
+    if (falta / entera.size < SE_NOTA || cuantos * 3 > malla.indices.length) return indices;
+  }
+}
+
 async function guardaMalla(lector, malla, partes, zonas, medios, ruta) {
   const documento = new Document(),
     deposito = documento.createBuffer();
@@ -594,7 +638,7 @@ async function guardaMalla(lector, malla, partes, zonas, medios, ruta) {
   const escena = documento.createScene(),
     cuantos = [];
   [null, ...medios].forEach((tope, nivel) => {
-    const indices = tope ? simplifica(malla, tope) : malla.indices,
+    const indices = tope ? simplificaSinDeformar(malla, tope) : malla.indices,
       pedazo = documento.createPrimitive().setIndices(dato('SCALAR', new Uint16Array(indices)));
     cuantos.push(indices.length / 3);
     for (const clave in atributos) if (nivel < 1 || !/BOCA|SONRISA/.test(clave)) pedazo.setAttribute(clave, atributos[clave]);
@@ -654,7 +698,7 @@ function muestrasDeCuerpo({ parte, baldosas, deLaCara, reposo }, desnudo) {
     alto = i => parte.posicion[i * 3 + 1],
     manos = medianaColor(colorea(parte, baldosas, deHueso(7, 8, 11, 12))),
     piel = manos && seAparta(manos, deLaCara, 0.35, 1.8) < 0.1 ? manos : deLaCara,
-    vestido = i => !estaDesnudo(reposo, desnudo, { altura: alto(i), hueso: parte.hueso[i * 4] }),
+    vestido = i => !estaDesnudo(reposo, desnudo, { altura: alto(i), hueso: parte.hueso[i * 4], lado: Math.abs(parte.posicion[i * 3]) }),
     tela = cumple => {
       const colores = colorea(parte, baldosas, i => cumple(i) && vestido(i)),
         color = medianaColor(colores);
