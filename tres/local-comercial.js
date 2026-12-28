@@ -95,8 +95,7 @@ const pilastras = (taller, local, material, col, sale = 0.12) => {
 };
 const toldoDelLocal = (taller, local, construye, liso) => {
   const { vidriera, colorCartel, rubro } = local;
-  if (rubro.toldo && !local.cerrado)
-    construye.toldo(taller, vidriera.x, 3.04, vidriera.w + 0.24, { col: colorCartel, liso, s: 1.15, c: 0.42 });
+  if (rubro.toldo) construye.toldo(taller, vidriera.x, 3.04, vidriera.w + 0.24, { col: colorCartel, liso, s: 1.15, c: 0.42 });
 };
 const balconFrances = (taller, construye, x, y, ancho) => {
   taller.caja('hormigon', x, y - 0.14, 0.24, ancho + 0.5, 0.12, 0.48, { col: HUESO, sin: 'n', piso: 1 });
@@ -106,6 +105,7 @@ const balconFrances = (taller, construye, x, y, ancho) => {
 const MANERAS_DE_LOCAL = {
   antiguo: {
     altoPretil: 0.85,
+    conPilastras: 1,
     altas: (local, { datosVentana, fila }) =>
       fila(3, -local.ancho * 0.31, local.ancho * 0.31, x =>
         datosVentana(x, ALTO_BAJO + 0.42, 1.05, 2.25, { tipo: 2, trav: [0.74], marco: '#e6e2d8', guarda: HUESO, dintel: HUESO, alf: 0 })
@@ -142,6 +142,7 @@ const MANERAS_DE_LOCAL = {
   },
   ladrillo: {
     altoPretil: 0.7,
+    conPilastras: 1,
     material: 'ladrillo',
     altas: (local, { datosVentana, fila }) =>
       fila(3, -local.ancho * 0.31, local.ancho * 0.31, x =>
@@ -283,17 +284,22 @@ function paredesDelLocal(taller, local, construye) {
     zoc: zocalo,
     tope: 1,
     s: [
-      datosVentana(vidriera.x, vidriera.y, vidriera.w, vidriera.h, {
-        tipo: cerrado ? 4 : fondoDelLocal(rubro),
-        prof: cerrado ? 0.17 : HONDO_VIDRIERA,
-        luz: LUZ_DE_LOCAL,
-        sinMarco: 1,
-        marco,
-        hojas: 1,
-        alf: 0,
-        cjamba: '#d8d3c6',
-        jamba: 'liso'
-      }),
+      // de lejos, un local cerrado es solo la cortina: el vidrio quedaría pegado a ella
+      ...(cerrado && !taller.d
+        ? []
+        : [
+            datosVentana(vidriera.x, vidriera.y, vidriera.w, vidriera.h, {
+              tipo: cerrado ? 4 : fondoDelLocal(rubro),
+              prof: cerrado ? 0.17 : HONDO_VIDRIERA,
+              luz: LUZ_DE_LOCAL,
+              sinMarco: 1,
+              marco,
+              hojas: 1,
+              alf: 0,
+              cjamba: '#d8d3c6',
+              jamba: 'liso'
+            })
+          ]),
       datosPuerta(puertaX, 1.25, 2.75, {
         tipo: rubro.puerta || 'vidrio',
         piso: fondoDelLocal(rubro),
@@ -316,10 +322,10 @@ function paredesDelLocal(taller, local, construye) {
   });
 }
 function cosasDelFrente(taller, local, construye) {
-  const { ancho, puertaX, vidriera, rubro } = local;
+  const { puertaX, vidriera, rubro, manera } = local;
   taller.caja('piedra', puertaX, 0.06, 0.12, 1.5, 0.1, 0.36, { col: '#a59d8f', sin: 'n' });
   if (!taller.d) return;
-  ponMedidorDeGas(taller, (vidriera.x + vidriera.w / 2 + puertaX - 0.62) / 2);
+  if (!manera.conPilastras) ponMedidorDeGas(taller, (vidriera.x + vidriera.w / 2 + puertaX - 0.62) / 2);
   taller.caja('metal', puertaX + 0.85, 1.95, 0.02, 0.24, 0.16, 0.03, { col: '#33507e', sin: 'n' });
   if (rubro.reja) ponReja(taller, vidriera, 'recta', HIERRO);
   if (rubro.farol) construye.farol(taller, puertaX - 0.85, 2.4);

@@ -94,24 +94,13 @@ export function ponBolardo(taller, x, y, z, col = '#e4e3dc', faja = '#a33a32') {
   taller.cil('metal', x, y, z, 0.075, 0.78, 9, { col });
   taller.cil('metal', x, y + 0.56, z, 0.08, 0.1, 9, { col: faja, tapa: 0 });
 }
-// camión de tubos de oxígeno y tanque con su reja: lo que un hospital tiene en el fondo
+// el tanque de oxígeno, parado sobre cuatro patas: lo que un hospital tiene en el fondo. De lejos llega hasta el piso
 export function ponTanqueDeOxigeno(taller, x, y, z) {
-  taller.torno(
-    'liso',
-    x,
-    y + 0.5,
-    z,
-    [
-      [0, 0],
-      [0.5, 0.12],
-      [0.6, 0.4],
-      [0.6, 2.5],
-      [0.45, 2.85],
-      [0, 3]
-    ],
-    14,
-    { col: '#e9ebe8', suave: 1, fijo: 1 }
-  );
+  taller.torno('liso', x, y + 0.5, z, [taller.d ? [0, 0] : [0.5, -0.5], [0.5, 0.12], [0.6, 0.4], [0.6, 2.5], [0.45, 2.85], [0, 3]], 14, {
+    col: '#e9ebe8',
+    suave: 1,
+    fijo: 1
+  });
   if (!taller.d) return;
   for (const lado of [-0.4, 0.4])
     for (const hondo of [-0.4, 0.4]) taller.caja('metal', x + lado, y, z + hondo, 0.08, 0.75, 0.08, { col: '#8b9192' });

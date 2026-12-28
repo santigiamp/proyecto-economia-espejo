@@ -19,7 +19,9 @@ function pantallaDeLaCruz(taller, ancho) {
   const x = ancho / 2 - PANTALLA.w / 2 + 0.1;
   taller.caja('liso', x, 0, PANTALLA.sale / 2, PANTALLA.w, ALTO + 1.7, PANTALLA.sale, { col: VERDE, fijo: 1 });
   taller.dibujo('cruz', x, ALTO + 0.3, PANTALLA.sale + 0.01, 1, '#eef0ea');
-  ponJuntas(taller, { desde: x - PANTALLA.w / 2, hasta: x + PANTALLA.w / 2, alturas: [3.4, 6.5, 9.4] }, '#1f4f49');
+  taller.en(0, 0, PANTALLA.sale, 0, () =>
+    ponJuntas(taller, { desde: x - PANTALLA.w / 2, hasta: x + PANTALLA.w / 2, alturas: [3.4, 6.5, 9.4] }, '#1f4f49')
+  );
 }
 function listonesDeLaClinica(taller, ancho) {
   // entre las dos tiras de ventanas, una banda de madera a listones
@@ -41,7 +43,8 @@ function frentesDeLaClinica(taller, { ancho, fondo, tiras }) {
   for (const [cara, vanos] of Object.entries(tiras))
     taller.lado(cara, ancho, fondo, () => {
       for (const vano of vanos) ponVentanaCorrida(taller, vano, { col: BLANCO, colParteluz: '#d5dcd8', colCortina: '#dde3dc', sale: 0.16 });
-      if (cara !== 's') ponJuntas(taller, { desde: -3, hasta: 3, alturas: [3.5, 6.7] }, '#aab5b1');
+      const medio = (cara === 'n' ? ancho : fondo) / 2;
+      if (cara !== 's') ponJuntas(taller, { desde: -medio, hasta: medio, alturas: [3.5, 6.7] }, '#aab5b1');
     });
   taller.lado('s', ancho, fondo, () => {
     listonesDeLaClinica(taller, ancho);

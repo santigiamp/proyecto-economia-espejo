@@ -171,7 +171,7 @@ const techo = (taller, { ancho, fondo }, construye) => {
 };
 
 const fondoDelHospital = (taller, { ancho, fondo }, construye) => {
-  ponTanqueDeOxigeno(taller, ancho / 2 - 1, 0.06, -fondo / 2 - 0.85);
+  ponTanqueDeOxigeno(taller, -ancho / 2 + 1, 0.06, -fondo / 2 - 0.85);
   if (!taller.d) return;
   taller.lado('n', ancho, fondo, () => {
     for (const y of PISOS) construye.aire(taller, -ancho / 2 + 0.7, y);

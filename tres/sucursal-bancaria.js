@@ -15,14 +15,13 @@ const PARTE_DE_LA_PUERTA = 0.27, // a qué parte del ancho queda la puerta, cont
   ALTO_BAJO = 4.2;
 
 // ───── lo que tiene cualquier sucursal en la vereda ─────
-function ponCajeroYBolardos(taller, { ancho, fondo }, col) {
+function ponCajeroYBolardos(taller, { ancho, fondo }, { x, w: anchoCajero, sale }, col) {
   if (!taller.d) return;
   taller.lado('s', ancho, fondo, () => {
-    const x = -ancho * 0.41;
-    taller.caja('metal', x, 0.75, 0.06, 0.8, 1.55, 0.16, { col, sin: 'n', piso: 1 });
-    taller.caja('lampara', x, 1.55, 0.145, 0.5, 0.36, 0.01, { col: '#7fa3ad', sin: 'n' });
-    taller.caja('metal', x, 1.2, 0.17, 0.46, 0.2, 0.1, { col: '#9aa1a1', sin: 'n', piso: 1 });
-    taller.caja('liso', x, 2.36, 0.12, 0.86, 0.16, 0.26, { col, sin: 'n', piso: 1 });
+    taller.caja('metal', x, 0.75, sale / 2, anchoCajero, 1.55, sale, { col, sin: 'n', piso: 1 });
+    taller.caja('lampara', x, 1.55, sale + 0.005, anchoCajero * 0.64, 0.36, 0.01, { col: '#7fa3ad', sin: 'n' });
+    taller.caja('metal', x, 1.2, sale + 0.03, anchoCajero * 0.58, 0.2, 0.1, { col: '#9aa1a1', sin: 'n', piso: 1 });
+    taller.caja('liso', x, 2.36, sale / 2 + 0.05, anchoCajero + 0.06, 0.16, sale + 0.12, { col, sin: 'n', piso: 1 });
   });
   for (const x of [-3, -1.6, -0.2]) taller.cil('metal', x, 0.06, fondo / 2 + 0.75, 0.06, 0.85, 8, { col: '#b9bdbb' });
 }
@@ -108,7 +107,8 @@ export function bancoSur(taller, { ancho, fondo }, construye) {
   construye.azotea(taller, ancho, fondo, alto + 0.5, { p: 0.75, mat: 'liso', col: PIEDRA_CLARA, cop: PIEDRA_CLARA });
   relojDelFrente(taller, { fondo, alto });
   construye.equipo(taller, 1.8, alto + 0.55, -1.6, 1.5, 1, 1.1);
-  ponCajeroYBolardos(taller, { ancho, fondo }, BORDO);
+  // el cajero sale más que la pilastra de la esquina, y la tapa abajo
+  ponCajeroYBolardos(taller, { ancho, fondo }, { x: -3.32, w: 0.6, sale: 0.36 }, BORDO);
 }
 function dentellonesDeLaCornisa(taller, ancho, fondo, alto) {
   if (!taller.d) return;
@@ -203,7 +203,7 @@ export function bancoNorte(taller, { ancho, fondo }, construye) {
   construye.azotea(taller, ancho, fondo, alto, { p: 0.6, mat: 'liso', col: PANEL, cop: PETROLEO });
   taller.caja('metal', -1.2, alto, -0.8, 3.1, 1.7, 2.8, { col: ACERO, fijo: 1 });
   construye.equipo(taller, 1.8, alto + 0.05, -1.6, 1.5, 1, 1.1);
-  ponCajeroYBolardos(taller, { ancho, fondo }, PETROLEO);
+  ponCajeroYBolardos(taller, { ancho, fondo }, { x: -ancho * 0.41, w: 0.8, sale: 0.14 }, PETROLEO);
 }
 // láminas de acero de canto, delante del vidrio: dan sombra y ritmo a la caja
 function parasolesDelNorte(taller, largo, alto) {

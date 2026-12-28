@@ -1011,7 +1011,8 @@ class Taller {
       nombre = puerta.mat || 'madera',
       tipo = puerta.tipo || 'tablero';
     if (!this.d) {
-      if (tipo === 'vidrio') return this.cristal(x, y, ancho, alto, 0.035, { tipo: puerta.piso || 1, arco: puerta.arco, n: 4 });
+      if (tipo === 'vidrio')
+        return this.cristal(x, y, ancho, alto, 0.035, { tipo: puerta.piso || 1, arco: puerta.arco, luz: puerta.luz, n: 4 });
       return this.poli(
         nombre === 'chapa' ? 'metal' : nombre,
         contorno(ancho, alto, puerta.arco, 4)
@@ -3727,19 +3728,24 @@ const andamioDeObra = (taller, obra, altoMuros) => {
     zAfuera = fondo / 2 + 1.2,
     paños = 4,
     altoAndamio = min(altoTotal + 1, max(2.2, altoMuros + 1.2));
+  // los parantes de afuera suben hasta el pasamanos del último piso
+  const PRIMER_PISO = 1.7,
+    ENTRE_PISOS = 1.9,
+    pisos = Math.ceil((altoAndamio - PRIMER_PISO) / ENTRE_PISOS),
+    altoAfuera = max(altoAndamio, PRIMER_PISO + (pisos - 1) * ENTRE_PISOS + 1);
   for (let j = 0; j <= paños; j++)
     for (const z of [zAdentro, zAfuera])
       taller.tubo(
         'metal',
         [
           [-ancho / 2 + (ancho * j) / paños, 0, z],
-          [-ancho / 2 + (ancho * j) / paños, altoAndamio, z]
+          [-ancho / 2 + (ancho * j) / paños, z === zAfuera ? altoAfuera : altoAndamio, z]
         ],
         0.025,
         5,
         { col: '#b08a35' }
       );
-  for (let y = 1.7; y < altoAndamio; y += 1.9) {
+  for (let y = PRIMER_PISO; y < altoAndamio; y += ENTRE_PISOS) {
     for (const z of [zAdentro, zAfuera])
       taller.tubo(
         'metal',
@@ -4962,7 +4968,7 @@ TIPO.cong = (taller, lote) => {
     frenteZ = fondo / 2 - 1.5,
     fondoAlas = fondo - 1.5;
   pisoVereda(taller, ancho + 0.8, fondo + 1.2);
-  taller.puerta = [0, fondo / 2 + 4.2]; // al pie de la escalinata
+  taller.puerta = [0, fondo / 2 + 2.2];
   const zocalo = { h: 2.6, col: BASAMENTO, mat: 'piedra' },
     congreso = { ancho, fondo, alto, frenteZ, fondoAlas, zocalo };
   cuerpoDelCongreso(taller, congreso);
@@ -6217,8 +6223,8 @@ const LOCAL = {
 const DE_BARRIO = {
   // los locales que se abren en los barrios cuando el pueblo crece: el mismo oficio que el del centro, a la escala de la cuadra
   super: { manera: 'antiguo', vende: 'almacen', col: '#e3d9bd', sc: '#3f6b3a', tx: 'ALMACÉN', toldo: 1 },
-  bar: { manera: 'ladrillo', vende: 'botellas', col: '#cfa37c', sc: '#6e2f25', tx: 'BAR', toldo: 2 },
-  tall: { manera: 'ladrillo', vende: 'repuestos', col: '#c9c6bd', sc: '#3c4a55', tx: 'TALLER' },
+  bar: { manera: 'ladrillo', vende: 'botellas', sc: '#6e2f25', tx: 'BAR', toldo: 1 },
+  tall: { manera: 'ladrillo', vende: 'repuestos', sc: '#3c4a55', tx: 'TALLER' },
   clin: {
     manera: 'racional',
     vende: 'remedios',
@@ -6248,7 +6254,8 @@ TIPO.local = (taller, lote, opciones = {}) => {
   if (opciones.cerrado) comercio(taller, lote, { cerrado: 1, col: natural('#bdb8ac', 0.5), sc: '#77736a', tx: 'CERRADO' });
   else if (armaLocal) armaLocal(taller, lote, lote.w * METROS, lote.d * METROS);
   else if (oficio === 'farm') TIPO.farm(taller, lote);
-  else if (DE_BARRIO[oficio]) comercio(taller, lote, { ...DE_BARRIO[oficio], col: natural(DE_BARRIO[oficio].col, 0.6) });
+  else if (DE_BARRIO[oficio])
+    comercio(taller, lote, { ...DE_BARRIO[oficio], col: DE_BARRIO[oficio].col && natural(DE_BARRIO[oficio].col, 0.6) });
   else
     comercio(taller, lote, {
       col: natural(lote.c || '#d9d3c2', 0.6),
@@ -6547,7 +6554,8 @@ TIPO.super = (taller, lote) => {
     color = '#d9d4c6',
     rojo = '#a5402f',
     alto = 5.6,
-    vidriera = { x: -ancho * 0.17, y: 0.4, w: ancho * 0.54, h: 3 };
+    // empieza donde termina el tótem
+    vidriera = { x: -ancho * 0.158, y: 0.4, w: ancho * 0.515, h: 3 };
   pisoVereda(taller, ancho + 0.4, fondo + 3.8);
   taller.puerta = [ancho * 0.22, fondo / 2 + 0.5];
   cuerpo(taller, {
@@ -6833,7 +6841,7 @@ TIPO.inst = (taller, lote) => {
     ],
     e: [datosVentana(-1.6, 4.6, 3, 1.9, { ...marcos, hojas: 3 })],
     o: [datosVentana(0, 0.9, 5.4, 1.9, { ...marcos, hojas: 5 }), datosVentana(0, 4.6, 5.4, 1.9, { ...marcos, hojas: 5 })],
-    n: [datosVentana(0, 4.6, 8, 1.6, { ...marcos, hojas: 7 }), datosPuerta(-3, 1.1, 2.2, { col: '#6b7072', mat: 'liso' })]
+    n: [datosVentana(0, 4.6, 8, 1.6, { ...marcos, hojas: 8 }), datosPuerta(-3, 1.1, 2.2, { col: '#6b7072', mat: 'liso' })]
   });
   taller.cornisa(
     W,
@@ -7165,7 +7173,7 @@ TIPO.trans = (taller, lote) => {
   for (const cara of ['s', 'n']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.7), 0, 0, z + 0.1);
   for (const cara of ['e', 'o']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.5), 0, 0, z + 0.1);
   taller.lado('s', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 4.7, 3.3, '#cfc8b8'), 0, 0, z + 0.1);
-  taller.lado('n', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 0.6, 7.4, '#cfc8b8'), 0, 0, z + 0.1);
+  taller.lado('n', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 6, 2, '#cfc8b8'), 0, 0, z + 0.1);
   andenesDeLaTerminal(taller, { ancho, fondo, azul, fondoCuerpo, z });
   taller.lado(
     's',
@@ -7580,7 +7588,7 @@ const frenteDelTaller = (taller, { ancho, alto }) => {
   for (const lado of [-1, 1])
     taller.caja(
       'hormigon',
-      lado > 0 ? ancho * 0.332 - 0.55 : -ancho * 0.443,
+      lado > 0 ? ancho * 0.332 : -ancho * 0.443,
       alto + 0.9,
       -0.1,
       lado > 0 ? ancho * 0.33 : ancho * 0.115,
@@ -9437,7 +9445,7 @@ TIPO.puerto = (taller, lote) => {
     fondo = lote.d * METROS,
     rojo = '#a8402f';
   taller.caja('hormigon', 0, -1.2, 0, ancho, 1.35, fondo, { col: '#bdb9ae', fijo: 1 });
-  taller.puerta = [-ancho / 2 + 2, -fondo / 2 - 0.1]; // en el borde del muelle, delante de los contenedores
+  taller.puerta = [-ancho / 2 + 2, -fondo / 2 + 0.5];
   bordeDelMuelle(taller, { ancho, fondo });
   const colores = ['#a3473a', '#3f6284', '#5a7a5c', '#b98a35', '#7f8688', '#8a5a42'];
   contenedoresDelMuelle(taller, { colores });

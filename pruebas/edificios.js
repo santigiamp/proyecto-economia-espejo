@@ -9,9 +9,11 @@ const { registerHooks } = require('module'),
   MEDIO_PASO = 0.4, // metros libres a cada lado del medio de la puerta
   CABEZA = 1.9,
   ESCALON = 0.85, // hasta acá es umbral o escalinata
-  DETRAS = 0.18, // entre donde se para quien entra y la hoja de la puerta, sin contar el picaporte
+  DETRAS = 0.18, // entre donde se para quien entra y la hoja, si la puerta está más adentro que el lote
   DELANTE = 0.35, // y hacia la vereda
   PASO_DE_MUESTRA = 0.15,
+  METROS = 6, // una casilla del mapa
+  SIN_PUERTA_A_LA_VISTA = ['cong', 'puerto'], // la del Congreso está arriba de la escalinata; el muelle no tiene
   informe = juez(`Edificios, semilla ${SEMILLA}`);
 
 // lo único de Three.js que usan los edificios: guardar números y pasar un color a claridad pareja
@@ -46,12 +48,13 @@ function* triangulosDe({ geo }) {
   for (let i = 0; i < orden.length; i += 3) yield orden.slice(i, i + 3).map(punto);
 }
 // qué material hay en el lugar donde se para quien está por entrar
-function queTapaLaEntrada({ piezas, puerta }) {
+function queTapaLaEntrada({ piezas, puerta }, fondo) {
   const [x, z] = puerta,
+    detras = Math.min(Math.max(DETRAS, z - fondo / 2 - 0.03), 0.6),
     miraAlEste = Math.abs(x) > Math.abs(z) && !z, // la iglesia da a la plaza
     enElPaso = ([puntoX, alto, puntoZ]) => {
       const [costado, frente] = miraAlEste ? [puntoZ - z, puntoX - x] : [puntoX - x, puntoZ - z];
-      return Math.abs(costado) < MEDIO_PASO && alto > ESCALON && alto < CABEZA && frente > -DETRAS && frente < DELANTE;
+      return Math.abs(costado) < MEDIO_PASO && alto > ESCALON && alto < CABEZA && frente > -detras && frente < DELANTE;
     };
   for (const pieza of piezas)
     for (const triangulo of triangulosDe(pieza)) {
@@ -65,7 +68,7 @@ function queTapaLaEntrada({ piezas, puerta }) {
   return null;
 }
 const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma + (geo.index.array || geo.index).length / 3, 0),
-  numerosDe = ({ piezas }) => piezas.flatMap(({ geo }) => Array.from(geo.attributes.position.array)),
+  numerosDe = ({ piezas }) => piezas.flatMap(({ geo }) => Object.values(geo.attributes).flatMap(({ array }) => Array.from(array))),
   resume = (mal, dice) => (mal.length ? `${dice}: ${mal.length} no, como ${mal.slice(0, 6).join('; ')}` : dice);
 
 (async () => {
@@ -87,7 +90,7 @@ const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma +
       numeros = numerosDe(cerca);
     if (!numeros.length || !numeros.every(Number.isFinite)) return rotos.push(nombre);
     if (cerca.puerta) {
-      const estorbo = queTapaLaEntrada(cerca);
+      const estorbo = !SIN_PUERTA_A_LA_VISTA.includes(id) && queTapaLaEntrada(cerca, PLACES[id].d * METROS);
       if (estorbo) tapados.push(`${nombre} (${estorbo})`);
       if (String(cerca.puerta) !== String(lejos.puerta)) distintos.push(`${nombre}, la puerta`);
     }
@@ -98,8 +101,11 @@ const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma +
   };
   for (const id of trabajos) revisa(id, {}, id);
   const unLocal = trabajos.find(id => /^L\d/.test(id));
-  if (unLocal)
-    for (const oficio of ['super', 'bar', 'tall', 'clin', 'tecno', 'esc', 'hosp']) revisa(unLocal, { rubro: oficio }, `local de ${oficio}`);
+  if (unLocal) {
+    for (const oficio of ['super', 'bar', 'tall', 'clin', 'tecno', 'esc', 'hosp', 'farm', 'uno que no existe'])
+      revisa(unLocal, { rubro: oficio }, `local de ${oficio}`);
+    revisa(unLocal, { cerrado: 1 }, 'local cerrado');
+  }
   informe.ve(trabajos.length > 30 && !rotos.length, resume(rotos, `se arman los ${trabajos.length} lugares`));
   informe.ve(!tapados.length, resume(tapados, 'nada tapa la entrada'));
   informe.ve(!distintos.length, resume(distintos, 'de lejos tiene la misma puerta y casi el mismo alto'));
