@@ -376,13 +376,14 @@ function repartoZonas(malla, reposo) {
 
 // los colores de la imagen en los puntos de la malla que cumplen una condición
 // el color de la imagen en un punto de la malla, o nada si ahí es transparente
-function colorDelPunto(malla, baldosas, i) {
-  const datos = baldosas[malla.parte[i]].color,
-    columna = Math.min(LADO - 1, Math.floor(malla.uv[i * 2] * LADO)),
-    fila = Math.min(LADO - 1, Math.floor(malla.uv[i * 2 + 1] * LADO)),
+function colorDelLugar(baldosa, [aLoAncho, aLoAlto]) {
+  const datos = baldosa.color,
+    columna = Math.min(LADO - 1, Math.floor(aLoAncho * LADO)),
+    fila = Math.min(LADO - 1, Math.floor(aLoAlto * LADO)),
     casilla = (fila * LADO + columna) * 4;
   return datos[casilla + 3] > 127 ? [datos[casilla], datos[casilla + 1], datos[casilla + 2]] : null;
 }
+const colorDelPunto = (malla, baldosas, i) => colorDelLugar(baldosas[malla.parte[i]], [malla.uv[i * 2], malla.uv[i * 2 + 1]]);
 function colorea(malla, baldosas, cumple) {
   const colores = [];
   for (let i = 0; i < malla.parte.length; i++) {
@@ -653,9 +654,11 @@ async function guardaMalla(lector, malla, partes, zonas, medios, ruta) {
 }
 
 // La piel del cuello termina en un borde pensado para la ropa que esa persona traía: con un escote más grande se vería el revés de la tela.
-// Desde ese borde se agrega una pechera, hacia los hombros y para abajo, que va por dentro de cualquier otra ropa
+// Desde ese borde se agrega una pechera, hacia los hombros y para abajo, que va por dentro de cualquier otra ropa.
+// En la nuca, quien traía un cuello alto tiene la piel cortada más arriba: primero sigue derecho hasta la base del cuello y recién ahí se abre
 const PECHERA = { costado: 0.05, fondo: 0.006, baja: 0.042 }, // metros
-  UN_POCO_ADENTRO = 0.35; // el color se toma un poco antes del borde, que en la foto ya viene mezclado con el fondo
+  NUCA = { alto: 0.07, radio: 0.085 }, // metros: hasta cuánto por encima de la base del cuello, y hasta cuánto de su centro, se busca el borde
+  HACIA_ADENTRO = [0.35, 0.6, 0.85, 1]; // el color se toma un poco antes del borde, que en la foto ya viene mezclado con la ropa o el fondo
 function bordesDelCuello(malla, esDelCuello) {
   const lugar = i => [0, 1, 2].map(eje => malla.posicion[i * 3 + eje].toFixed(5)).join(),
     bordes = new Map();
@@ -671,32 +674,66 @@ function bordesDelCuello(malla, esDelCuello) {
   return [...bordes.values()].filter(([uno, dos]) => esDelCuello(uno) && esDelCuello(dos));
 }
 
+// de dónde toma el color cada tramo: el lugar de la imagen, cerca del borde, que más se parece a la piel. `dif` es cuánto se aparta
+function colorDelBorde(malla, baldosas, piel, [uno, dos, tres]) {
+  const entre = (i, cuanto) => [0, 1].map(eje => malla.uv[i * 2 + eje] + (malla.uv[tres * 2 + eje] - malla.uv[i * 2 + eje]) * cuanto),
+    seAleja = lugar => {
+      const color = colorDelLugar(baldosas.cabeza, lugar);
+      return color ? Math.abs(Math.log(sumaCanales(color) / sumaCanales(piel))) + (esPiel(color, piel) ? 0 : 1) : 9;
+    },
+    opciones = HACIA_ADENTRO.map(cuanto => {
+      const lugares = [entre(uno, cuanto), entre(dos, cuanto)],
+        medio = [0, 1].map(eje => (lugares[0][eje] + lugares[1][eje]) / 2);
+      return { lugares, dif: Math.max(...[...lugares, medio].map(seAleja)) };
+    });
+  return opciones.reduce((mejor, otra) => (otra.dif < mejor.dif - 0.15 ? otra : mejor));
+}
+
+const SE_PARECE = 0.6; // hasta acá, el color de un tramo pasa por piel, aunque esté a la sombra
 function agregaPechera(malla, baldosas, piel, reposo) {
-  const esDelCuello = i => {
-    const color = malla.parte[i] === 'cabeza' && malla.posicion[i * 3 + 1] < reposo[CUELLO][1] + 0.01 && colorDelPunto(malla, baldosas, i);
-    return color && esPielDelCuerpo(color, piel);
-  };
-  const copia = (i, adentro, afuera) => {
+  const [, altoCuello, fondoCuello] = reposo[CUELLO],
+    centro = i => [malla.posicion[i * 3], malla.posicion[i * 3 + 2] - fondoCuello],
+    esDelCuello = i => {
+      const sube = malla.posicion[i * 3 + 1] - altoCuello;
+      if (malla.parte[i] !== 'cabeza' || sube > NUCA.alto) return false;
+      const color = colorDelPunto(malla, baldosas, i);
+      // en la nuca puede haber pelo o un resto de la ropa que traía; más abajo, lo que no es piel es un mechón
+      return (color && esPielDelCuerpo(color, piel)) || (sube > -0.02 && Math.hypot(...centro(i)) < NUCA.radio);
+    };
+  const copia = (i, enLaImagen, bajaHastaLaBase, afuera) => {
     const nuevo = malla.parte.length,
-      x = malla.posicion[i * 3],
-      z = malla.posicion[i * 3 + 2] - reposo[CUELLO][2],
-      largo = Math.hypot(x, z) || 1;
+      [x, z] = centro(i),
+      largo = Math.hypot(x, z) || 1,
+      alto = malla.posicion[i * 3 + 1],
+      desde = bajaHastaLaBase ? Math.min(alto, altoCuello) : alto;
     malla.posicion.push(
       x + (x / largo) * PECHERA.costado * afuera,
-      malla.posicion[i * 3 + 1] - PECHERA.baja * afuera,
+      desde - PECHERA.baja * afuera,
       malla.posicion[i * 3 + 2] + (z / largo) * PECHERA.fondo * afuera
     );
     malla.normal.push(...malla.normal.slice(i * 3, i * 3 + 3));
-    for (const eje of [0, 1]) malla.uv.push(malla.uv[i * 2 + eje] + (malla.uv[adentro * 2 + eje] - malla.uv[i * 2 + eje]) * UN_POCO_ADENTRO);
+    malla.uv.push(...enLaImagen);
     malla.hueso.push(...malla.hueso.slice(i * 4, i * 4 + 4));
     malla.peso.push(...malla.peso.slice(i * 4, i * 4 + 4));
     for (const gesto of malla.gesto) gesto.push(0, 0, 0);
     malla.parte.push('cabeza');
     return nuevo;
   };
-  for (const [uno, dos, tres] of bordesDelCuello(malla, esDelCuello)) {
-    const [cercaUno, cercaDos, lejosUno, lejosDos] = [copia(uno, tres, 0), copia(dos, tres, 0), copia(uno, tres, 1), copia(dos, tres, 1)];
-    malla.indices.push(cercaDos, cercaUno, lejosUno, cercaDos, lejosUno, lejosDos);
+  const tramos = bordesDelCuello(malla, esDelCuello).map(borde => ({ borde, ...colorDelBorde(malla, baldosas, piel, borde) })),
+    dePiel = tramos.filter(tramo => tramo.dif < SE_PARECE),
+    donde = (tramo, eje) => malla.posicion[tramo.borde[0] * 3 + eje],
+    lejos = (uno, otro) => Math.hypot(...[0, 1, 2].map(eje => donde(uno, eje) - donde(otro, eje)));
+  if (!dePiel.length) return;
+  for (const tramo of tramos) {
+    // donde no hay piel de la que copiar, va la del tramo más cercano: si el tramo es de piel, es él mismo
+    const [uno, dos] = tramo.borde,
+      { lugares } = dePiel.reduce((cerca, otro) => (lejos(otro, tramo) < lejos(cerca, tramo) ? otro : cerca)),
+      renglones = [[false, 0], [true, 0], [true, 1]],
+      pares = renglones.map(([base, afuera]) => [copia(uno, lugares[0], base, afuera), copia(dos, lugares[1], base, afuera)]);
+    for (const renglon of [0, 1]) {
+      const [[arribaUno, arribaDos], [abajoUno, abajoDos]] = [pares[renglon], pares[renglon + 1]];
+      malla.indices.push(arribaDos, arribaUno, abajoUno, arribaDos, abajoUno, abajoDos);
+    }
   }
 }
 

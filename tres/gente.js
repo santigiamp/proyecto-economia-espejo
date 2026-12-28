@@ -5,7 +5,7 @@
                        Poses: parado, camina, charla, sentado, reza, trabaja, come, mate, lee, teclea, cocina, barre, dientes, piso, acuesta.
    g.cuadro(dt, cam)   después de pon: mueve los cuerpos y elige cuánto detalle lleva cada uno según la cámara.
    g.de(choque)        lo que devuelve un Raycaster sobre g.grupo → el id de la persona, o null.
-   g.listo             promesa: se cumple cuando cargó modelos/gente.glb. Hasta entonces no se ve a nadie, pero todo se puede llamar.
+   g.listo             promesa: se cumple cuando cargaron los cuerpos de respaldo y las caras. Hasta entonces no se ve a nadie.
    La distancia que recorre cada uno es la que mueve sus piernas: el pie que apoya queda clavado en el piso hasta que despega.
    Las caras: rostros.js mezcla los rasgos de cada uno y los deja en una textura; el sombreado corre los puntos de la cabeza, el pelo, las cejas y la barba.
    Los modelos se rehacen con modelos/hacer_gente.py. */
@@ -1240,8 +1240,9 @@ function ponModelo(piezas, persona) {
         .filter(malla => /^(mochila|bolsa|valija|baston)_/.test(malla.name))
         .map(malla => piezas[malla.name.replace('mochila_', `mochila_${esqueleto}_`)]),
     sueltas = sueltasDe(persona.p1);
-  persona.p0 = [...sueltasDe(persona.p0), ropaPuesta.piezas[0], cabeza.piezas[0]];
-  persona.p3 = persona.p0;
+  const deCerca = sueltasDe(persona.p0);
+  persona.p0 = [...deCerca, ropaPuesta.piezas[0], cabeza.piezas[0]];
+  persona.p3 = [...deCerca, ropaPuesta.piezas[3], cabeza.piezas[3]];
   persona.p1 = [...sueltas, ropaPuesta.piezas[1], cabeza.piezas[1]];
   persona.p2 = [...sueltas, ropaPuesta.piezas[2], cabeza.piezas[2]];
 }
@@ -1512,12 +1513,16 @@ function poseCamina(pose, persona) {
 }
 
 // de a ratos habla y de a ratos escucha; cada rato dura lo que la grabación
+function ratoDeCharla(persona, tiempo) {
+  const ratos = tiempo / duraMovimiento(sexoDe(persona), 'escucha', 0) + azar(persona.sem + 21);
+  return { ratos, suerte: azar(persona.sem + Math.floor(ratos) * 31) };
+}
+const leTocaHablar = (persona, tiempo) => ratoDeCharla(persona, tiempo).suerte < 0.5;
+
 function poseCharla(pose, persona, tiempo) {
   const sexo = sexoDe(persona),
-    ratos = tiempo / duraMovimiento(sexo, 'escucha', 0) + azar(persona.sem + 21),
-    suerte = azar(persona.sem + Math.floor(ratos) * 31);
-  persona.habla = suerte < 0.5;
-  const clase = persona.habla ? 'habla' : 'escucha',
+    { ratos, suerte } = ratoDeCharla(persona, tiempo);
+  const clase = leTocaHablar(persona, tiempo) ? 'habla' : 'escucha',
     cual = Math.floor(suerte * 2 * cuantosMovimientos(sexo, clase)) % cuantosMovimientos(sexo, clase);
   copiaMovimiento(pose, { sexo, clase, cual, avance: ratos, abre: separaMas(persona) });
 }
@@ -2352,7 +2357,7 @@ function mueveCara(ahora) {
     boca =
       persona.pose === 'charla'
         ? acota(Math.sin(tiempo * 9.1 + persona.sem) * 0.5 + Math.sin(tiempo * 5.3 + persona.sem * 2) * 0.4, 0, 1) *
-          (persona.habla ? 1 : 0) *
+          (leTocaHablar(persona, tiempo) ? 1 : 0) *
           0.42
         : persona.pose === 'come'
           ? suave(0.7, 0.98, Math.sin(tiempo * 1.15 + persona.sem)) * 0.4
@@ -2513,7 +2518,9 @@ function cargaMallas(mundo, grupos, soloSombra) {
     if (cosa) cosa.suma(persona.M, persona.fila);
   }
   for (const persona of grupos[0]) {
-    for (const malla of persona.g > MUY_CERCA && conDetalle++ < 16 ? persona.p3 : persona.p0) malla.suma(persona.M, persona.fila);
+    // con la calidad baja, nadie lleva el detalle fino
+    const llevaDetalle = mundo.calidad > 1 && persona.g > MUY_CERCA && conDetalle++ < 16;
+    for (const malla of llevaDetalle ? persona.p3 : persona.p0) malla.suma(persona.M, persona.fila);
     const cosa = herramienta(piezas, persona, 0);
     if (cosa) cosa.suma(persona.M, persona.fila);
   }
@@ -2634,7 +2641,9 @@ export function gente(THREE, { max = 300, sombra = 45, ruta = new URL('./modelos
   const mundo = creaMundo(THREE, max, sombra, ruta),
     { grupo, caras, cuenta } = mundo,
     extra = { cupo: caras.CUPO, uniforms: { ...caras.uniforms, tTela: { value: tejido(THREE) } } };
-  const listo = Promise.all([new GLTFLoader().loadAsync(ruta), caras.listo, pideMovimientos()]).then(([gltf]) => {
+  // sin los movimientos grabados, la gente aparece igual, con los brazos quietos
+  const movimientos = pideMovimientos().catch(error => console.warn('movimientos', error.message));
+  const listo = Promise.all([new GLTFLoader().loadAsync(ruta), caras.listo, movimientos]).then(([gltf]) => {
     armaModelos(THREE, mundo, gltf, extra);
     return api;
   });

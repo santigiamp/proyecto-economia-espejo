@@ -6,18 +6,24 @@ const CIELO_VERTICES =
   'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);gl_Position=p.xyww;}';
 const CIELO_COLOR = `varying vec3 d;uniform vec3 sol;uniform float dia,oro,t,nub,gris,hayFoto;uniform vec2 giroFoto;uniform sampler2D fotoDia,fotoTarde;\n${RUIDO}
     // las fotos llegan desde 4,5 grados por debajo del horizonte hasta arriba de todo
-    vec3 foto(sampler2D f,vec3 v,float giro){return textureLod(f,vec2(atan(v.z,v.x)/6.2831853+giro,(degrees(asin(clamp(v.y,-.06,1.)))+4.5)/94.5),0.).rgb;}
+    // su sol está a una altura fija: la foto se estira para arriba o para abajo hasta que coincide con la del sol del pueblo
+    vec3 foto(sampler2D f,vec3 v,float giro,float altoSol){
+      float alto=degrees(asin(clamp(v.y,-.06,1.))),delPueblo=clamp(degrees(asin(clamp(sol.y,0.,1.))),altoSol*.4,80.);
+      alto=alto<0.?alto:alto<delPueblo?alto*altoSol/delPueblo:altoSol+(alto-delPueblo)*(90.-altoSol)/(90.-delPueblo);
+      return textureLod(f,vec2(atan(v.z,v.x)/6.2831853+giro,(alto+4.5)/94.5),0.).rgb;}
     float nubes(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*nn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
     void main(){vec3 v=normalize(d);float y=max(v.y,0.),s=max(dot(v,sol),0.);
     vec3 c=mix(vec3(.62,.74,.86),vec3(.085,.21,.50),pow(y,.48))*dia+mix(vec3(.022,.034,.066),vec3(.004,.009,.028),pow(y,.5))*(1.-dia);
     c=mix(c,mix(vec3(1.15,.50,.20),vec3(.50,.32,.46),smoothstep(0.,.42,y)),oro*(.22+.78*pow(s,2.5))*exp(-3.*y));
     c+=vec3(1.,.86,.62)*(smoothstep(.99985,.99995,s)*30.+pow(s,900.)*1.6+pow(s,26.)*.10*(1.-gris))*step(-.05,sol.y)*(1.-gris*.9);
     vec3 ln=normalize(vec3(-.45,.62,-.5));float lu=dot(v,ln);if(sol.y<.05){float di=smoothstep(.99955,.99965,lu);c+=(vec3(.95,.95,.86)*di*(.75+.35*nn(v.xy*260.))*1.4+vec3(.16,.20,.30)*pow(max(lu,0.),60.)*.35)*(1.-dia);}
-    if(v.y>.015){vec2 p=v.xz/(v.y+.16)*1.25+vec2(t*.0045,t*.002);float q=nubes(p),k=smoothstep(.62-nub*.28,.86-nub*.14,q)*smoothstep(.015,.16,v.y);float l=nubes(p+normalize(sol.xz+.001)*.10),som=clamp((q-l)*3.4+.55,0.,1.);
+    // contra el horizonte se funde con la bruma dibujada, que es la que toma el terreno a lo lejos; con el sol bajo, menos del lado del sol, donde la foto ya brilla como la bruma
+    float haciaElSol=smoothstep(.1,.8,dot(normalize(v.xz+.0001),normalize(sol.xz+.0001)));
+    float fo=hayFoto*dia*(1.-gris)*mix(mix(.3,0.,oro)+mix(.7,1.,oro)*smoothstep(0.,mix(.22,.4,oro),v.y),1.,oro*haciaElSol);
+    if(v.y>.015&&fo<.99){vec2 p=v.xz/(v.y+.16)*1.25+vec2(t*.0045,t*.002);float q=nubes(p),k=smoothstep(.62-nub*.28,.86-nub*.14,q)*smoothstep(.015,.16,v.y);float l=nubes(p+normalize(sol.xz+.001)*.10),som=clamp((q-l)*3.4+.55,0.,1.);
       vec3 cl0=mix(vec3(.56,.62,.70),vec3(1.12,1.10,1.06),som);cl0=mix(cl0,mix(vec3(.62,.40,.44),vec3(1.35,.74,.42),som),oro);cl0=mix(cl0,vec3(.40,.43,.47)*(.75+som*.5),gris);cl0=mix(vec3(.018,.024,.040)*(1.+som),cl0,dia);cl0+=vec3(1.,.85,.6)*pow(s,10.)*.35*(1.-k)*dia;c=mix(c,cl0,k*.93);
       vec2 g=v.xz/(v.y+.45)*95.,e=floor(g),o=vec2(hh(e+1.7),hh(e+9.2))*.7+.15;float b=hh(e+4.4);c+=step(.91,hh(e))*smoothstep(.10,.01,length(fract(g)-o))*pow(1.-dia,6.)*(1.-k)*vec3(.85,.9,1.)*(.2+1.5*b*b);}
-    // de día, contra el horizonte se funde con la bruma dibujada, que es la que toma el terreno a lo lejos
-    float fo=hayFoto*dia*(1.-gris)*mix(.3+.7*smoothstep(0.,.22,v.y),1.,oro);if(fo>.003){vec3 f=mix(foto(fotoDia,v,giroFoto.x)*FUERZA_DIA,foto(fotoTarde,v,giroFoto.y)*FUERZA_TARDE,oro);f+=vec3(1.,.86,.62)*(smoothstep(.99985,.99995,s)*30.+pow(s,900.)*1.6)*step(-.05,sol.y);c=mix(c,f,fo);}
+    if(fo>.003){vec3 f=mix(foto(fotoDia,v,giroFoto.x,ALTO_DIA)*FUERZA_DIA,foto(fotoTarde,v,giroFoto.y,ALTO_TARDE)*FUERZA_TARDE,oro);f+=vec3(1.,.86,.62)*(smoothstep(.99985,.99995,s)*30.+pow(s,900.)*1.6)*step(-.05,sol.y);c=mix(c,f,fo);}
     if(v.y<0.)c=mix(c,vec3(.22,.25,.16)*(dia*.9+.03),smoothstep(0.,-.12,v.y));gl_FragColor=vec4(c,1.);}`;
 
 // en qué parte de cada foto está su sol, de 0 a 1 de izquierda a derecha: se la gira para que coincida con el del pueblo
@@ -31,7 +37,8 @@ function creaDomo(esc, uniformes) {
     depthTest: true,
     fog: false,
     toneMapped: false,
-    defines: { FUERZA_DIA: '1.35', FUERZA_TARDE: '1.15' }, // cuánto alumbra cada foto al lado del resto del pueblo
+    // cuánto alumbra cada foto al lado del resto del pueblo, y a cuántos grados del horizonte está su sol
+    defines: { FUERZA_DIA: '1.35', FUERZA_TARDE: '1.15', ALTO_DIA: '47.', ALTO_TARDE: '7.' },
     uniforms: uniformes,
     vertexShader: CIELO_VERTICES,
     fragmentShader: CIELO_COLOR
@@ -79,6 +86,10 @@ function preparaReflejo(ren, esc, domo, uniformes) {
 async function traeFotos(uniformes, alLlegar) {
   try {
     const [dia, tarde] = await Promise.all(['cielo-dia', 'cielo-tarde'].map(clave => pideLamina(clave, 'color', 1)));
+    for (const foto of [dia, tarde]) {
+      foto.generateMipmaps = false; // siempre se ve entera: las versiones chicas solo ocuparían memoria
+      foto.minFilter = THREE.LinearFilter;
+    }
     uniformes.fotoDia.value = dia;
     uniformes.fotoTarde.value = tarde;
     uniformes.hayFoto.value = 1;

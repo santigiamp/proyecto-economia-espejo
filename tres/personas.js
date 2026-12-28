@@ -86,16 +86,17 @@ const PINTA = `
 	diffuseColor.rgb *= co_;`;
 
 // el relieve trae dos lados de la normal y, en el tercero, la aspereza
-const relieve = (THREE, cerca) =>
+const relieve = (THREE, detalle) =>
   THREE.ShaderChunk.normal_fragment_maps.replace(
     'mapN.xy *= normalScale;',
-    `mapN.xy *= normalScale; ${cerca ? DETALLE_RELIEVE : ''} mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));`
+    `mapN.xy *= normalScale; ${detalle ? DETALLE_RELIEVE : ''} mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));`
   );
 
 const ASPEREZA = `
 	float roughnessFactor = clamp(texture2D(normalMap, vNormalMapUv).b, .38, 1.);`;
 
-function armaMaterial(THREE, propios, cerca) {
+// `cerca`: la cara hace gestos. `detalle`: además, poros, trama y brillo en los ojos
+function armaMaterial(THREE, propios, { cerca = false, detalle = false }) {
   const material = new THREE.MeshStandardMaterial({
     side: THREE.DoubleSide,
     shadowSide: THREE.FrontSide,
@@ -116,14 +117,14 @@ function armaMaterial(THREE, propios, cerca) {
       .replace('#include <begin_vertex>', 'vec3 transformed = (mH_ * vec4(gesto_(position), 1.)).xyz;')
       .replace('#include <project_vertex>', '#include <project_vertex>' + DETRAS_DE_LA_ROPA);
     sombreado.fragmentShader = sombreado.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAGMENTOS + (cerca ? DETALLE_DATOS : ''))
+      .replace('#include <common>', '#include <common>\n' + FRAGMENTOS + (detalle ? DETALLE_DATOS : ''))
       .replace('#include <map_fragment>', PINTA)
-      .replace('#include <roughnessmap_fragment>', ASPEREZA + (cerca ? DETALLE_ASPEREZA : ''))
-      .replace('#include <normal_fragment_maps>', relieve(THREE, cerca))
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (cerca ? DETALLE_CONTORNO : ''))
+      .replace('#include <roughnessmap_fragment>', ASPEREZA + (detalle ? DETALLE_ASPEREZA : ''))
+      .replace('#include <normal_fragment_maps>', relieve(THREE, detalle))
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (detalle ? DETALLE_CONTORNO : ''))
       .replace('#include <lights_physical_pars_fragment>', luzDelCuerpo(THREE, true));
   };
-  material.customProgramCacheKey = () => 'persona' + (cerca ? 1 : 0);
+  material.customProgramCacheKey = () => 'persona' + (cerca ? 1 : 0) + (detalle ? 1 : 0);
   return habita(material); // van llegando de a uno, también con alguien adentro de una casa: ya traen la luz de los ambientes
 }
 
@@ -159,10 +160,21 @@ async function bajaImagen(THREE, ruta, partes, lado, esColor) {
 
 const sueltaTextura = textura => textura && textura.dispose();
 
+const DE_CERCA = 3; // la pieza de quien está muy cerca: la misma forma que la 0, con el detalle fino
+// otra malla con los mismos puntos: no ocupa más memoria
+function comparteForma(THREE, geometria) {
+  const otra = new THREE.BufferGeometry();
+  otra.setIndex(geometria.index);
+  for (const nombre in geometria.attributes) otra.setAttribute(nombre, geometria.attributes[nombre]);
+  return otra;
+}
+
 function ponTexturas(modelo, imagenes) {
-  const [cerca] = modelo.materiales; // a media distancia alcanza con la de siempre
-  cerca.map = imagenes.color;
-  cerca.normalMap = imagenes.relieve;
+  // a media distancia alcanza con la de siempre
+  for (const material of [modelo.materiales[0], modelo.materiales[DE_CERCA]]) {
+    material.map = imagenes.color;
+    material.normalMap = imagenes.relieve;
+  }
 }
 
 async function bajaModelo(caja, id) {
@@ -188,17 +200,20 @@ async function bajaModelo(caja, id) {
     comun = { color, relieve: bulto },
     propios = { uniforms, color, relieve: bulto },
     sombra = armaSombra(THREE, uniforms),
-    materiales = [armaMaterial(THREE, propios, true), armaMaterial(THREE, propios, false)];
+    conGestos = armaMaterial(THREE, propios, { cerca: true }),
+    conDetalle = armaMaterial(THREE, propios, { cerca: true, detalle: true }),
+    simple = armaMaterial(THREE, propios, {}), // de lejos va con el mismo sombreado que a media distancia
+    materiales = [conGestos, simple, simple, conDetalle];
   const modelo = { id, ficha, comun, materiales, fina: null, vista: 0, piezas: [] };
-  gltf.scene.traverse(objeto => {
-    if (!objeto.isMesh) return;
-    const nivel = +objeto.name.slice(-1),
-      // de lejos va sin sombra propia, y con el mismo sombreado que a media distancia
-      malla = pieza(THREE, objeto.geometry, materiales[Math.min(nivel, 1)], nivel === 1 ? sombra : null, caja.max);
+  const agrega = (geometria, nivel) => {
+    // la sombra la da solo la de media distancia
+    const malla = pieza(THREE, geometria, materiales[nivel], nivel === 1 ? sombra : null, caja.max);
     malla.name = id + '_' + nivel;
     modelo.piezas[nivel] = malla;
     caja.alta(malla);
-  });
+  };
+  gltf.scene.traverse(objeto => objeto.isMesh && agrega(objeto.geometry, +objeto.name.slice(-1)));
+  agrega(comparteForma(THREE, modelo.piezas[0].geometry), DE_CERCA);
   return modelo;
 }
 

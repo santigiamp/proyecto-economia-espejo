@@ -1,4 +1,4 @@
-/* Economía Espejo en 3D · Los movimientos grabados de personas de verdad: estar parado, hablar, escuchar y caminar.
+/* Economía Espejo en 3D · Los movimientos grabados de personas: estar parado, hablar, escuchar y caminar.
    Cada cuadro dice cómo van el tronco, la cabeza y los brazos; las piernas las resuelve `gente.js`, para que los pies pisen donde corresponde.
    El archivo sale de modelos/hacer-movimientos.mjs. */
 let grabado = null;
@@ -26,12 +26,14 @@ function calculaElMedio(valores, clip, porCuadro) {
 let pedido = null;
 export const pideMovimientos = () => (pedido ||= bajaMovimientos().then(leido => (grabado = leido)));
 
-export const cuantosMovimientos = (sexo, clase) => grabado.clips[sexo][clase].length;
-export const duraMovimiento = (sexo, clase, cual) => grabado.clips[sexo][clase][cual].dura;
+// si el archivo no llegó, hay un solo movimiento, de ocho segundos, que deja la pose como estaba
+export const cuantosMovimientos = (sexo, clase) => (grabado ? grabado.clips[sexo][clase].length : 1);
+export const duraMovimiento = (sexo, clase, cual) => (grabado ? grabado.clips[sexo][clase][cual].dura : 8);
 
 /* Pone en `pose` un momento de una grabación. `avance` va de 0 a 1 y vuelve a empezar; `fuerza`, de 0 a 1, es cuánto se aparta del promedio.
    `abre` separa un poco más los brazos de quien es más ancho. */
 export function copiaMovimiento(pose, { sexo, clase, cual = 0, avance, fuerza = 1, abre = 0 }) {
+  if (!grabado) return;
   const { valores, porCuadro, cuadro, palancas, porBrazo } = grabado,
     clip = grabado.clips[sexo][clase][cual],
     punto = (avance - Math.floor(avance)) * clip.cuadros,
@@ -49,7 +51,7 @@ export function copiaMovimiento(pose, { sexo, clase, cual = 0, avance, fuerza = 
 
 // codo, antebrazo, pulgar y mano, de a tres números, y al final cuánto cierra la mano
 function leeBrazoGrabado(cuadro, desde, abre) {
-  const direccion = cual => Array.from(cuadro.subarray(desde + cual * 3, desde + cual * 3 + 3)),
+  const direccion = cual => [0, 1, 2].map(eje => cuadro[desde + cual * 3 + eje]),
     codo = direccion(0);
   codo[0] += abre;
   return { u: codo, a: direccion(1), p: direccion(2), d: direccion(3), c: cuadro[desde + 12] };
