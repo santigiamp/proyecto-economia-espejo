@@ -11,6 +11,7 @@
    Los modelos se rehacen con modelos/hacer_gente.py. */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rostros } from './rostros.js';
+import { copiaMovimiento, cuantosMovimientos, duraMovimiento, pideMovimientos } from './movimientos.js';
 import { creaPersonas } from './personas.js';
 import { HUESOS, ANCHO, PROP, azar, lineal, pieza, luzDelCuerpo, GLSL_HUESOS, GLSL_PROPIO } from './esqueleto.js';
 
@@ -1495,57 +1496,30 @@ function pies(persona, segundos, angulo, dist) {
 
 // ───── adónde van tronco, cabeza y brazos ─────
 // Los brazos: dirección de cada tramo respecto del pecho (x hacia afuera), hacia dónde mira el pulgar y cuánto cierra la mano
-const abreBrazos = persona => 0.09 + (persona.C.W - 1) * 0.5 + (persona.ropa.r === 'policia' ? 0.1 : 0);
+const ABRE_NORMAL = 0.09;
+const abreBrazos = persona => ABRE_NORMAL + (persona.C.W - 1) * 0.5 + (persona.ropa.r === 'policia' ? 0.1 : 0);
 const cuelgaBrazo = abre => ({ u: [Math.sin(abre), -1, 0.04], a: [0.02, -1, 0.2], p: [-0.25, 0, 1], c: 0.35 });
 
+const sexoDe = persona => (persona.ropa.mujer ? 'F' : 'M');
+const separaMas = persona => abreBrazos(persona) - ABRE_NORMAL;
+
 function poseCamina(pose, persona) {
-  const medidas = persona.C;
-  const abre = abreBrazos(persona);
   const fase = 2 * MEDIA_VUELTA * persona.fase,
-    coseno = Math.cos(fase),
-    seno = Math.sin(fase),
-    A = acota(persona.vel / 1.1, 0.3, 1.15) * mix(1, 0.7, medidas.viejo);
-  pose.cad = -0.1 * coseno * A;
-  pose.roll = 0.042 * seno;
-  pose.sx = 0.014 * seno;
-  pose.baja = 0.01 - 0.013 * Math.cos(2 * (fase - 0.5)) + 0.012 * A;
-  pose.pec = 0.075 * coseno * A;
-  pose.ap += 0.03 + persona.vel * 0.012;
-  pose.rp = -0.02 * seno;
+    fuerza = acota(persona.vel / 1.1, 0.3, 1.15) * mix(1, 0.7, persona.C.viejo);
   pose.cab *= 0.5;
-  pose.ac += 0.02;
-  for (const i of [0, 1]) {
-    const balanceo = (i ? coseno : -coseno) * 0.42 * A,
-      brazo = pose.B[i];
-    brazo.u = [Math.sin(abre) + 0.02, -Math.cos(balanceo), Math.sin(balanceo) + 0.02];
-    const codo = balanceo + 0.22 + Math.max(0, balanceo) * 0.75;
-    brazo.a = [0.0 - Math.max(0, balanceo) * 0.25, -Math.cos(codo), Math.sin(codo)];
-  }
+  pose.baja = 0.01 - 0.013 * Math.cos(2 * (fase - 0.5)) + 0.012 * fuerza;
+  copiaMovimiento(pose, { sexo: sexoDe(persona), clase: 'camina', avance: persona.fase, fuerza, abre: separaMas(persona) });
 }
 
-function poseCharla(pose, persona, tiempo, vaiven) {
-  const gestoA = suave(-0.25, 0.3, vaiven(0.55, 7)),
-    gestoB = suave(0.1, 0.5, vaiven(0.47, 11)),
-    manoA = vaiven(2.6, 3),
-    manoB = vaiven(2.1, 5);
-  pose.roll = vaiven(0.22, 3) * 0.03;
-  pose.sx = vaiven(0.22, 3) * 0.02;
-  pose.cab = vaiven(0.6, 1) * 0.16;
-  pose.ac = 0.02 + vaiven(1.9, 2) * 0.05;
-  pose.rc = vaiven(0.8, 6) * 0.06;
-  pose.pec = vaiven(0.4, 8) * 0.08;
-  pose.B[0] = {
-    u: [0.28, -1, 0.22 * gestoA],
-    a: [mix(0.02, -0.28 + manoA * 0.16, gestoA), mix(-1, 0.1 + manoB * 0.22, gestoA), mix(0.2, 1, gestoA)],
-    p: [mix(-0.25, 0.2, gestoA), gestoA, 0.4],
-    c: 0.3
-  };
-  pose.B[1] = {
-    u: [0.24, -1, 0.25 * gestoB],
-    a: [mix(0.02, -0.3 + manoB * 0.14, gestoB), mix(-1, manoA * 0.22, gestoB), mix(0.2, 1, gestoB)],
-    p: [mix(-0.25, 0.1, gestoB), gestoB, 0.5],
-    c: 0.35
-  };
+// de a ratos habla y de a ratos escucha; cada rato dura lo que la grabación
+function poseCharla(pose, persona, tiempo) {
+  const sexo = sexoDe(persona),
+    ratos = tiempo / duraMovimiento(sexo, 'escucha', 0) + azar(persona.sem + 21),
+    suerte = azar(persona.sem + Math.floor(ratos) * 31);
+  persona.habla = suerte < 0.5;
+  const clase = persona.habla ? 'habla' : 'escucha',
+    cual = Math.floor(suerte * 2 * cuantosMovimientos(sexo, clase)) % cuantosMovimientos(sexo, clase);
+  copiaMovimiento(pose, { sexo, clase, cual, avance: ratos, abre: separaMas(persona) });
 }
 
 function poseReza(pose, persona, tiempo, vaiven) {
@@ -1886,12 +1860,13 @@ function poseTrabaja(pose, persona, tiempo, vaiven) {
   else poseDeMesa(pose, vaiven);
 }
 
-function poseParado(pose, persona, tiempo, vaiven) {
-  const semilla = persona.sem;
-  const edad = persona.ropa.a;
-  pose.roll = vaiven(0.13, 3) * 0.045;
-  pose.sx = vaiven(0.13, 3) * 0.028;
-  pose.pec = vaiven(0.19, 5) * 0.05;
+function poseParado(pose, persona, tiempo) {
+  const semilla = persona.sem,
+    edad = persona.ropa.a,
+    sexo = sexoDe(persona),
+    cual = Math.floor(azar(semilla + 22) * cuantosMovimientos(sexo, 'parado')),
+    avance = tiempo / duraMovimiento(sexo, 'parado', cual) + azar(semilla + 23);
+  copiaMovimiento(pose, { sexo, clase: 'parado', cual, avance, abre: separaMas(persona) });
   const gesto = azar(semilla + 12);
   if (gesto < 0.22 && edad > 14 && !persona.ropa.cosa) {
     for (const i of [0, 1])
@@ -2377,11 +2352,7 @@ function mueveCara(ahora) {
     boca =
       persona.pose === 'charla'
         ? acota(Math.sin(tiempo * 9.1 + persona.sem) * 0.5 + Math.sin(tiempo * 5.3 + persona.sem * 2) * 0.4, 0, 1) *
-          suave(
-            -0.25,
-            0.3,
-            Math.sin(tiempo * 0.55 + persona.sem * 1.7 + 7) * 0.6 + Math.sin(tiempo * 0.9 + persona.sem * 0.9 + 14.7) * 0.4
-          ) *
+          (persona.habla ? 1 : 0) *
           0.42
         : persona.pose === 'come'
           ? suave(0.7, 0.98, Math.sin(tiempo * 1.15 + persona.sem)) * 0.4
@@ -2663,7 +2634,7 @@ export function gente(THREE, { max = 300, sombra = 45, ruta = new URL('./modelos
   const mundo = creaMundo(THREE, max, sombra, ruta),
     { grupo, caras, cuenta } = mundo,
     extra = { cupo: caras.CUPO, uniforms: { ...caras.uniforms, tTela: { value: tejido(THREE) } } };
-  const listo = Promise.all([new GLTFLoader().loadAsync(ruta), caras.listo]).then(([gltf]) => {
+  const listo = Promise.all([new GLTFLoader().loadAsync(ruta), caras.listo, pideMovimientos()]).then(([gltf]) => {
     armaModelos(THREE, mundo, gltf, extra);
     return api;
   });
