@@ -21,6 +21,8 @@ const RAIZ = path.join(__dirname, '..');
 const ARCHIVO_ANOTADO = path.join(__dirname, 'calidad.json');
 const CARPETAS = ['motor', 'vida', 'clima', 'agentes', 'pantalla', 'pueblo', 'tres', 'servidor', 'pruebas'];
 
+const AJENAS = new Set(['tres/biblioteca']); // código que no se escribió acá: no se mide
+
 const LARGO_LINEA = 140; // letras de código por renglón, sin contar los textos entre comillas ni los comentarios
 const LARGO_FUNCION = 2500; // letras; en renglones no se puede medir, porque hay funciones enteras en uno solo
 const LARGO_FLECHA_CORTA = 80; // en `lista.map(h => h.id)` un nombre de una letra se entiende
@@ -36,7 +38,7 @@ function archivosDe(carpeta) {
   if (!fs.existsSync(ruta)) return [];
   return fs.readdirSync(ruta, { withFileTypes: true }).flatMap(entrada => {
     const relativa = `${carpeta}/${entrada.name}`;
-    if (entrada.isDirectory()) return archivosDe(relativa);
+    if (entrada.isDirectory()) return AJENAS.has(relativa) ? [] : archivosDe(relativa);
     return /\.m?js$/.test(entrada.name) ? [relativa] : [];
   });
 }

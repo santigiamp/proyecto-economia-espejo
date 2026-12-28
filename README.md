@@ -76,7 +76,7 @@ Para leer más: [el plan](docs/PLAN.md), con las etapas que faltan; [el rumbo](d
 
 ## Cómo está hecho
 
-HTML, CSS y JavaScript, sin compilación. El 3D usa Three.js, que se baja de internet al abrir. Un servidor chico en tu computadora sirve el juego y habla con la IA. El azar parte de una semilla, así que una partida sin IA se puede repetir igual.
+HTML, CSS y JavaScript, sin compilación. El 3D usa Three.js, que viene en el repositorio. Un servidor chico en tu computadora sirve el juego y habla con la IA. El azar parte de una semilla, así que una partida sin IA se puede repetir igual.
 
 | Carpeta | Qué hay |
 |---|---|
