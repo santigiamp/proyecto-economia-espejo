@@ -4,7 +4,7 @@
    El sol entra por las ventanas de verdad: el techo y las paredes bajas igual dan sombra. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { acota, lin, mezcla, suave } from './util.js';
+import { acota, lin, mezcla, oficioDe, suave } from './util.js';
 import { MAXL, MAXV, UNIFORMES, habita, materialesDeCasa } from './pisos.js';
 import { MUEBLES, RED, despensa, firmaDespensa, firmaSuper, respaldo, silla, taller, tono } from './muebles.js';
 
@@ -1835,7 +1835,7 @@ function andanteDe(paso, interior, sen, sitio, baja, persona, pose, enTrabajo) {
       v: 0,
       pose: pose,
       asp: persona.asp,
-      oficio: persona.pijama ? 'pijama' : enTrabajo ? oficioDe(persona, vivos) : '',
+      oficio: persona.pijama ? 'pijama' : enTrabajo ? oficioDe(persona.p, vivos.W) : '',
       asiento: pose === 'piso' ? 0.02 : pose === 'arrodilla' ? 0.155 : 0.455,
       duerme: persona.duerme,
       lecho: persona.cama ? persona.lecho - (persona.lecho > 0.4 ? 0.035 : 0) : 0,
@@ -2360,12 +2360,6 @@ function armaElVitral(interior) {
       name: 'casa_vitro'
     })
   );
-}
-function oficioDe(persona, vivos) {
-  const porFigura = window.Figuras.oficio ? window.Figuras.oficio(persona.p) || '' : '',
-    puesto = persona.p.puesto || persona.p.pos || '',
-    empresa = (vivos.W.a[persona.p.job] || {}).n || '';
-  return `${porFigura} ${puesto} ${empresa}`;
 }
 function acomodaCamasYSillas(interior, paso) {
   const { acu } = paso;

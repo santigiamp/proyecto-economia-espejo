@@ -1,6 +1,6 @@
 /* Economía Espejo en 3D · Todo lo que se mueve: lee dónde está cada uno en `Pueblo` y se lo pasa a gente.js y vehiculos.js en metros. */
 import * as T from 'three';
-import { METROS, acota } from './util.js';
+import { METROS, acota, oficioDe } from './util.js';
 import { AGUA } from './suelo.js';
 import { ALTO_EN_LA_PUERTA, avanceHaciaLaPuerta, frentesDeComercios } from './frentes.js';
 
@@ -123,10 +123,7 @@ function ponePersona(toma, andante, clave) {
     rumbo: previo.r,
     v: mov ? previo.v : 0,
     pose: mov && previo.v > 0.1 ? 'camina' : andante.at === 'igl' || (andante.at === 'plaza' && i % 3 === 0) ? 'charla' : 'parado',
-    oficio:
-      andante.p.job && W.a[andante.p.job]
-        ? `${window.Figuras.oficio ? window.Figuras.oficio(andante.p) || '' : ''} ${andante.p.puesto || ''} ${W.a[andante.p.job].n}`
-        : '',
+    oficio: andante.p.job && W.a[andante.p.job] ? oficioDe(andante.p, W) : '',
     mochila: andante.p.t === 'menor' && andante.p.age > 5 && andante.to === 'esc',
     casa: andante.p.h,
     bolsa: !!andante.bag,

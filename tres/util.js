@@ -275,3 +275,11 @@ export async function pideFoto(clave, metros) {
   const [map, normalMap, roughnessMap] = await Promise.all(['color', 'relieve', 'aspecto'].map(lamina => pideLamina(clave, lamina, metros)));
   return { map, normalMap, roughnessMap };
 }
+
+// de qué trabaja, para saber qué ropa ponerle: lo que diga su figura, su puesto y dónde trabaja
+export function oficioDe(persona, W) {
+  const porFigura = window.Figuras.oficio ? window.Figuras.oficio(persona) || '' : '',
+    puesto = persona.puesto || persona.pos || '',
+    empresa = (W.a[persona.job] || {}).n || '';
+  return `${porFigura} ${puesto} ${empresa}`;
+}
