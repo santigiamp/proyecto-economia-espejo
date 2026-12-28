@@ -1,12 +1,19 @@
 // Hace movimientos.bin: cómo se para, camina, habla y escucha una persona de verdad.
 // Sale de los movimientos grabados de Microsoft Rocketbox (MIT), en la versión que trae «Sin señal» (docs/CREDITOS.md).
-// Uso: node tres/modelos/hacer-movimientos.mjs <carpeta datos/personas de Sin señal> <carpeta del paquete three>
+// Las caminatas salen de los mismos movimientos en la versión de rocketbox-threejs, que además trae la de paseo.
+// Uso, desde una carpeta con @gltf-transform/core, @gltf-transform/extensions y meshoptimizer instalados:
+//   node hacer-movimientos.mjs <carpeta datos/personas de Sin señal> <carpeta del paquete three> <carpeta con rocketbox-anims-male.glb y -female.glb>
 // Cada cuadro se pasa a las palancas de una pose de gente.js: giros del tronco y la cabeza, y hacia dónde va cada tramo de los brazos.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-const [, , entrada, carpetaThree] = process.argv;
+const [, , entrada, carpetaThree, caminatas] = process.argv;
+const pide = createRequire(path.join(process.cwd(), 'nada.js')); // las bibliotecas están en la carpeta desde donde se corre
+const { NodeIO } = pide('@gltf-transform/core'),
+  { ALL_EXTENSIONS } = pide('@gltf-transform/extensions'),
+  { MeshoptDecoder } = pide('meshoptimizer');
 const THREE = await import(pathToFileURL(path.resolve(carpetaThree, 'build/three.module.js')).href);
 const SALIDA = new URL('./movimientos.bin', import.meta.url);
 
@@ -16,16 +23,17 @@ const SACA = {
     parado: ['m_idle_neutral_01', 'm_idle_neutral_03', 'm_idle_breathe_01'],
     habla: ['m_gestic_talk_neutral_01', 'm_gestic_talk_relaxed_01'],
     escucha: ['m_gestic_listen_neutral_01'],
-    camina: ['m_walk_neutral_01']
+    camina: ['walk', 'stroll']
   },
   F: {
     parado: ['f_idle_neutral_01', 'f_idle_neutral_03'],
     habla: ['f_gestic_talk_neutral_01', 'f_gestic_talk_relaxed_01'],
     escucha: ['f_gestic_listen_neutral_01'],
-    camina: ['f_walk_neutral_01']
+    camina: ['walk', 'stroll']
   }
 };
-const CUERPO = { M: 'teo', F: 'nora' };
+const CUERPO = { M: 'teo', F: 'nora' },
+  ARCHIVO = { M: 'rocketbox-anims-male.glb', F: 'rocketbox-anims-female.glb' };
 const PALANCAS = ['cad', 'roll', 'pec', 'ap', 'rp', 'cab', 'ac', 'rc', 'sx'];
 const POR_BRAZO = 13; // codo, antebrazo, pulgar y mano, de a tres, y cuánto cierra la mano
 const ESCALA = 80; // un giro de 1 radián, o una dirección, se guarda como 80: entra hasta 1,58 en un byte
@@ -114,8 +122,7 @@ function leeClip(movimientos, sexo, nombre) {
     [desde, cuantos, dura] = indice.clips[nombre],
     huesos = armaEsqueleto(CUERPO[sexo]),
     derechos = Object.fromEntries(['Pelvis', 'Spine2', 'Head'].map(clave => [clave, rumbo(huesos[clave])])),
-    cuadros = [],
-    adelanta = [];
+    cuadros = [];
   for (let cuadro = 0; cuadro < cuantos; cuadro++) {
     indice.huesos.forEach((nombreHueso, i) => {
       const hueso = nombreHueso === 'Bip01' ? huesos.raiz : huesos[nombreHueso.replace('Bip01_', '')],
@@ -125,32 +132,175 @@ function leeClip(movimientos, sexo, nombre) {
     huesos.raiz.position.fromArray(corridas, (desde + cuadro) * 3).divideScalar(100);
     huesos.raiz.updateMatrixWorld(true);
     cuadros.push(leeCuadro(huesos, derechos));
-    adelanta.push(lugar(huesos.L_Foot).z - lugar(huesos.R_Foot).z);
   }
-  return { cuadros, dura, adelanta };
+  return { cuadros, dura };
 }
 
-// el paso empieza cuando apoya el pie izquierdo, igual que `fase` en gente.js
-function empiezaEnElPie({ cuadros, dura, adelanta }) {
-  const apoya = adelanta.indexOf(Math.max(...adelanta));
-  return { dura, cuadros: [...cuadros.slice(apoya), ...cuadros.slice(0, apoya)] };
+// ───── las caminatas ─────
+const CUADROS = 32, // en cuántos cuadros iguales se reparte un paso completo
+  PLANTA = { tobillo: 0.09, punta: 0.135, talon: -0.045 }, // metros: el mismo pie que supone `plantaPie` en gente.js
+  EN_EL_AIRE = 0.014, // metros que se separa del piso para contar como levantado
+  POR_PIE = 3; // cuánto avanzó en el aire, cuánto se levanta (por diez) y cómo cabecea
+
+await MeshoptDecoder.ready;
+const lector = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+
+async function abreCaminatas(sexo) {
+  const raizDelArchivo = (await lector.read(path.join(caminatas, ARCHIVO[sexo]))).getRoot(),
+    objetos = new Map(),
+    escena = new THREE.Object3D();
+  const copia = nodo => {
+    const objeto = new THREE.Object3D();
+    objeto.position.fromArray(nodo.getTranslation());
+    objeto.quaternion.fromArray(nodo.getRotation());
+    objeto.scale.fromArray(nodo.getScale());
+    objetos.set(nodo, objeto);
+    for (const hijo of nodo.listChildren()) objeto.add(copia(hijo));
+    return objeto;
+  };
+  for (const nodo of raizDelArchivo.listScenes()[0].listChildren()) escena.add(copia(nodo));
+  escena.updateMatrixWorld(true);
+  const huesos = { raiz: escena };
+  for (const [nodo, objeto] of objetos) huesos[nodo.getName().replace(/^Bip01[ _]/, '').replaceAll(' ', '_')] = objeto;
+  return { huesos, objetos, movimientos: raizDelArchivo.listAnimations() };
+}
+
+// cada canal de una grabación, listo para pedirle un momento cualquiera
+function abreCanales({ objetos, movimientos }, nombre) {
+  const canales = movimientos
+    .find(movimiento => movimiento.getName() === nombre)
+    .listChannels()
+    .filter(canal => canal.getTargetPath() !== 'scale')
+    .map(canal => {
+      const muestras = canal.getSampler(),
+        salida = muestras.getOutput(),
+        tiempos = Float32Array.from(muestras.getInput().getArray()),
+        datos = Float32Array.from([...tiempos].flatMap((_, i) => salida.getElement(i, []))),
+        esGiro = canal.getTargetPath() === 'rotation',
+        Mezcla = esGiro ? THREE.QuaternionLinearInterpolant : THREE.LinearInterpolant;
+      return { objeto: objetos.get(canal.getTargetNode())[esGiro ? 'quaternion' : 'position'], entre: new Mezcla(tiempos, datos, salida.getElementSize()) };
+    });
+  return { dura: Math.max(...canales.map(({ entre }) => entre.parameterPositions.at(-1))), canales };
+}
+
+// cómo está un pie: cuánto cabecea, cuánto se separa del piso la parte más baja y hasta dónde avanzó
+function leePie(huesos, letra, derecho) {
+  const pie = huesos[letra + '_Foot'],
+    cabecea = giroDesde(pie, derecho.giro).partes.x,
+    { tobillo, punta, talon } = PLANTA,
+    eje = cabecea > 0 ? punta : talon,
+    { y, z } = lugar(pie);
+  return {
+    cabecea,
+    alza: Math.max(0, y - derecho.alto - (tobillo * (Math.cos(cabecea) - 1) + eje * Math.sin(cabecea))),
+    avanza: z - (eje - eje * Math.cos(cabecea) + tobillo * Math.sin(cabecea))
+  };
+}
+
+const mezcla = (desde, hasta, parte) => desde + (hasta - desde) * parte;
+const enRonda = (lista, avance) => {
+  const punto = (((avance % 1) + 1) % 1) * lista.length,
+    este = Math.floor(punto) % lista.length;
+  return { este, otro: (este + 1) % lista.length, parte: punto - Math.floor(punto) };
+};
+const entreDos = (lista, avance, clave) => {
+  const { este, otro, parte } = enRonda(lista, avance);
+  return mezcla(lista[este][clave], lista[otro][clave], parte);
+};
+
+// en qué momentos del paso el pie toca el piso y en cuáles lo deja
+function buscaApoyo(pies) {
+  const enElAire = pies.map(({ alza }) => alza > EN_EL_AIRE),
+    masAlto = pies.reduce((mejor, { alza }, i) => (alza > pies[mejor].alza ? i : mejor), 0),
+    total = pies.length;
+  let toca = masAlto,
+    deja = masAlto;
+  while (enElAire[toca % total]) toca++;
+  while (enElAire[(deja + total) % total]) deja--;
+  return { toca: (toca % total) / total, apoyado: (((deja + 1 - toca) % total) + total) % total / total };
+}
+
+const FINOS = 240; // en cuántos momentos se mira la grabación para saber cuándo pisa
+
+function poneMomento({ huesos }, { dura, canales }, avance) {
+  for (const { objeto, entre } of canales) objeto.fromArray(entre.evaluate((((avance % 1) + 1) % 1) * dura));
+  huesos.raiz.updateMatrixWorld(true);
+}
+
+// el recorrido de los dos pies y de la cadera durante un paso completo
+function recorrePaso(abierta, grabacion) {
+  const { huesos } = abierta,
+    altoCadera = lugar(huesos.Pelvis).y,
+    derechos = ['L', 'R'].map(letra => ({ giro: rumbo(huesos[letra + '_Foot']), alto: lugar(huesos[letra + '_Foot']).y })),
+    pies = [[], []],
+    cadera = [];
+  for (let i = 0; i < FINOS; i++) {
+    poneMomento(abierta, grabacion, i / FINOS);
+    ['L', 'R'].forEach((letra, cual) => pies[cual].push(leePie(huesos, letra, derechos[cual])));
+    const { x, y, z } = lugar(huesos.Pelvis);
+    cadera.push({ x, z, baja: altoCadera - y });
+  }
+  poneMomento(abierta, grabacion, 1 - 1e-6);
+  return { pies, cadera, largo: lugar(huesos.Pelvis).z - cadera[0].z };
+}
+
+/* cuánto lleva recorrido el pie en el aire, de 0 donde despegó a 1 donde apoya.
+   Apoyado no se usa: vuelve de a poco a 0, para que no haya saltos entre cuadros. */
+function avanceEnElAire(momentos, { toca, apoyado: suyo }, largo, apoyado, ciclo) {
+  if (ciclo <= apoyado) return 1 - ciclo / apoyado;
+  const lugarDelPie = parte => {
+    const punto = (toca + parte) * FINOS,
+      este = Math.floor(punto),
+      avanza = i => momentos[i % FINOS].avanza + Math.floor(i / FINOS) * largo;
+    return mezcla(avanza(este), avanza(este + 1), punto - este);
+  };
+  const desde = lugarDelPie(suyo),
+    ahora = lugarDelPie(mezcla(suyo, 1, (ciclo - apoyado) / (1 - apoyado)));
+  return (ahora - desde) / (lugarDelPie(1) - desde);
+}
+
+// los dos pies se promedian: en el juego los dos dan el mismo paso
+async function leeCaminata(sexo, nombre) {
+  const abierta = await abreCaminatas(sexo),
+    { huesos } = abierta,
+    grabacion = abreCanales(abierta, nombre),
+    derechos = Object.fromEntries(['Pelvis', 'Spine2', 'Head'].map(clave => [clave, rumbo(huesos[clave])])),
+    { pies, cadera, largo } = recorrePaso(abierta, grabacion),
+    medioX = cadera.reduce((suma, { x }) => suma + x, 0) / FINOS,
+    apoyos = pies.map(buscaApoyo),
+    apoyado = (apoyos[0].apoyado + apoyos[1].apoyado) / 2,
+    promedia = cuenta => (cuenta(pies[0], apoyos[0]) + cuenta(pies[1], apoyos[1])) / 2;
+  const cuadros = Array.from({ length: CUADROS }, (_, i) => {
+    const ciclo = i / CUADROS;
+    poneMomento(abierta, grabacion, apoyos[0].toca + ciclo);
+    const cuadro = leeCuadro(huesos, derechos);
+    cuadro[PALANCAS.indexOf('sx')] = lugar(huesos.Pelvis).x - medioX;
+    return [
+      ...cuadro,
+      promedia((momentos, apoyo) => avanceEnElAire(momentos, apoyo, largo, apoyado, ciclo)),
+      promedia((momentos, { toca }) => entreDos(momentos, toca + ciclo, 'alza')) * 10,
+      promedia((momentos, { toca }) => entreDos(momentos, toca + ciclo, 'cabecea')),
+      entreDos(cadera, apoyos[0].toca + ciclo, 'baja') * 10
+    ];
+  });
+  return { dura: grabacion.dura, largo: +largo.toFixed(3), apoyado: +apoyado.toFixed(3), cuadros };
 }
 
 const abierto = abre('movimientos.bin'),
   movimientos = { indice: abierto.indice, giros: abierto.lee('q'), corridas: abierto.lee('r') },
-  indice = { palancas: PALANCAS, porBrazo: POR_BRAZO, escala: ESCALA, clips: {} },
+  indice = { palancas: PALANCAS, porBrazo: POR_BRAZO, porPie: POR_PIE, escala: ESCALA, clips: {} },
   valores = [];
 for (const [sexo, clases] of Object.entries(SACA)) {
   indice.clips[sexo] = {};
-  for (const [clase, nombres] of Object.entries(clases))
-    indice.clips[sexo][clase] = nombres.map(nombre => {
-      const leido = leeClip(movimientos, sexo, nombre),
-        { cuadros, dura } = clase === 'camina' ? empiezaEnElPie(leido) : leido,
+  for (const [clase, nombres] of Object.entries(clases)) {
+    indice.clips[sexo][clase] = [];
+    for (const nombre of nombres) {
+      const { cuadros, ...ficha } = clase === 'camina' ? await leeCaminata(sexo, nombre) : leeClip(movimientos, sexo, nombre),
         desde = valores.length;
       for (const cuadro of cuadros) valores.push(...cuadro.map(valor => Math.round(Math.max(-127, Math.min(127, valor * ESCALA)))));
-      if (process.env.VER) console.log(nombre, cuadros[0].map(valor => valor.toFixed(2)).join(' '));
-      return { desde, cuadros: cuadros.length, dura };
-    });
+      indice.clips[sexo][clase].push({ desde, cuadros: cuadros.length, ...ficha });
+    }
+  }
 }
 let cabecera = JSON.stringify(indice);
 cabecera += ' '.repeat((4 - (cabecera.length % 4)) % 4);

@@ -11,7 +11,7 @@
    Los modelos se rehacen con modelos/hacer_gente.py. */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rostros } from './rostros.js';
-import { copiaMovimiento, cuantosMovimientos, duraMovimiento, pideMovimientos } from './movimientos.js';
+import { copiaMovimiento, cuantoApoya, cuantosMovimientos, duraMovimiento, pideMovimientos, pisadaGrabada } from './movimientos.js';
 import { creaPersonas } from './personas.js';
 import { HUESOS, ANCHO, PROP, azar, lineal, pieza, luzDelCuerpo, GLSL_HUESOS, GLSL_PROPIO } from './esqueleto.js';
 
@@ -1336,11 +1336,17 @@ function ponLista(mundo, lista) {
 }
 
 // ───── el movimiento ─────
-const APOYADO = 0.62; // parte del paso en que cada pie está apoyado
+// cómo camina cada uno: cuál de las caminatas grabadas copia, cuánto alarga el paso y cuánto se mueve
+const eligeCaminata = persona => ({
+  cual: Math.floor(azar(persona.sem + 41) * cuantosMovimientos(sexoDe(persona), 'camina')),
+  alarga: 0.94 + azar(persona.sem + 42) * 0.12,
+  mueve: 0.85 + azar(persona.sem + 43) * 0.25
+});
 const zancada = persona => {
   const escala = Math.sqrt(persona.C.pierna / 0.92),
-    velocidad = persona.vel / escala;
-  return acota(0.6 + 0.64 * velocidad, 0.5, 1.9) * escala * escala * mix(1, 0.84, persona.C.viejo);
+    velocidad = persona.vel / escala,
+    alarga = persona.marcha ? persona.marcha.alarga : 1;
+  return acota(0.6 + 0.64 * velocidad, 0.5, 1.9) * escala * escala * mix(1, 0.84, persona.C.viejo) * alarga;
 };
 const vuelta = x => Math.atan2(Math.sin(x), Math.cos(x)); // el giro más corto
 const huella = (persona, lado, adelante, angulo) => {
@@ -1373,10 +1379,12 @@ function giraPie(pie, angulo, desde, tope) {
 function cambiaMarcha(persona, quiere, angulo) {
   if (quiere && !persona.anda) {
     persona.anda = 1;
+    persona.marcha = eligeCaminata(persona);
+    persona.marcha.apoyado = cuantoApoya(sexoDe(persona), persona.marcha.cual);
     const seno = Math.sin(angulo + persona.mr),
       coseno = Math.cos(angulo + persona.mr),
       adelante = persona.pies.map(f => (f.x - persona.x) * seno + (f.z - persona.z) * coseno);
-    persona.fase = adelante[0] < adelante[1] ? APOYADO : APOYADO + 0.5 - 1;
+    persona.fase = persona.marcha.apoyado - (adelante[0] < adelante[1] ? 0 : 0.5);
     for (const pie of persona.pies) pie.u = -1;
   } else if (!quiere && persona.anda) {
     persona.anda = 0;
@@ -1390,37 +1398,30 @@ function cambiaMarcha(persona, quiere, angulo) {
   }
 }
 
+// el pie apoyado no se mueve de donde pisó: solo rueda del talón a la punta
 function apoyaPie(persona, pie, paso, ciclo, angulo, suaviza) {
   pie.u = -1;
-  acerca(pie, huella(persona, pie.l, paso * (APOYADO / 2 - ciclo), angulo), 0.05, 0.16, 1 - suaviza);
+  acerca(pie, huella(persona, pie.l, paso * (persona.marcha.apoyado / 2 - ciclo), angulo), 0.05, 0.16, 1 - suaviza);
   giraPie(pie, angulo, pie.l * 0.07, 0.45);
-  const apoyo = ciclo / APOYADO;
-  pie.cab = apoyo < 0.16 ? -0.3 * (1 - suave(0, 0.16, apoyo)) : suave(0.6, 1, apoyo) * 0.8 * acota(paso / 1.1, 0.4, 1);
-  pie.plano = 1;
-  pie.alza = 0;
 }
 
 // el pie en el aire, camino a donde va a apoyar
-function vuelaPie(persona, pie, paso, ciclo, angulo) {
-  const vuelo = (ciclo - APOYADO) / (1 - APOYADO);
+function vuelaPie(persona, pie, paso, ciclo, angulo, avance) {
+  const { apoyado } = persona.marcha,
+    vuelo = (ciclo - apoyado) / (1 - apoyado);
   if (pie.u < 0) {
     pie.dx = pie.x - persona.x;
     pie.dz = pie.z - persona.z;
     pie.da = vuelta(pie.an - angulo);
   }
   pie.u = vuelo;
-  const destino = huella(persona, pie.l, (paso * APOYADO) / 2 + (1 - vuelo) * (1 - APOYADO) * paso, angulo),
-    avance = suave(0, 1, vuelo) * 0.8 + vuelo * 0.2,
-    corre = paso * (1 - APOYADO) * vuelo,
+  const destino = huella(persona, pie.l, (paso * apoyado) / 2 + (1 - vuelo) * (1 - apoyado) * paso, angulo),
+    corre = paso * (1 - apoyado) * vuelo,
     correX = Math.sin(angulo + persona.mr) * corre,
     correZ = Math.cos(angulo + persona.mr) * corre;
   pie.x = mix(persona.x + pie.dx - correX, destino[0], avance);
   pie.z = mix(persona.z + pie.dz - correZ, destino[1], avance);
   pie.an = angulo + mix(pie.da, pie.l * 0.07, avance);
-  const impulso = acota(paso / 1.1, 0.4, 1);
-  pie.cab = mix(0.8 * impulso, -0.3, suave(0, 0.85, vuelo));
-  pie.plano = 1 - suave(0, 0.35, vuelo);
-  pie.alza = Math.sin(MEDIA_VUELTA * vuelo) * 0.028 * impulso;
 }
 
 // quieto: si el lugar del pie quedó lejos, da un pasito
@@ -1470,9 +1471,15 @@ function acomodaPie(persona, i, angulo, sent, segundos, suaviza) {
 function mueveUnPie(persona, i, paso, angulo, sent, segundos, suaviza) {
   if (!persona.anda) return acomodaPie(persona, i, angulo, sent, segundos, suaviza);
   const pie = persona.pies[i],
-    ciclo = (persona.fase + (i ? 0.5 : 0)) % 1;
-  if (ciclo < APOYADO) apoyaPie(persona, pie, paso, ciclo, angulo, suaviza);
-  else vuelaPie(persona, pie, paso, ciclo, angulo);
+    ciclo = (persona.fase + (i ? 0.5 : 0)) % 1,
+    { apoyado, cual } = persona.marcha,
+    { avanza, alza, cabecea } = pisadaGrabada(sexoDe(persona), cual, ciclo),
+    impulso = acota(paso / 1.2, 0.35, 1.1);
+  pie.cab = cabecea * impulso;
+  pie.alza = alza * impulso * persona.C.pierna;
+  pie.plano = ciclo < apoyado ? 1 : 1 - suave(0, 0.35, (ciclo - apoyado) / (1 - apoyado));
+  if (ciclo < apoyado) apoyaPie(persona, pie, paso, ciclo, angulo, suaviza);
+  else vuelaPie(persona, pie, paso, ciclo, angulo, avanza);
 }
 
 function pies(persona, segundos, angulo, dist) {
@@ -1505,11 +1512,18 @@ const sexoDe = persona => (persona.ropa.mujer ? 'F' : 'M');
 const separaMas = persona => abreBrazos(persona) - ABRE_NORMAL;
 
 function poseCamina(pose, persona) {
-  const fase = 2 * MEDIA_VUELTA * persona.fase,
-    fuerza = acota(persona.vel / 1.1, 0.3, 1.15) * mix(1, 0.7, persona.C.viejo);
+  const { cual, mueve } = persona.marcha,
+    fuerza = acota(persona.vel / 1.1, 0.3, 1.15) * mix(1, 0.7, persona.C.viejo) * mueve;
   pose.cab *= 0.5;
-  pose.baja = 0.01 - 0.013 * Math.cos(2 * (fase - 0.5)) + 0.012 * fuerza;
-  copiaMovimiento(pose, { sexo: sexoDe(persona), clase: 'camina', avance: persona.fase, fuerza, abre: separaMas(persona) });
+  copiaMovimiento(pose, {
+    sexo: sexoDe(persona),
+    clase: 'camina',
+    cual,
+    avance: persona.fase,
+    fuerza,
+    abre: separaMas(persona),
+    paso: (persona.L * 0.9) / persona.C.pierna // la pierna de las grabaciones mide 0,9
+  });
 }
 
 // de a ratos habla y de a ratos escucha; cada rato dura lo que la grabación
@@ -2046,8 +2060,10 @@ function suavizaPose(ahora) {
   let actual = persona.A;
   const parte = !actual || persona.salto ? 1 : 1 - Math.exp(-segundos * (persona.anda > 0.5 ? 14 : 6));
   if (!actual) actual = persona.A = poseInicial(pose);
-  for (const clave of ['cad', 'roll', 'sx', 'baja', 'ai', 'pec', 'ap', 'rp', 'cab', 'ac', 'rc'])
+  for (const clave of ['cad', 'roll', 'sx', 'ai', 'pec', 'ap', 'rp', 'cab', 'ac', 'rc'])
     actual[clave] += (pose[clave] - actual[clave]) * parte;
+  // caminando, la cadera sube y baja junto con el paso: si llega tarde, las rodillas quedan dobladas
+  actual.baja += (pose.baja - actual.baja) * (persona.anda > 0.5 && !persona.salto ? 1 - Math.exp(-segundos * 45) : parte);
   if (actual.sl === undefined) actual.sl = actual.sen;
   actual.sl += acota((pose.sent ? 1 : 0) - actual.sl, -segundos / 0.85, segundos / 0.95);
   if (persona.salto) actual.sl = pose.sent ? 1 : 0;
