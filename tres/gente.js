@@ -2163,7 +2163,7 @@ function reubicaPies(ahora) {
     }); // de rodillas: la pierna hacia atrás y la punta del pie en el piso
 }
 
-// a qué altura va la cadera con las piernas derechas. A los chicos el molde los deja más bajos de lo que miden sus piernas
+// a qué altura va la cadera con las piernas derechas. A algunos, sobre todo chicos, el molde los deja más bajos de lo que miden sus piernas
 function caderaDerecha({ medidas, tramos, REPOSO }, largo) {
   const delMolde = medidas.pierna + (REPOSO[0][1] - REPOSO[13][1]) * medidas.sy;
   return Math.max(delMolde, medidas.tob + largo - tramos.mu[1]);
