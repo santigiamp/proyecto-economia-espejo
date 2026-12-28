@@ -19,7 +19,7 @@ const { NodeIO, Document } = pide('@gltf-transform/core'),
 
 /* id: [archivo de origen, esqueleto, edad desde, edad hasta, oficios que lo usan, qué ropa se puede teñir, qué piel queda a la vista].
    Con oficios, solo se la pone quien trabaja de eso. La ropa: 'a' arriba, 'b' abajo.
-   La piel, además de las manos y el cuello: 'a' antebrazos, 'b' brazos, 'e' escote, 'p' piernas. Sin decirlo, una tela rosada o beige pasa por piel. */
+   La piel, además de las manos: 'a' antebrazos, 'b' brazos, 'e' escote y cuello, 'p' piernas. Sin decirlo, una tela rosada o beige pasa por piel. */
 const CUERPOS = {
   'ropa-mujer-01': ['Female_Adult_01', 'F', 13, 60, ' pijama', 'ab', 'a'],
   'ropa-mujer-02': ['Female_Adult_02', 'F', 25, 110, '', 'ab', 'p'],
@@ -41,7 +41,7 @@ const CUERPOS = {
   'saco-mujer-04': ['Business_Female_04', 'F', 18, 110, 'oficina', '', 'e'],
   'salud-mujer-01': ['Medical_Female_01', 'F', 16, 110, 'salud', '', 'abe'],
   'salud-mujer-02': ['Medical_Female_02', 'F', 16, 110, 'salud docente', ''],
-  'cocina-mujer-01': ['Chef_Female_01', 'F', 16, 110, 'cocina', ''],
+  'cocina-mujer-01': ['Chef_Female_01', 'F', 16, 110, 'cocina', '', 'a'],
   'obra-mujer-01': ['Construction_Female_01', 'F', 16, 110, 'obra taller limpieza', ''],
   'policia-mujer-01': ['Security_Female_01', 'F', 16, 110, 'policia', ''],
   'ropa-hombre-01': ['Male_Adult_01', 'M', 13, 60, '', 'ab', 'abp'],
@@ -369,7 +369,7 @@ function repartoZonas(malla, reposo) {
       const porEncima = z > 0.06 ? 0.07 : 0.02; // adelante, el pelo empieza después de la frente
       return hueso === CABEZA && (y > ojos + porEncima || z < 0.01) ? ZONA.pelo : ZONA.nada;
     }
-    const sinTela = parte !== 'cuerpo' || [CABEZA, CUELLO, 8, 12, 15, 16, 19, 20].includes(hueso);
+    const sinTela = parte !== 'cuerpo' || [8, 12, 15, 16, 19, 20].includes(hueso);
     return sinTela ? ZONA.nada : ZONA.tela;
   });
 }
@@ -432,7 +432,8 @@ function recorreImagen(malla, parte, visita) {
           altura: mezcla(1, segundo, tercero),
           fondo: mezcla(2, segundo, tercero),
           lado: Math.abs(mezcla(0, segundo, tercero)),
-          hueso: malla.hueso[esquinas[cerca] * 4]
+          hueso: malla.hueso[esquinas[cerca] * 4],
+          mano: malla.mano[esquinas[cerca]]
         });
       }
   }
@@ -464,15 +465,31 @@ function puedeSerPelo(reposo, { altura, fondo, lado }, { tapaOrejas, esCola }, m
   return sobreLosOjos > (muyOscuro ? 0.03 : 0.045) || porAtras || alCostado || (esCola && muyOscuro && adelante < -0.07);
 }
 
-// lo que no cubre la ropa: las manos y el cuello, y lo que diga la tabla de cuerpos
+// Qué puntos son de una mano: los del pedazo de imagen que tiene dedos. El puño de la manga lo mueve el mismo hueso, pero es otro pedazo
+const DEDOS = [8, 12];
+function buscaManos(malla) {
+  const jefe = new Map(), // de cada lugar de la imagen, otro de su mismo pedazo
+    lugar = i => malla.uv[i * 2].toFixed(4) + ' ' + malla.uv[i * 2 + 1].toFixed(4) + malla.parte[i],
+    pedazo = clave => {
+      while (jefe.has(clave)) clave = jefe.get(clave);
+      return clave;
+    };
+  for (let desde = 0; desde < malla.indices.length; desde += 3) {
+    const [uno, ...otros] = [0, 1, 2].map(esquina => pedazo(lugar(malla.indices[desde + esquina])));
+    for (const otro of otros) if (pedazo(otro) !== pedazo(uno)) jefe.set(pedazo(otro), pedazo(uno));
+  }
+  const conDedos = new Set(malla.parte.flatMap((_, i) => (DEDOS.includes(malla.hueso[i * 4]) ? [pedazo(lugar(i))] : [])));
+  return malla.parte.map((_, i) => conDedos.has(pedazo(lugar(i))));
+}
+
+// lo que no cubre la ropa: las manos y lo que diga la tabla de cuerpos. El cuello viene con la cabeza: el del cuerpo es piel solo si hay escote
 const ANCHO_DEL_CUELLO = 0.075; // metros del medio al costado: más afuera, ya es el hombro
-function estaDesnudo(reposo, desnudo, { altura, hueso, lado }) {
-  if ([7, 8, 11, 12].includes(hueso)) return true;
-  if ([CUELLO, CABEZA].includes(hueso)) return lado < ANCHO_DEL_CUELLO || desnudo.includes('b');
+function estaDesnudo(reposo, desnudo, { altura, hueso, lado, mano }) {
+  if ([7, 8, 11, 12].includes(hueso)) return mano || desnudo.includes('a');
+  if ([CUELLO, CABEZA].includes(hueso)) return desnudo.includes('b') || (desnudo.includes('e') && lado < ANCHO_DEL_CUELLO);
   if (hueso === 6 || hueso === 10) return desnudo.includes('a');
   if (hueso === 5 || hueso === 9) return desnudo.includes('b');
-  const esElCuello = altura > reposo[CUELLO][1] - 0.02 && lado < ANCHO_DEL_CUELLO;
-  if (altura > reposo[PECHO][1]) return esElCuello || desnudo.includes('e');
+  if (altura > reposo[PECHO][1]) return desnudo.includes('e');
   return desnudo.includes('p') && altura < reposo[14][1] + 0.03;
 }
 
@@ -762,6 +779,7 @@ async function abrePersona(lector, archivo, partes, origen) {
     }),
     ancho = +Math.max(0, ...delCuello).toFixed(3),
     parte = recorta(malla, partes);
+  parte.mano = buscaManos(parte);
   for (const nombre in baldosas) if (!parte.parte.includes(nombre)) delete baldosas[nombre];
   return { parte, baldosas, deLaCara, escote, ancho, reposo };
 }
@@ -795,7 +813,11 @@ function muestrasDeCuerpo({ parte, baldosas, deLaCara, reposo }, desnudo) {
     alto = i => parte.posicion[i * 3 + 1],
     manos = medianaColor(colorea(parte, baldosas, deHueso(7, 8, 11, 12))),
     piel = manos && seAparta(manos, deLaCara, 0.35, 1.8) < 0.1 ? manos : deLaCara,
-    vestido = i => !estaDesnudo(reposo, desnudo, { altura: alto(i), hueso: parte.hueso[i * 4], lado: Math.abs(parte.posicion[i * 3]) }),
+    lado = i => Math.abs(parte.posicion[i * 3]),
+    // el forro del cuello, a la sombra, no cuenta para saber de qué color es la prenda
+    esForro = i => alto(i) > reposo[CUELLO][1] - 0.02 && lado(i) < ANCHO_DEL_CUELLO,
+    seVe = i => estaDesnudo(reposo, desnudo, { altura: alto(i), hueso: parte.hueso[i * 4], lado: lado(i), mano: parte.mano[i] }),
+    vestido = i => !esForro(i) && !seVe(i),
     tela = cumple => {
       const colores = colorea(parte, baldosas, i => cumple(i) && vestido(i)),
         color = medianaColor(colores);
