@@ -5,6 +5,7 @@
    Cada edificio se escribe una sola vez: con detalle 0, el mismo dibujo se queda solo con los volúmenes. */
 import * as T from 'three';
 import { azar, cartelUV } from './materiales.js';
+import { ALTO_DE_LAS_PAREDES, casaDeBarrio, colorDeLasTejas } from './casa-de-barrio.js';
 export const METROS = 6;
 const { PI, sin: seno, cos: coseno, abs, min, max, floor, round, hypot, sqrt } = Math;
 
@@ -46,6 +47,8 @@ const BLANCO = '#e6e2d8',
 const contorno = (ancho, alto, arco, cantidad = 6) => {
   const medio = ancho / 2,
     puntos = [[-medio, 0]];
+  if (arco === 'redondo')
+    return Array.from({ length: 12 }, (_, i) => [-medio * coseno((i * PI) / 6), medio + medio * seno((i * PI) / 6)]);
   if (!arco) {
     puntos.push([-medio, alto], [medio, alto]);
   } else if (arco === 'medio') {
@@ -2799,267 +2802,10 @@ const patioCasa = (taller, ancho, fondo, alto, opciones) => {
     taller.caja('metal', ancho * 0.12, 0, 0.3, 0.5, 1.05, 0.45, { col: '#d9d7cf' });
   });
 };
-// lo que distingue a cada casa de barrio sale de su número de lote
-const rasgosDeCasaMedia = (taller, lote, opciones) => {
-  const { w: ancho, d: fondo, i, px: puertaX, gx: cocheraX } = medidas(lote),
-    alto = 3,
-    estilo = (i * 7 + ((i / 3) | 0)) % 6,
-    color = opciones.color ? aLineal(opciones.color) : aLineal(MUROS[(i * 3 + 1) % 8]),
-    colorTecho = natural(lote.roof || '#a7552f', 0.62, 0.92),
-    altoTecho = taller.entre(1.9, 2.4),
-    colorMarco = i % 3 ? BLANCO : '#5a4636',
-    colorPuerta = PUERTAS[i % 6],
-    colorPorton = ['#d8d2c4', '#6a4c36', '#8e9494', '#c9bda6'][i % 4],
-    colorPostigo = i % 2 ? undefined : PUERTAS[(i * 5 + 2) % 6];
-  return {
-    ancho,
-    fondo,
-    i,
-    puertaX,
-    cocheraX,
-    alto,
-    estilo,
-    color,
-    colorTecho,
-    altoTecho,
-    colorMarco,
-    colorPuerta,
-    colorPorton,
-    colorPostigo
-  };
-};
-const paredesDeCasaMedia = (taller, casa) => {
-  const { ancho, fondo, i, puertaX, cocheraX, alto, estilo, color } = casa,
-    { colorMarco, colorPuerta, colorPorton, colorPostigo } = casa;
-  const W = (x, y, anchoVentana, altoVentana, extras = {}) =>
-      datosVentana(x, y, anchoVentana, altoVentana, { marco: colorMarco, ...extras }),
-    puerta = datosPuerta(puertaX, 1.02, 2.2, { col: colorPuerta, marco: colorMarco }),
-    porton = datosPuerta(cocheraX, 2.9, 2.35, {
-      tipo: 'porton',
-      col: colorPorton,
-      mat: i % 4 === 1 ? 'madera' : 'liso',
-      filas: 4,
-      cols: i % 4 === 1 ? 1 : 4,
-      marco: colorMarco
-    }),
-    ventanalX = (-ancho / 2 + puertaX - 0.6) / 2 - 0.1;
-  taller.puerta = [puertaX, fondo / 2 + 0.15];
-  const zocalo = [
-      { h: 0.9, mat: 'ladrillo', col: '#ffffff' },
-      { h: 0.55, mat: 'piedra', col: '#b8ab98' },
-      { h: 0.35, col: tono(color, 0.62) }
-    ][i % 3],
-    lados = {
-      s: [
-        W(ventanalX, 0.95, 1.7, 1.25, { postigos: colorPostigo, cantero: i % 4 === 1, guarda: i % 3 === 0 && !colorPostigo ? BLANCO : 0 }),
-        puerta,
-        porton
-      ],
-      e: [W(fondo * 0.22, 1.0, 1.1, 1.1, { reja: i % 5 === 0 ? HIERRO : 0 }), W(-fondo * 0.2, 1.0, 1.1, 1.1)],
-      o: [W(-fondo * 0.24, 0.95, 1.4, 1.2, { postigos: colorPostigo }), W(fondo * 0.2, 1.45, 0.7, 0.6)],
-      n: [
-        W(-ancho * 0.3, 0.95, 1.4, 1.2),
-        datosPuerta(ancho * 0.02, 0.9, 2.1, { col: '#8a8f8c', mat: 'liso', filas: 2 }),
-        W(ancho * 0.3, 1.35, 0.9, 0.7)
-      ]
-    };
-  const datosMuro = estilo === 3 ? { mat: 'ladrillo', col: '#ffffff' } : { col: color };
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    zoc: estilo === 3 ? { h: 0.3, mat: 'hormigon', col: '#a8a297' } : zocalo,
-    ...datosMuro,
-    ...lados
-  });
-  return datosMuro;
-};
-const hastialSobreLaCochera = (taller, casa, datosTecho) => {
-  const { ancho, fondo, puertaX, cocheraX, alto, altoTecho, colorTecho } = casa,
-    datosMuro = datosTecho.muro;
-  // hastial al frente sobre la cochera
-  dosAguas(taller, ancho, fondo, alto, altoTecho, datosTecho);
-  const largo = 3.9,
-    frente = fondo / 2 + 0.5,
-    altoHastial = altoTecho * 0.72;
-  taller.en(cocheraX, 0, frente - 1.2, PI / 2, () =>
-    dosAguas(taller, 2.6, largo, alto - 0.05, altoHastial, { ...datosTecho, al: 0.3, av: 0.32, canaleta: 0, ojo: 0 })
-  );
-  taller.lado('s', ancho, fondo, () => {
-    if (taller.d) {
-      taller.torno(
-        'liso',
-        cocheraX,
-        alto + altoHastial * 0.36,
-        0.15,
-        [
-          [0, 0],
-          [0, 0]
-        ],
-        3
-      );
-    }
-  });
-  for (const lado of [-1, 1])
-    taller.caja(datosMuro.mat || 'revoque', cocheraX + lado * 1.85, 0, fondo / 2 + 0.3, 0.3, alto - 0.1, 0.6, {
-      col: datosMuro.col,
-      sin: 'n'
-    });
-  taller.caja('madera', cocheraX, 2.5, fondo / 2 + 0.3, 3.5, 0.42, 0.5, { col: '#6e4d33', piso: 1 });
-  galeria(taller, puertaX - 0.35, fondo / 2, 2.0, 1.0, 2.9, { col: colorTecho, mat: 'teja' });
-};
-const techoDePizarra = (taller, lote, casa, datosTecho) => {
-  const { ancho, fondo, puertaX, alto, altoTecho } = casa;
-  dosAguas(taller, ancho, fondo, alto, altoTecho, {
-    ...datosTecho,
-    mat: 'pizarra',
-    col: natural(lote.roof || '#5d6f86', 0.35, 0.95),
-    zinc: '#6d7476'
-  });
-  taller.caja('hormigon', puertaX, 2.55, fondo / 2 + 0.6, 2.6, 0.14, 1.2, { col: '#c8c2b5', piso: 1, fijo: 1 });
-  taller.tubo(
-    'metal',
-    [
-      [puertaX + 1.1, 0.1, fondo / 2 + 1.05],
-      [puertaX + 1.1, 2.55, fondo / 2 + 1.05]
-    ],
-    0.05,
-    8,
-    { col: OSCURO }
-  );
-  taller.tubo(
-    'metal',
-    [
-      [puertaX + 0.9, 0.1, fondo / 2 + 1.05],
-      [puertaX + 0.9, 2.55, fondo / 2 + 1.05]
-    ],
-    0.05,
-    8,
-    { col: OSCURO }
-  );
-};
-const frenteViejoConCornisa = (taller, casa) => {
-  const { ancho, fondo, puertaX, alto, color } = casa;
-  // casa vieja de pueblo: frente alto con cornisa y techo de chapa atrás
-  const altoFrente = alto + 0.95;
-  taller.lado('s', ancho, fondo, () => {
-    taller.muro(ancho, altoFrente - alto, [], { col: color, y0: alto, pie: 1, tope: 1 });
-    taller.muro(ancho, altoFrente - alto, [], { col: color, y0: alto, pie: 1, tope: 1 });
-  });
-  taller.poli(
-    'revoque',
-    [
-      [ancho / 2, alto, fondo / 2 - 0.28],
-      [-ancho / 2, alto, fondo / 2 - 0.28],
-      [-ancho / 2, altoFrente, fondo / 2 - 0.28],
-      [ancho / 2, altoFrente, fondo / 2 - 0.28]
-    ],
-    { col: color }
-  );
-  taller.caja('hormigon', 0, altoFrente, fondo / 2 - 0.1, ancho + 0.1, 0.08, 0.5, { col: HUESO, piso: 1, fijo: 1 });
-  for (const lado of [1, -1])
-    taller.poli(
-      'revoque',
-      [
-        [(lado * ancho) / 2, alto, fondo / 2 - (lado > 0 ? 0 : 0.28)],
-        [(lado * ancho) / 2, alto, fondo / 2 - (lado > 0 ? 0.28 : 0)],
-        [(lado * ancho) / 2, altoFrente, fondo / 2 - (lado > 0 ? 0.28 : 0)],
-        [(lado * ancho) / 2, altoFrente, fondo / 2 - (lado > 0 ? 0 : 0.28)]
-      ],
-      { col: color }
-    );
-  const z = fondo / 2;
-  taller.cornisa(
-    ancho,
-    0.01,
-    alto + 0.15,
-    [
-      [0, 0],
-      [0.05, 0.02],
-      [0.08, 0.1],
-      [0.2, 0.16],
-      [0.24, 0.24],
-      [0.24, 0.3],
-      [0, 0.34]
-    ],
-    { z: z - 0.005, col: BLANCO, lados: 's' }
-  );
-  taller.cornisa(
-    ancho,
-    0.01,
-    0.0,
-    [
-      [0.05, 0],
-      [0.05, 0.5],
-      [0, 0.55]
-    ],
-    { z: z - 0.005, col: tono(color, 0.62), lados: 'x' }
-  );
-  if (taller.d)
-    for (const x of [-ancho / 2 + 0.2, puertaX - 0.95, puertaX + 0.95, ancho / 2 - 0.2])
-      taller.caja('liso', x, 0, z + 0.03, 0.32, alto + 0.15, 0.1, { col: BLANCO, sin: 'n' });
-  taller.en(0, 0, -0.15, 0, () =>
-    unAgua(taller, ancho - 0.1, fondo - 0.3, alto - 0.05, 0.7, { al: 0, av: 0, col: '#9b9f9d', muro: { col: color } })
-  );
-};
-const faldonesDesparejos = (taller, casa, datosMuro) => {
-  const { ancho, fondo, puertaX, alto } = casa;
-  // dos faldones a distinta altura, con ventiluces
-  taller.en(0, 0, -fondo * 0.14, 0, () => unAgua(taller, ancho, fondo * 0.72, alto, 1.15, { col: '#7d8584', al: 0.5, muro: datosMuro }));
-  taller.en(0, 0, fondo * 0.36, PI, () =>
-    unAgua(taller, ancho, fondo * 0.28, alto, 0.75, { col: '#7d8584', al: 0.1, av: 0.25, muro: { ...datosMuro } })
-  );
-  taller.caja('madera', puertaX, 2.55, fondo / 2 + 0.55, 2.8, 0.16, 1.1, { col: '#7a5839', piso: 1, fijo: 1 });
-  for (const lado of [-1.2, 1.2]) taller.caja('madera', puertaX + lado, 0, fondo / 2 + 0.95, 0.14, 2.55, 0.14, { col: '#7a5839' });
-};
-const techoDeCasaMedia = (taller, lote, casa, datosMuro) => {
-  const { ancho, fondo, puertaX, alto, estilo, altoTecho, colorTecho } = casa,
-    datosTecho = { muro: datosMuro, col: colorTecho };
-  if (estilo === 0) {
-    dosAguas(taller, ancho, fondo, alto, altoTecho, datosTecho);
-    galeria(taller, puertaX, fondo / 2, 2.5, 1.15, 2.95, { col: colorTecho, poste: 'ladrillo' });
-  } else if (estilo === 1) hastialSobreLaCochera(taller, casa, datosTecho);
-  else if (estilo === 2) {
-    cuatroAguas(taller, ancho, fondo, alto, altoTecho, { col: colorTecho });
-    galeria(taller, puertaX, fondo / 2, 2.4, 1.15, 2.95, { col: colorTecho, poste: 'columna' });
-  } else if (estilo === 3) techoDePizarra(taller, lote, casa, datosTecho);
-  else if (estilo === 4) frenteViejoConCornisa(taller, casa);
-  else faldonesDesparejos(taller, casa, datosMuro);
-};
-// chimenea, panel solar, tanque y antena
-const remateDeCasaMedia = (taller, casa) => {
-  const { ancho, fondo, i, alto, estilo, altoTecho } = casa;
-  if (estilo < 4) {
-    chimenea(taller, -ancho * 0.3, alto + 0.5, -fondo * 0.2, altoTecho + 0.55);
-    if (i % 2)
-      taller.en(
-        ancho * 0.22,
-        alto + altoTecho * 0.42 + 0.16,
-        fondo * 0.29,
-        0,
-        () => solar(taller, 0, 0.12, 0, 1.9, 1.1, 0),
-        Math.atan2(altoTecho, fondo / 2)
-      );
-  }
-  if (i % 3 !== 1)
-    tanque(
-      taller,
-      ancho * 0.28,
-      alto + (estilo === 4 ? 0.9 : estilo < 4 ? altoTecho * 0.35 : 1.0),
-      -fondo * 0.3,
-      0.5,
-      ['#33506b', '#4a4f52', '#b9b3a4'][i % 3]
-    );
-  antena(taller, -ancho * 0.1, alto + (estilo < 4 ? altoTecho : 1.2), -0.2, 1.7);
-};
 const casaMedia = (taller, lote, opciones) => {
-  const casa = rasgosDeCasaMedia(taller, lote, opciones),
-    { ancho, fondo, puertaX, cocheraX, alto } = casa;
-  const datosMuro = paredesDeCasaMedia(taller, casa);
-  techoDeCasaMedia(taller, lote, casa, datosMuro);
-  remateDeCasaMedia(taller, casa);
-  patioCasa(taller, ancho, fondo, alto, { px: puertaX, gx: cocheraX });
-  if (lote.pil) pileta(taller, ancho / 2 + 2.6, -0.3, 2.9, 6);
+  const construye = { METROS, cuerpo, azotea, dosAguas, cuatroAguas, balaustrada, tanque, chimenea, antena, farol, aire };
+  casaDeBarrio(taller, lote, medidas(lote), opciones, construye);
+  if (lote.pil) pileta(taller, (lote.w * METROS) / 2 + 2.6, -0.3, 2.9, 6);
 };
 
 const rasgosDeCasaAlta = (lote, opciones) => {
@@ -3703,9 +3449,9 @@ const casaVilla = (taller, lote, opciones) => {
 // ───── casa en obra: sube a medida que se paga. avance va de 0 a 1 ─────
 const GRIS_OBRA = '#b1ada3',
   MADERA_OBRA = '#b08a5a';
-const medidasDeObra = (lote, avance) => {
+const medidasDeObra = (lote, avance, manera) => {
   const { w: ancho, d: fondo, px: puertaX, gx: cocheraX } = medidas(lote),
-    alto = lote.k === 'villa' ? 2.35 : 3,
+    alto = lote.k === 'villa' ? 2.35 : (lote.k === 'medio' && ALTO_DE_LAS_PAREDES[manera]) || 3,
     dosPisos = lote.k === 'alto' || lote.k === 'country',
     altoTotal = dosPisos ? 5.9 : alto,
     tramo = (desde, hasta) => max(0, min(1, (avance - desde) / (hasta - desde))),
@@ -3877,6 +3623,8 @@ const tirantesDeObra = (taller, obra, altoTecho) => {
     fijo: 1
   });
 };
+// las casas comunes eligen sus tejas; las demás las traen en el lote
+const tejaDeLaObra = lote => natural(lote.k === 'medio' ? colorDeLasTejas(lote.i || 0) : lote.roof || TEJA[0], 0.62, 0.92);
 const tejasDeObra = (taller, lote, obra, altoTecho) => {
   const { ancho, fondo, altoTotal, tramo } = obra,
     pendiente = altoTecho / (fondo / 2),
@@ -3895,7 +3643,7 @@ const tejasDeObra = (taller, lote, obra, altoTecho) => {
             [desde + largoTeja, altoTotal + altoTecho + 0.24, 0],
             [desde, altoTotal + altoTecho + 0.24, 0]
           ],
-          { col: natural(lote.roof || TEJA[0], 0.62, 0.92) }
+          { col: tejaDeLaObra(lote) }
         );
         taller.poli(
           'madera',
@@ -3913,7 +3661,7 @@ const tejasDeObra = (taller, lote, obra, altoTecho) => {
           desde + largoTeja,
           altoTotal - pendiente * 0.45 + 0.28,
           aleroZ + 0.01,
-          natural(lote.roof || TEJA[0], 0.62, 0.92)
+          tejaDeLaObra(lote)
         );
       });
 };
@@ -3937,9 +3685,11 @@ const hastialesDeObra = (taller, obra, altoTecho) => {
       altoTotal + 0.1
     );
 };
-const techoDeObra = (taller, lote, obra) => {
+// de las casas comunes, solo el chalet lleva tejas; las demás terminan en una losa
+const llevaTejas = (lote, manera) => (lote.k === 'medio' ? manera === 'chalet' : lote.k === 'alto' || lote.k === 'campo');
+const techoDeObra = (taller, lote, obra, conTejas) => {
   const { ancho, fondo, altoTotal } = obra;
-  if (lote.k === 'country' || lote.k === 'villa' || lote.k === 'bajo') {
+  if (!conTejas) {
     taller.caja('hormigon', 0, altoTotal, 0, ancho + 0.5, 0.2, fondo + 0.5, { col: GRIS_OBRA, fijo: 1, piso: 1 });
   } else {
     const altoTecho = 2.1;
@@ -4055,15 +3805,15 @@ const herramientasDeObra = (taller, obra) => {
     for (const lado of [-0.7, 0.7]) taller.caja('madera', -ancho / 2 + 1 + lado, 0, 1.72, 0.07, 1.5, 0.05, { col: MADERA_OBRA });
   });
 };
-const obraCasa = (taller, lote, avance) => {
-  const obra = medidasDeObra(lote, avance),
+const obraCasa = (taller, lote, avance, manera) => {
+  const obra = medidasDeObra(lote, avance, manera),
     { fondo, puertaX, altoTotal, tramo } = obra;
   taller.puerta = [puertaX, fondo / 2 + 0.3];
   terrenoDeObra(taller, obra);
   const altoMuros = (altoTotal + 0.4) * tramo(0.1, 0.62);
   columnasDeObra(taller, obra);
   paredesDeObra(taller, obra, altoMuros);
-  if (avance > 0.62) techoDeObra(taller, lote, obra);
+  if (avance > 0.62) techoDeObra(taller, lote, obra, llevaTejas(lote, manera));
   if (avance > 0.2 && avance < 0.97 && taller.d) andamioDeObra(taller, obra, altoMuros);
   acopioDeObra(taller, obra);
   if (taller.d) herramientasDeObra(taller, obra);
@@ -10397,7 +10147,7 @@ export function edificio(id, lote, opciones = {}) {
   taller.puerta = [0, (lote.d * METROS) / 2 + 0.2];
   if (lote.t === 'casa' && opciones.lote === 'libre') loteLibre(taller, lote);
   else if (lote.t === 'casa' && opciones.obra !== undefined && opciones.obra < 1) {
-    obraCasa(taller, lote, max(0, opciones.obra));
+    obraCasa(taller, lote, max(0, opciones.obra), opciones.manera);
     if (lote.lt && opciones.obra > 0.3) fondoCasa(taller, lote, 1);
   } else if (lote.t === 'casa') {
     (CASA[lote.k] || casaMedia)(taller, lote, opciones);

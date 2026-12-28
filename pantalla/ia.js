@@ -534,6 +534,7 @@ function htmlLugar() {
         ...renglonesDeLoQueFalta(lugar),
         mas.length && `Pesa más ${enumera(mas)}`,
         men.length && `Pesa menos ${enumera(men)}`,
+        lugar.casas && 'Las casas están hechas de otra manera que en un pueblo común',
         lugar.parejo < 45 && 'Unos pocos arrancan con mucho más que el resto',
         lugar.parejo > 55 && 'La mayoría arranca con algo parecido',
         ...(lugar.cosas || []).map(r => leeRegla({ v: 'tiene', ...r }).replace(/\.$/, ''))

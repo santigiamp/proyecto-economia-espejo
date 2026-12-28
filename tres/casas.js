@@ -24,7 +24,8 @@ const firmaDeEdificio = (datos, id, W) => {
     obra ? Math.min(4, Math.floor(avanceDeObra(obra) * 5)) : '',
     cuenta && cuenta.dc > 20 ? 'sol' : '',
     local ? local.f : '',
-    local && local.cer ? 1 : ''
+    local && local.cer ? 1 : '',
+    datos.PLACES[id].t === 'casa' ? datos.manera(id) : ''
   ].join();
 };
 // que el umbral y los canteros no pisen la calle
@@ -64,13 +65,14 @@ function centraZona(fichas, zona) {
 }
 
 function construye(ficha, detalle) {
-  const [lote, obra, , rubro, cerrado] = ficha.f.split(','),
+  const [lote, obra, , rubro, cerrado, manera] = ficha.f.split(','),
     id = ficha.id;
   return edificio(id, ficha.b, {
     obra: obra !== '' ? (+obra + 0.5) / 5 : undefined,
     lote: lote || undefined,
     rubro: rubro || undefined,
     cerrado: !!cerrado,
+    manera: manera || undefined,
     semilla: +id.replace(/\D/g, '') || id.length * 31 + id.charCodeAt(0),
     detalle: detalle
   });

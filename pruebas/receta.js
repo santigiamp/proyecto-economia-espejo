@@ -53,7 +53,7 @@ const escribe = (semilla, fecha, condiciones, lugar) => {
 const CASOS = [
   ['el pueblo de siempre', escribe(7, '2026-12-28', {}, null)],
   ['otra semilla y otra fecha, con problemas', escribe(41, '2024-03-01', { tra: 2, pre: 1 }, { sin: ['taller'], parejo: 80, vive: { campo: 4 } })],
-  ['1.000 personas', escribe(12, '2026-07-15', {}, { gente: 1000, vive: { campo: 3, industria: 0 }, parejo: 20 })]
+  ['1.000 personas', escribe(12, '2026-07-15', {}, { gente: 1000, vive: { campo: 3, industria: 0 }, parejo: 20, casas: { ladrillo: 4, moderna: 0 } })]
 ];
 const distintas = new Set();
 for (const [nombre, texto] of CASOS) {
@@ -106,6 +106,8 @@ prueba.ve(
       { vive: raro },
       { vive: { campo: raro } },
       { vive: ['campo'] },
+      { casas: { adobe: 3 } },
+      { casas: raro },
       { parejo: null },
       { sin: 'taller' },
       { sin: [raro] },

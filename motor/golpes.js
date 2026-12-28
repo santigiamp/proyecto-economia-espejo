@@ -364,6 +364,7 @@ const Motor = {
   sinLugar,
   papelDe,
   RUBROS,
+  MANERAS_DE_CONSTRUIR,
   GENTE0,
   LOTES,
   LOTE,

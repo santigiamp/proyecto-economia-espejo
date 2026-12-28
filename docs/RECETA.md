@@ -31,6 +31,7 @@ Guarda **cómo nace** el pueblo, no lo que pasó jugando: para eso están los ex
 | `arranca` | Con qué problemas empieza: 1 si pasa, 2 si es grave. `tra` falta trabajo, `pre` suben los precios, `dol` quedan pocos dólares, `est` el Estado debe, `cas` las casas tienen pocos ahorros, `mat` casas y calles dañadas |
 | `gente` | Cuántas personas viven, hasta 1.000. Menos de las del comienzo no se puede |
 | `vive` | Cuánto pesa cada rubro contra un pueblo común: 1 es lo común, 0 nada, hasta 10. Son `campo`, `industria`, `energia`, `construccion`, `comercio`, `servicios` y `estado` |
+| `casas` | De qué manera están hechas las casas comunes, contra lo común: 1 es lo común, 0 que no hay, hasta 10. Son `sencilla`, `chalet`, `ladrillo`, `racional`, `italiana` y `moderna`. Cambia solo cómo se ven |
 | `parejo` | Qué tan parecido arranca cada uno: de 0, unos pocos tienen casi todo, a 100 |
 | `sin` | Qué lugares no hay. Los nombres están en `PAPEL` (`motor/datos.js`) |
 | `cosas` | Qué cosas lleva encima la gente, además de lo de siempre: `[{ "c": "libro", "desde": 6, "hasta": 130, "x": 40 }]` es que cuatro de cada diez, desde los seis años, tienen uno. Con `"da": "internet"` alcanza para conectarse |

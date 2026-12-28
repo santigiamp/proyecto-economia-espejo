@@ -63,16 +63,26 @@ function leeCondiciones(pedidas, avisos) {
       else if (nivel !== 0) avisos.push(`«${clave}» puede ser 0, 1 o 2`);
   return condiciones;
 }
-function leeDeQueVive(pedido, avisos) {
-  const vive = {};
-  if (!esUnaFicha(pedido)) avisos.push('«vive» no se entiende');
+function leePesos(pedido, avisos, { dato, catalogo, ajeno, ninguno }) {
+  // cuántas veces lo común pesa cada cosa del catálogo
+  const pesos = {};
+  if (!esUnaFicha(pedido)) avisos.push(`«${dato}» no se entiende`);
   else
-    for (const [rubro, peso] of Object.entries(pedido))
-      if (Object.hasOwn(Motor.RUBROS, rubro)) vive[rubro] = numeroDeLaReceta(rubro, peso, 0, 10, avisos);
-      else avisos.push(`Vivir de «${claveAjena(rubro)}»`);
-  if (Object.keys(Motor.RUBROS).every(rubro => vive[rubro] === 0)) avisos.push('Que no viva de nada: queda como un pueblo común');
-  return vive;
+    for (const [clave, peso] of Object.entries(pedido))
+      if (Object.hasOwn(catalogo, clave)) pesos[clave] = numeroDeLaReceta(clave, peso, 0, 10, avisos);
+      else avisos.push(`${ajeno} «${claveAjena(clave)}»`);
+  if (Object.keys(catalogo).every(clave => pesos[clave] === 0)) avisos.push(`${ninguno}: queda como un pueblo común`);
+  return pesos;
 }
+const leeDeQueVive = (pedido, avisos) =>
+    leePesos(pedido, avisos, { dato: 'vive', catalogo: Motor.RUBROS, ajeno: 'Vivir de', ninguno: 'Que no viva de nada' }),
+  leeLasCasas = (pedido, avisos) =>
+    leePesos(pedido, avisos, {
+      dato: 'casas',
+      catalogo: Motor.MANERAS_DE_CONSTRUIR,
+      ajeno: 'Casas de la manera',
+      ninguno: 'Que no haya casas de ninguna manera'
+    });
 function leeLoQueFalta(pedido, avisos) {
   if (!Array.isArray(pedido)) {
     avisos.push('«sin» tiene que ser una lista');
@@ -103,6 +113,7 @@ function leeCosas(pedido, avisos) {
 const LEE_DEL_LUGAR = {
   gente: (pedido, avisos) => numeroDeLaReceta('gente', pedido, Motor.GENTE0, 1000, avisos),
   vive: leeDeQueVive,
+  casas: leeLasCasas,
   parejo: (pedido, avisos) => numeroDeLaReceta('parejo', pedido, 0, 100, avisos),
   sin: leeLoQueFalta,
   cosas: leeCosas

@@ -18,6 +18,7 @@ const CASAS = [
 // La ficha del lugar: todo lo que hay que decir para armarlo. Nadie dice a qué se dedica cada persona: sale de acá
 //   sin: qué papeles no cumple nadie (['taller', 'seguros']). Ese lugar no abre nunca: para el motor es una empresa cerrada, igual que una que cerró jugando.
 //   gente: cuántas personas viven. vive: de qué vive el lugar, cada rubro con cuántas veces lo común pesa (campo: 3 es el triple; 0, nada). parejo: qué tan parecido arranca cada uno, de 0 a 100; 50 es como el pueblo del comienzo
+//   casas: cómo están construidas, cada manera con cuántas veces lo común (ladrillo: 4 es que abundan; 0, que no hay). No cambia ninguna cuenta: lo lee el mapa
 const LOTES = 368,
   LOTE = numero => ['bajo', 'medio', 'medio', 'alto', 'medio', 'bajo', 'medio', 'medio', 'bajo', 'medio'][numero % 10]; // cuántas casas más entran en el mapa y de qué tipo es cada una, de la más cercana a la más lejana. Dónde queda cada lote lo sabe el mapa (pueblo.js)
 const HOGARES = [
@@ -33,15 +34,21 @@ const PAREJO = [
   [2, 4, 3, 1],
   [0.3, 5, 4.5, 0.2]
 ]; // cuántas familias hay de cada nivel si arranca muy desparejo, como el comienzo o muy parejo
+// cuántas veces lo común pesa cada cosa de un catálogo, de 0 a 10. Si no queda ninguna, todas como siempre
+function pesosDe(catalogo, pedido) {
+  const pesos = {};
+  for (const clave in catalogo) {
+    const peso = aNumero((pedido || {})[clave]);
+    pesos[clave] = Number.isFinite(peso) ? acotaEntre(peso, 0, 10) : 1;
+  }
+  if (!Object.values(pesos).some(peso => peso > 0)) for (const clave in pesos) pesos[clave] = 1;
+  return pesos;
+}
 function lugar(ficha) {
   // completa y revisa una ficha: acepta solo un número, y nunca deja algo fuera de lo que el motor aguanta
   const z = typeof ficha === 'number' || !ficha ? { gente: ficha || 0 } : ficha,
-    vive = {};
-  for (const rubro in RUBROS) {
-    const x = aNumero((z.vive || {})[rubro]);
-    vive[rubro] = Number.isFinite(x) ? acotaEntre(x, 0, 10) : 1;
-  }
-  if (!Object.values(vive).some(x => x > 0)) for (const rubro in vive) vive[rubro] = 1;
+    vive = pesosDe(RUBROS, z.vive),
+    casas = pesosDe(MANERAS_DE_CONSTRUIR, z.casas);
   const cosas = enLista(z.cosas)
     .map(limpiaCosa)
     .filter(c => typeof c === 'object')
@@ -53,6 +60,7 @@ function lugar(ficha) {
     vive,
     parejo: Number.isFinite(aNumero(z.parejo)) ? acotaEntre(aNumero(z.parejo), 0, 100) : 50,
     ...(cosas.length ? { cosas } : {}),
+    ...(Object.values(casas).some(peso => peso !== 1) ? { casas } : {}),
     ...(sin.length ? { sin } : {})
   };
 }

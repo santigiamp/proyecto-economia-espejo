@@ -4019,6 +4019,20 @@
       ]
     ],
     enPlaza = ([x, y]) => x > PZR[0] - 0.02 && x < PZR[2] + 0.02 && y > PZR[1] - 0.02 && y < PZR[3] + 0.02; // al empezar de cero: la huella de la puerta de la iglesia a la plaza, y las primeras calles, marcadas en la tierra
+  // de qué manera está hecha cada casa común. El número de casa recorre las maneras con el salto de la proporción áurea, que
+  // reparte parejo: respeta cuánto hay de cada una y dos vecinas casi nunca salen iguales
+  const SALTO_AUREO = 0.6180339887,
+    SALTO_DE_PUEBLO = 0.754877666; // otra semilla, otro comienzo
+  const maneraDeLaCasa = id => {
+    const comunes = Motor.MANERAS_DE_CONSTRUIR,
+      pedidas = (W.lug && W.lug.casas) || {},
+      peso = manera => comunes[manera] * (pedidas[manera] === undefined ? 1 : pedidas[manera]),
+      maneras = Object.keys(comunes).filter(manera => peso(manera) > 0),
+      total = maneras.reduce((suma, manera) => suma + peso(manera), 0);
+    let resto = (((PLACES[id].i || 0) * SALTO_AUREO + W.seed * SALTO_DE_PUEBLO) % 1) * total;
+    for (const manera of maneras) if ((resto -= peso(manera)) < 0) return manera;
+    return maneras.at(-1);
+  };
   const datos3 = () => ({
       solo,
       monte,
@@ -4050,6 +4064,7 @@
       red,
       loteo: () => claveLoteo,
       local: id => (W && W.sed && W.sed[id] ? { f: Motor.rubro(W.sed[id]), cer: !!W.sedc[id] } : null),
+      manera: maneraDeLaCasa,
       esquina: (x, y) => cruce(red(), x, y),
       WEST: BORDE_OESTE,
       VY: BORDE_SUR,

@@ -891,6 +891,8 @@ const RUBROS = {
   servicios: ['tele', 'clin', 'estu', 'limp', 'inmo', 'aseg', 'trans', 'bn', 'bs'],
   estado: ['gob', 'bc']
 };
+// Cómo están hechas las casas comunes: cuánto pesa cada manera de construir en un pueblo como cualquiera. La ficha del lugar dice cuántas veces eso
+const MANERAS_DE_CONSTRUIR = { sencilla: 1.5, chalet: 1.4, ladrillo: 1.1, racional: 1, italiana: 1, moderna: 0.7 };
 // Cómo se llama cada cuenta en los libros de quien la lleva distinto: ban, lo que tiene en el banco; ven, lo que cobra; mer, la mercadería; bie, los bienes; cmv, lo que le cuesta lo que vende
 const CTN = {
   ban: { bn: 'Reservas y billetes', bs: 'Reservas y billetes' },
