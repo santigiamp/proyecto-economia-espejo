@@ -9,7 +9,8 @@ const { registerHooks } = require('module'),
   MEDIO_PASO = 0.4, // metros libres a cada lado del medio de la puerta
   CABEZA = 1.9,
   ESCALON = 0.85, // hasta acá es umbral o escalinata
-  DETRAS = 0.18, // entre donde se para quien entra y la hoja, si la puerta está más adentro que el lote
+  DETRAS = 0.27, // la pared está por lo menos a esto de donde se para quien entra
+  DETRAS_DE_LA_CASILLA = 0.18, // en la planta de gas se entra pegado a la hoja
   DELANTE = 0.35, // y hacia la vereda
   PASO_DE_MUESTRA = 0.15,
   METROS = 6, // una casilla del mapa
@@ -48,9 +49,9 @@ function* triangulosDe({ geo }) {
   for (let i = 0; i < orden.length; i += 3) yield orden.slice(i, i + 3).map(punto);
 }
 // qué material hay en el lugar donde se para quien está por entrar
-function queTapaLaEntrada({ piezas, puerta }, fondo) {
+function queTapaLaEntrada({ piezas, puerta }, id, fondo) {
   const [x, z] = puerta,
-    detras = Math.min(Math.max(DETRAS, z - fondo / 2 - 0.03), 0.6),
+    detras = id === 'gas' ? DETRAS_DE_LA_CASILLA : Math.min(Math.max(DETRAS, z - fondo / 2 - 0.03), 0.6),
     miraAlEste = Math.abs(x) > Math.abs(z) && !z, // la iglesia da a la plaza
     enElPaso = ([puntoX, alto, puntoZ]) => {
       const [costado, frente] = miraAlEste ? [puntoZ - z, puntoX - x] : [puntoX - x, puntoZ - z];
@@ -90,7 +91,7 @@ const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma +
       numeros = numerosDe(cerca);
     if (!numeros.length || !numeros.every(Number.isFinite)) return rotos.push(nombre);
     if (cerca.puerta) {
-      const estorbo = !SIN_PUERTA_A_LA_VISTA.includes(id) && queTapaLaEntrada(cerca, PLACES[id].d * METROS);
+      const estorbo = !SIN_PUERTA_A_LA_VISTA.includes(id) && queTapaLaEntrada(cerca, id, PLACES[id].d * METROS);
       if (estorbo) tapados.push(`${nombre} (${estorbo})`);
       if (String(cerca.puerta) !== String(lejos.puerta)) distintos.push(`${nombre}, la puerta`);
     }

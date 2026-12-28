@@ -132,7 +132,7 @@ function relojDelFrente(taller, { fondo, alto }) {
   taller.caja('liso', 0, y, fondo / 2 - 0.2, 2.6, 1.75, 0.5, { col: PIEDRA_CLARA, fijo: 1 });
   taller.caja('liso', 0, y + 1.75, fondo / 2 - 0.2, 3, 0.18, 0.8, { col: PIEDRA_CLARA, piso: 1, fijo: 1 });
   taller.caja('liso', 0, y + 1.93, fondo / 2 - 0.2, 1.6, 0.26, 0.55, { col: PIEDRA_CLARA, fijo: 1 });
-  taller.dibujo('reloj', 0, y + 0.95, fondo / 2 + 0.065, 1.25);
+  taller.reloj(0, y + 0.95, fondo / 2 + 0.065, 1.25);
 }
 
 // ───── el del norte ─────

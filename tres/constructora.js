@@ -47,7 +47,7 @@ export function oficinaDeLaConstructora(taller, { ancho, fondo }, construye) {
     tope: 1,
     zoc: { h: 0.3, mat: 'hormigon', col: '#a5a198' },
     s: [
-      datosVentana(-0.95, 0.42, 2.7, 2.1, { ...vidrio, hojas: 3, trav: [0.75], alf: 0 }),
+      datosVentana(-0.87, 0.42, 2.5, 2.1, { ...vidrio, hojas: 3, trav: [0.75], alf: 0 }),
       datosPuerta(1.4, 1, 2.35, { tipo: 'vidrio', piso: 2, hojas: 1, marco: OSCURO }),
       datosVentana(arriba.x, arriba.y, arriba.w, arriba.h, { ...vidrio, hojas: 4, alf: 0 })
     ],
