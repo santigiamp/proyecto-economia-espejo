@@ -56,8 +56,9 @@ export const cuantoApoya = (sexo, cual) => (grabado ? grabado.clips[sexo].camina
    del piso; `cabecea`, cuánto baja la punta. */
 export function pisadaGrabada(sexo, cual, ciclo) {
   if (!grabado) {
-    const vuelo = Math.max(0, (ciclo - 0.6) / 0.4);
-    return { avanza: vuelo, alza: Math.sin(Math.PI * vuelo) * 0.05, cabecea: 0 };
+    const vuelo = Math.max(0, (ciclo - 0.6) / 0.4),
+      empuja = Math.max(0, (ciclo - 0.4) / 0.2);
+    return { avanza: vuelo, alza: Math.sin(Math.PI * vuelo) * 0.05, cabecea: vuelo ? 0.7 - vuelo : empuja * 0.7 };
   }
   const clip = grabado.clips[sexo].camina[cual];
   leeMomento(clip, ciclo, grabado.porCuadro, grabado.porPie);

@@ -286,6 +286,16 @@ async function leeCaminata(sexo, nombre) {
   return { dura: grabacion.dura, largo: +largo.toFixed(3), apoyado: +apoyado.toFixed(3), cuadros };
 }
 
+/* El tronco y los brazos son los de cada grabación; las piernas, siempre las de una sola. En las demás el talón se levanta antes de tiempo:
+   con el paso del juego, la rodilla de atrás quedaba doblada más de 50 grados y parecía que caminaban agachados. */
+const PIERNAS = ['M', 'stroll'];
+async function armaCaminata(sexo, nombre) {
+  const suya = await leeCaminata(sexo, nombre),
+    { cuadros, largo, apoyado } = await leeCaminata(...PIERNAS),
+    cambiaPiernas = (cuadro, i) => [...cuadro.slice(0, -POR_PIE - 1), ...cuadros[i].slice(-POR_PIE - 1)];
+  return { dura: suya.dura, largo, apoyado, cuadros: suya.cuadros.map(cambiaPiernas) };
+}
+
 const abierto = abre('movimientos.bin'),
   movimientos = { indice: abierto.indice, giros: abierto.lee('q'), corridas: abierto.lee('r') },
   indice = { palancas: PALANCAS, porBrazo: POR_BRAZO, porPie: POR_PIE, escala: ESCALA, clips: {} },
@@ -295,7 +305,7 @@ for (const [sexo, clases] of Object.entries(SACA)) {
   for (const [clase, nombres] of Object.entries(clases)) {
     indice.clips[sexo][clase] = [];
     for (const nombre of nombres) {
-      const { cuadros, ...ficha } = clase === 'camina' ? await leeCaminata(sexo, nombre) : leeClip(movimientos, sexo, nombre),
+      const { cuadros, ...ficha } = clase === 'camina' ? await armaCaminata(sexo, nombre) : leeClip(movimientos, sexo, nombre),
         desde = valores.length;
       for (const cuadro of cuadros) valores.push(...cuadro.map(valor => Math.round(Math.max(-127, Math.min(127, valor * ESCALA)))));
       indice.clips[sexo][clase].push({ desde, cuadros: cuadros.length, ...ficha });

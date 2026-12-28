@@ -825,7 +825,8 @@ function muestrasDeCuerpo({ parte, baldosas, deLaCara, reposo }, desnudo) {
     lado = i => Math.abs(parte.posicion[i * 3]),
     // el forro del cuello, a la sombra, no cuenta para saber de qué color es la prenda
     esForro = i => alto(i) > reposo[CUELLO][1] - 0.02 && lado(i) < ANCHO_DEL_CUELLO,
-    seVe = i => estaDesnudo(reposo, desnudo, { altura: alto(i), hueso: parte.hueso[i * 4], lado: lado(i), mano: parte.mano[i] }),
+    punto = i => ({ altura: alto(i), hueso: parte.hueso[i * 4], lado: lado(i), fondo: parte.posicion[i * 3 + 2], mano: parte.mano[i] }),
+    seVe = i => estaDesnudo(reposo, desnudo, punto(i)),
     vestido = i => !esForro(i) && !seVe(i),
     tela = (cumple, tapado = vestido) => {
       const colores = colorea(parte, baldosas, i => cumple(i) && tapado(i)),
