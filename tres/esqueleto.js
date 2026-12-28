@@ -31,11 +31,11 @@ const LUZ_DE_BORDE = `
 	float canto_ = pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.) * smoothstep(-.1, .9, dot(-geometryViewDir, directLight.direction));
 	reflectedLight.directDiffuse += canto_ * directLight.color * BRDF_Lambert(material.diffuseColor * 1.6 + .10);`;
 
-// en la piel (`piel_`) la luz pasa un poco para el lado de la sombra, más la roja
+// en la piel (`piel_`) la luz pasa un poco para el lado de la sombra, más la roja. Si la roja pasa mucho más que las otras, la cara se ve naranja
 const LUZ_EN_LA_PIEL = `
 	if (piel_ > .5) {
 		float nl_ = dot(geometryNormal, directLight.direction);
-		vec3 w_ = vec3(.34, .13, .07);
+		vec3 w_ = vec3(.17, .11, .085);
 		irradiance = clamp((nl_ + w_) / (1. + w_), 0., 1.) * directLight.color;
 	}`;
 

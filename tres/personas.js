@@ -14,6 +14,7 @@ const CABEZA = 4, // el hueso
   A_LA_VEZ = 6, // cuántos modelos se bajan juntos
   LADO_COMUN = 512, // píxeles por baldosa de la imagen de siempre; de muy cerca se usa la entera, de 1024
   FINAS = [4, 8, 16, 60], // cuántos modelos tienen a la vez la imagen entera, según el nivel de calidad
+  APAGA_LA_PIEL = 0.2, // cuánto se le baja la intensidad al color de la piel: las fotos son más coloradas que una persona al sol
   CLARO_DE_FOTO = 1.3; // las pieles fotografiadas son más oscuras que las de la paleta del juego: por cuánto se comparan
 
 const claridad = color => color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
@@ -83,6 +84,7 @@ const PINTA = `
 	co_ = tine_(co_, pr(8), medias.y, vZona.x * clamp(-ropa_, 0., 1.) * (1. - esPiel_));
 	co_ = tinePelo_(co_, pr(1), medias.z, max(vZona.z, esCabeza * clamp(ropa_, 0., 1.)) * (1. - esPiel_));
 	co_ *= mix(vec3(1.), esCabeza > .5 ? pr(13).rgb : pr(12).rgb, esPiel_);
+	co_ = mix(co_, vec3(dot(co_, vec3(.2126, .7152, .0722))), ${APAGA_LA_PIEL} * esPiel_);
 	diffuseColor.rgb *= co_;`;
 
 // el relieve trae dos lados de la normal y, en el tercero, la aspereza
