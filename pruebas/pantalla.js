@@ -645,7 +645,8 @@ const ANTES =
       await lee('El IVA baja a 10%');
       await evalua(`document.querySelector('[data-xt="30"]').click(); document.querySelector('[data-xgo]').click(); 1`);
       prueba.ve(await hasta(`interfaz.x.paso === 'ver' && LEX.length > 0`, 30), 'el experimento termina y queda guardado');
-      await espera(800);
+      // el navegador escribe por su cuenta: si se recarga antes de que termine, no queda nada
+      await hasta(`((await grande(undefined, 'lista')) || []).length === LEX.length`, 20);
       await evalua(`document.querySelector('[data-xotro]').click(); 1`);
       prueba.ve(
         (await evalua('fechaCompleta(A.day)')) === diaEmpieza &&
@@ -678,17 +679,10 @@ const ANTES =
       await evalua(
         `document.querySelector('[data-xotro]').click(); document.querySelector('[data-o=exg]').open = true; window.__id = document.querySelector('[data-xb]').dataset.xb; document.querySelector('[data-xb]').click(); 1`
       );
-      const habia = await evalua(`grande(undefined, 'x' + __id).then(o => !!o)`);
+      const habia = await evalua(`!!(await grande(undefined, 'x' + __id))`);
       await evalua(`document.querySelector('.ask [data-yes]').click(); 1`);
-      await espera(700);
-      prueba.ve(
-        habia &&
-          (await evalua(`LEX.length === ${guardados}`)) &&
-          (await evalua(
-            `Promise.all([grande(undefined, 'lista'), grande(undefined, 'x' + __id)]).then(([l, o]) => l.length === ${guardados} && !o)`
-          )),
-        'y se puede borrar'
-      );
+      const borrado = `LEX.length === ${guardados} && (await grande(undefined, 'lista')).length === ${guardados}`;
+      prueba.ve(habia && (await hasta(`${borrado} && !(await grande(undefined, 'x' + __id))`, 10)), 'y se puede borrar');
     }
     if (!PARTE || PARTE === 'fondo') {
       // algo que llega y queda: corre como una ley, con las diez copias, y el primer día decide quien dirige cada lugar al que le toca
