@@ -514,7 +514,7 @@ function curvas(ensayo, movidos) {
   // las curvas que más se separaron, juntas y con la misma escala de tiempo
   if (A.hist.at(-1).m - Math.floor(mesConParte(ensayo.d)) < 3 || movidos.length < 2) return '';
   const mesDelCambio = mesConParte(ensayo.d);
-  const aclara = 'Cada gráfico dice la diferencia de hoy. El texto y la tabla, el promedio de los últimos meses en lo que se mide mes a mes.';
+  const aclara = 'Cada gráfico compara el último mes cerrado. El texto y la tabla, en lo que se mide mes a mes, comparan el promedio de los últimos meses.';
   return `<div class="leg">${leyenda()}</div><p class="mut">${aclara}</p><div class="figs">${movidos
     .slice(0, 6)
     .map(x => {
