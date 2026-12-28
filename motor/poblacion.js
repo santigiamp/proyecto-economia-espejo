@@ -56,6 +56,7 @@ function lugar(ficha) {
     ...(sin.length ? { sin } : {})
   };
 }
+const esElLugarDeSiempre = ficha => JSON.stringify(lugar(ficha)) === JSON.stringify(lugar()); // ¿es el pueblo del comienzo, sin nada distinto?
 function sorteaPorPeso(semilla, que, opciones) {
   // opciones: [cosa, peso]
   let resto = azarDeLaClave(semilla, que) * opciones.reduce((t, x) => t + x[1], 0);

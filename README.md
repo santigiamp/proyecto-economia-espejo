@@ -68,6 +68,8 @@ Los pasos para cada caso están en [Conectar una IA](docs/CONECTAR.md). En el ju
 
 Si el juego te dice que algo todavía no lo puede hacer, encontraste algo que falta programar, y lo puede hacer cualquiera, con su propia IA. La [guía para colaborar](docs/CONTRIBUTING.md) muestra un ejemplo de punta a punta.
 
+Un pueblo se puede guardar en un archivo chico y pasárselo a otra persona, que lo abre en su juego y ve el mismo. También se puede cambiar a mano: [la receta de un pueblo](docs/RECETA.md) explica cada dato.
+
 Si trabajás en economía, educación, tecnología o políticas públicas, interesa tu mirada: ¿qué probarías primero?
 
 Para leer más: [el plan](docs/PLAN.md), con las etapas que faltan; [el rumbo](docs/RUMBO.md), con las ideas y el porqué; [de pueblo a ciudad](docs/CIUDAD.md); [cómo funciona el motor](docs/MOTOR.md), con las fórmulas y los supuestos, para economistas e investigadores; [mediciones](docs/MEDICIONES.md), con lo que dio cada prueba y sus fallas; [piezas que faltan](docs/PIEZAS.md), para quien quiera sumar algo; y [créditos y permisos](docs/CREDITOS.md), con de dónde sale lo que el proyecto usa y no hizo.

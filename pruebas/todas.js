@@ -32,6 +32,7 @@ const PRUEBAS = [
     ['situaciones.js', '7'],
     ['piezas.js', '7'],
     ['poblacion.js', '400'],
+    ['receta.js'],
     ['vacios.js', '7', '--cada', '--cosas'],
     ['vacios.js', '7', '--cada', '--servicios'],
     ['vacios.js', '11', '--juntos'],

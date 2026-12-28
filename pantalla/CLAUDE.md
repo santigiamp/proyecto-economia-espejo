@@ -7,6 +7,7 @@ Los nombres de archivo van sin la carpeta. Las reglas generales están en el `CL
 | `pantalla/tableros.js`, `pantalla/envivo.js` | Números de cada ficha, gráficos y registro hora por hora |
 | `pantalla/paneles.js`, `pantalla/oficina.js`, `pantalla/experimento.js` | Paneles, libros contables, experimento e informe |
 | `pantalla/partida.js` | Elegir el punto de partida y seguir cómo va ese problema |
+| `pantalla/receta.js` | Guardar un pueblo en un archivo chico y abrirlo: semilla, fecha, condiciones y ficha del lugar (`docs/RECETA.md`). Un dato nuevo del lugar se suma en `Motor.lugar` y en `LEE_DEL_LUGAR` |
 | `pantalla/hecho.js` | Corre un hecho día por día, le pregunta a quien se entera y cuenta qué pasó |
 | `pantalla/repetir.js` | Repetir un experimento y guardarlo en un archivo. `apunta` saca la foto justo antes de que corra, `responden` anota lo que decidió la gente (o lo vuelve a usar), `igualR` comprueba que dé lo mismo. Todo cambio al mundo durante un experimento tiene que pasar por ahí o por `cambio`, o deja de poder repetirse. Un archivo ajeno pasa siempre por `limpiaR` |
 | `pantalla/mundos.js` | Varios mundos del mismo día, con cuatro suertes cada uno. No toca `A` ni `B` |

@@ -366,8 +366,10 @@ function reset() {
   vaciaLosPagos();
   frena();
   Pueblo.sigue = null;
-  NACE = null;
+  dejaDeArmar();
   NACIDOS.clear();
+  interfaz.nac = interfaz.lee = null;
+  recetaQueNoSeAbrio = '';
   A = nacerYa({}, 'anda');
   graba(A);
   paralelos = { antes: null, nunca: null };
@@ -396,7 +398,7 @@ function alInicio() {
 }
 function comienza() {
   interfaz.ini = 0;
-  NACE = null;
+  dejaDeArmar();
   NACIDOS.clear();
   interfaz.panel = innerWidth > 760 ? 'exps' : null;
   Interior.salir();
@@ -1445,7 +1447,7 @@ document.addEventListener('click', evento => {
   if (!evento.target.closest('#nav, #masb') || (boton && boton.closest('#nav') && boton.dataset.do !== 'nuevo')) cajon(false);
   if (!boton) return;
   const datos = boton.dataset;
-  if (tocaP(datos) || tocaRepe(datos) || tocaX(datos, boton) || tocaMundo(datos)) return;
+  if (tocaP(datos) || tocaReceta(datos) || tocaRepe(datos) || tocaX(datos, boton) || tocaMundo(datos)) return;
   atiendeBoton(boton, datos);
 });
 function atiendeBoton(boton, datos) {

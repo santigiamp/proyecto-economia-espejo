@@ -6,15 +6,24 @@ const NACIDOS = new Map(),
   claveN = (condiciones, lugar) =>
     Object.keys(Motor.CONDS)
       .map(k => condiciones[k] || 0)
-      .join('') + (lugar ? JSON.stringify(Motor.lugar(lugar)) : '');
-let NACE = null; // los que ya se armaron en esta pantalla, y el que se está armando
-function cuna(epoca, diaFinal, lugar) {
-  const [era, dia] = epoca ? [epoca, diaFinal] : Motor.arranque();
-  Motor.ponFecha(era);
-  const W = Motor.creaPueblo(7, true, 'pais', lugar);
+      .join('') + (Motor.esElLugarDeSiempre(lugar) ? '' : JSON.stringify(Motor.lugar(lugar))),
+  claveDelPueblo = (condiciones, lugar, nacimiento) => claveN(condiciones, lugar) + Object.values(nacimiento).join('|'); // dos pueblos con la misma clave son el mismo
+let NACE = null, // los que ya se armaron en esta pantalla, y el que se está armando
+  porArmar = 0; // el que se va a armar apenas se dibuje la ficha
+const seEstaArmando = () => !!(NACE || porArmar);
+function dejaDeArmar() {
+  // el motor tiene una sola fecha: vuelve a la del pueblo que queda en pantalla
+  clearTimeout(porArmar);
+  porArmar = 0;
+  NACE = null;
+  if (A) Motor.ponFecha(A.ep);
+}
+function cuna(nacimiento, lugar) {
+  Motor.ponFecha(nacimiento.epoca);
+  const W = Motor.creaPueblo(nacimiento.semilla, true, 'pais', lugar);
   Motor.ponMarcas(W, []);
   Motor.ponSemanas(W, []);
-  return [W, dia];
+  return W;
 }
 function vive(W, condiciones, diaFinal) {
   Motor.previa(W, condiciones, diaFinal);
@@ -29,14 +38,17 @@ function nacido(W, condiciones, partida) {
   Motor.empiezaLaPartida(W, condiciones, partida);
   return W;
 }
-function nacerYa(condiciones, partida, lugar) {
-  const [W, diaFinal] = cuna(0, 0, lugar);
+function nacerYa(condiciones, partida) {
+  const nacimiento = nacimientoPedido(),
+    diaFinal = nacimiento.dia,
+    W = cuna(nacimiento);
   while (W.day < diaFinal) vive(W, condiciones, diaFinal);
   return nacido(W, condiciones, partida);
 }
-function nacer(condiciones, partida, alTerminar, desde, lugar) {
+function nacer(condiciones, partida, alTerminar, nacimiento, lugar) {
   // de a tandas cortas, para que la pantalla no se trabe
-  const [W, diaFinal] = cuna(...(desde || [0, 0]), lugar),
+  const diaFinal = nacimiento.dia,
+    W = cuna(nacimiento, lugar),
     tanda = (NACE = { W, d1: diaFinal }),
     avanza = () => {
       if (NACE !== tanda) return;
@@ -53,6 +65,7 @@ function nacer(condiciones, partida, alTerminar, desde, lugar) {
   setTimeout(avanza);
 }
 function ponPueblo(W) {
+  Motor.ponFecha(W.ep);
   A = W;
   paralelos = { antes: null, nunca: null };
   separados = { antes: null, nunca: null };
@@ -68,10 +81,11 @@ function armaP(condiciones) {
   // arma el pueblo con esas condiciones, o trae el que ya estaba armado
   const partida = cualP(condiciones),
     lugar = interfaz.lug,
-    clave = claveN(condiciones, lugar);
+    nacimiento = nacimientoPedido(),
+    clave = claveDelPueblo(condiciones, lugar, nacimiento);
   interfaz.pp = { ...condiciones };
-  NACE = null;
-  if (A.par && claveN(A.par.n, A.lug) === clave) {
+  dejaDeArmar();
+  if (A.par && claveDelPueblo(A.par.n, A.lug, nacimientoDe(A)) === clave) {
     dibujaFicha();
     return;
   }
@@ -83,23 +97,25 @@ function armaP(condiciones) {
   };
   if (NACIDOS.has(clave)) listo(NACIDOS.get(clave));
   else {
-    dibujaFicha();
-    setTimeout(() => {
-      nacer(condiciones, partida, listo, null, lugar);
+    porArmar = setTimeout(() => {
+      porArmar = 0;
+      nacer(condiciones, partida, listo, nacimiento, lugar);
       dibujaFicha();
     }, 30);
+    dibujaFicha();
   }
 }
 function ponLugar(ficha, condiciones) {
   // la ficha se guarda solo si cambia algo del pueblo de siempre
-  const cambiaAlgo = ficha && (ficha.gente > Motor.GENTE0 || (ficha.cosas || []).length || (ficha.sin || []).length);
-  interfaz.lug = cambiaAlgo ? Motor.lugar(ficha) : null;
+  interfaz.lug = Motor.esElLugarDeSiempre(ficha) ? null : Motor.lugar(ficha);
   armaP(condiciones);
 }
 function eligeP() {
-  interfaz.pp = { ...(A.par ? A.par.n : {}) };
-  interfaz.lug = A.lug || null;
-  if (A.par) NACIDOS.set(claveN(A.par.n, A.lug), A);
+  if (!seEstaArmando()) {
+    interfaz.pp = { ...(A.par ? A.par.n : {}) };
+    interfaz.lug = A.lug || null;
+  }
+  if (A.par) NACIDOS.set(claveDelPueblo(A.par.n, A.lug, nacimientoDe(A)), A);
   interfaz.panel = 'partida';
   interfaz.sel = null;
   Interior.salir();
@@ -167,14 +183,11 @@ function siNada() {
   if (nunca && separados.nunca && !separados.nunca.lib && separados.nunca.d === A.marks[0].d && nunca.day <= A.day) return alDia(nunca);
   if (
     SOLO &&
-    SOLO.par.d0 === partida.d0 &&
-    claveN(SOLO.par.n, SOLO.lug) === claveN(partida.n, A.lug) &&
-    SOLO.ep === A.ep &&
+    claveDelPueblo(SOLO.par.n, SOLO.lug, nacimientoDe(SOLO)) === claveDelPueblo(partida.n, A.lug, nacimientoDe(A)) &&
     SOLO.day <= A.day
   )
     return alDia(SOLO);
   if (!NACE && !faltan) {
-    const epoca = A.ep;
     nacer(
       partida.n,
       partida.k,
@@ -183,7 +196,7 @@ function siNada() {
         SOLO = W;
         refrescaPantalla();
       },
-      [epoca, partida.d0],
+      nacimientoDe(A),
       A.lug
     );
   }
@@ -223,7 +236,7 @@ PANEL.partida = {
   html: () => {
     if (interfaz.ini) {
       const elegidas = interfaz.pp || {};
-      return `${htmlLugar()}<h3>Así empieza</h3><p>${cifraEntera(Motor.lugar(interfaz.lug).gente)} personas. Cada una es única: el juego le da familia, casa, trabajo y forma de ser.</p><ul class="conds">${Object.entries(
+      return `${htmlLugar()}${htmlReceta()}<h3>Así empieza</h3><p>${cifraEntera(Motor.lugar(interfaz.lug).gente)} personas. Cada una es única: el juego le da familia, casa, trabajo y forma de ser.</p><ul class="conds">${Object.entries(
         Motor.CONDS
       )
         .map(
@@ -245,7 +258,7 @@ PANEL.partida = {
             .map(m => `<li><span>${m.t}</span><span class="mut">${fechaCorta(m.d)}</span></li>`)
             .join('')}</ul>`
         : ''
-    }<div class="act"><button class="pri" data-modo="exp">Hacer un experimento</button></div>`;
+    }<div class="act"><button class="pri" data-modo="exp">Hacer un experimento</button></div>${htmlReceta()}`;
   },
   din: Object.assign(
     {

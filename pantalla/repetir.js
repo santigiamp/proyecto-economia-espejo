@@ -491,6 +491,7 @@ function leeR(texto) {
   } catch (error) {
     return 'Ese archivo no es un experimento de este juego.';
   }
+  if (experimento && experimento.tipo === 'pueblo') return 'Ese archivo es un pueblo: se abre en el punto de partida, con «Abrir un pueblo desde un archivo».';
   if (
     !experimento ||
     experimento.juego !== 'Economía Espejo' ||
@@ -550,6 +551,13 @@ const bajaR = () => {
     'Experimento guardado.'
   );
 };
+function eligeUnArchivo(alElegir) {
+  const entrada = document.createElement('input');
+  entrada.type = 'file';
+  entrada.accept = '.json,application/json';
+  entrada.onchange = () => alElegir(entrada.files[0]);
+  entrada.click();
+}
 function tocaRepe(datos) {
   // botones de repetir; devuelve true si era uno de estos
   if ('xrepe' in datos) {
@@ -560,11 +568,7 @@ function tocaRepe(datos) {
     ponEnMarcha(false);
     dibujaFicha(true);
   } else if ('xabre' in datos) {
-    const i = document.createElement('input');
-    i.type = 'file';
-    i.accept = '.json,application/json';
-    i.onchange = () => abreR(i.files[0]);
-    i.click();
+    eligeUnArchivo(abreR);
   } else if (datos.xg) {
     if (estadoIA.est || faltan) return true;
     grande(undefined, 'x' + datos.xg)

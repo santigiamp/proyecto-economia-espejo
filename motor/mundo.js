@@ -9,16 +9,15 @@ function creaPueblo(seed, log, border, lugarPedido) {
     escala = CASAS0.reduce((t, f) => t + f[4].length, 0) / GENTE0;
   const W = { ...puebloSinSuministros(), ...puebloSinSociedad(), ...puebloSinProductos(), ...puebloSinCuentas(seed, log, border) };
   const NOHAY = lugaresSin(datos);
-  if (NOHAY.size) W.lug = datos;
+  if (!esElLugarDeSiempre(datos)) W.lug = datos;
   if (escala > 1) W.hh = CASAS0.map(f => f[0]);
   if (datos.cosas) {
     W.queda = [{ id: 0, d: 1, tit: 'Punto de partida', reg: datos.cosas.map(c => ({ v: 'tiene', ...c })), cum: {} }];
-    W.lug = datos;
   }
   for (const id in NODES) W.a[id] = { id, k: NODES[id][0], n: NODES[id][1], cum: 0 };
   const adultos = creaLasCasasDelPueblo(W, CASAS0);
   preparaLosHogares(W);
-  const cajas = capitalizaLasEmpresas(W, datos, escala);
+  const cajas = capitalizaLasEmpresas(W, escala);
   for (const empresa of [...Object.keys(cajas), ...W.neg, ...BANKS, 'bc']) W.a[empresa].n0 = W.p.filter(p => p.job === empresa).length;
   llenaLasGondolas(W);
   for (const firma of NOHAY) if (W.a[firma] && W.a[firma].k === 'empresa') nuncaAbrio(W, firma);
@@ -320,11 +319,10 @@ function preparaLosHogares(W) {
     .slice(0, 5))
     W.a[casa].vaca = 1;
 }
-function capitalizaLasEmpresas(W, datos, escala) {
+function capitalizaLasEmpresas(W, escala) {
   const cajas = Object.fromEntries(Object.entries(CAJA0).map(([f, v]) => [f, [...v]]));
   if (escala > 1) {
     W.esc = escala;
-    W.lug = datos;
     W.usd0 *= escala;
     W.gnl.st *= escala;
     W.gnl.d *= escala;

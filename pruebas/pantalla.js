@@ -308,6 +308,32 @@ const ANTES =
       const ejemplo = await evalua(`$('ialug').placeholder`);
       prueba.ve(!!ejemplo && (await hasta(`$('ialug').placeholder !== ${JSON.stringify(ejemplo)}`, 7)), 'y sugiere ejemplos que cambian');
     }
+    {
+      // un pueblo guardado en un archivo, y abierto después de haber armado otro
+      const deCual = 'JSON.stringify([A.seed, A.ep, A.day, A.p.length, A.a, A.par.n])',
+        abre = `abreReceta(new File([__receta], 'pueblo.json'))`;
+      await evalua(
+        `baja = (nombre, texto) => { window.__receta = texto; }; ponReceta(leeReceta(JSON.stringify({ juego: 'Economía Espejo', tipo: 'pueblo', version: 1, texto: 'Otro pueblo', semilla: 41, empieza: '2024-03-01', arranca: { tra: 1 }, lugar: { parejo: 80 } }))); 1`
+      );
+      const armado = `!NACE && A.seed === 41 && !$('ficha').querySelector('[data-receta=guarda]').disabled`;
+      const nacio = await hasta(armado, 40);
+      const uno = await evalua(deCual);
+      await evalua(`$('ficha').querySelector('[data-receta=guarda]').click(); reset(); eligeP(); 1`);
+      const otro = await evalua('A.seed === 7 && !$("ficha").innerText.includes("desde un archivo. Empieza")');
+      await evalua(`${abre}; 1`);
+      await hasta(armado, 40);
+      prueba.ve(
+        nacio && otro && (await evalua(deCual)) === uno && (await evalua(`$('ialug').value === 'Otro pueblo'`)),
+        'un pueblo guardado en un archivo se vuelve a abrir y es el mismo'
+      );
+      await evalua(`$('ialug').value = 'A medio escribir'; abreReceta(new File(['<b>hola'], 'x.json')); 1`);
+      prueba.ve(
+        (await hasta(`!!$('ficha').querySelector('[role=alert]')`, 5)) &&
+          (await evalua(`$('ialug').value === 'A medio escribir' && A.seed === 41`)),
+        'un archivo que no sirve dice por qué, sin borrar lo escrito ni cambiar el pueblo'
+      );
+      await evalua(`reset(); eligeP(); 1`);
+    }
     await evalua(`$('ialug').focus(); 1`);
     await manda('Input.insertText', { text: 'Un pueblo donde falta mucho trabajo.' });
     await evalua(`document.querySelector('[data-ia=lugar] button').click(); 1`);

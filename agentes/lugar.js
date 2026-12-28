@@ -253,6 +253,9 @@ El pueblo es de hoy: las máquinas, los oficios, los precios y las costumbres so
 El terreno es siempre el mismo: llanura junto a un río, con puerto y salida al mar. Todo empieza con las mismas empresas, menos las que diga que faltan, y las mismas ${Motor.GENTE0} personas del centro; la ficha decide a quienes se suman.
 Respondé solo con un objeto JSON: {"gente":0,"ng":"","vive":{"rubro":número},"parejo":0,"cosas":[],"arranca":{"clave":{"x":0,"n":""}},"falta":[],"no":["lo que pidió y la ficha no puede representar, en pocas palabras"]}.`;
 }
+// de qué vive y qué tan parejo arranca lo deciden solo quienes se suman: con la gente del comienzo no se ve
+const soloCambiaLaGenteNueva = ficha =>
+  ficha.gente <= Motor.GENTE0 && (Object.values(ficha.vive).some(peso => peso !== 1) || ficha.parejo !== 50);
 function entiendeLugar(respuesta, txt) {
   // queda solo lo que existe; cuánta gente y qué problemas, solo si lo dijo
   const afuera = []
@@ -280,8 +283,7 @@ function entiendeLugar(respuesta, txt) {
   if (pedidoFalta.faltan.length) pedido.sin = pedidoFalta.faltan;
   afuera.push(...pedidoFalta.imposibles);
   const ficha = Motor.lugar(pedido);
-  const soloCambiaLaGenteNueva = ficha.gente <= Motor.GENTE0 && (Object.values(ficha.vive).some(peso => peso !== 1) || ficha.parejo !== 50);
-  return { txt, no: afuera, duda: pedidoFalta.dudas, pp: problemas, L: ficha, solo: soloCambiaLaGenteNueva };
+  return { txt, no: afuera, duda: pedidoFalta.dudas, pp: problemas, L: ficha, solo: soloCambiaLaGenteNueva(ficha) };
 }
 const leeLugar = txt =>
   conCalma('Leyendo cómo es el lugar…', async () => {

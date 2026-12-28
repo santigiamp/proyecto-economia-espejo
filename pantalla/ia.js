@@ -21,6 +21,8 @@ enchufaIA({
     interfaz.tb.leyes = 'Decisiones';
   },
   entendioLugar(entendido) {
+    interfaz.nac = null; // un pueblo escrito de nuevo empieza hoy, aunque antes se haya abierto un archivo
+    recetaQueNoSeAbrio = '';
     interfaz.lee = entendido;
     ponLugar(entendido.L, entendido.pp);
   },
@@ -506,12 +508,12 @@ function renglonesDeLoQueFalta(ficha) {
 function htmlDudasDelLugar(leido) {
   // lo que se leyó pero no se ve, no quedó claro o no se puede
   if (!leido) return '';
-  const solo = leido.solo ? '<p class="mut">De qué vive se nota en la gente que se suma: contá que viven más personas para verlo.</p>' : '';
+  const solo = leido.solo ? '<p class="mut">De qué vive el lugar y qué tan parecidos arrancan se notan en la gente que se suma: contá que viven más personas para verlo.</p>' : '';
   const dudas = (leido.duda || []).length
     ? `<p class="mut">No quedó claro:</p><ul class="puntos">${leido.duda.map(x => `<li>${escapaHtml(x)}</li>`).join('')}</ul>`
     : '';
   const imposible = leido.no.length
-    ? `<p class="mut">Esto todavía no se puede:</p><ul class="puntos">${leido.no.map(x => `<li>${escapaHtml(x)}</li>`).join('')}</ul>`
+    ? `<p class="mut">${interfaz.nac ? 'Del archivo, esto quedó afuera o cambió' : 'Esto todavía no se puede'}:</p><ul class="puntos">${leido.no.map(x => `<li>${escapaHtml(x)}</li>`).join('')}</ul>`
     : '';
   return `${solo}${dudas}${imposible}`;
 }

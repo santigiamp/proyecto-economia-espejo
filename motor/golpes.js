@@ -357,6 +357,7 @@ const Motor = {
   PIEZAS,
   catalogo,
   lugar,
+  esElLugarDeSiempre,
   PAPEL,
   TRAE,
   NOCOSA,
