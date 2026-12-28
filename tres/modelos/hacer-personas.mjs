@@ -21,7 +21,7 @@ const { NodeIO, Document } = pide('@gltf-transform/core'),
    Con oficios, solo se la pone quien trabaja de eso. La ropa: 'a' arriba, 'b' abajo.
    La piel, además de las manos y el cuello: 'a' antebrazos, 'b' brazos, 'e' escote, 'p' piernas. Sin decirlo, una tela rosada o beige pasa por piel. */
 const CUERPOS = {
-  'ropa-mujer-01': ['Female_Adult_01', 'F', 13, 60, '', 'ab', 'a'],
+  'ropa-mujer-01': ['Female_Adult_01', 'F', 13, 60, ' pijama', 'ab', 'a'],
   'ropa-mujer-02': ['Female_Adult_02', 'F', 25, 110, '', 'ab', 'p'],
   'ropa-mujer-03': ['Female_Adult_03', 'F', 17, 50, '', 'ab', 'abe'],
   'ropa-mujer-04': ['Female_Adult_04', 'F', 25, 65, '', 'ab', 'e'],
@@ -375,15 +375,19 @@ function repartoZonas(malla, reposo) {
 }
 
 // los colores de la imagen en los puntos de la malla que cumplen una condición
+// el color de la imagen en un punto de la malla, o nada si ahí es transparente
+function colorDelPunto(malla, baldosas, i) {
+  const datos = baldosas[malla.parte[i]].color,
+    columna = Math.min(LADO - 1, Math.floor(malla.uv[i * 2] * LADO)),
+    fila = Math.min(LADO - 1, Math.floor(malla.uv[i * 2 + 1] * LADO)),
+    casilla = (fila * LADO + columna) * 4;
+  return datos[casilla + 3] > 127 ? [datos[casilla], datos[casilla + 1], datos[casilla + 2]] : null;
+}
 function colorea(malla, baldosas, cumple) {
   const colores = [];
   for (let i = 0; i < malla.parte.length; i++) {
-    if (!cumple(i)) continue;
-    const datos = baldosas[malla.parte[i]].color,
-      columna = Math.min(LADO - 1, Math.floor(malla.uv[i * 2] * LADO)),
-      fila = Math.min(LADO - 1, Math.floor(malla.uv[i * 2 + 1] * LADO)),
-      casilla = (fila * LADO + columna) * 4;
-    if (datos[casilla + 3] > 127) colores.push([datos[casilla], datos[casilla + 1], datos[casilla + 2]]);
+    const color = cumple(i) && colorDelPunto(malla, baldosas, i);
+    if (color) colores.push(color);
   }
   return colores;
 }
@@ -664,9 +668,16 @@ async function abrePersona(lector, archivo, partes, origen) {
   const deLaCara = medianaColor(colorea(malla, baldosas, enLaCara)),
     alturas = malla.parte.flatMap((parte, i) => (parte === 'cabeza' ? [malla.posicion[i * 3 + 1]] : [])),
     escote = +Math.min(...alturas).toFixed(3), // hasta dónde baja la piel del cuello: un cuerpo más escotado que la cabeza deja un hueco
+    // y hasta dónde llega hacia los costados: una remera de cuello ancho, con un cuello angosto, deja un hueco negro. El pelo largo no tapa nada
+    delCuello = malla.parte.flatMap((parte, i) => {
+      if (parte !== 'cabeza' || malla.posicion[i * 3 + 1] >= reposo[CUELLO][1]) return [];
+      const color = colorDelPunto(malla, baldosas, i);
+      return color && esPielDelCuerpo(color, deLaCara) ? [Math.abs(malla.posicion[i * 3])] : [];
+    }),
+    ancho = +Math.max(0, ...delCuello).toFixed(3),
     parte = recorta(malla, partes);
   for (const nombre in baldosas) if (!parte.parte.includes(nombre)) delete baldosas[nombre];
-  return { parte, baldosas, deLaCara, escote, reposo };
+  return { parte, baldosas, deLaCara, escote, ancho, reposo };
 }
 
 const redondeaColor = color => (color ? redondea(color.map(v => v / 255)) : null);
@@ -728,6 +739,7 @@ async function convierteCuerpo(lector, id, origen, salida) {
     tela: [...tela].filter(letra => muestras.lisas.includes(letra)).join(''),
     frente: mideFrente(persona),
     escote: persona.escote,
+    ancho: persona.ancho,
     gorro: persona.parte.parte.some(parte => parte === 'gorro' || parte === 'casco'),
     piel: redondeaColor(muestras.piel),
     arriba: redondeaColor(muestras.arriba),
@@ -761,6 +773,7 @@ async function convierteCabeza(lector, id, origen, salida) {
     barba,
     seTine: !PELO_SIN_TENIR.includes(id),
     escote: persona.escote,
+    ancho: persona.ancho,
     piel: redondeaColor(deLaCara),
     pelo: redondeaColor(pelo),
     ...guardado

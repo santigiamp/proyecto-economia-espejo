@@ -237,10 +237,14 @@ function elige(fichas, semilla, puntaje) {
 
 const esqueletoDe = ropa => (ropa.a < 13 ? (ropa.mujer ? 'nena' : 'nene') : ropa.mujer ? 'F' : 'M');
 
+// cuánto le falta al cuello de esa cabeza, hacia abajo o hacia los costados, para tapar la abertura de esa ropa
+const huecoDelCuello = (cuerpo, cabeza) =>
+  Math.max(0, cabeza.escote - cuerpo.escote - HUECO, cuerpo.ancho - Math.max(CUELLO, cabeza.ancho) - HUECO_AL_COSTADO);
+
 // cuántos cuerpos con ropa de entrecasa le van a cada cabeza sin que se vea un hueco en el cuello
 function cuentaRoperos(lista) {
   const deCasa = Object.values(lista.cuerpos).filter(ficha => ficha.oficios.includes('')),
-    leVa = (ficha, cabeza) => ficha.esqueleto === cabeza.esqueleto && cabeza.escote <= ficha.escote + HUECO,
+    leVa = (ficha, cabeza) => ficha.esqueleto === cabeza.esqueleto && !huecoDelCuello(ficha, cabeza),
     cuenta = ([id, cabeza]) => [id, cabeza.edad[1] < 13 ? 9 : deCasa.filter(ficha => leVa(ficha, cabeza)).length];
   return Object.fromEntries(Object.entries(lista.cabezas).map(cuenta));
 }
@@ -279,10 +283,10 @@ function eligeCuerpo(lista, persona, esqueleto, cabeza) {
     motivo = persona.oficio === 'pijama' ? 'pijama' : ropa.r,
     tieneUniforme = Object.values(lista.cuerpos).some(ficha => ficha.esqueleto === esqueleto && ficha.oficios.includes(motivo)),
     oficio = tieneUniforme ? motivo : '',
-    escote = lista.cabezas[cabeza].escote;
+    suCara = lista.cabezas[cabeza];
   return elige(lista.cuerpos, persona.sem + 101, ficha => {
     if (ficha.esqueleto !== esqueleto || !ficha.oficios.includes(oficio)) return Infinity;
-    const hueco = Math.max(0, escote - ficha.escote - HUECO); // la cabeza no llega a tapar el escote de esa ropa
+    const hueco = huecoDelCuello(ficha, suCara);
     return Math.min(3, fueraDeEdad(ficha, ropa.a) * 0.3) + (hueco ? 1 + hueco * 40 : 0);
   });
 }
@@ -291,6 +295,8 @@ function eligeCuerpo(lista, persona, esqueleto, cabeza) {
 const NEGRO = '#17171a',
   GUARDAPOLVO = '#e6e6e1',
   HUECO = 0.02, // metros que le pueden faltar al cuello antes de que se note
+  HUECO_AL_COSTADO = 0.01, // a los costados se nota antes: se ve el revés de la ropa
+  CUELLO = 0.075, // medio ancho de un cuello: algunas cabezas se cortan más arriba y miden menos
   TENIDO = 0.88; // cuánto manda el color elegido sobre el de la foto
 
 // las telas y el pelo de verdad son menos vivos que la paleta del juego
