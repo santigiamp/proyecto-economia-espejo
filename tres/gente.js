@@ -1412,8 +1412,10 @@ function vuelaPie(persona, pie, paso, ciclo, angulo, avance) {
   const { apoyado } = persona.marcha,
     vuelo = (ciclo - apoyado) / (1 - apoyado);
   if (pie.u < 0) {
-    pie.dx = pie.x - persona.x;
-    pie.dz = pie.z - persona.z;
+    // en este cuadro la persona ya avanzó: ese tramo se devuelve, porque abajo se descuenta
+    const recien = paso * (1 - apoyado) * vuelo;
+    pie.dx = pie.x - persona.x + Math.sin(angulo + persona.mr) * recien;
+    pie.dz = pie.z - persona.z + Math.cos(angulo + persona.mr) * recien;
     pie.da = vuelta(pie.an - angulo);
   }
   pie.u = vuelo;
@@ -1890,6 +1892,9 @@ function poseTrabaja(pose, persona, tiempo, vaiven) {
   else poseDeMesa(pose, vaiven);
 }
 
+// parada, cuánto de la inclinación grabada de la cadera: entera, una de las rodillas queda muy adelantada
+const LADEA_LA_CADERA = 0.25;
+
 function poseParado(pose, persona, tiempo) {
   const semilla = persona.sem,
     edad = persona.ropa.a,
@@ -1897,6 +1902,7 @@ function poseParado(pose, persona, tiempo) {
     cual = Math.floor(azar(semilla + 22) * cuantosMovimientos(sexo, 'parado')),
     avance = tiempo / duraMovimiento(sexo, 'parado', cual) + azar(semilla + 23);
   copiaMovimiento(pose, { sexo, clase: 'parado', cual, avance, abre: separaMas(persona) });
+  pose.roll *= LADEA_LA_CADERA;
   const gesto = azar(semilla + 12);
   if (gesto < 0.22 && edad > 14 && !persona.ropa.cosa) {
     for (const i of [0, 1])
@@ -2156,7 +2162,10 @@ function mideCadera(ahora) {
   const { persona, segundos, medidas, tramos, REPOSO, actual, rodilla, yace, tob } = ahora;
   // a los más chicos les cuelgan los pies
   const giroCadera = giro(actual.cad, actual.ai * actual.sen, actual.roll),
-    l12 = (medidas.largo1 + medidas.largo2) * 0.996;
+    camina = persona.anda > 0.5,
+    // parada, la pierna que sostiene va casi derecha; caminando afloja antes, para no estirarse de golpe
+    margen = camina ? 0.02 : 0.003,
+    l12 = (medidas.largo1 + medidas.largo2) * (camina ? 0.996 : 0.9995);
   let altura = medidas.pierna - REPOSO[13][1] * medidas.sy + REPOSO[0][1] * medidas.sy - actual.baja * medidas.r;
   const muslos = [aplica(giroCadera, tramos.mu), aplica(giroCadera, [-tramos.mu[0], tramos.mu[1], tramos.mu[2]])],
     tope = altura - 0.15 * medidas.pierna;
@@ -2181,7 +2190,7 @@ function mideCadera(ahora) {
     const distancia = Math.hypot(pie.x - muslos[i][0] - actual.sx, pie.z - muslos[i][2]),
       top = pie.y + Math.sqrt(Math.max(0.02, l12 * l12 - distancia * distancia)) - muslos[i][1];
     const sobra = altura - top;
-    if (sobra > -0.02) altura = Math.min(altura, top) - Math.max(0, 0.02 - Math.abs(sobra)) ** 2 / 0.08;
+    if (sobra > -margen) altura = Math.min(altura, top) - Math.max(0, margen - Math.abs(sobra)) ** 2 / (4 * margen);
   });
   if (rodilla > 0.001)
     altura = mix(altura, (persona.asiento || 0) + 0.058 * medidas.r + medidas.largo1 * 0.995 - (muslos[0][1] + muslos[1][1]) / 2, rodilla);
@@ -2191,7 +2200,7 @@ function mideCadera(ahora) {
       persona.ropa.a < 1 ? 0.09 : (persona.asiento || 0.45 * Math.min(1, medidas.r * 1.05)) + 0.09 * medidas.S[0][2],
       actual.sen
     );
-  const apuro = persona.anda > 0.5 ? 60 : 26; // caminando sigue de cerca a las piernas
+  const apuro = camina ? 60 : 26; // caminando sigue de cerca a las piernas
   if (actual.hy === undefined || persona.salto) actual.hy = altura;
   else actual.hy += (altura - actual.hy) * (1 - Math.exp(-segundos * apuro));
   ahora.giroCadera = giroCadera;
