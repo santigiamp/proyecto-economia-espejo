@@ -6,6 +6,12 @@
 import * as T from 'three';
 import { azar, cartelUV } from './materiales.js';
 import { ALTO_DE_LAS_PAREDES, casaDeBarrio, colorDeLasTejas } from './casa-de-barrio.js';
+import { hospital } from './hospital.js';
+import { clinica } from './clinica.js';
+import { bancoNorte, bancoSur } from './sucursal-bancaria.js';
+import { HONDO_VIDRIERA, ponVidriera } from './mercaderia.js';
+import { ponJuntas, ponNervios, ponVentanaCorrida } from './piezas-de-edificio.js';
+import { localComercial } from './local-comercial.js';
 export const METROS = 6;
 const { PI, sin: seno, cos: coseno, abs, min, max, floor, round, hypot, sqrt } = Math;
 
@@ -47,8 +53,7 @@ const BLANCO = '#e6e2d8',
 const contorno = (ancho, alto, arco, cantidad = 6) => {
   const medio = ancho / 2,
     puntos = [[-medio, 0]];
-  if (arco === 'redondo')
-    return Array.from({ length: 12 }, (_, i) => [-medio * coseno((i * PI) / 6), medio + medio * seno((i * PI) / 6)]);
+  if (arco === 'redondo') return Array.from({ length: 12 }, (_, i) => [-medio * coseno((i * PI) / 6), medio + medio * seno((i * PI) / 6)]);
   if (!arco) {
     puntos.push([-medio, alto], [medio, alto]);
   } else if (arco === 'medio') {
@@ -78,6 +83,7 @@ class Taller {
     this.d = detalle;
     this.R = azar(semilla);
     this.B = {};
+    this.escalaDeTextura = 1; // cuánto se agranda lo que se dibuja: la textura se repite más para que un ladrillo mida siempre lo mismo
     this.M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
     this.alto = 0;
     this.puerta = null;
@@ -194,7 +200,8 @@ class Taller {
       let [texturaU, texturaV] = opciones.uv ? opciones.uv[i] : calculaUV(punto);
       if (!opciones.uv) {
         if (opciones.giro) [texturaU, texturaV] = [texturaV, texturaU];
-        texturaU += this.du;
+        texturaU = texturaU * this.escalaDeTextura + this.du;
+        texturaV *= this.escalaDeTextura;
       }
       this.vert(
         bolsa,
@@ -2802,9 +2809,32 @@ const patioCasa = (taller, ancho, fondo, alto, opciones) => {
     taller.caja('metal', ancho * 0.12, 0, 0.3, 0.5, 1.05, 0.45, { col: '#d9d7cf' });
   });
 };
+// lo que un edificio que vive en su propio archivo puede pedir prestado de acá
+const COMUNES = {
+  METROS,
+  datosVentana,
+  datosPuerta,
+  cuerpo,
+  azotea,
+  dosAguas,
+  cuatroAguas,
+  balaustrada,
+  tanque,
+  chimenea,
+  antena,
+  farol,
+  aire,
+  equipo,
+  bajada,
+  baranda,
+  toldo,
+  fila: (...datos) => fila(...datos),
+  banco,
+  cantero,
+  pisoVereda: (...datos) => pisoVereda(...datos)
+};
 const casaMedia = (taller, lote, opciones) => {
-  const construye = { METROS, cuerpo, azotea, dosAguas, cuatroAguas, balaustrada, tanque, chimenea, antena, farol, aire };
-  casaDeBarrio(taller, lote, medidas(lote), opciones, construye);
+  casaDeBarrio(taller, lote, medidas(lote), opciones, COMUNES);
   if (lote.pil) pileta(taller, (lote.w * METROS) / 2 + 2.6, -0.3, 2.9, 6);
 };
 
@@ -3655,14 +3685,7 @@ const tejasDeObra = (taller, lote, obra, altoTecho) => {
           ],
           { col: MADERA_OBRA, f: 0.6 }
         );
-        puntas(
-          taller,
-          desde,
-          desde + largoTeja,
-          altoTotal - pendiente * 0.45 + 0.28,
-          aleroZ + 0.01,
-          tejaDeLaObra(lote)
-        );
+        puntas(taller, desde, desde + largoTeja, altoTotal - pendiente * 0.45 + 0.28, aleroZ + 0.01, tejaDeLaObra(lote));
       });
 };
 const hastialesDeObra = (taller, obra, altoTecho) => {
@@ -4160,7 +4183,7 @@ const medidasDelGobierno = lote => {
     frenteZ = fondo / 2 - 1.4;
   const ventanaArco = (x, guarda = BLANCO_GOB) => datosVentana(x, 0.9, 1.15, 2.5, { arco: 'medio', guarda: guarda, tipo: 2, clave: 1 }),
     ventanaRecta = (x, y = 5.3) => datosVentana(x, y, 1.05, 2.0, { guarda: BLANCO_GOB, tipo: 2, dintel: BLANCO_GOB }),
-    zocalo = { h: altoBajo - 0.2, mat: 'hormigon', col: ROSADO_OSCURO };
+    zocalo = { h: altoBajo - 0.2, mat: 'piedra', col: ROSADO_OSCURO };
   return { ancho, fondo, altoBajo, alto, frenteZ, ventanaArco, ventanaRecta, zocalo };
 };
 const cuerpoDelGobierno = (taller, gob) => {
@@ -4336,7 +4359,7 @@ const torreDelGobierno = (taller, gob) => {
     z,
     h: altoTorre,
     col: ROSADO,
-    zoc: { h: altoBajo - 0.2, mat: 'hormigon', col: ROSADO_OSCURO },
+    zoc: { h: altoBajo - 0.2, mat: 'piedra', col: ROSADO_OSCURO },
     tope: 0.75,
     n: [],
     s: [
@@ -4939,7 +4962,7 @@ TIPO.cong = (taller, lote) => {
     frenteZ = fondo / 2 - 1.5,
     fondoAlas = fondo - 1.5;
   pisoVereda(taller, ancho + 0.8, fondo + 1.2);
-  taller.puerta = [0, fondo / 2 + 2.2];
+  taller.puerta = [0, fondo / 2 + 4.2]; // al pie de la escalinata
   const zocalo = { h: 2.6, col: BASAMENTO, mat: 'piedra' },
     congreso = { ancho, fondo, alto, frenteZ, fondoAlas, zocalo };
   cuerpoDelCongreso(taller, congreso);
@@ -5076,81 +5099,13 @@ TIPO.bc = (taller, lote) => {
   if (taller.d) for (const lado of [-1, 1]) cantero(taller, lado * (ancho / 2 - 0.1), 0, fondo / 2 + 2.3, 1.6, 0.8, '#b3a993', ['#4f7040']);
 };
 
-// sur: aleros y parasoles; norte: parantes y franja de vidrio
-const fachadaDeSucursal = (taller, ancho, fondo, norte, colorFirma) => {
-  if (!norte) {
-    for (const y of [6.45, 9.05])
-      for (const cara of ['s', 'e'])
-        taller.lado(cara, ancho, fondo, () =>
-          taller.caja('hormigon', 0, y, 0.4, ancho - 0.4, 0.1, 0.8, { col: '#bfa593', piso: 1, fijo: 1 })
-        );
-    if (taller.d)
-      for (let i = 0; i < 7; i++)
-        taller.lado('s', ancho, fondo, () =>
-          taller.caja('liso', -ancho / 2 + 0.55 + (i * (ancho - 1.1)) / 6, 4.5, 0.35, 0.08, 4.6, 0.6, { col: '#8a4636' })
-        );
-  } else if (taller.d) {
-    for (const cara of ['s', 'e', 'o'])
-      taller.lado(cara, ancho, fondo, () => {
-        for (const x of [-ancho / 2 + 0.1, ancho / 2 - 0.1])
-          taller.caja('metal', x, 4.3, 0.03, 0.3, 5.3, 0.08, { col: colorFirma, sin: 'n' });
-        taller.caja('metal', 0, 6.62, 0.03, ancho - 0.6, 0.3, 0.06, { col: '#8fa3a6', sin: 'n' });
-      });
-  }
-};
-const azoteaDeSucursal = (taller, ancho, fondo, alto, matMuro, color, colorFirma) => {
-  azotea(taller, ancho, fondo, alto, { p: 0.7, mat: matMuro, col: color, cop: colorFirma, piso: 'hormigon', cpiso: '#a9a69e' });
-  taller.caja('liso', -1.2, alto, -0.8, 3.1, 2.2, 2.8, { col: colorFirma, fijo: 1 });
-  taller.caja('metal', -1.2, alto + 2.2, -0.8, 3.3, 0.1, 3, { col: '#8d9392', piso: 1 });
-  equipo(taller, 2.2, alto + 0.05, -1.6, 1.5, 1, 1.1);
-  equipo(taller, 2.2, alto + 0.05, 0.6, 1.5, 1, 1.1);
-};
+// ───── bancos ─────
 TIPO.banco = (taller, lote) => {
-  // sucursal moderna: norte, vidrio y panel azulado; sur, piedra rojiza y parasoles
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS,
-    norte = lote.s === '#1c6b74',
-    colorFirma = norte ? '#2b5d66' : '#8a4636',
-    alto = 9.6,
-    matMuro = norte ? 'liso' : 'piedra',
-    color = norte ? '#b9c4c6' : '#c9ad97',
-    marcos = { marco: norte ? '#c3c8c8' : '#4a4240', mmat: 'metal' };
-  pisoVereda(taller, ancho + 0.8, fondo + 1.6);
-  taller.puerta = [ancho * 0.27, fondo / 2 + 0.4];
-  const nombre = norte ? 'BANCO NORTE' : 'BANCO SUR';
-  const ventanasCorridas = y => ({
-    s: datosVentana(0, y, ancho - 1.1, 1.75, { ...marcos, tipo: 2, hojas: 6, alf: 0 }),
-    l: datosVentana(0, y, fondo - 1.5, 1.75, { ...marcos, tipo: 2, hojas: 6, alf: 0 })
-  });
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    mat: matMuro,
-    col: color,
-    tope: 1,
-    zoc: { h: 0.5, mat: 'piedra', col: '#6d6a66' },
-    s: [
-      datosVentana(-ancho * 0.17, 0.5, ancho * 0.52, 2.7, { ...marcos, tipo: 2, hojas: 3, alf: 0 }),
-      datosPuerta(ancho * 0.27, 2, 3.1, { tipo: 'vidrio', piso: 2, marco: '#4a5254' }),
-      ventanasCorridas(4.6).s,
-      ventanasCorridas(7.2).s
-    ],
-    e: [datosVentana(-1, 0.5, 4.4, 2.7, { ...marcos, tipo: 2, hojas: 3, alf: 0 }), ventanasCorridas(4.6).l, ventanasCorridas(7.2).l],
-    o: [ventanasCorridas(4.6).l, ventanasCorridas(7.2).l],
-    n: [datosPuerta(1.5, 1, 2.2, { col: '#5a6164', mat: 'liso' }), ventanasCorridas(4.6).s, ventanasCorridas(7.2).s]
-  });
-  taller.caja('metal', 0, 3.45, 0.1, ancho + 0.5, 0.85, fondo + 0.6, { col: colorFirma, piso: 1, fijo: 1 });
-  taller.letras(nombre, -0.0, 3.6, fondo / 2 + 0.41, 0.55, '#f0ede2', { w: 3.6 });
-  taller.lado('e', ancho, fondo, () => taller.letras(nombre, 0, 3.6, 0.27, 0.55, '#f0ede2', { w: 3.6 }));
-  fachadaDeSucursal(taller, ancho, fondo, norte, colorFirma);
-  azoteaDeSucursal(taller, ancho, fondo, alto, matMuro, color, colorFirma);
-  if (taller.d) {
-    taller.caja('metal', -ancho * 0.43, 1.1, fondo / 2 + 0.05, 0.75, 1.1, 0.22, { col: '#3c4345' });
-    taller.caja('lampara', -ancho * 0.43, 1.65, fondo / 2 + 0.17, 0.5, 0.36, 0.01, { col: '#7fa3ad' });
-    for (const x of [-3, -1.6, -0.2]) taller.cil('metal', x, 0.06, fondo / 2 + 0.7, 0.06, 0.85, 8, { col: '#b9bdbb' });
-    maceta(taller, ancho * 0.43, 0.06, fondo / 2 + 0.5, 0.3, '#5b6062');
-  }
+  const medida = { ancho: lote.w * METROS, fondo: lote.d * METROS },
+    esDelNorte = lote.s === '#1c6b74';
+  pisoVereda(taller, medida.ancho + 0.8, medida.fondo + 1.6);
+  taller.puerta = [medida.ancho * 0.27, medida.fondo / 2 + 0.4];
+  (esDelNorte ? bancoNorte : bancoSur)(taller, medida, COMUNES);
 };
 
 // ───── bolsa de comercio ─────
@@ -6095,6 +6050,7 @@ TIPO.igl = (taller, lote) => {
     iglesia = medidasDeLaIglesia(lote, escala),
     { largo, anchoTotal, cruceroZ, torreZ } = iglesia;
   taller.puerta = [(largo / 2 + 1.6) * escala, 0];
+  taller.escalaDeTextura = escala;
   taller.M = taller.M.map((v, i) =>
     i % 4 === 3 ? v : v * escala
   ); /* lote.esc: el templo entero, más grande, con las mismas proporciones */
@@ -6116,318 +6072,96 @@ TIPO.igl = (taller, lote) => {
   });
 };
 
-const paredesDelComercio = (
-  taller,
-  { rubro, ancho, fondo, dosPisos, altoBajo, alto, col, colorMarco, puertaX, anchoVidriera, vidrieraX }
-) => {
-  const frente = [
-    datosVentana(vidrieraX, rubro.antepecho || 0.45, anchoVidriera, 2.9 - (rubro.antepecho || 0.45), {
-      tipo: rubro.tv === undefined ? 1 : rubro.tv,
-      hojas: rubro.hojas || 3,
-      marco: colorMarco,
-      mmat: 'metal',
-      alf: '#8f8a80',
-      arco: rubro.arcoV
-    }),
-    datosPuerta(puertaX, 1.25, 2.75, {
-      tipo: rubro.puerta || 'vidrio',
-      piso: rubro.tv === undefined ? 1 : rubro.tv,
-      hojas: 1,
-      marco: colorMarco,
-      col: rubro.cp,
-      arco: rubro.arcoP
-    })
-  ];
-  if (dosPisos)
-    frente.push(
-      ...fila(rubro.altas || 3, -ancho * 0.32, ancho * 0.32, x =>
-        datosVentana(x, altoBajo + 1, rubro.wa || 1.35, rubro.ha || 1.65, { tipo: 2, guarda: rubro.guarda, marco: colorMarco, ...rubro.va })
-      )
-    );
-  const lat = dosPisos
-    ? [
-        datosVentana(-fondo * 0.22, altoBajo + 1, 1.2, 1.5, { tipo: 2, guarda: rubro.guarda, marco: colorMarco }),
-        datosVentana(fondo * 0.22, altoBajo + 1, 1.2, 1.5, { tipo: 2, guarda: rubro.guarda, marco: colorMarco })
-      ]
-    : [];
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    col,
-    mat: rubro.mat,
-    zoc: rubro.zoc || { h: 0.45, mat: 'piedra', col: '#8f887c' },
-    tope: 1,
-    s: frente,
-    e: [
-      datosVentana(-fondo * 0.1, 1.1, fondo * 0.42, 1.5, { tipo: rubro.tv === undefined ? 1 : rubro.tv, marco: colorMarco, hojas: 2 }),
-      ...lat
-    ],
-    o: lat,
-    n: [
-      datosPuerta(-ancho * 0.25, 1, 2.2, { col: '#6b7072', mat: 'liso' }),
-      datosVentana(ancho * 0.2, 1.7, 1.2, 0.8, { marco: colorMarco, reja: HIERRO }),
-      ...(dosPisos
-        ? [
-            datosVentana(-ancho * 0.2, altoBajo + 1.2, 1, 1.2, { marco: colorMarco }),
-            datosVentana(ancho * 0.2, altoBajo + 1.2, 1, 1.2, { marco: colorMarco })
-          ]
-        : [])
-    ]
-  });
-};
-
-const cartelDelComercio = (taller, { rubro, ancho, fondo, colorCartel }) => {
-  if (rubro.faja !== 0) {
-    taller.caja(rubro.mfaja || 'metal', 0, 3.12, fondo / 2 + 0.06, ancho * 0.96, 0.72, 0.14, {
-      col: colorCartel,
-      sin: 'n',
-      piso: 1,
-      fijo: 1
-    });
-    taller.letras(rubro.tx, rubro.lx || 0, 3.2, fondo / 2 + 0.14, 0.56, rubro.ct || '#efeadc', { w: rubro.lw || min(4.4, ancho * 0.6) });
-    if (taller.d)
-      for (const x of [-ancho * 0.3, ancho * 0.3]) {
-        taller.tubo(
-          'metal',
-          [
-            [x, 3.95, fondo / 2 + 0.05],
-            [x, 4.02, fondo / 2 + 0.5]
-          ],
-          0.015,
-          4,
-          { col: HIERRO }
-        );
-        taller.caja('lampara', x, 3.96, fondo / 2 + 0.5, 0.2, 0.05, 0.1, { col: '#f0e8d2', piso: 1 });
-      }
-  }
-};
-
-const equiposDelComercio = (taller, { ancho, fondo, alto }) => {
-  equipo(taller, ancho * 0.18, alto + 0.05, -fondo * 0.22, 1.3, 0.8, 0.9);
-  tanque(taller, -ancho * 0.3, alto + 0.05, -fondo * 0.28, 0.5, '#b9b3a4');
-  if (taller.d) {
-    taller.lado('o', ancho, fondo, () => {
-      aire(taller, -fondo * 0.2, 2.6);
-      taller.caja('metal', fondo * 0.3, 1, 0.06, 0.4, 0.55, 0.12, { col: '#9aa09f' });
-    });
-    taller.lado('n', ancho, fondo, () => aire(taller, ancho * 0.38, 2.4));
-    bajada(taller, ancho / 2 - 0.15, -fondo / 2 - 0.02 + 0.0, alto, -0.02 + 0.1);
-  }
-};
-
 // ───── comercios ─────
-const comercio = (taller, lote, rubro) => {
-  // vidriera a la izquierda, puerta a la derecha; cambia el remate, el revestimiento y la seña del oficio
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS,
-    dosPisos = rubro.pisos === 2,
-    altoBajo = 4.1,
-    alto = dosPisos ? 7.4 : altoBajo + 0.1,
-    col = aLineal(rubro.col),
-    colorCartel = aLineal(rubro.sc),
-    colorMarco = rubro.marco || OSCURO,
-    puertaX = ancho * 0.31,
-    anchoVidriera = ancho * 0.5,
-    vidrieraX = -ancho * 0.19;
-  taller.puerta = [puertaX, fondo / 2 + 0.3];
-  pisoVereda(taller, ancho + 0.3, fondo + 1.2);
-  paredesDelComercio(taller, { rubro, ancho, fondo, dosPisos, altoBajo, alto, col, colorMarco, puertaX, anchoVidriera, vidrieraX });
-  azotea(taller, ancho, fondo, alto, { p: rubro.p === undefined ? 0.75 : rubro.p, col, mat: rubro.mat, cop: rubro.cop || HUESO });
-  if (rubro.cornisa)
-    taller.cornisa(
-      ancho,
-      fondo,
-      alto + 0.1,
-      [
-        [0, 0],
-        [0.08, 0.04],
-        [0.12, 0.16],
-        [0.3, 0.28],
-        [0.34, 0.38],
-        [0.34, 0.48],
-        [0, 0.52]
-      ],
-      { col: rubro.cornisa }
-    );
-  cartelDelComercio(taller, { rubro, ancho, fondo, colorCartel });
-  if (rubro.toldo)
-    taller.lado('s', ancho, fondo, () =>
-      toldo(taller, vidrieraX, 3.08, anchoVidriera + 0.3, { col: colorCartel, liso: rubro.toldo === 2, s: 1.2, c: 0.5 })
-    );
-  if (dosPisos && rubro.franja !== 0)
-    taller.cornisa(
-      ancho,
-      fondo,
-      altoBajo - 0.02,
-      [
-        [0, 0],
-        [0.08, 0.04],
-        [0.08, 0.18],
-        [0, 0.22]
-      ],
-      { col: rubro.guarda || HUESO }
-    );
-  equiposDelComercio(taller, { ancho, fondo, alto });
-};
+const comercio = (taller, lote, rubro) => localComercial(taller, lote, { ...rubro, col: aLineal(rubro.col) }, COMUNES);
 const LOCAL = {
   pelu(taller, lote, ancho, fondo) {
-    comercio(taller, lote, { col: '#d9bcbc', sc: '#7d3a55', tx: 'PELUQUERÍA', toldo: 1, cornisa: HUESO, p: 0.5, marco: '#e6e2d8' });
-    if (taller.d)
-      taller.en(ancho / 2 - 0.3, 1.5, fondo / 2 + 0.28, 0, () => {
-        taller.cil('metal', 0, -0.08, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
-        taller.cil('metal', 0, 1.0, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
-        taller.cil('liso', 0, 0, 0, 0.1, 1, 12, { col: '#ece8de', tapa: 0 });
-        const helice = fase => Array.from({ length: 13 }, (_, i) => [seno(i * 0.75 + fase) * 0.1, i / 12, coseno(i * 0.75 + fase) * 0.1]);
-        taller.tubo('liso', helice(0), 0.022, 4, { col: '#a43a34' });
-        taller.tubo('liso', helice(PI), 0.022, 4, { col: '#33507e' });
-      });
+    comercio(taller, lote, {
+      manera: 'antiguo',
+      vende: 'peinados',
+      col: '#d9bcbc',
+      sc: '#7d3a55',
+      tx: 'PELUQUERÍA',
+      toldo: 1,
+      marco: '#e6e2d8'
+    });
+    if (!taller.d) return;
+    // el cilindro de barbero, sostenido de la pared por arriba y por abajo
+    taller.en(ancho / 2 - 0.2, 1.5, fondo / 2 + 0.3, 0, () => {
+      for (const y of [-0.05, 1.03]) taller.caja('metal', 0, y, -0.12, 0.05, 0.04, 0.3, { col: HIERRO });
+      taller.cil('metal', 0, -0.08, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
+      taller.cil('metal', 0, 1.0, 0, 0.13, 0.1, 12, { col: '#c4c8c8' });
+      taller.cil('liso', 0, 0, 0, 0.1, 1, 12, { col: '#ece8de', tapa: 0 });
+      const helice = fase => Array.from({ length: 13 }, (_, i) => [seno(i * 0.75 + fase) * 0.1, i / 12, coseno(i * 0.75 + fase) * 0.1]);
+      taller.tubo('liso', helice(0), 0.022, 4, { col: '#a43a34' });
+      taller.tubo('liso', helice(PI), 0.022, 4, { col: '#33507e' });
+    });
   },
   estu(taller, lote, ancho, fondo) {
     comercio(taller, lote, {
+      manera: 'ladrillo',
+      vende: 'escritorio',
       pisos: 2,
-      mat: 'ladrillo',
-      col: '#ffffff',
       sc: '#3c5140',
       tx: 'ESTUDIO CONTABLE',
-      tv: 2,
-      antepecho: 0.8,
-      guarda: HUESO,
       puerta: 'tablero',
       cp: '#33473a',
-      cornisa: HUESO,
-      marco: BLANCO,
+      marco: '#e6e2d8',
       lw: 4.2,
-      va: { dintel: HUESO }
+      farol: 1
     });
-    if (taller.d) {
-      taller.lado('s', ancho, fondo, () => {
-        taller.caja('metal', ancho * 0.46, 1.4, 0.03, 0.42, 0.55, 0.04, { col: BRONCE });
-        farol(taller, ancho * 0.19, 2.3);
-      });
-      maceta(taller, ancho * 0.46, 0.06, fondo / 2 + 0.4, 0.25, '#5b6062', '#46653a');
-    }
+    if (!taller.d) return;
+    taller.lado('s', ancho, fondo, () => taller.caja('metal', ancho * 0.46, 1.4, 0.12, 0.3, 0.42, 0.04, { col: BRONCE }));
+    maceta(taller, ancho * 0.46, 0.06, fondo / 2 + 0.4, 0.25, '#5b6062', '#46653a');
   },
-  limp(taller, lote, ancho, fondo) {
+  limp(taller, lote) {
     comercio(taller, lote, {
+      manera: 'racional',
+      vende: 'bidones',
       col: '#c5d6d6',
       sc: '#2f6577',
       tx: 'LIMPIEZA',
-      toldo: 2,
-      p: 1.1,
-      cop: '#2f6577',
       marco: BLANCO,
-      zoc: { h: 1, mat: 'losa', col: '#8fb0b8' }
+      zoc: { col: '#8fb0b8' }
     });
-    if (taller.d)
-      for (let i = 0; i < 4; i++) {
-        const colorBidon = ['#3f7f94', '#a8b84e', '#c9c4b4', '#b45a48'][i];
-        taller.torno(
-          'liso',
-          -ancho * 0.42 + i * 0.42,
-          0.06,
-          fondo / 2 + 0.35,
-          [
-            [0.13, 0],
-            [0.17, 0.3],
-            [0.15, 0.32],
-            [0, 0.32]
-          ],
-          9,
-          { col: colorBidon }
-        );
-      }
   },
-  aseg(taller, lote, ancho, fondo) {
+  aseg(taller, lote) {
     comercio(taller, lote, {
+      manera: 'moderno',
+      vende: 'escritorio',
       pisos: 2,
       col: '#d2d6da',
       sc: '#2c4a72',
       tx: 'SEGUROS',
-      tv: 2,
-      hojas: 4,
-      altas: 1,
-      wa: ancho - 1,
-      ha: 1.9,
-      va: { hojas: 6 },
-      marco: '#3a4650',
-      p: 0.9,
-      cop: '#2c4a72',
-      franja: 0
-    });
-    taller.lado('s', ancho, fondo, () => {
-      taller.caja('metal', -ancho / 2 + 0.2, 0, 0.15, 0.4, 8.3, 0.7, { col: '#2c4a72', fijo: 1 });
-      taller.caja('metal', ancho * 0.31, 2.95, 0.55, 1.9, 0.1, 1.1, { col: '#aeb5b9', piso: 1 });
+      marco: '#3a4650'
     });
   },
-  ropa(taller, lote, ancho, fondo) {
-    comercio(taller, lote, { col: '#dcc096', sc: '#96502f', tx: 'ROPA', toldo: 1, cornisa: '#e6dcc6', p: 0.3, hojas: 2, lw: 2.4 });
-    taller.lado('s', ancho, fondo, () => {
-      taller.caja('revoque', 0, 4.6, -0.1, ancho * 0.5, 1.05, 0.22, { col: '#dcc096', fijo: 1 });
-      taller.caja('liso', 0, 5.65, -0.1, ancho * 0.55, 0.14, 0.34, { col: '#e6dcc6', piso: 1 });
-      for (const lado of [-1, 1])
-        taller.torno(
-          'liso',
-          lado * ancho * 0.32,
-          4.72,
-          -0.1,
-          [
-            [0.2, 0],
-            [0.12, 0.15],
-            [0.24, 0.45],
-            [0.1, 0.7],
-            [0, 0.85]
-          ],
-          8,
-          { col: '#e6dcc6' }
-        );
-    });
-    if (taller.d) {
-      const x = ancho * 0.02;
-      taller.tubo(
-        'metal',
-        [
-          [x - 0.5, 0.06, fondo / 2 + 0.75],
-          [x - 0.5, 1.5, fondo / 2 + 0.75],
-          [x + 0.5, 1.5, fondo / 2 + 0.75],
-          [x + 0.5, 0.06, fondo / 2 + 0.75]
-        ],
-        0.02,
-        5,
-        { col: '#8d9294' }
-      );
-      for (let i = 0; i < 6; i++)
-        taller.caja('tela', x - 0.4 + i * 0.16, 0.72, fondo / 2 + 0.75, 0.05, 0.74, 0.42, {
-          col: ['#7f3f3a', '#d3c7ae', '#43596b', '#a9803f', '#5f6f52', '#8c6b7a'][i]
-        });
-    }
+  ropa(taller, lote) {
+    comercio(taller, lote, { manera: 'antiguo', vende: 'ropa', col: '#dcc096', sc: '#96502f', tx: 'ROPA', toldo: 1, lw: 2.4 });
   },
   comi(taller, lote, ancho, fondo) {
     comercio(taller, lote, {
+      manera: 'racional',
+      vende: 'escritorio',
       pisos: 2,
       col: '#cdd2d4',
       sc: '#2a3f66',
       tx: 'COMISARÍA',
-      tv: 2,
-      antepecho: 1,
-      hojas: 3,
       puerta: 'tablero',
       cp: '#2a3f66',
-      guarda: '#e3e1d8',
-      va: { reja: HIERRO },
       marco: BLANCO,
-      p: 0.8,
-      cop: '#2a3f66'
+      reja: 1,
+      zoc: { col: '#5d6f8c' }
     });
     if (taller.d) {
       reticula(taller, [ancho * 0.3, 7.4, -fondo * 0.3], [ancho * 0.3, 12.5, -fondo * 0.3], 0.25, 0.12, 7, '#a9afb0', 0.035);
       vigia(taller, ancho * 0.3, 12.5, -fondo * 0.3);
       for (const lado of [-1, 1]) {
-        taller.caja('metal', ancho * 0.31 + lado * 0.95, 2.2, fondo / 2 + 0.15, 0.22, 0.4, 0.22, { col: '#33507e' });
-        taller.caja('lampara', ancho * 0.31 + lado * 0.95, 2.25, fondo / 2 + 0.15, 0.24, 0.28, 0.24, { col: '#5f7fb4' });
+        taller.caja('metal', ancho * 0.31 + lado * 0.85, 2.2, fondo / 2 + 0.12, 0.2, 0.4, 0.22, { col: '#33507e' });
+        taller.caja('lampara', ancho * 0.31 + lado * 0.85, 2.25, fondo / 2 + 0.13, 0.22, 0.28, 0.24, { col: '#5f7fb4' });
       }
     } else taller.viga('metal', [ancho * 0.3, 7.4, -fondo * 0.3], [ancho * 0.3, 12.5, -fondo * 0.3], 0.3, 0.3, { col: '#a9afb0', fijo: 1 });
-    bandera(taller, -ancho * 0.44, 0.06, fondo / 2 + 0.7, 6.2, 0.9);
+    bandera(taller, -ancho * 0.44, 0.06, fondo / 2 + 1.25, 7.2, 0.9);
   },
   censo(taller, lote, ancho, fondo) {
     const color = '#d9ccaa',
@@ -6482,18 +6216,36 @@ const LOCAL = {
 };
 const DE_BARRIO = {
   // los locales que se abren en los barrios cuando el pueblo crece: el mismo oficio que el del centro, a la escala de la cuadra
-  super: { col: '#e3d9bd', sc: '#3f6b3a', tx: 'ALMACÉN', toldo: 1 },
-  bar: { col: '#cfa37c', sc: '#6e2f25', tx: 'BAR', toldo: 2, cornisa: HUESO, p: 0.4 },
-  tall: { col: '#c9c6bd', sc: '#3c4a55', tx: 'TALLER', tv: 2, hojas: 2, p: 0.9 },
-  clin: { col: '#e4e8ea', sc: '#3d6f8e', tx: 'CONSULTORIO', tv: 2, antepecho: 0.9, puerta: 'tablero', cp: '#3d6f8e', marco: BLANCO },
-  tecno: { col: '#d5d9de', sc: '#2d4f7c', tx: 'ELECTRO', hojas: 4, p: 0.9 },
-  esc: { col: '#ead9b0', sc: '#8a3f2c', tx: 'ESCUELA', tv: 2, antepecho: 0.9, hojas: 2, cornisa: HUESO, p: 0.5 },
-  hosp: { col: '#eef0ee', sc: '#2f7d4f', tx: 'SALITA', tv: 2, antepecho: 0.9, puerta: 'tablero', cp: '#2f7d4f', marco: BLANCO }
+  super: { manera: 'antiguo', vende: 'almacen', col: '#e3d9bd', sc: '#3f6b3a', tx: 'ALMACÉN', toldo: 1 },
+  bar: { manera: 'ladrillo', vende: 'botellas', col: '#cfa37c', sc: '#6e2f25', tx: 'BAR', toldo: 2 },
+  tall: { manera: 'ladrillo', vende: 'repuestos', col: '#c9c6bd', sc: '#3c4a55', tx: 'TALLER' },
+  clin: {
+    manera: 'racional',
+    vende: 'remedios',
+    col: '#e4e8ea',
+    sc: '#3d6f8e',
+    tx: 'CONSULTORIO',
+    puerta: 'tablero',
+    cp: '#3d6f8e',
+    marco: BLANCO
+  },
+  tecno: { manera: 'moderno', vende: 'aparatos', col: '#d5d9de', sc: '#2d4f7c', tx: 'ELECTRO' },
+  esc: { manera: 'racional', vende: 'escritorio', col: '#ead9b0', sc: '#8a3f2c', tx: 'ESCUELA', zoc: { col: '#b98a5a' } },
+  hosp: {
+    manera: 'racional',
+    vende: 'remedios',
+    col: '#eef0ee',
+    sc: '#2f7d4f',
+    tx: 'SALITA',
+    puerta: 'tablero',
+    cp: '#2f7d4f',
+    marco: BLANCO
+  }
 }; // la escuela y la salita del barrio son del Estado: no venden nada
 TIPO.local = (taller, lote, opciones = {}) => {
   const oficio = opciones.rubro,
     armaLocal = LOCAL[oficio || taller.id];
-  if (opciones.cerrado) comercio(taller, lote, { col: natural('#bdb8ac', 0.5), sc: '#77736a', tx: 'CERRADO', tv: 2, p: 0.6 });
+  if (opciones.cerrado) comercio(taller, lote, { cerrado: 1, col: natural('#bdb8ac', 0.5), sc: '#77736a', tx: 'CERRADO' });
   else if (armaLocal) armaLocal(taller, lote, lote.w * METROS, lote.d * METROS);
   else if (oficio === 'farm') TIPO.farm(taller, lote);
   else if (DE_BARRIO[oficio]) comercio(taller, lote, { ...DE_BARRIO[oficio], col: natural(DE_BARRIO[oficio].col, 0.6) });
@@ -6509,70 +6261,40 @@ TIPO.local = (taller, lote, opciones = {}) => {
 TIPO.farm = (taller, lote) => {
   const ancho = lote.w * METROS,
     fondo = lote.d * METROS;
-  comercio(taller, lote, { col: '#dfe3d8', sc: '#2f6b48', tx: 'FARMACIA', toldo: 1, p: 0.9, cop: '#2f6b48', marco: '#d9dcd6' });
-  taller.en(ancho / 2 - 0.3, 0, fondo / 2 + 0.1, 0, () => {
-    taller.caja('metal', 0.0, 3.15, 0.35, 0.1, 0.1, 0.9, { col: HIERRO, piso: 1 });
+  comercio(taller, lote, {
+    manera: 'racional',
+    vende: 'remedios',
+    col: '#dfe3d8',
+    sc: '#2f6b48',
+    tx: 'FARMACIA',
+    marco: '#d9dcd6',
+    zoc: { col: '#7fa58d' }
+  });
+  // la cruz va de canto en la punta del frente, para verla desde lejos por la vereda
+  taller.en(ancho / 2 - 0.3, 3.95, fondo / 2 + 0.55, 0, () => {
+    taller.caja('metal', 0, -0.05, -0.3, 0.06, 0.06, 0.6, { col: HIERRO, piso: 1 });
     for (const lado of [1, -1])
-      taller.en(0.0, 3.75, 0.75, (lado * PI) / 2, () => {
+      taller.en(0, 0, 0, (lado * PI) / 2, () => {
         taller.caja('lampara', 0, -0.5, 0.02, 0.34, 1, 0.1, { col: '#3f9a62', fijo: 1 });
         taller.caja('lampara', 0, -0.17, 0.02, 1, 0.34, 0.1, { col: '#3f9a62', fijo: 1 });
       });
   });
-  taller.tubo(
-    'metal',
-    [
-      [-1, 4.2, 0],
-      [-1, 6.2, 0]
-    ],
-    0.06,
-    6,
-    { col: GRIS }
-  );
-  taller.caja('liso', -1, 6.2, 0, 1.9, 1.9, 0.28, { col: '#e8e6dc', fijo: 1, piso: 1 });
-  for (const giro of [0, PI]) taller.en(-1, 7.15, 0, giro, () => taller.dibujo('cruz', 0, 0, 0.15, 1.9, '#2f7d4f'));
 };
-TIPO.inmo = (taller, lote) => {
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS;
+TIPO.inmo = (taller, lote) =>
   comercio(taller, lote, {
-    col: '#d0a857',
+    manera: 'ladrillo',
+    vende: 'avisos',
     sc: '#2f4a50',
     tx: 'INMOBILIARIA',
-    tv: 2,
-    hojas: 3,
     puerta: 'tablero',
     cp: '#5b4029',
-    p: 0.2,
-    marco: '#4a382a'
+    marco: '#4a382a',
+    farol: 1
   });
-  taller.en(0, 0, 0, 0, () =>
-    dosAguas(taller, ancho - 0.1, fondo - 0.1, 4.4, 1.7, { mat: 'pizarra', col: '#6d5a50', muro: { col: '#d0a857' }, al: 0.45, av: 0.3 })
-  );
-  taller.lado('s', ancho, fondo, () => {
-    if (taller.d) for (const y of [1.1, 1.85]) taller.letras('afiches', -ancho * 0.19, y, -0.13, 0.62, '#ffffff', { w: 3 });
-    taller.caja('madera', ancho * 0.47, 0, 0.9, 0.1, 2.1, 0.1, { col: '#6e4d33' });
-    taller.caja('madera', ancho * 0.47 - 0.5, 1.75, 0.9, 1.1, 0.08, 0.08, { col: '#6e4d33' });
-    taller.caja('liso', ancho * 0.47 - 0.55, 1.1, 0.9, 0.85, 0.6, 0.04, { col: '#e8e4d8' });
-    taller.letras('SE ALQUILA', ancho * 0.47 - 0.55, 1.3, 0.925, 0.2, '#8a3b2e');
-  });
-};
 TIPO.tele = (taller, lote) => {
   const ancho = lote.w * METROS,
     fondo = lote.d * METROS;
-  comercio(taller, lote, {
-    pisos: 2,
-    col: '#d3cedb',
-    sc: '#4d3f78',
-    tx: 'INTERNET',
-    tv: 2,
-    altas: 2,
-    wa: 2.4,
-    ha: 1.7,
-    guarda: 0,
-    marco: '#3a3a48',
-    p: 0.6,
-    cop: '#4d3f78'
-  });
+  comercio(taller, lote, { manera: 'moderno', vende: 'redes', pisos: 2, col: '#d3cedb', sc: '#4d3f78', tx: 'INTERNET', marco: '#3a3a48' });
   const x = -ancho * 0.05,
     z = -fondo * 0.12;
   reticula(taller, [x, 7.5, z], [x, 21, z], 1.0, 0.28, 12, '#b9bdbd', 0.06);
@@ -6617,161 +6339,8 @@ TIPO.tele = (taller, lote) => {
   } else taller.caja('liso', x, 14.6, z + 0.7, 1.4, 1.4, 0.3, { col: '#dedfd9' });
   vigia(taller, x, 21, z);
 };
-TIPO.clin = (taller, lote) => {
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS,
-    color = '#cfdcd9',
-    verde = '#2f6d66',
-    alto = 10,
-    alt = (y, largo) => datosVentana(0, y, largo, 1.6, { tipo: 2, hojas: round(largo / 1.1), marco: BLANCO, mmat: 'metal', alf: 0 });
-  pisoVereda(taller, ancho + 0.5, fondo + 1.3);
-  taller.puerta = [0, fondo / 2 + 0.4];
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    col: color,
-    tope: 1,
-    zoc: { h: 0.5, mat: 'piedra', col: '#7f8a88' },
-    s: [
-      datosVentana(-2.7, 0.6, 2.3, 2.2, { tipo: 2, marco: BLANCO }),
-      datosPuerta(0, 2, 2.8, { tipo: 'vidrio', piso: 2, marco: verde }),
-      datosVentana(2.7, 0.6, 2.3, 2.2, { tipo: 2, marco: BLANCO }),
-      alt(4.4, ancho - 1),
-      alt(7.4, ancho - 1)
-    ],
-    e: [alt(1.2, fondo - 2), alt(4.4, fondo - 1.2), alt(7.4, fondo - 1.2)],
-    o: [alt(4.4, fondo - 1.2), alt(7.4, fondo - 1.2)],
-    n: [datosPuerta(2, 1, 2.2, { col: '#8a9492', mat: 'liso' }), alt(4.4, ancho - 2), alt(7.4, ancho - 2)]
-  });
-  for (const y of [3.45, 6.45, 9.4])
-    taller.cornisa(
-      ancho,
-      fondo,
-      y,
-      [
-        [0, 0],
-        [0.12, 0],
-        [0.12, 0.5],
-        [0, 0.5]
-      ],
-      { col: y > 9 ? verde : '#e3e8e4' }
-    );
-  taller.caja('metal', 0, 3.0, fondo / 2 + 0.8, 3.6, 0.22, 1.6, { col: verde, piso: 1, fijo: 1 });
-  for (const lado of [-1.6, 1.6])
-    taller.tubo(
-      'metal',
-      [
-        [lado, 0.06, fondo / 2 + 1.45],
-        [lado, 3, fondo / 2 + 1.45]
-      ],
-      0.06,
-      7,
-      { col: '#d5d9d6' }
-    );
-  taller.lado('s', ancho, fondo, () => {
-    taller.letras('CLÍNICA', -0.6, 3.48, 0.14, 0.44, verde);
-    taller.caja('liso', ancho / 2 - 0.85, 6.9, 0.2, 0.95, 2.6, 0.3, { col: verde, fijo: 1 });
-    taller.dibujo('cruz', ancho / 2 - 0.85, 8.6, 0.36, 0.9, '#eef0ea');
-  });
-  azotea(taller, ancho, fondo, alto, { p: 0.6, col: color, cop: '#e3e8e4', piso: 'hormigon', cpiso: '#b0aea6' });
-  equipo(taller, -1.6, alto + 0.05, -1.2, 2.2, 1.2, 1.3, 2);
-  taller.caja('revoque', 2.2, alto, -1.4, 2.4, 2, 2.4, { col: color, fijo: 1 });
-  if (taller.d) {
-    maceta(taller, -1.4, 0.06, fondo / 2 + 0.5, 0.25, '#6b7774');
-    maceta(taller, 1.4, 0.06, fondo / 2 + 0.5, 0.25, '#6b7774');
-    banco(taller, -2.9, 0.06, fondo / 2 + 0.5);
-  }
-};
-const salaDeMaquinasDelHospital = (taller, { rojo, alto }) => {
-  taller.caja('revoque', -1.6, alto, -1.2, 4.2, 2.7, 3.4, { col: '#e8e8e2', fijo: 1 });
-  taller.caja('hormigon', -1.6, alto + 2.7, -1.2, 4.5, 0.14, 3.7, { col: '#c9c7bf', piso: 1 });
-  for (const cara of ['s', 'e', 'o']) taller.lado(cara, 4.2, 3.4, () => taller.dibujo('cruz', 0, 1.45, 0.02, 2.1, rojo), alto, -1.6, -1.2);
-  equipo(taller, 2.9, alto + 0.05, -2.2, 2, 1.3, 1.4, 2);
-  equipo(taller, 2.9, alto + 0.05, 0.6, 1.6, 1, 1.2);
-  eolico(taller, 4.4, alto + 0.05, 2.6);
-  tanque(taller, 4.2, alto + 0.05, -3.8, 0.6, '#dcdad2');
-};
-
-const ambulanciasDelHospital = (taller, { fondo }) => {
-  if (taller.d) {
-    taller.poli(
-      'cartel',
-      [
-        [-2.6, 0.075, fondo / 2 + 2.2],
-        [2.6, 0.075, fondo / 2 + 2.2],
-        [2.6, 0.075, fondo / 2 + 1.5],
-        [-2.6, 0.075, fondo / 2 + 1.5]
-      ],
-      {
-        col: '#cdb04e',
-        uv: (celda => [
-          [celda[0], celda[1]],
-          [celda[2], celda[1]],
-          [celda[2], celda[3]],
-          [celda[0], celda[3]]
-        ])(cartelUV('rayas'))
-      }
-    );
-    for (const lado of [-1, 1]) cantero(taller, lado * 4, 0.06, fondo / 2 + 0.7, 2, 0.7, '#c9c7bf');
-  }
-};
-
-TIPO.hosp = (taller, lote) => {
-  // cuatro plantas, rampa con alero para la ambulancia, cruz y sala de máquinas
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS,
-    color = '#dcdfdb',
-    rojo = '#a33a32',
-    alto = 13.2,
-    filaVentanas = (cantidad, medio, y) =>
-      fila(cantidad, -medio, medio, x => datosVentana(x, y, 1.45, 1.5, { tipo: 2, marco: '#e8e8e2', mmat: 'metal', alf: '#c5c9c6' }));
-  pisoVereda(taller, ancho + 0.6, fondo + 2.6);
-  taller.puerta = [0, fondo / 2 + 0.5];
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    col: color,
-    tope: 1,
-    zoc: { h: 3.4, mat: 'piedra', col: '#b9b6ad' },
-    s: [
-      datosVentana(-3.6, 0.9, 2, 1.9, { tipo: 2, marco: '#e8e8e2' }),
-      datosPuerta(0, 3.2, 2.9, { tipo: 'vidrio', piso: 2, hojas: 4, marco: '#5a6467' }),
-      datosVentana(3.6, 0.9, 2, 1.9, { tipo: 2, marco: '#e8e8e2' }),
-      ...[4.4, 7.6, 10.8].flatMap(y => filaVentanas(4, 3.9, y))
-    ],
-    e: [
-      datosVentana(-2, 1.2, 1.45, 1.5, { tipo: 2 }),
-      datosVentana(2, 1.2, 1.45, 1.5, { tipo: 2 }),
-      ...[4.4, 7.6, 10.8].flatMap(y => filaVentanas(3, 3, y))
-    ],
-    o: [4.4, 7.6, 10.8].flatMap(y => filaVentanas(3, 3, y)),
-    n: [datosPuerta(-3, 1.6, 2.4, { col: '#8a9492', mat: 'liso', hojas: 2 }), ...[4.4, 7.6, 10.8].flatMap(y => filaVentanas(4, 3.9, y))]
-  });
-  for (const y of [3.4, 6.6, 9.8])
-    taller.cornisa(
-      ancho,
-      fondo,
-      y,
-      [
-        [0, 0],
-        [0.1, 0.02],
-        [0.1, 0.22],
-        [0, 0.24]
-      ],
-      { col: '#eceae3' }
-    );
-  azotea(taller, ancho, fondo, alto, { p: 0.8, col: color, cop: '#eceae3', piso: 'hormigon', cpiso: '#b3b1a9' });
-  taller.caja('metal', 0, 3.1, fondo / 2 + 1.0, 5.6, 0.45, 2.0, { col: rojo, piso: 1, fijo: 1 });
-  taller.letras('GUARDIA', 0, 3.13, fondo / 2 + 2.01, 0.38, '#efeadf');
-  for (const lado of [-2.6, 2.6]) taller.cil('metal', lado, 0.06, fondo / 2 + 1.75, 0.11, 3.05, 10, { col: '#d9dbd6' });
-  taller.lado('s', ancho, fondo, () => {
-    taller.letras('HOSPITAL', 0, 12.72, 0.02, 0.62, rojo, { w: 3.6 });
-  });
-  salaDeMaquinasDelHospital(taller, { rojo, alto });
-  ambulanciasDelHospital(taller, { fondo });
-};
+TIPO.clin = (taller, lote) => clinica(taller, lote, COMUNES);
+TIPO.hosp = (taller, lote) => hospital(taller, lote, COMUNES);
 const campanarioDeLaEscuela = (taller, { fondo, claro }) => {
   const y = 7.55;
   taller.caja('liso', 0, y, fondo / 2 - 1.4, 1.1, 0.3, 1.1, { col: claro, fijo: 1 });
@@ -6858,8 +6427,8 @@ TIPO.esc = (taller, lote) => {
   );
   taller.lado('s', anchoCentro, fondo - 0.6, () => {
     for (const x of [-1.7, 1.7]) taller.caja('liso', x, 1, 0.05, 0.36, 5, 0.12, { col: claro, sin: 'n' });
-    taller.caja('liso', 0, 3.52, 0.08, 3.4, 0.6, 0.1, { col: claro, sin: 'n', piso: 1 });
-    taller.letras('ESCUELA', 0, 3.57, 0.14, 0.5, '#3f6268', { w: 2.3 });
+    taller.caja('liso', 0, 3.55, 0.13, 3.8, 0.66, 0.26, { col: claro, sin: 'n', piso: 1 });
+    taller.letras('ESCUELA', 0, 3.63, 0.265, 0.5, '#3f6268', { w: 2.3 });
     if (taller.d) taller.dibujo('reloj', 0, 6.65, 0.05, 0.85);
   });
   campanarioDeLaEscuela(taller, { fondo, claro });
@@ -6930,38 +6499,18 @@ const frutasYChangosDelSuper = (taller, { ancho, fondo }) => {
   }
 };
 
-TIPO.super = (taller, lote) => {
-  // caja grande con frente vidriado, alero, cajones de fruta y changos
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS,
-    color = '#d9d4c6',
-    rojo = '#a5402f',
-    alto = 5.6;
-  pisoVereda(taller, ancho + 0.4, fondo + 3.8);
-  taller.puerta = [ancho * 0.22, fondo / 2 + 0.5];
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    col: color,
-    tope: 1,
-    zoc: { h: 0.5, mat: 'hormigon', col: '#8f8b82' },
-    s: [
-      datosVentana(-ancho * 0.17, 0.4, ancho * 0.54, 3, { tipo: 1, hojas: 6, marco: '#d5d8d5', mmat: 'metal', alf: 0 }),
-      datosPuerta(ancho * 0.22, 2.6, 3, { tipo: 'vidrio', hojas: 4, marco: '#d5d8d5' }),
-      datosVentana(ancho * 0.4, 0.4, 2.2, 3, { tipo: 1, hojas: 2, marco: '#d5d8d5', mmat: 'metal', alf: 0 })
-    ],
-    e: [
-      datosVentana(3, 0.4, 3.6, 3, { tipo: 1, hojas: 3, marco: '#d5d8d5', alf: 0 }),
-      datosVentana(-3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })
-    ],
-    o: [datosPuerta(-2, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), datosVentana(3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })],
-    n: [datosPuerta(-4, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), datosPuerta(1, 1, 2.2, { col: '#6b7072', mat: 'liso' })]
-  });
-  taller.caja('metal', 0, 3.55, fondo / 2 + 0.75, ancho + 0.3, 0.4, 1.7, { col: rojo, piso: 1, fijo: 1 });
-  taller.caja('metal', -ancho * 0.1, 4.1, fondo / 2 + 0.12, ancho * 0.62, 1.7, 0.22, { col: rojo, fijo: 1, piso: 1 });
-  taller.letras('SUPERMERCADO', -ancho * 0.1, 4.4, fondo / 2 + 0.24, 1.15, '#f0ebdd', { w: 8.6 });
-  azotea(taller, ancho, fondo, alto, { p: 0.8, col: color, cop: rojo, piso: 'hormigon', cpiso: '#a9a79f' });
+// pilares de hormigón a la vista: la estructura de una nave grande. Van entre las aberturas, nunca delante de un portón
+const pilaresDelGalpon = (taller, puestos, alto, col) => {
+  for (const x of puestos) taller.caja('hormigon', x, 0, 0.09, 0.4, alto + 0.3, 0.18, { col, sin: 'n', fijo: 1 });
+};
+const totemDelSuper = (taller, { ancho, fondo, rojo }) => {
+  const x = -ancho / 2 + 0.7;
+  taller.caja('metal', x, 0, fondo / 2 + 0.35, 1.1, 9.2, 0.7, { col: rojo, fijo: 1 });
+  taller.caja('metal', x, 9.2, fondo / 2 + 0.35, 1.3, 0.14, 0.9, { col: '#e9e4d6', piso: 1, fijo: 1 });
+  if (!taller.d) return;
+  for (let i = 0; i < 4; i++) taller.caja('metal', x, 6.4 + i * 0.6, fondo / 2 + 0.71, 0.84, 0.36, 0.03, { col: '#e9e4d6', sin: 'n' });
+};
+const techoYAleroDelSuper = (taller, { fondo, alto }) => {
   equipo(taller, -4.5, alto + 0.05, -1.5, 3, 1.5, 1.8, 2);
   equipo(taller, 1.5, alto + 0.05, -2.8, 3, 1.5, 1.8, 2);
   equipo(taller, 5.4, alto + 0.05, 1, 1.6, 1, 1.2);
@@ -6990,7 +6539,51 @@ TIPO.super = (taller, lote) => {
         7,
         { col: '#c5c9c6' }
       );
+};
+TIPO.super = (taller, lote) => {
+  // caja grande con frente vidriado, alero, cajones de fruta y changos
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#d9d4c6',
+    rojo = '#a5402f',
+    alto = 5.6,
+    vidriera = { x: -ancho * 0.17, y: 0.4, w: ancho * 0.54, h: 3 };
+  pisoVereda(taller, ancho + 0.4, fondo + 3.8);
+  taller.puerta = [ancho * 0.22, fondo / 2 + 0.5];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    col: color,
+    tope: 1,
+    zoc: { h: 0.5, mat: 'hormigon', col: '#8f8b82' },
+    s: [
+      { ...datosVentana(0, 0, 0, 0, { tipo: 1, sinMarco: 1, prof: HONDO_VIDRIERA, marco: '#d5d8d5', hojas: 1, alf: 0 }), ...vidriera },
+      datosPuerta(ancho * 0.22, 2.6, 3, { tipo: 'vidrio', hojas: 4, marco: '#d5d8d5' }),
+      datosVentana(ancho * 0.4, 0.4, 2.2, 3, { tipo: 1, hojas: 2, marco: '#d5d8d5', mmat: 'metal', alf: 0 })
+    ],
+    e: [
+      datosVentana(3, 0.4, 3.6, 3, { tipo: 1, hojas: 3, marco: '#d5d8d5', alf: 0 }),
+      datosVentana(-3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })
+    ],
+    o: [datosPuerta(-2, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), datosVentana(3, 3.2, 4, 0.9, { tipo: 3, hojas: 4 })],
+    n: [datosPuerta(-4, 3.2, 3.4, { tipo: 'enrollar', col: '#a7adab' }), datosPuerta(1, 1, 2.2, { col: '#6b7072', mat: 'liso' })]
+  });
+  taller.caja('metal', 0, 3.55, fondo / 2 + 0.75, ancho + 0.3, 0.4, 1.7, { col: rojo, piso: 1, fijo: 1 });
+  taller.caja('metal', -ancho * 0.1, 4.1, fondo / 2 + 0.12, ancho * 0.62, 1.7, 0.22, { col: rojo, fijo: 1, piso: 1 });
+  taller.letras('SUPERMERCADO', -ancho * 0.1, 4.4, fondo / 2 + 0.24, 1.15, '#f0ebdd', { w: 8.6 });
+  azotea(taller, ancho, fondo, alto, { p: 0.8, col: color, cop: rojo, piso: 'hormigon', cpiso: '#a9a79f' });
+  techoYAleroDelSuper(taller, { fondo, alto });
   frutasYChangosDelSuper(taller, { ancho, fondo });
+  taller.lado('s', ancho, fondo, () => ponVidriera(taller, vidriera, 'almacen', '#d5d8d5'));
+  const punta = fondo / 2 - 0.2;
+  for (const [cara, puestos] of [
+    ['e', [-punta, -0.2, punta]],
+    ['o', [-punta, 0.3, punta]],
+    ['n', [-ancho / 2 + 0.2, -1.4, 3.2, ancho / 2 - 0.2]]
+  ])
+    taller.lado(cara, ancho, fondo, () => pilaresDelGalpon(taller, puestos, alto, '#c3bdad'));
+  totemDelSuper(taller, { ancho, fondo, rojo });
 };
 const darsenasDeLaDistribuidora = (taller, { fondo }) => {
   for (const x of [-6, -2, 2]) {
@@ -7177,6 +6770,41 @@ const invernaderoDelInstituto = (taller, { ancho, fondo }) => {
       );
 };
 
+const frentesDelInstituto = (taller, { W: ancho, fondo, alto, centroX }) => {
+  const pintura = { col: '#eceee8', colParteluz: '#c9d0ca', colCortina: '#dfe3d8' };
+  for (const [cara, vano] of [
+    ['s', { x: 0, y: 4.6, w: 8.8, h: 1.9 }],
+    ['o', { x: 0, y: 4.6, w: 5.4, h: 1.9 }],
+    ['n', { x: 0, y: 4.6, w: 8, h: 1.6 }]
+  ])
+    taller.lado(cara, ancho, fondo, () => ponVentanaCorrida(taller, vano, pintura), 0, centroX);
+  for (const [cara, largo] of [
+    ['s', ancho],
+    ['e', fondo],
+    ['o', fondo],
+    ['n', ancho]
+  ])
+    taller.lado(
+      cara,
+      ancho,
+      fondo,
+      () =>
+        ponJuntas(
+          taller,
+          { desde: -largo / 2, hasta: largo / 2, alturas: [4.35, 6.8], cortes: [-largo / 2 + 0.45, largo / 2 - 0.45], y0: 4.2, y1: alto },
+          '#a3aaa4'
+        ),
+      0,
+      centroX
+    );
+};
+const techoDelInstituto = (taller, { color, alto, centroX }) => {
+  cupulaDelObservatorio(taller, { color, alto, centroX });
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 2; j++) solar(taller, centroX - 0.1 + i * 1.3, alto + 0.25, 2.3 - j * 1.7, 1.2, 1.05, 0.45);
+  equipo(taller, centroX + 3.4, alto + 0.05, -2.8, 1.6, 1, 1.1);
+  eolico(taller, centroX + 1, alto + 0.05, -2.8);
+};
 TIPO.inst = (taller, lote) => {
   // laboratorio con cúpula de observatorio, paneles e invernadero
   const ancho = lote.w * METROS,
@@ -7222,12 +6850,32 @@ TIPO.inst = (taller, lote) => {
   taller.letras('INSTITUTO', centroX - 1.6, 3.62, fondo / 2 + 0.15, 0.5, '#eef0ea');
   taller.caja('metal', centroX + 1.4, 3.05, fondo / 2 + 0.7, 2.8, 0.16, 1.4, { col: verde, piso: 1, fijo: 1 });
   azotea(taller, W, fondo, alto, { x: centroX, p: 0.6, col: color, cop: verde });
-  cupulaDelObservatorio(taller, { color, alto, centroX });
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 2; j++) solar(taller, centroX - 0.1 + i * 1.3, alto + 0.25, 2.3 - j * 1.7, 1.2, 1.05, 0.45);
-  equipo(taller, centroX + 3.4, alto + 0.05, -2.8, 1.6, 1, 1.1);
-  eolico(taller, centroX + 1, alto + 0.05, -2.8);
+  techoDelInstituto(taller, { color, alto, centroX });
   invernaderoDelInstituto(taller, { ancho, fondo });
+  frentesDelInstituto(taller, { W, fondo, alto, centroX });
+};
+// la franja alta del frente, a listones de chapa, con la caja del cartel encima
+const listonesDelElectro = (taller, ancho, alto) => {
+  taller.caja('metal', 0, 5.12, 0.1, 7.4, 1.18, 0.18, { col: '#23282b', sin: 'n', piso: 1, fijo: 1 });
+  if (!taller.d) return;
+  const cuantos = round(ancho / 0.24);
+  for (let i = 0; i < cuantos; i++)
+    taller.caja('metal', -ancho / 2 + (ancho * (i + 0.5)) / cuantos, 5.03, 0.04, 0.1, alto - 4.7, 0.08, { col: '#6b757a', sin: 'n' });
+};
+const artefactosEnLaVereda = (taller, { ancho, fondo }) => {
+  for (const [i, x] of [-5.6, -4.7, -3.8].entries()) {
+    taller.caja('liso', x, 0.06, fondo / 2 + 0.5, 0.7, [1.75, 0.9, 0.9][i], 0.65, { col: ['#c8ccca', '#e4e4de', '#d9dbd6'][i] });
+    if (i) {
+      taller.en(x, 0.5, fondo / 2 + 0.83, 0, () =>
+        taller.poli(
+          'metal',
+          Array.from({ length: 12 }, (_, k) => [coseno((k * PI) / 6) * 0.22, seno((k * PI) / 6) * 0.22, 0.01]),
+          { col: '#3a4045' }
+        )
+      );
+    } else taller.caja('metal', x + 0.27, 0.8, fondo / 2 + 0.84, 0.03, 0.7, 0.03, { col: '#7f8688' });
+  }
+  maceta(taller, ancho * 0.46, 0.06, fondo / 2 + 0.5, 0.28, '#33383b');
 };
 TIPO.tecno = (taller, lote) => {
   // caja oscura con gran vidriera, artefactos y un auto en exposición
@@ -7236,6 +6884,7 @@ TIPO.tecno = (taller, lote) => {
     color = '#4c5459',
     verde = '#3f8f8a',
     alto = 6.4,
+    vidriera = { x: -ancho * 0.17, y: 0.25, w: ancho * 0.58, h: 4.2 },
     marcos = { marco: '#23282b', mmat: 'metal', tipo: 1, alf: 0 };
   pisoVereda(taller, ancho + 0.3, fondo + 1.6);
   taller.puerta = [ancho * 0.3, fondo / 2 + 0.4];
@@ -7248,7 +6897,7 @@ TIPO.tecno = (taller, lote) => {
     tope: 1,
     pie: 0.8,
     s: [
-      datosVentana(-ancho * 0.17, 0.25, ancho * 0.58, 4.2, { ...marcos, hojas: 4, trav: [0.68] }),
+      { ...datosVentana(0, 0, 0, 0, { ...marcos, hojas: 1, sinMarco: 1, prof: HONDO_VIDRIERA }), ...vidriera },
       datosPuerta(ancho * 0.3, 2.2, 3, { tipo: 'vidrio', marco: '#23282b' }),
       datosVentana(ancho * 0.3, 3.2, 2.2, 1.25, { ...marcos })
     ],
@@ -7268,27 +6917,17 @@ TIPO.tecno = (taller, lote) => {
     ],
     { col: verde, mat: 'metal' }
   );
-  taller.letras('ELECTRO Y AUTOS', 0, 5.2, fondo / 2 + 0.03, 0.85, '#e8ebe6', { w: 6.4 });
+  taller.lado('s', ancho, fondo, () => {
+    ponVidriera(taller, vidriera, 'aparatos', '#23282b');
+    listonesDelElectro(taller, ancho, alto);
+    taller.letras('ELECTRO Y AUTOS', 0, 5.3, 0.2, 0.85, '#e8ebe6', { w: 6.4 });
+  });
   taller.lado('e', ancho, fondo, () => taller.letras('ELECTRO Y AUTOS', 0, 5.2, 0.03, 0.8, '#e8ebe6', { w: 5.4 }));
   azotea(taller, ancho, fondo, alto, { p: 0.5, col: color, mat: 'metal', cop: verde, piso: 'hormigon', cpiso: '#8f8f8a' });
   for (let i = 0; i < 5; i++) solar(taller, -ancho * 0.36 + i * 2, alto + 0.2, 1, 1.8, 1.6, 0.4);
   equipo(taller, 3, alto + 0.05, -2.6, 2, 1.2, 1.3, 2);
   taller.caja('metal', ancho * 0.3, 3.02, fondo / 2 + 0.6, 2.8, 0.14, 1.2, { col: verde, piso: 1, fijo: 1 });
-  if (taller.d) {
-    for (const [i, x] of [-5.6, -4.7, -3.8].entries()) {
-      taller.caja('liso', x, 0.06, fondo / 2 + 0.5, 0.7, [1.75, 0.9, 0.9][i], 0.65, { col: ['#c8ccca', '#e4e4de', '#d9dbd6'][i] });
-      if (i) {
-        taller.en(x, 0.5, fondo / 2 + 0.83, 0, () =>
-          taller.poli(
-            'metal',
-            Array.from({ length: 12 }, (_, k) => [coseno((k * PI) / 6) * 0.22, seno((k * PI) / 6) * 0.22, 0.01]),
-            { col: '#3a4045' }
-          )
-        );
-      } else taller.caja('metal', x + 0.27, 0.8, fondo / 2 + 0.84, 0.03, 0.7, 0.03, { col: '#7f8688' });
-    }
-    maceta(taller, ancho * 0.46, 0.06, fondo / 2 + 0.5, 0.28, '#33383b');
-  }
+  if (taller.d) artefactosEnLaVereda(taller, { ancho, fondo });
 };
 const balconesDelBar = (taller, { ancho, fondo, claro, verdeBar }) => {
   taller.lado('s', ancho, fondo, () => {
@@ -7525,6 +7164,8 @@ TIPO.trans = (taller, lote) => {
   taller.caja('metal', 0, 10.5, z + 0.1, 2.9, 0.18, 2.2, { col: azul, piso: 1, fijo: 1 });
   for (const cara of ['s', 'n']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.7), 0, 0, z + 0.1);
   for (const cara of ['e', 'o']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.5), 0, 0, z + 0.1);
+  taller.lado('s', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 4.7, 3.3, '#cfc8b8'), 0, 0, z + 0.1);
+  taller.lado('n', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 0.6, 7.4, '#cfc8b8'), 0, 0, z + 0.1);
   andenesDeLaTerminal(taller, { ancho, fondo, azul, fondoCuerpo, z });
   taller.lado(
     's',
@@ -7931,38 +7572,37 @@ const rueda = (taller, x, y, z, radio = 0.33, espesor = 0.22) => {
     { col: '#2b2c2d' }
   );
 };
-TIPO.tall = (taller, lote) => {
-  // taller mecánico: dos portones, uno abierto con la fosa a la vista, y cubiertas apiladas
-  const ancho = lote.w * METROS,
-    fondo = lote.d * METROS,
-    color = '#c7bfae',
-    rojo = '#8f3b2c',
-    alto = 5;
-  pisoVereda(taller, ancho + 0.4, fondo + 1.4, '#a9a59b', 0.05, 'hormigon');
-  taller.puerta = [ancho / 2 - 1.3, fondo / 2 + 0.3];
-  cuerpo(taller, {
-    w: ancho,
-    d: fondo,
-    h: alto,
-    col: color,
-    tope: 1,
-    zoc: { h: 1.1, col: rojo },
-    s: [
-      datosPuerta(-3.2, 3.2, 3.2, { tipo: 'enrollar', col: '#b4b8b6' }),
-      datosPuerta(0.4, 3.2, 3.2, { tipo: 'vidrio', piso: 3, hojas: 1, marco: '#33383b' }),
-      datosPuerta(ancho / 2 - 1.3, 1, 2.15, { col: rojo, mat: 'liso' }),
-      datosVentana(ancho / 2 - 1.3, 2.6, 1, 0.6, { tipo: 3 })
-    ],
-    e: [datosVentana(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
-    o: [datosVentana(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
-    n: [datosVentana(-2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 }), datosVentana(2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 })]
-  });
-  unAgua(taller, ancho - 0.2, fondo - 0.3, alto - 0.1, 0.8, { al: 0, av: 0, col: '#a9aeac', muro: { col: color } });
-  taller.lado('s', ancho, fondo, () => {
-    taller.caja('revoque', 0, alto - 0.1, -0.1, ancho, 1, 0.22, { col: color, fijo: 1 });
-    taller.caja('metal', -1.2, 3.75, 0.06, 6.6, 0.95, 0.1, { col: rojo, fijo: 1 });
-    taller.letras('TALLER', -1.2, 3.82, 0.125, 0.8, '#efe6cf', { w: 3.2 });
-  });
+// pilastras y remate escalonado de ladrillo, con un dintel de hierro sobre los portones
+const frenteDelTaller = (taller, { ancho, alto }) => {
+  taller.caja('ladrillo', 0, alto - 0.1, -0.1, ancho, 1, 0.22, { col: '#ffffff', fijo: 1 });
+  taller.caja('ladrillo', -1.2, alto + 0.9, -0.1, ancho * 0.55, 0.75, 0.22, { col: '#ffffff', fijo: 1 });
+  taller.caja('hormigon', -1.2, alto + 1.65, -0.1, ancho * 0.57, 0.1, 0.36, { col: '#c9c3b5', piso: 1, fijo: 1 });
+  for (const lado of [-1, 1])
+    taller.caja(
+      'hormigon',
+      lado > 0 ? ancho * 0.332 - 0.55 : -ancho * 0.443,
+      alto + 0.9,
+      -0.1,
+      lado > 0 ? ancho * 0.33 : ancho * 0.115,
+      0.1,
+      0.36,
+      {
+        col: '#c9c3b5',
+        piso: 1,
+        fijo: 1
+      }
+    );
+  // las del medio llegan hasta el dintel: arriba va el cartel
+  for (const [x, hasta] of [
+    [-ancho / 2 + 0.18, alto + 0.9],
+    [-1.4, 3.22],
+    [2.55, 3.22],
+    [ancho / 2 - 0.18, alto + 0.9]
+  ])
+    taller.caja('ladrillo', x, 1.1, 0.08, 0.36, hasta - 1.1, 0.16, { col: '#ffffff', sin: 'n', fijo: 1 });
+  taller.caja('metal', -1.4, 3.22, 0.05, 7.6, 0.24, 0.12, { col: HIERRO, sin: 'n', piso: 1, fijo: 1 });
+};
+const cosasDelTaller = (taller, { ancho, fondo, alto }) => {
   eolico(taller, -2, alto + 0.5, 0);
   eolico(taller, 2, alto + 0.5, 0);
   for (const [x, pila] of [
@@ -7988,6 +7628,41 @@ TIPO.tall = (taller, lote) => {
     );
     farol(taller, 0, 4.9, fondo / 2);
   }
+};
+TIPO.tall = (taller, lote) => {
+  // taller mecánico: dos portones, uno abierto con la fosa a la vista, y cubiertas apiladas
+  const ancho = lote.w * METROS,
+    fondo = lote.d * METROS,
+    color = '#c7bfae',
+    rojo = '#8f3b2c',
+    alto = 5;
+  pisoVereda(taller, ancho + 0.4, fondo + 1.4, '#a9a59b', 0.05, 'hormigon');
+  taller.puerta = [ancho / 2 - 1.3, fondo / 2 + 0.3];
+  cuerpo(taller, {
+    w: ancho,
+    d: fondo,
+    h: alto,
+    mat: 'ladrillo',
+    col: '#ffffff',
+    tope: 1,
+    zoc: { h: 1.1, col: rojo },
+    s: [
+      datosPuerta(-3.2, 3.2, 3.2, { tipo: 'enrollar', col: '#b4b8b6' }),
+      datosPuerta(0.4, 3.2, 3.2, { tipo: 'vidrio', piso: 3, hojas: 1, marco: '#33383b' }),
+      datosPuerta(ancho / 2 - 1.3, 1, 2.15, { col: rojo, mat: 'liso' }),
+      datosVentana(ancho / 2 - 1.3, 2.6, 1, 0.6, { tipo: 3 })
+    ],
+    e: [datosVentana(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
+    o: [datosVentana(0, 2.2, 3, 1.3, { tipo: 3, hojas: 4, trav: [0.5] })],
+    n: [datosVentana(-2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 }), datosVentana(2.4, 2.2, 2, 1.1, { tipo: 3, hojas: 3 })]
+  });
+  unAgua(taller, ancho - 0.2, fondo - 0.3, alto - 0.1, 0.8, { al: 0, av: 0, col: '#a9aeac', muro: { col: color } });
+  taller.lado('s', ancho, fondo, () => {
+    frenteDelTaller(taller, { ancho, alto });
+    taller.caja('metal', -1.2, 3.75, 0.06, 6.6, 0.95, 0.1, { col: rojo, fijo: 1 });
+    taller.letras('TALLER', -1.2, 3.82, 0.125, 0.8, '#efe6cf', { w: 3.2 });
+  });
+  cosasDelTaller(taller, { ancho, fondo, alto });
 };
 const pasarelaDeLosSilos = (taller, { ocre, centroX, silosX, altoSilos }) => {
   const y = altoSilos + 1.6;
@@ -8955,7 +8630,7 @@ TIPO.luz = (taller, lote) => {
     d: fondoSala,
     z: centroZ,
     h: alto,
-    mat: 'hormigon',
+    mat: 'revoque',
     col: color,
     tope: 1,
     zoc: { h: 1.2, mat: 'piedra', col: '#8f8b82' },
@@ -9762,7 +9437,7 @@ TIPO.puerto = (taller, lote) => {
     fondo = lote.d * METROS,
     rojo = '#a8402f';
   taller.caja('hormigon', 0, -1.2, 0, ancho, 1.35, fondo, { col: '#bdb9ae', fijo: 1 });
-  taller.puerta = [-ancho / 2 + 2, -fondo / 2 + 0.5];
+  taller.puerta = [-ancho / 2 + 2, -fondo / 2 - 0.1]; // en el borde del muelle, delante de los contenedores
   bordeDelMuelle(taller, { ancho, fondo });
   const colores = ['#a3473a', '#3f6284', '#5a7a5c', '#b98a35', '#7f8688', '#8a5a42'];
   contenedoresDelMuelle(taller, { colores });

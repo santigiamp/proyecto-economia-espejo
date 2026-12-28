@@ -29,6 +29,7 @@ const PRUEBAS = [
     ['calles.js', '7'],
     ['arbolado.js', '7'],
     ['casas-comunes.js', '7'],
+    ['edificios.js', '7'],
     ['adentro.js'],
     ['servidor.js'],
     ['situaciones.js', '7'],

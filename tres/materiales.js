@@ -330,7 +330,8 @@ const VIDRIERA_MIRADA = `
       vLuz=aLuz;vHoja=aHoja;vPos=uv;vec3 cM=vMundo-cameraPosition,tM=normalize(abs(vNMundo.y)>.95?vec3(1.,0.,0.):vec3(vNMundo.z,0.,-vNMundo.x)),bM=cross(vNMundo,tM);vMira=vec3(dot(cM,tM),dot(cM,bM),-dot(cM,vNMundo));`;
 const VIDRIERA_CUARTO = `uniform float uNoche,uTarde;varying float vLuz;varying vec4 vHoja;varying vec2 vPos;varying vec3 vMira;
       float hz(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      vec3 cosas(vec2 k,float s){float a=hz(floor(k)+s);return mix(vec3(.30+.5*a),vec3(.30+.5*hz(floor(k)+s+3.1),.28+.4*a,.24+.4*hz(floor(k)+s+7.7)),.3)*(.55+.45*step(fract(k.y),.55+.4*a));}
+      // un estante: tandas de tres cosas del mismo color, de distinto alto, contra una pared clara
+      vec3 cosas(vec2 k,float s){float a=hz(floor(k)+s),t=hz(vec2(floor(k.x/3.),floor(k.y))+s);vec3 c=mix(vec3(.74,.70,.62),vec3(.30+.5*t,.30+.35*hz(vec2(t,2.)),.26+.4*hz(vec2(t,5.))),.6);return mix(vec3(.70,.67,.60),c,step(fract(k.y),.38+.38*a)*step(.10,fract(k.x))*step(.12,a));}
       vec3 cuarto(vec2 p,vec3 d,float tipo,float se,float W,float H,out float dist){
         bool casa=tipo<.5,local=!casa&&tipo<1.5;float lado=casa?1.+se:.35,A=casa?H+.45:H+.5,B=casa?-.95:-.25,F=casa?3.2+se*1.4:(local?5.:6.5);d.z=max(d.z,.02);
         float tx=(d.x>0.?W+lado-p.x:-lado-p.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=(d.y>0.?A-p.y:B-p.y)/(abs(d.y)<1e-4?1e-4:d.y),tz=F/d.z,t=min(tx,min(ty,tz));vec3 q=vec3(p,0.)+d*t,c;dist=q.z/F;
@@ -338,9 +339,9 @@ const VIDRIERA_CUARTO = `uniform float uNoche,uTarde;varying float vLuz;varying 
         if(t==ty){c=d.y>0.?vec3(.86):mix(vec3(.42,.28,.17),vec3(.50,.47,.42),step(.6,fract(se*3.7)));if(d.y>0.&&!casa)c+=1.6*step(.8,fract(q.z*.55))*step(.35,abs(fract(q.x*.42)-.5));}
         else if(t==tz){c=pa*.9;
           if(casa){c=mix(c,vec3(.24,.16,.11),step(abs(q.x-W*.5-(se-.5)*1.6),.75)*step(q.y,.55));c=mix(c,vec3(.35,.40,.42)*(.6+se),step(abs(q.x-W*.5+(se-.5)*1.5),.38)*step(abs(q.y-1.05),.27));}
-          else if(local){vec2 k=vec2(q.x*4.6,q.y*2.4);c=mix(vec3(.45,.40,.34),cosas(k,se),step(.10,fract(k.y))*step(.12,fract(k.x))*step(q.y,2.1));}
+          else if(local){vec2 k=vec2(q.x*3.1,q.y*2.1);if(q.y<1.9)c=mix(vec3(.40,.33,.25),cosas(k,se),step(.07,fract(k.y)));}
           else c=mix(c,vec3(.30,.33,.36),step(q.y,.8)*step(.2,fract(q.x*.5)));}
-        else{c=pa*.72;if(local){vec2 k=vec2(q.z*4.6,q.y*2.4);c=mix(vec3(.4,.36,.3),cosas(k,se*3.),step(.10,fract(k.y))*step(.12,fract(k.x))*step(q.y,2.1));}}
+        else{c=pa*.72;if(local){vec2 k=vec2(q.z*3.1,q.y*2.1);if(q.y<1.9)c=mix(vec3(.36,.30,.23),cosas(k,se*3.)*.85,step(.07,fract(k.y)));}}
         return c;}
       `;
 const VIDRIERA_PANO = `
@@ -510,6 +511,8 @@ export async function materiales(ren) {
     { macro: 0.1, base: 0.3, chorro: 0.3 }
   ); // pintura: marcos, molduras y piezas chicas
   porNombre.vidrio = vidriera(std({ roughness: 0.05 }), comunes);
+  // el vidrio de adelante de una vidriera: se ve lo que hay detrás y apenas refleja
+  porNombre.luna = std({ roughness: 0.04, transparent: true, opacity: 0.13, depthWrite: false });
   porNombre.vitral = creaVitral(std);
   porNombre.cartel = creaCartel(std);
   porNombre.hoja = creaHoja(std);
