@@ -8,6 +8,7 @@ import { azar, cartelUV } from './materiales.js';
 import { ALTO_DE_LAS_PAREDES, casaDeBarrio, colorDeLasTejas } from './casa-de-barrio.js';
 import { hospital } from './hospital.js';
 import { clinica } from './clinica.js';
+import { frenteDeLaConstructora, oficinaDeLaConstructora } from './constructora.js';
 import { bancoNorte, bancoSur } from './sucursal-bancaria.js';
 import { HONDO_VIDRIERA, ponVidriera } from './mercaderia.js';
 import { ponJuntas, ponNervios, ponVentanaCorrida } from './piezas-de-edificio.js';
@@ -7424,7 +7425,6 @@ TIPO.obra = (taller, lote) => {
   // oficina de la constructora con grúa torre y acopio
   const ancho = lote.w * METROS,
     fondo = lote.d * METROS,
-    naranja = '#c0672f',
     W = 5,
     fondoCuerpo = 4.2,
     centroX = -ancho / 2 + W / 2,
@@ -7440,40 +7440,7 @@ TIPO.obra = (taller, lote) => {
     { col: '#d9cdb8' }
   );
   taller.puerta = [centroX + 1.4, centroZ + fondoCuerpo / 2 + 0.3];
-  cuerpo(taller, {
-    w: W,
-    d: fondoCuerpo,
-    x: centroX,
-    z: centroZ,
-    h: 5.6,
-    mat: 'chapa',
-    col: naranja,
-    tope: 1,
-    zoc: { h: 0.3, mat: 'hormigon', col: '#a5a198' },
-    s: [
-      datosVentana(-1.1, 1, 1.9, 1.2, { tipo: 2 }),
-      datosPuerta(1.4, 1, 2.15, { col: '#e3ddcf', mat: 'liso' }),
-      datosVentana(-1.1, 3.7, 1.9, 1.2, { tipo: 2 }),
-      datosVentana(1.3, 3.7, 1.4, 1.2, { tipo: 2 })
-    ],
-    e: [datosVentana(0, 3.7, 1.6, 1.2, { tipo: 2 })],
-    o: [datosVentana(0, 1, 1.6, 1.2, { tipo: 2 })]
-  });
-  taller.cornisa(
-    W,
-    fondoCuerpo,
-    2.7,
-    [
-      [0, 0],
-      [0.06, 0],
-      [0.06, 0.3],
-      [0, 0.3]
-    ],
-    { x: centroX, z: centroZ, col: '#e3ddcf', mat: 'metal' }
-  );
-  azotea(taller, W, fondoCuerpo, 5.6, { x: centroX, z: centroZ, p: 0.25, mat: 'metal', col: naranja, cop: '#e3ddcf' });
-  taller.letras('CONSTRUCTORA', centroX, 2.98, centroZ + fondoCuerpo / 2 + 0.03, 0.55, '#f0ebdd', { w: 3.8 });
-  equipo(taller, centroX - 1, 5.65, centroZ, 1.2, 0.8, 0.9);
+  taller.en(centroX, 0, centroZ, 0, () => oficinaDeLaConstructora(taller, { ancho: W, fondo: fondoCuerpo }, COMUNES));
   gruaDeLaConstructora(taller, { ancho, fondo });
   ladrillos(taller, 0.9, fondo / 2 - 2.6, taller.d ? 5 : 2);
   montana(taller, 'arena', -ancho / 2 + 1.6, fondo / 2 - 1.1, 1.3, 1, '#e6d9bd');
@@ -7546,7 +7513,7 @@ TIPO.obr2 = (taller, lote) => {
       zinc: '#8d9798'
     })
   );
-  taller.letras('CONSTRUCTORA', centroX, 3.62, centroZ + fondoCuerpo / 2 + 0.03, 0.62, '#f0ebdd', { w: 3.6 });
+  taller.en(centroX, 0, centroZ, 0, () => frenteDeLaConstructora(taller, { ancho: W, fondo: fondoCuerpo, alto: 4.4 }));
   excavadora(taller, 1.2, fondo / 2 - 1.6, -0.25);
   ladrillos(taller, ancho / 2 - 2.6, -fondo / 2 + 1, taller.d ? 4 : 2, '#d5d2ca', 'bloque');
   montana(taller, 'grava', ancho / 2 - 1.3, -0.3, 1.2, 1, '#cfccc4');
