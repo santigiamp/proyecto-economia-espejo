@@ -19,12 +19,13 @@ const { NodeIO, Document } = pide('@gltf-transform/core'),
 
 /* id: [archivo de origen, esqueleto, edad desde, edad hasta, oficios que lo usan, qué ropa se puede teñir, qué piel queda a la vista].
    Con oficios, solo se la pone quien trabaja de eso. La ropa: 'a' arriba, 'b' abajo.
-   La piel, además de las manos: 'a' antebrazos, 'b' brazos, 'e' escote y cuello, 'p' piernas. Sin decirlo, una tela rosada o beige pasa por piel. */
+   La piel, además de las manos: 'a' antebrazos, 'b' brazos, 'c' los brazos desde donde termina la manga corta, 'e' escote y cuello,
+   'v' solo el triángulo de una camisa abierta, 'p' piernas; con 'g', guantes, ni las manos. Sin decirlo, una tela rosada o beige pasa por piel. */
 const CUERPOS = {
-  'ropa-mujer-01': ['Female_Adult_01', 'F', 13, 60, ' pijama', 'ab', 'a'],
+  'ropa-mujer-01': ['Female_Adult_01', 'F', 13, 60, ' pijama', 'ab', 'av'],
   'ropa-mujer-02': ['Female_Adult_02', 'F', 25, 110, '', 'ab', 'p'],
   'ropa-mujer-03': ['Female_Adult_03', 'F', 17, 50, '', 'ab', 'abe'],
-  'ropa-mujer-04': ['Female_Adult_04', 'F', 25, 65, '', 'ab', 'e'],
+  'ropa-mujer-04': ['Female_Adult_04', 'F', 25, 65, '', 'ab', 'ae'],
   'ropa-mujer-05': ['Female_Adult_05', 'F', 20, 80, '', 'ab'],
   'ropa-mujer-06': ['Female_Adult_07', 'F', 25, 70, '', 'ab', 'e'],
   'ropa-mujer-07': ['Female_Adult_08', 'F', 13, 45, '', '', 'abe'],
@@ -42,7 +43,7 @@ const CUERPOS = {
   'salud-mujer-01': ['Medical_Female_01', 'F', 16, 110, 'salud', '', 'abe'],
   'salud-mujer-02': ['Medical_Female_02', 'F', 16, 110, 'salud docente', ''],
   'cocina-mujer-01': ['Chef_Female_01', 'F', 16, 110, 'cocina', '', 'a'],
-  'obra-mujer-01': ['Construction_Female_01', 'F', 16, 110, 'obra taller limpieza', ''],
+  'obra-mujer-01': ['Construction_Female_01', 'F', 16, 110, 'obra taller limpieza', '', 'g'],
   'policia-mujer-01': ['Security_Female_01', 'F', 16, 110, 'policia', ''],
   'ropa-hombre-01': ['Male_Adult_01', 'M', 13, 60, '', 'ab', 'abp'],
   'ropa-hombre-02': ['Male_Adult_02', 'M', 20, 110, '', 'ab'],
@@ -73,7 +74,7 @@ const CUERPOS = {
   'salud-hombre-02': ['Medical_Male_03', 'M', 16, 110, 'salud', ''],
   'obra-hombre-01': ['Construction_Male_02', 'M', 16, 110, 'obra taller', ''],
   'obra-hombre-02': ['Construction_Male_03', 'M', 16, 110, 'obra', ''],
-  'obra-hombre-03': ['Construction_Male_04', 'M', 16, 110, 'obra taller', '', 'a'],
+  'obra-hombre-03': ['Construction_Male_04', 'M', 16, 110, 'obra taller', '', 'ac'],
   'obra-hombre-04': ['Construction_Male_07', 'M', 16, 110, 'obra limpieza', ''],
   'obra-hombre-05': ['Construction_Male_08', 'M', 16, 110, 'obra limpieza', ''],
   'cura-hombre-01': ['Male_Adult_14', 'M', 18, 110, 'cura', 'ab'],
@@ -83,7 +84,7 @@ const CUERPOS = {
   'policia-hombre-02': ['Security_Male_01', 'M', 16, 110, 'policia', ''],
   'ropa-nena-01': ['Female_Child_01', 'nena', 0, 12, '', 'ab'],
   'ropa-nene-01': ['Male_Child_01', 'nene', 0, 12, '', 'ab'],
-  'ropa-nene-02': ['Male_Child_02', 'nene', 0, 12, '', 'ab']
+  'ropa-nene-02': ['Male_Child_02', 'nene', 0, 12, '', 'ab', 'abep']
 };
 
 /* id: [archivo de origen, esqueleto, edad desde, edad hasta, peinado, barba].
@@ -482,14 +483,22 @@ function buscaManos(malla) {
   return malla.parte.map((_, i) => conDedos.has(pedazo(lugar(i))));
 }
 
-// lo que no cubre la ropa: las manos y lo que diga la tabla de cuerpos. El cuello viene con la cabeza: el del cuerpo es piel solo si hay escote
+// lo que no cubre la ropa: las manos y lo que diga la tabla de cuerpos. El cuello viene con la cabeza: el del cuerpo es piel solo si hay escote o brazos al aire
 const ANCHO_DEL_CUELLO = 0.075; // metros del medio al costado: más afuera, ya es el hombro
-function estaDesnudo(reposo, desnudo, { altura, hueso, lado, mano }) {
-  if ([7, 8, 11, 12].includes(hueso)) return mano || desnudo.includes('a');
+const MEDIA_CAMISA = 0.035, // metros del medio al costado hasta donde llega una camisa abierta
+  LARGO_DE_LA_CAMISA = 0.128; // y desde la base del cuello para abajo
+function estaDesnudo(reposo, desnudo, { altura, hueso, lado, fondo, mano }) {
+  if ([7, 8, 11, 12].includes(hueso)) return (mano && !desnudo.includes('g')) || desnudo.includes('a');
   if ([CUELLO, CABEZA].includes(hueso)) return desnudo.includes('b') || (desnudo.includes('e') && lado < ANCHO_DEL_CUELLO);
   if (hueso === 6 || hueso === 10) return desnudo.includes('a');
-  if (hueso === 5 || hueso === 9) return desnudo.includes('b');
-  if (altura > reposo[PECHO][1]) return desnudo.includes('e');
+  if (hueso === 5 || hueso === 9) {
+    const mitadDelBrazo = (Math.abs(reposo[5][0]) + Math.abs(reposo[6][0])) / 2;
+    return desnudo.includes('b') || (desnudo.includes('c') && lado > mitadDelBrazo);
+  }
+  if (altura > reposo[PECHO][1]) {
+    const enLaAbertura = lado < MEDIA_CAMISA && fondo > 0 && altura > reposo[CUELLO][1] - LARGO_DE_LA_CAMISA;
+    return desnudo.includes('e') || (desnudo.includes('v') && enLaAbertura);
+  }
   return desnudo.includes('p') && altura < reposo[14][1] + 0.03;
 }
 
@@ -516,7 +525,7 @@ function marcaCuerpo(malla, parte, colorDe, muestras, reposo, marcaPiel, marcaRo
   recorreImagen(malla, parte, (i, punto) => {
     const color = colorDe(i),
       esBrazo = [5, 6, 7, 9, 10, 11].includes(punto.hueso);
-    if (estaDesnudo(reposo, desnudo, punto) && esPielDelCuerpo(color, piel, arriba)) {
+    if (estaDesnudo(reposo, desnudo, punto) && esPielDelCuerpo(color, piel, desnudo.includes('v') ? null : arriba)) {
       marcaPiel[i] = CON_PIEL;
       return;
     }
@@ -812,14 +821,14 @@ function muestrasDeCuerpo({ parte, baldosas, deLaCara, reposo }, desnudo) {
   const deHueso = (...cuales) => i => parte.parte[i] === 'cuerpo' && cuales.includes(parte.hueso[i * 4]),
     alto = i => parte.posicion[i * 3 + 1],
     manos = medianaColor(colorea(parte, baldosas, deHueso(7, 8, 11, 12))),
-    piel = manos && seAparta(manos, deLaCara, 0.35, 1.8) < 0.1 ? manos : deLaCara,
+    piel = manos && !desnudo.includes('g') && seAparta(manos, deLaCara, 0.35, 1.8) < 0.1 ? manos : deLaCara,
     lado = i => Math.abs(parte.posicion[i * 3]),
     // el forro del cuello, a la sombra, no cuenta para saber de qué color es la prenda
     esForro = i => alto(i) > reposo[CUELLO][1] - 0.02 && lado(i) < ANCHO_DEL_CUELLO,
     seVe = i => estaDesnudo(reposo, desnudo, { altura: alto(i), hueso: parte.hueso[i * 4], lado: lado(i), mano: parte.mano[i] }),
     vestido = i => !esForro(i) && !seVe(i),
-    tela = cumple => {
-      const colores = colorea(parte, baldosas, i => cumple(i) && vestido(i)),
+    tela = (cumple, tapado = vestido) => {
+      const colores = colorea(parte, baldosas, i => cumple(i) && tapado(i)),
         color = medianaColor(colores);
       if (!color) return { color, liso: false };
       // un estampado de varios colores no se tiñe: quedaría manchado
@@ -828,7 +837,11 @@ function muestrasDeCuerpo({ parte, baldosas, deLaCara, reposo }, desnudo) {
     esTorso = deHueso(COLUMNA, PECHO),
     esPierna = deHueso(13, 14, 17, 18),
     rodilla = reposo[14][1];
-  const arriba = tela(i => esTorso(i) && alto(i) > reposo[CADERA][1] + 0.2),
+  const enTorso = i => esTorso(i) && alto(i) > reposo[CADERA][1] + 0.2,
+    todo = tela(enTorso),
+    // con escote quedan pocos puntos para medir. Los de los costados son tela, y hacen falta si se parece a la piel
+    costados = tela(i => enTorso(i) && lado(i) > ANCHO_DEL_CUELLO, () => true),
+    arriba = !todo.color && costados.color && seAparta(costados.color, piel, 0.05, 3) < 0.065 ? costados : todo,
     abajo = tela(i => esPierna(i) && alto(i) > rodilla - 0.12 && alto(i) < rodilla + 0.3);
   return { piel, desnudo, arriba: arriba.color, abajo: abajo.color, lisas: (arriba.liso ? 'a' : '') + (abajo.liso ? 'b' : '') };
 }

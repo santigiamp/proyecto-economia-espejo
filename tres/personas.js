@@ -84,7 +84,7 @@ const PINTA = `
 	co_ = tine_(co_, pr(8), medias.y, vZona.x * clamp(-ropa_, 0., 1.) * (1. - esPiel_));
 	co_ = tinePelo_(co_, pr(1), medias.z, max(vZona.z, esCabeza * clamp(ropa_, 0., 1.)) * (1. - esPiel_));
 	co_ *= mix(vec3(1.), esCabeza > .5 ? pr(13).rgb : pr(12).rgb, esPiel_);
-	co_ = mix(co_, vec3(dot(co_, vec3(.2126, .7152, .0722))), ${APAGA_LA_PIEL} * esPiel_);
+	co_ = mix(co_, vec3(dot(co_, vec3(.2126, .7152, .0722))), ${APAGA_LA_PIEL.toFixed(3)} * esPiel_);
 	diffuseColor.rgb *= co_;`;
 
 // el relieve trae dos lados de la normal y, en el tercero, la aspereza
