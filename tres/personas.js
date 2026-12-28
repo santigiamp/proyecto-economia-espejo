@@ -5,6 +5,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { habita } from './pisos.js';
+import { DETALLE_ASPEREZA, DETALLE_CONTORNO, DETALLE_DATOS, DETALLE_RELIEVE, creaDetalle } from './piel.js';
 import { PROP, azar, lineal, pieza, luzDelCuerpo, GLSL_HUESOS, GLSL_PROPIO } from './esqueleto.js';
 
 const CABEZA = 4, // el hueso
@@ -85,10 +86,10 @@ const PINTA = `
 	diffuseColor.rgb *= co_;`;
 
 // el relieve trae dos lados de la normal y, en el tercero, la aspereza
-const relieve = THREE =>
+const relieve = (THREE, cerca) =>
   THREE.ShaderChunk.normal_fragment_maps.replace(
     'mapN.xy *= normalScale;',
-    'mapN.xy *= normalScale; mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));'
+    `mapN.xy *= normalScale; ${cerca ? DETALLE_RELIEVE : ''} mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));`
   );
 
 const ASPEREZA = `
@@ -115,10 +116,11 @@ function armaMaterial(THREE, propios, cerca) {
       .replace('#include <begin_vertex>', 'vec3 transformed = (mH_ * vec4(gesto_(position), 1.)).xyz;')
       .replace('#include <project_vertex>', '#include <project_vertex>' + DETRAS_DE_LA_ROPA);
     sombreado.fragmentShader = sombreado.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAGMENTOS)
+      .replace('#include <common>', '#include <common>\n' + FRAGMENTOS + (cerca ? DETALLE_DATOS : ''))
       .replace('#include <map_fragment>', PINTA)
-      .replace('#include <roughnessmap_fragment>', ASPEREZA)
-      .replace('#include <normal_fragment_maps>', relieve(THREE))
+      .replace('#include <roughnessmap_fragment>', ASPEREZA + (cerca ? DETALLE_ASPEREZA : ''))
+      .replace('#include <normal_fragment_maps>', relieve(THREE, cerca))
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (cerca ? DETALLE_CONTORNO : ''))
       .replace('#include <lights_physical_pars_fragment>', luzDelCuerpo(THREE, true));
   };
   material.customProgramCacheKey = () => 'persona' + (cerca ? 1 : 0);
@@ -180,7 +182,8 @@ async function bajaModelo(caja, id) {
       corrido: { value: lista.corrido },
       frente: { value: new THREE.Vector3(0, altoCabeza + 0.12, fondoCabeza + 0.02) }, // de ahí para arriba va el gorro
       medias: { value: new THREE.Vector3(clara('arriba'), clara('abajo'), clara('pelo')) },
-      esCabeza: { value: esCabeza ? 1 : 0 }
+      esCabeza: { value: esCabeza ? 1 : 0 },
+      ...caja.detalle
     },
     comun = { color, relieve: bulto },
     propios = { uniforms, color, relieve: bulto },
@@ -346,6 +349,7 @@ export async function creaPersonas(THREE, { texHuesos, max, nivel, alta, llego }
   if (!respuesta.ok) throw new Error('lista de personas: ' + respuesta.status);
   const caja = {
     THREE,
+    detalle: creaDetalle(THREE),
     texHuesos,
     max,
     alta,
