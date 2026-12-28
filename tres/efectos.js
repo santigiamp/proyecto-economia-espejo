@@ -17,6 +17,7 @@ const SOMBRA_COLOR = `varying vec2 vUv;uniform mat4 pr;uniform float R;uniform v
     float r=R*(1.+.012*-p.z),s=r*pr[1][1]/-p.z*.5,o=0.;ru*=6.2831;s=min(s,.16);vec2 as=vec2(pr[0][0]/pr[1][1],1.);for(int i=0;i<NA;i++){float k=(float(i)+.6)/float(NA),g=ru+float(i)*2.39996;vec3 q=vistaAlCentro(uv+vec2(cos(g),sin(g))*as*s*k)-p;float l=length(q);o+=max(0.,dot(n,q)/(l+.001)-.10)*smoothstep(r*1.7,r*.35,l);}
     gl_FragColor=vec4(pow(clamp(1.-o/float(NA)*2.3,0.,1.),1.25),ra,0.,1.);}`;
 const SUAVIZADO_COLOR = `varying vec2 vUv;uniform sampler2D tA;uniform vec2 dir;${PROFUNDIDAD_AL_CENTRO}void main(){float z=vistaAlCentro(vUv).z,w=0.,w2=0.;vec2 s=vec2(0.);for(int i=-3;i<=3;i++){vec2 u=vUv+dir*float(i),a=texture2D(tA,u).rg;float g=exp(-float(i*i)*.16),k=g*step(abs(vistaAlCentro(u).z-z),.06*abs(z)*.2+.35);s+=vec2(a.r*k,a.g*g);w+=k;w2+=g;}gl_FragColor=vec4(s.x/max(w,.001),s.y/w2,0.,1.);}`;
+const APAGA_VERDES = '2.6'; // el pasto y las hojas de verdad son mucho menos vivos que los pintados
 const FINAL_COLOR =
   `varying vec2 vUv;uniform sampler2D tC,tO,tB,tN,tL;uniform int nA;uniform vec4 au[14];uniform mat4 pr,cM,vP;uniform vec3 ojo,nie,sol;uniform float oro,noc,den,exp1,t,ao,ssr,agua,lluvia,dia,nub,ray;uniform float expo;uniform sampler2D tM;${PROFUNDIDAD}
     vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
@@ -33,7 +34,7 @@ const FINAL_COLOR =
       vec3 rv=normalize(w-ojo);float hN=max(0.,ojo.y),f=1.-exp2(-pow(di*den,1.25));float ba=exp2(-max(0.,w.y)*.035-hN*.012);f=clamp(f*(.55+.75*ba)+smoothstep(300.,1150.,di)*.55*ba+lluvia*.12*(1.-exp2(-di*.012)),0.,.94);vec3 cn=nie+vec3(1.,.62,.32)*pow(max(0.,dot(rv,sol)),6.)*(.10+.5*oro)*(1.-noc);c=mix(c,cn,f);}
     if(ray>.004){float sa=max(0.,dot(normalize(w-ojo),sol));c+=mix(vec3(1.,.86,.66),vec3(1.,.62,.30),oro)*texture2D(tO,vUv).g*(pow(sa,5.)*.13+pow(sa,26.)*.62)*ray;}
     c+=texture2D(tB,vUv).rgb;c*=expo;
-    c=aces(c*1.02);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.12-.17*noc);c=mix(c,c*c*(3.-2.*c),.18);c*=mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),smoothstep(.15,.75,l));vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
+    c=aces(c*1.02);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.-.05*noc);c=mix(c,vec3(l),clamp((c.g-max(c.r,c.b))*${APAGA_VERDES},0.,.45));c=mix(c,c*c*(3.-2.*c),.32);c*=mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),smoothstep(.15,.75,l));vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
     c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(c,1.);}`.replace(
     'den,exp1,t',
     'den,t'

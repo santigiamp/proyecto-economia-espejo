@@ -1,10 +1,12 @@
 /* Economía Espejo en 3D · El cielo y la luz: sol y luna según la hora y la época del año, nubes, estrellas y el reflejo del ambiente. */
 import * as THREE from 'three';
-import { RUIDO, acota, mezcla, suave } from './util.js';
+import { RUIDO, acota, mezcla, pideLamina, suave } from './util.js';
 
 const CIELO_VERTICES =
   'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);gl_Position=p.xyww;}';
-const CIELO_COLOR = `varying vec3 d;uniform vec3 sol;uniform float dia,oro,t,nub,gris;\n${RUIDO}
+const CIELO_COLOR = `varying vec3 d;uniform vec3 sol;uniform float dia,oro,t,nub,gris,hayFoto;uniform vec2 giroFoto;uniform sampler2D fotoDia,fotoTarde;\n${RUIDO}
+    // las fotos llegan desde 4,5 grados por debajo del horizonte hasta arriba de todo
+    vec3 foto(sampler2D f,vec3 v,float giro){return textureLod(f,vec2(atan(v.z,v.x)/6.2831853+giro,(degrees(asin(clamp(v.y,-.06,1.)))+4.5)/94.5),0.).rgb;}
     float nubes(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*nn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
     void main(){vec3 v=normalize(d);float y=max(v.y,0.),s=max(dot(v,sol),0.);
     vec3 c=mix(vec3(.62,.74,.86),vec3(.085,.21,.50),pow(y,.48))*dia+mix(vec3(.022,.034,.066),vec3(.004,.009,.028),pow(y,.5))*(1.-dia);
@@ -14,7 +16,13 @@ const CIELO_COLOR = `varying vec3 d;uniform vec3 sol;uniform float dia,oro,t,nub
     if(v.y>.015){vec2 p=v.xz/(v.y+.16)*1.25+vec2(t*.0045,t*.002);float q=nubes(p),k=smoothstep(.62-nub*.28,.86-nub*.14,q)*smoothstep(.015,.16,v.y);float l=nubes(p+normalize(sol.xz+.001)*.10),som=clamp((q-l)*3.4+.55,0.,1.);
       vec3 cl0=mix(vec3(.56,.62,.70),vec3(1.12,1.10,1.06),som);cl0=mix(cl0,mix(vec3(.62,.40,.44),vec3(1.35,.74,.42),som),oro);cl0=mix(cl0,vec3(.40,.43,.47)*(.75+som*.5),gris);cl0=mix(vec3(.018,.024,.040)*(1.+som),cl0,dia);cl0+=vec3(1.,.85,.6)*pow(s,10.)*.35*(1.-k)*dia;c=mix(c,cl0,k*.93);
       vec2 g=v.xz/(v.y+.45)*95.,e=floor(g),o=vec2(hh(e+1.7),hh(e+9.2))*.7+.15;float b=hh(e+4.4);c+=step(.91,hh(e))*smoothstep(.10,.01,length(fract(g)-o))*pow(1.-dia,6.)*(1.-k)*vec3(.85,.9,1.)*(.2+1.5*b*b);}
+    // de día, contra el horizonte se funde con la bruma dibujada, que es la que toma el terreno a lo lejos
+    float fo=hayFoto*dia*(1.-gris)*mix(.3+.7*smoothstep(0.,.22,v.y),1.,oro);if(fo>.003){vec3 f=mix(foto(fotoDia,v,giroFoto.x)*FUERZA_DIA,foto(fotoTarde,v,giroFoto.y)*FUERZA_TARDE,oro);f+=vec3(1.,.86,.62)*(smoothstep(.99985,.99995,s)*30.+pow(s,900.)*1.6)*step(-.05,sol.y);c=mix(c,f,fo);}
     if(v.y<0.)c=mix(c,vec3(.22,.25,.16)*(dia*.9+.03),smoothstep(0.,-.12,v.y));gl_FragColor=vec4(c,1.);}`;
+
+// en qué parte de cada foto está su sol, de 0 a 1 de izquierda a derecha: se la gira para que coincida con el del pueblo
+const SOL_EN_LA_FOTO = { dia: 0.597, tarde: 0.635 };
+const sinFoto = new THREE.DataTexture(new Uint8Array([128, 160, 200, 255]), 1, 1);
 
 function creaDomo(esc, uniformes) {
   const material = new THREE.ShaderMaterial({
@@ -23,6 +31,7 @@ function creaDomo(esc, uniformes) {
     depthTest: true,
     fog: false,
     toneMapped: false,
+    defines: { FUERZA_DIA: '1.35', FUERZA_TARDE: '1.15' }, // cuánto alumbra cada foto al lado del resto del pueblo
     uniforms: uniformes,
     vertexShader: CIELO_VERTICES,
     fragmentShader: CIELO_COLOR
@@ -52,6 +61,7 @@ function preparaReflejo(ren, esc, domo, uniformes) {
   let anterior = null,
     ultimo = [-9, -9];
   return (altura, gris, lado) => {
+    lado += uniformes.hayFoto.value * 9; // al llegar las fotos también hay que rehacerlo
     if (!(Math.abs(altura - ultimo[0]) > 0.035 || Math.abs(gris - ultimo[1]) > 0.2 || lado !== ultimo[2])) return;
     ultimo = [altura, gris, lado];
     aparte.add(domo);
@@ -63,6 +73,24 @@ function preparaReflejo(ren, esc, domo, uniformes) {
     anterior = reflejo;
     esc.environment = reflejo.texture;
   };
+}
+
+// Mientras no llegan las fotos, o si no se pueden bajar, queda el cielo dibujado
+async function traeFotos(uniformes, alLlegar) {
+  try {
+    const [dia, tarde] = await Promise.all(['cielo-dia', 'cielo-tarde'].map(clave => pideLamina(clave, 'color', 1)));
+    uniformes.fotoDia.value = dia;
+    uniformes.fotoTarde.value = tarde;
+    uniformes.hayFoto.value = 1;
+    alLlegar();
+  } catch (error) {
+    console.info('El cielo queda dibujado: no se pudieron bajar las fotos.', error);
+  }
+}
+
+function giraFotos(uniformes, direccion) {
+  const lado = Math.atan2(direccion.z, direccion.x) / (2 * Math.PI);
+  uniformes.giroFoto.value.set(SOL_EN_LA_FOTO.dia - lado, SOL_EN_LA_FOTO.tarde - lado);
 }
 
 function apuntaAlSol(direccion, x, altura) {
@@ -90,11 +118,11 @@ function alumbraDesdeArriba(sol, esLuna, altura, oro, gris) {
     return;
   }
   sol.color.setRGB(1, 0.94 - 0.34 * oro, 0.84 - 0.56 * oro);
-  sol.intensity = 4.3 * suave(-0.03, 0.22, altura) * (1 - gris * 0.82);
+  sol.intensity = 5 * suave(-0.03, 0.22, altura) * (1 - gris * 0.82);
 }
 
 function alumbraAmbiente(ambiente, dia, oro) {
-  ambiente.intensity = 0.085 + 0.5 * dia;
+  ambiente.intensity = 0.085 + 0.3 * dia;
   ambiente.color.setRGB(0.74 + 0.22 * oro, 0.84, 1);
   ambiente.groundColor.setRGB(0.42, 0.39, 0.27);
 }
@@ -111,7 +139,11 @@ export function cielo(ren, esc) {
     oro: { value: 0 },
     t: { value: 0 },
     nub: { value: 0.5 },
-    gris: { value: 0 }
+    gris: { value: 0 },
+    fotoDia: { value: sinFoto },
+    fotoTarde: { value: sinFoto },
+    giroFoto: { value: new THREE.Vector2() },
+    hayFoto: { value: 0 }
   };
   const domo = creaDomo(esc, uniformesDelCielo);
   const sol = creaSol(esc);
@@ -119,7 +151,8 @@ export function cielo(ren, esc) {
   esc.add(amb);
   const reflejaElCielo = preparaReflejo(ren, esc, domo, uniformesDelCielo);
   const direccion = new THREE.Vector3(0, 1, 0);
-  return {
+  let ultima = null; // la última hora, mes y gris que se pintaron
+  const firmamento = {
     domo,
     sol,
     amb,
@@ -132,6 +165,7 @@ export function cielo(ren, esc) {
     oro: 0,
     dia: 1,
     pone(hora, mes, gris) {
+      ultima = [hora, mes, gris];
       // la hora y el mes dicen dónde está el sol
       const largo = 12 + 2.2 * Math.cos((mes / 6) * Math.PI),
         amanece = 13 - largo / 2,
@@ -146,13 +180,16 @@ export function cielo(ren, esc) {
         noche = 1 - suave(-0.06, 0.12, altura);
       Object.assign(this, { noche, oro, dia });
       pintaCielo(uniformesDelCielo, direccion, dia, oro, gris);
+      giraFotos(uniformesDelCielo, direccion);
       const esLuna = altura < -0.03;
       this.luz = esLuna ? new THREE.Vector3(-0.45, 0.62, -0.5).normalize() : direccion.clone();
       alumbraDesdeArriba(sol, esLuna, altura, oro, gris);
       alumbraAmbiente(amb, dia, oro);
-      esc.environmentIntensity = mezcla(4.6, 1.3, dia);
+      esc.environmentIntensity = mezcla(4.6, 0.95, dia);
       tiñeNiebla(this.niebla, dia, oro, gris);
       reflejaElCielo(altura, gris, Math.sign(x));
     }
   };
+  traeFotos(uniformesDelCielo, () => ultima && firmamento.pone(...ultima));
+  return firmamento;
 }
