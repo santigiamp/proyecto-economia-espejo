@@ -652,6 +652,54 @@ async function guardaMalla(lector, malla, partes, zonas, medios, ruta) {
   return cuantos;
 }
 
+// La piel del cuello termina en un borde pensado para la ropa que esa persona traía: con un escote más grande se vería el revés de la tela.
+// Desde ese borde se agrega una pechera, hacia los hombros y para abajo, que va por dentro de cualquier otra ropa
+const PECHERA = { costado: 0.05, fondo: 0.006, baja: 0.042 }, // metros
+  UN_POCO_ADENTRO = 0.35; // el color se toma un poco antes del borde, que en la foto ya viene mezclado con el fondo
+function bordesDelCuello(malla, esDelCuello) {
+  const lugar = i => [0, 1, 2].map(eje => malla.posicion[i * 3 + eje].toFixed(5)).join(),
+    bordes = new Map();
+  for (let desde = 0; desde < malla.indices.length; desde += 3) {
+    const esquinas = malla.indices.slice(desde, desde + 3);
+    for (const [uno, dos, tres] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]].map(orden => orden.map(cual => esquinas[cual]))) {
+      const alReves = lugar(dos) + '|' + lugar(uno);
+      // un lado que comparten dos triángulos no es borde
+      if (bordes.has(alReves)) bordes.delete(alReves);
+      else bordes.set(lugar(uno) + '|' + lugar(dos), [uno, dos, tres]);
+    }
+  }
+  return [...bordes.values()].filter(([uno, dos]) => esDelCuello(uno) && esDelCuello(dos));
+}
+
+function agregaPechera(malla, baldosas, piel, reposo) {
+  const esDelCuello = i => {
+    const color = malla.parte[i] === 'cabeza' && malla.posicion[i * 3 + 1] < reposo[CUELLO][1] + 0.01 && colorDelPunto(malla, baldosas, i);
+    return color && esPielDelCuerpo(color, piel);
+  };
+  const copia = (i, adentro, afuera) => {
+    const nuevo = malla.parte.length,
+      x = malla.posicion[i * 3],
+      z = malla.posicion[i * 3 + 2] - reposo[CUELLO][2],
+      largo = Math.hypot(x, z) || 1;
+    malla.posicion.push(
+      x + (x / largo) * PECHERA.costado * afuera,
+      malla.posicion[i * 3 + 1] - PECHERA.baja * afuera,
+      malla.posicion[i * 3 + 2] + (z / largo) * PECHERA.fondo * afuera
+    );
+    malla.normal.push(...malla.normal.slice(i * 3, i * 3 + 3));
+    for (const eje of [0, 1]) malla.uv.push(malla.uv[i * 2 + eje] + (malla.uv[adentro * 2 + eje] - malla.uv[i * 2 + eje]) * UN_POCO_ADENTRO);
+    malla.hueso.push(...malla.hueso.slice(i * 4, i * 4 + 4));
+    malla.peso.push(...malla.peso.slice(i * 4, i * 4 + 4));
+    for (const gesto of malla.gesto) gesto.push(0, 0, 0);
+    malla.parte.push('cabeza');
+    return nuevo;
+  };
+  for (const [uno, dos, tres] of bordesDelCuello(malla, esDelCuello)) {
+    const [cercaUno, cercaDos, lejosUno, lejosDos] = [copia(uno, tres, 0), copia(dos, tres, 0), copia(uno, tres, 1), copia(dos, tres, 1)];
+    malla.indices.push(cercaDos, cercaUno, lejosUno, cercaDos, lejosUno, lejosDos);
+  }
+}
+
 // lo común a un cuerpo y a una cabeza: abre la persona, separa su parte y mide la piel
 async function abrePersona(lector, archivo, partes, origen) {
   const documento = await lector.read(join(origen, archivo + '.mid.glb')),
@@ -751,8 +799,9 @@ async function convierteCuerpo(lector, id, origen, salida) {
 async function convierteCabeza(lector, id, origen, salida) {
   const [archivo, esqueleto, desde, hasta, corte, barba] = CABEZAS[id],
     persona = await abrePersona(lector, archivo, ['cabeza', 'pelo'], origen),
-    { parte, baldosas, deLaCara, reposo } = persona,
-    // la coronilla, y los mechones sueltos
+    { parte, baldosas, deLaCara, reposo } = persona;
+  agregaPechera(parte, baldosas, deLaCara, reposo);
+  const // la coronilla, y los mechones sueltos
     esPelo = i =>
       parte.parte[i] === 'pelo' ||
       (parte.hueso[i * 4] === CABEZA && esCabelludo(reposo, parte.posicion[i * 3 + 1] - 0.02, parte.posicion[i * 3 + 2])),

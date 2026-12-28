@@ -45,7 +45,15 @@ vec3 gesto_(vec3 punto) {
 }`;
 
 const VERTICES_COLOR = `
-flat varying float vFi; varying vec3 vZona;`;
+flat varying float vFi; varying vec3 vZona; uniform float esCabeza;`;
+
+// Donde la piel del cuello y la ropa casi se tocan, gana la ropa: esa piel se da por un poco más lejos de lo que está, sin moverla en la imagen
+const DETRAS_DE_LA_ROPA = `
+	{
+		float delCuello = esCabeza * step(zona_, 2.5) * smoothstep(-.16, -.19, position.y - frente.y);
+		vec4 corrida = projectionMatrix * vec4(mvPosition.xyz * (1. + .018 * delCuello / max(.3, length(mvPosition.xyz))), 1.);
+		gl_Position.z = corrida.z / corrida.w * gl_Position.w;
+	}`;
 
 const FRAGMENTOS = `
 uniform sampler2D tH; uniform vec3 medias; uniform float esCabeza;
@@ -104,7 +112,8 @@ function armaMaterial(THREE, propios, cerca) {
 	float zona_ = floor(_parpado.w * 127. / 30. + .5);
 	vZona = vec3(zona_ == 1., zona_ > 2.5, zona_ > 3.5);`
       )
-      .replace('#include <begin_vertex>', 'vec3 transformed = (mH_ * vec4(gesto_(position), 1.)).xyz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = (mH_ * vec4(gesto_(position), 1.)).xyz;')
+      .replace('#include <project_vertex>', '#include <project_vertex>' + DETRAS_DE_LA_ROPA);
     sombreado.fragmentShader = sombreado.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAGMENTOS)
       .replace('#include <map_fragment>', PINTA)
