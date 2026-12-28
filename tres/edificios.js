@@ -7539,7 +7539,7 @@ TIPO.obr2 = (taller, lote) => {
     })
   );
   taller.en(centroX, 0, centroZ, 0, () => frenteDeLaConstructora(taller, { ancho: W, fondo: fondoCuerpo, alto: 4.4 }));
-  excavadora(taller, 1.2, fondo / 2 - 1.6, -0.25);
+  excavadora(taller, 1.2, fondo / 2 - 1.6, 0.7); // la pala cae sobre la grava, sin salir del terreno
   ladrillos(taller, ancho / 2 - 2.6, -fondo / 2 + 1, taller.d ? 4 : 2, '#d5d2ca', 'bloque');
   montana(taller, 'grava', ancho / 2 - 1.3, -0.3, 1.2, 1, '#cfccc4');
   if (taller.d)

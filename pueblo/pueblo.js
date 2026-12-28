@@ -150,7 +150,13 @@
     h52: creaCasa(32.7, 23.3, TIE, 'villa'),
     gob: creaPorFrente(0, -1, 10.2, 3.6, 1.9, 1.75, 'gob', { lab: 3.6 }),
     bolsa: creaPorFrente(1, 17, 2.9, 1.35, 1.75, 1.9, 'bolsa', { lab: 3.4 }),
-    inst: B(31.4, 14.75, 2.5, 1.4, 1.35, 'inst', 14, { lab: 2.6 }),
+    inst: B(31.4, 14.75, 2.5, 1.4, 1.35, 'inst', 14, {
+      lab: 2.6,
+      acc: [
+        [31.1, 16.25],
+        [31.1, 14]
+      ]
+    }),
     cong: creaPorFrente(0, -1, 14.4, 3.5, 1.9, 1.5, 'cong', { lab: 3.7 }),
     bc: creaPorFrente(0, -1, 6.8, 2, 1.9, 1.9, 'bc', { lab: 3.1 }),
     bn: creaPorFrente(1, 17, 0.9, 1.4, 1.4, 1.9, 'banco', { c: '#c9d8df', s: '#1c6b74' }),
@@ -800,12 +806,64 @@
       giroCasa = edificio.q;
     edificio.lt = [hastaBorde[(giroCasa + 1) % 4], hastaBorde[(giroCasa + 3) % 4], hastaBorde[(giroCasa + 2) % 4]].map(redondea);
   } // lt: el terreno en metros, visto desde la casa: cuánto hay hasta el borde a su izquierda, a su derecha y al fondo
+  // A qué distancia del medio del frente está dibujada la puerta de cada lugar de trabajo, en partes del ancho y a la derecha de quien sale.
+  // Tiene que coincidir con la puerta de tres/edificios.js: lo compara pruebas/edificios.js
+  const PUERTA_DE_LOCAL = 0.31,
+    PUERTA_CORRIDA = {
+      bolsa: 0.438,
+      inst: -0.073,
+      bn: 0.27,
+      bs: 0.27,
+      super: 0.22,
+      dist: 0.431,
+      farm: PUERTA_DE_LOCAL,
+      esc: 0,
+      hosp: 0,
+      inmo: PUERTA_DE_LOCAL,
+      tele: PUERTA_DE_LOCAL,
+      clin: 0,
+      tecno: 0.3,
+      bar: 0,
+      trans: 0,
+      censo: 0,
+      fab: 0.375,
+      obra: -0.036,
+      tall: 0.38,
+      obr2: -0.406,
+      acei: -0.184,
+      hidro: 0.333,
+      cant: 0.341,
+      corr: -0.192,
+      coop: -0.217,
+      estan: -0.246,
+      luz: 0.413,
+      agua: -0.38,
+      gas: 0.377
+    },
+    ANTE_LA_PUERTA = 0.1; // hasta dónde llega quien entra, en casillas desde el frente
+  // Quien tiene la calle al frente sale derecho; si la calle está a la espalda, rodea por el costado que ya usaba
+  const aCuadricula = (id, x, y) => plano(...enMarco(id, x, y));
+  function accesoAlTrabajo(id) {
+    const lugar = PLACES[id],
+      corrida = PUERTA_CORRIDA[id] ?? (lugar.t === 'local' ? PUERTA_DE_LOCAL : undefined);
+    if (corrida === undefined) return lugar.acc;
+    const puerta = aCuadricula(id, lugar.x + lugar.w * (0.5 + corrida), lugar.y + lugar.d + ANTE_LA_PUERTA),
+      [primero] = lugar.acc,
+      ultimo = lugar.acc.at(-1),
+      alFrente = lugar.q === undefined ? ultimo[1] > lugar.y + lugar.d : 1;
+    if (lugar.q & 1) return [puerta, [ultimo[0], puerta[1]]];
+    if (alFrente) return [puerta, [puerta[0], ultimo[1]]];
+    if (primero[1] === ultimo[1]) return [puerta, [ultimo[0], puerta[1]]];
+    return [puerta, [ultimo[0], puerta[1]], ultimo];
+  }
   // por dónde se entra a cada casa: la gente por la puerta, el auto por la cochera. Si la casa tiene la calle al frente, cada uno sale derecho; si no, pasan por el costado
   function accesos(ids) {
-    const aCuadricula = (id, x, y) => plano(...enMarco(id, x, y));
     for (const id of ids || Object.keys(PLACES)) {
       const casa = PLACES[id];
-      if (casa.t !== 'casa') continue;
+      if (casa.t !== 'casa') {
+        casa.acc = accesoAlTrabajo(id);
+        continue;
+      }
       const frenteY = casa.y + casa.d,
         calle = casa.road;
       if (casa.k === 'villa') {
@@ -1212,7 +1270,7 @@
         y > Math.max(rincones[2][1], rincones[3][1])
       );
     };
-    for (let i = TREES.length; i--; ) if (estorba(TREES[i][0], TREES[i][1]) || !libreA(TREES[i][0], TREES[i][1])) TREES.splice(i, 1);
+    for (let i = TREES.length; i--;) if (estorba(TREES[i][0], TREES[i][1]) || !libreA(TREES[i][0], TREES[i][1])) TREES.splice(i, 1);
   }
   const LAMPS = [];
   for (const x of [6.6, 9.6, 12.4, 15.6, 18.8]) LAMPS.push([x + COUNTRY_X, CAL - desde(CAL, 5.3)]);

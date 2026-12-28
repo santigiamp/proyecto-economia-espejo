@@ -15,6 +15,8 @@ const { registerHooks } = require('module'),
   PASO_DE_MUESTRA = 0.15,
   METROS = 6, // una casilla del mapa
   SIN_PUERTA_A_LA_VISTA = ['cong', 'puerto'], // la del Congreso está arriba de la escalinata; el muelle no tiene
+  OTRA_ENTRADA = ['igl', 'aero', 'puerto'], // a la iglesia se entra desde la plaza; al avión y al barco, por el costado
+  CERCA_DE_LA_PUERTA = 1, // en metros: hasta cuánto al costado de la hoja puede llegar quien entra
   informe = juez(`Edificios, semilla ${SEMILLA}`);
 
 // lo único de Three.js que usan los edificios: guardar números y pasar un color a claridad pareja
@@ -68,6 +70,12 @@ function queTapaLaEntrada({ piezas, puerta }, id, fondo) {
     }
   return null;
 }
+// a cuántos metros del medio del frente, hacia la derecha de quien sale, manda el mapa a la gente que entra
+function dondeEntraLaGente({ PLACES, RIG, doblar }, id) {
+  const [x, y] = doblar(...PLACES[id].acc[0]),
+    marco = RIG[id];
+  return ((x - marco.X) * marco.c + (y - marco.Y) * marco.s) * METROS;
+}
 const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma + (geo.index.array || geo.index).length / 3, 0),
   numerosDe = ({ piezas }) => piezas.flatMap(({ geo }) => Object.values(geo.attributes).flatMap(({ array }) => Array.from(array))),
   resume = (mal, dice) => (mal.length ? `${dice}: ${mal.length} no, como ${mal.slice(0, 6).join('; ')}` : dice);
@@ -76,14 +84,16 @@ const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma +
   const { edificio } = await import(pathToFileURL(path.join(__dirname, '../tres/edificios.js'))),
     { w: ventana, M: Motor } = abre(SEMILLA, 'pueblo/figuras.js', 'pueblo/pueblo.js');
   ventana.Pueblo.world = pueblo(Motor, SEMILLA);
-  const { PLACES } = ventana.Pueblo.datos3(),
+  const mapa = ventana.Pueblo.datos3(),
+    { PLACES } = mapa,
     // la plaza y lo que no tiene paredes se arman en otro lado
     trabajos = Object.keys(PLACES).filter(id => !['casa', 'plaza', 'ext'].includes(PLACES[id].t) && id !== 'plaza' && id !== 'ext');
   const rotos = [],
     tapados = [],
     distintos = [],
     pesados = [],
-    cambian = [];
+    cambian = [],
+    lejosDeLaPuerta = [];
   const revisa = (id, opciones, nombre) => {
     const arma = detalle => edificio(id, PLACES[id], { semilla: 5, detalle, ...opciones }),
       cerca = arma(1),
@@ -107,6 +117,12 @@ const cuentaTriangulos = ({ piezas }) => piezas.reduce((suma, { geo }) => suma +
       revisa(unLocal, { rubro: oficio }, `local de ${oficio}`);
     revisa(unLocal, { cerrado: 1 }, 'local cerrado');
   }
+  for (const id of trabajos.filter(lugar => !OTRA_ENTRADA.includes(lugar))) {
+    const { puerta } = edificio(id, PLACES[id], { semilla: 5, detalle: 0 }),
+      corrida = Math.abs(dondeEntraLaGente(mapa, id) - puerta[0]);
+    if (corrida > CERCA_DE_LA_PUERTA) lejosDeLaPuerta.push(`${id} (${corrida.toFixed(1)} m)`);
+  }
+  informe.ve(!lejosDeLaPuerta.length, resume(lejosDeLaPuerta, 'la gente llega a la puerta que se ve'));
   informe.ve(trabajos.length > 30 && !rotos.length, resume(rotos, `se arman los ${trabajos.length} lugares`));
   informe.ve(!tapados.length, resume(tapados, 'nada tapa la entrada'));
   informe.ve(!distintos.length, resume(distintos, 'de lejos tiene la misma puerta y casi el mismo alto'));
