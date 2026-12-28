@@ -830,6 +830,7 @@
   const puertaOcupada = () =>
     [...gente.values()].some(otro => Math.hypot(otro.x - planta.entrada[0], otro.y - planta.entrada[1]) < (otro.k === 'sale' ? 1.1 : 0.65));
 
+  const DERECHO_EN_LA_CAMA = MEDIA_VUELTA / 2;
   // recién armada la planta, cada uno aparece directamente en lo suyo
   function ubicaDeEntrada(morador) {
     const ahora = hacer(morador),
@@ -837,7 +838,7 @@
     if (!z) return;
     morador.x = z.x;
     morador.y = z.y;
-    morador.th = z.th || 0;
+    morador.th = z.cama ? DERECHO_EN_LA_CAMA : z.th || 0; // torcido, le asomarían las piernas por la frazada
     morador.st = z;
     morador.k = ahora.k;
     morador.mz = 1;
@@ -915,7 +916,7 @@
     if (!via)
       gira(
         morador,
-        morador.st.cama ? MEDIA_VUELTA / 2 : morador.k === 'baila' ? morador.st.th + seno(reloj * 0.8 + id) * 0.7 : morador.st.th,
+        morador.st.cama ? DERECHO_EN_LA_CAMA : morador.k === 'baila' ? morador.st.th + seno(reloj * 0.8 + id) * 0.7 : morador.st.th,
         segundos * (morador.k === 'baila' ? 3 : 8)
       );
   }
