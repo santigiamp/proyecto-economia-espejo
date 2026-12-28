@@ -385,6 +385,7 @@ function manejoDeCasas(pueblo) {
     revisa(W, datosNuevos, noche) {
       revisaPueblo(pueblo, W, datosNuevos, noche);
     },
+    hora: catalogo.hora,
     noche(noche) {
       if (catalogo.noche) catalogo.noche(noche);
     },

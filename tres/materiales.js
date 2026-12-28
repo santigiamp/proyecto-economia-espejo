@@ -167,12 +167,6 @@ const DIBUJOS = {
     circ(radio * 0.93, 3);
     circ(radio * 0.7, 1.2);
     for (let i = 0; i < 60; i++) raya((i * Math.PI) / 30, i % 5 ? 0.88 : 0.73, 0.91, i % 5 ? 0.8 : 4);
-    raya(-0.45, -0.16, 0.82, 3.4);
-    raya(2.5, -0.14, 0.55, 5);
-    pincel.fillStyle = '#1d2226';
-    pincel.beginPath();
-    pincel.arc(0, 0, 4.5, 0, 7);
-    pincel.fill();
   },
   rayas(pincel, ancho, alto) {
     for (let i = -2; i < 10; i++) {
@@ -334,7 +328,7 @@ const VIDRIERA_CUARTO = `uniform float uNoche,uTarde;varying float vLuz;varying 
       vec3 cosas(vec2 k,float s){float a=hz(floor(k)+s),t=hz(vec2(floor(k.x/3.),floor(k.y))+s);vec3 c=mix(vec3(.74,.70,.62),vec3(.30+.5*t,.30+.35*hz(vec2(t,2.)),.26+.4*hz(vec2(t,5.))),.6);return mix(vec3(.70,.67,.60),c,step(fract(k.y),.38+.38*a)*step(.10,fract(k.x))*step(.12,a));}
       vec3 cuarto(vec2 p,vec3 d,float tipo,float se,float W,float H,out float dist){
         bool casa=tipo<.5,local=!casa&&tipo<1.5;float lado=casa?1.+se:.35,A=casa?H+.45:H+.5,B=casa?-.95:-.25,F=casa?3.2+se*1.4:(local?5.:6.5);d.z=max(d.z,.02);
-        float tx=(d.x>0.?W+lado-p.x:-lado-p.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=(d.y>0.?A-p.y:B-p.y)/(abs(d.y)<1e-4?1e-4:d.y),tz=F/d.z,t=min(tx,min(ty,tz));vec3 q=vec3(p,0.)+d*t,c;dist=q.z/F;
+        float tx=(d.x>0.?W+lado-p.x:lado+p.x)/max(abs(d.x),1e-4),ty=(d.y>0.?A-p.y:p.y-B)/max(abs(d.y),1e-4),tz=F/d.z,t=min(tx,min(ty,tz));vec3 q=vec3(p,0.)+d*t,c;dist=q.z/F;
         vec3 pa=casa?mix(vec3(.80,.74,.62),vec3(.62,.70,.70),step(.5,fract(se*7.3))):vec3(.80,.80,.76);
         if(t==ty){c=d.y>0.?vec3(.86):mix(vec3(.42,.28,.17),vec3(.50,.47,.42),step(.6,fract(se*3.7)));if(d.y>0.&&!casa)c+=1.6*step(.8,fract(q.z*.55))*step(.35,abs(fract(q.x*.42)-.5));}
         else if(t==tz){c=pa*.9;
@@ -473,6 +467,27 @@ function creaCartel(std) {
   return cartel;
 }
 
+// las agujas de un reloj: el uv va de -1 a 1 sobre la esfera, y uHora las pone en la hora del pueblo
+const AGUJAS = `uniform float uHora;varying vec2 vEsfera;
+      float aguja(float vuelta,float hasta,float medio){vec2 rumbo=vec2(sin(vuelta*6.2831853),cos(vuelta*6.2831853));float largo=dot(vEsfera,rumbo),costado=abs(vEsfera.x*rumbo.y-vEsfera.y*rumbo.x);return step(-.13,largo)*step(largo,hasta)*step(costado,medio);}
+      `;
+function creaAgujas(std, comunes) {
+  const agujas = std({ alphaTest: 0.5, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  agujas.onBeforeCompile = programa => {
+    programa.uniforms.uHora = comunes.uHora;
+    programa.vertexShader = 'varying vec2 vEsfera;\n' + tras(programa.vertexShader, 'begin_vertex', 'vEsfera=uv;');
+    programa.fragmentShader =
+      AGUJAS +
+      tras(
+        programa.fragmentShader,
+        'color_fragment',
+        'diffuseColor=vec4(.012,.016,.02,max(step(length(vEsfera),.06),max(aguja(uHora/12.,.52,.036),aguja(uHora,.77,.024))));'
+      );
+  };
+  agujas.customProgramCacheKey = () => 'agujas';
+  return agujas;
+}
+
 function creaHoja(std) {
   const hoja = std({ map: follaje(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8 });
   hoja.onBeforeCompile = programa => {
@@ -498,7 +513,7 @@ function creaLampara(std) {
    k: 0 de día, 1 de noche. tarde (opcional, 0 a 1): a medida que se hace tarde se apagan las ventanas. */
 export async function materiales(ren) {
   const ani = Math.min(8, ren ? ren.capabilities.getMaxAnisotropy() : 8),
-    comunes = { uNoche: { value: 0 }, uTarde: { value: 0 }, uRuido: { value: null } },
+    comunes = { uNoche: { value: 0 }, uTarde: { value: 0 }, uHora: { value: 10.15 }, uRuido: { value: null } },
     porNombre = {};
   comunes.uRuido.value = creaRuido();
   const std = opciones => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1, ...opciones });
@@ -515,6 +530,7 @@ export async function materiales(ren) {
   porNombre.luna = std({ roughness: 0.04, transparent: true, opacity: 0.13, depthWrite: false });
   porNombre.vitral = creaVitral(std);
   porNombre.cartel = creaCartel(std);
+  porNombre.agujas = creaAgujas(std, comunes);
   porNombre.hoja = creaHoja(std);
   porNombre.lampara = creaLampara(std);
   for (const clave in porNombre) porNombre[clave].name = clave;
@@ -527,6 +543,7 @@ export async function materiales(ren) {
   };
   Object.defineProperties(porNombre, {
     noche: { value: noche },
+    hora: { value: hora => (comunes.uHora.value = hora) },
     hormigón: { value: porNombre.hormigon },
     adoquín: { value: porNombre.adoquin }
   });

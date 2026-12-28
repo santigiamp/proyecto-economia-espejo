@@ -148,7 +148,7 @@ const entradaDeLaGuardia = (taller, { fondo }) => {
     [2.1, 0.06, fondo / 2 + 1.1],
     [2.1, 0.06, fondo / 2 + 1.7]
   ]);
-  for (const x of [-4.4, -3.2, 4.7]) ponBolardo(taller, x, 0.06, fondo / 2 + 2.1);
+  for (const x of [-2.4, 4.7]) ponBolardo(taller, x, 0.06, fondo / 2 + 2.1);
 };
 
 const techo = (taller, { ancho, fondo }, construye) => {

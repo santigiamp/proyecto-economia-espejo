@@ -31,8 +31,7 @@ const frasco = (taller, x, y, z, radio, alto, col) =>
     7,
     { col }
   );
-const estante = (taller, { x, w: ancho }, y, z = FONDO - 0.12, col = '#cfd4d3') =>
-  caja(taller, x, y, z, ancho * 0.94, 0.03, 0.26, col, 'metal');
+const estante = (taller, { x, w: ancho }, y, z = FONDO - 0.12, col = '#cfd4d3') => caja(taller, x, y, z, ancho, 0.03, 0.26, col, 'metal');
 
 // un maniquí sin cabeza, con la ropa puesta
 function maniqui(taller, x, y, z, abrigo, abajo) {

@@ -665,6 +665,7 @@ function ajustaLuces(mundo) {
   efectos.brillo.strength = mezcla(0.16, 0.62, noche);
   efectos.F.den.value = 0.0006 * (1 + firmamento.oro * 0.45 + gris * 1.9);
   mundo.construido.noche(noche);
+  mundo.construido.hora(mundo.horaPintada);
   plantas.ambiente
     .setRGB(
       mezcla(0.052, 0.5 + 0.22 * firmamento.oro, firmamento.dia),

@@ -808,14 +808,17 @@ class Taller {
   }
   cristal(x, y, ancho, alto, z, opciones = {}) {
     const borde = contorno(ancho, alto, opciones.arco, opciones.n).reverse(),
-      tipo = this.oscuras && !(opciones.tipo > 0) ? 4 : opciones.tipo || 0;
+      tipo = this.oscuras && !(opciones.tipo > 0) ? 4 : opciones.tipo || 0,
+      luz = opciones.luz === undefined ? this.R() : opciones.luz,
+      semilla = this.R();
     this.poli(
       opciones.mat || 'vidrio',
       borde.map(p => [p[0] + x, p[1] + y, z]),
       {
         uv: borde.map(p => [p[0] + ancho / 2, p[1]]),
-        luz: opciones.luz === undefined ? this.R() : opciones.luz,
-        hoja: [ancho, alto, tipo + (this.d ? 0 : 10), this.R()],
+        luz,
+        // una puerta de vidrio no lleva persiana: con la semilla baja, no sale
+        hoja: [ancho, alto, tipo + (this.d ? 0 : 10), opciones.puerta ? semilla * 0.02 : semilla],
         col: opciones.cv
       }
     );
@@ -925,7 +928,8 @@ class Taller {
       tipo: puerta.piso === undefined ? 1 : puerta.piso,
       arco: puerta.arco,
       n: puerta.n,
-      luz: puerta.luz
+      luz: puerta.luz,
+      puerta: 1
     });
     const paneles = puerta.hojas || 2;
     for (let i = 0; i <= paneles; i++)
@@ -1013,7 +1017,7 @@ class Taller {
       tipo = puerta.tipo || 'tablero';
     if (!this.d) {
       if (tipo === 'vidrio')
-        return this.cristal(x, y, ancho, alto, 0.035, { tipo: puerta.piso || 1, arco: puerta.arco, luz: puerta.luz, n: 4 });
+        return this.cristal(x, y, ancho, alto, 0.035, { tipo: puerta.piso || 1, arco: puerta.arco, luz: puerta.luz, puerta: 1, n: 4 });
       return this.poli(
         nombre === 'chapa' ? 'metal' : nombre,
         contorno(ancho, alto, puerta.arco, 4)
@@ -1168,6 +1172,21 @@ class Taller {
       }
     );
   } // la parte cuadrada del medio de una celda
+  reloj(x, y, z, tamaño) {
+    if (!this.d && tamaño < 0.9) return;
+    this.dibujo('reloj', x, y, z, tamaño);
+    const esquinas = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1]
+    ];
+    this.poli(
+      'agujas',
+      esquinas.map(([lado, arriba]) => [x + (lado * tamaño) / 2, y + (arriba * tamaño) / 2, z + 0.008]),
+      { col: '#ffffff', uv: esquinas }
+    );
+  } // la esfera y sus agujas, que dan la hora del pueblo
   mata(x, y, z, radio, alto, col, cantidad = 9, fondo = radio) {
     // arbusto o flores: hojas cruzadas, con la luz como si fuera un bulto redondo
     if (!this.d) cantidad = 2;
@@ -5890,7 +5909,7 @@ const gableteConReloj = taller => {
       0.16,
       { col: '#5d676d', fuera: 1 }
     );
-  taller.dibujo('reloj', 0, 0.2, taller.d ? 0.07 : 0.05, 1.78);
+  taller.reloj(0, 0.2, taller.d ? 0.07 : 0.05, 1.78);
 };
 const relojesDeLaTorre = (taller, { torreZ, ladoTorre }) => {
   for (const cara of ['s', 'e', 'o', 'n'])
@@ -6354,6 +6373,9 @@ const campanarioDeLaEscuela = (taller, { fondo, claro }) => {
   taller.caja('liso', 0, y, fondo / 2 - 1.4, 1.1, 0.3, 1.1, { col: claro, fijo: 1 });
   for (const correX of [-0.42, 0.42])
     for (const correZ of [-0.42, 0.42]) taller.caja('liso', correX, y + 0.3, fondo / 2 - 1.4 + correZ, 0.16, 1, 0.16, { col: claro });
+  // el cielo raso del techito, y el yugo del que cuelga la campana
+  taller.caja('madera', 0, y + 1.22, fondo / 2 - 1.4, 1.46, 0.1, 1.46, { col: '#7d5c40', piso: 1 });
+  taller.caja('madera', 0, y + 0.98, fondo / 2 - 1.4, 0.1, 0.26, 0.1, { col: '#5f452f' });
   piramide(taller, 'pizarra', 0, y + 1.3, fondo / 2 - 1.4, 0.75, 0.95, '#7a6a62');
   taller.torno(
     'metal',
@@ -6437,7 +6459,7 @@ TIPO.esc = (taller, lote) => {
     for (const x of [-1.7, 1.7]) taller.caja('liso', x, 1, 0.05, 0.36, 5, 0.12, { col: claro, sin: 'n' });
     taller.caja('liso', 0, 3.55, 0.13, 3.8, 0.66, 0.26, { col: claro, sin: 'n', piso: 1 });
     taller.letras('ESCUELA', 0, 3.63, 0.265, 0.5, '#3f6268', { w: 2.3 });
-    if (taller.d) taller.dibujo('reloj', 0, 6.65, 0.05, 0.85);
+    if (taller.d) taller.reloj(0, 6.65, 0.05, 0.85);
   });
   campanarioDeLaEscuela(taller, { fondo, claro });
   patioDeLaEscuela(taller, { ancho, fondo });
@@ -6998,6 +7020,7 @@ const mesasDelBar = (taller, { fondo }) => {
       });
 };
 
+const LUZ_DEL_BAR = 0.2; // todo el salón se prende a la vez, temprano
 TIPO.bar = (taller, lote) => {
   // hotel arriba, bar en la esquina con mesas en la vereda
   const ancho = lote.w * METROS,
@@ -7018,13 +7041,13 @@ TIPO.bar = (taller, lote) => {
     tope: 1,
     zoc: { h: 0.8, mat: 'losa', col: verdeBar },
     s: [
-      datosVentana(-3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75] }),
-      datosPuerta(0, 1.6, 3.1, { tipo: 'vidrio', marco: verdeBar, trav: 1 }),
-      datosVentana(3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75] }),
+      datosVentana(-3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75], luz: LUZ_DEL_BAR }),
+      datosPuerta(0, 1.6, 3.1, { tipo: 'vidrio', marco: verdeBar, trav: 1, luz: LUZ_DEL_BAR }),
+      datosVentana(3.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75], luz: LUZ_DEL_BAR }),
       ...alt(ancho, [-4, 0, 4])
     ],
     e: [
-      datosVentana(-1.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75] }),
+      datosVentana(-1.6, 0.8, 3.4, 2.3, { tipo: 1, hojas: 4, marco: verdeBar, trav: [0.75], luz: LUZ_DEL_BAR }),
       datosPuerta(2.6, 1.1, 2.6, { col: '#4a3a2c' }),
       ...alt(fondo, [-2.4, 0, 2.4])
     ],
@@ -7171,8 +7194,8 @@ TIPO.trans = (taller, lote) => {
   equipo(taller, 5, alto + 0.05, z, 2, 1.1, 1.2, 2);
   taller.caja('revoque', 0, 0, z + 0.1, 2.6, 10.5, 1.9, { col: '#e3ddcf', fijo: 1, sin: '' });
   taller.caja('metal', 0, 10.5, z + 0.1, 2.9, 0.18, 2.2, { col: azul, piso: 1, fijo: 1 });
-  for (const cara of ['s', 'n']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.7), 0, 0, z + 0.1);
-  for (const cara of ['e', 'o']) taller.lado(cara, 2.6, 1.9, () => taller.dibujo('reloj', 0, 9.2, 0.03, 1.5), 0, 0, z + 0.1);
+  for (const cara of ['s', 'n']) taller.lado(cara, 2.6, 1.9, () => taller.reloj(0, 9.2, 0.03, 1.7), 0, 0, z + 0.1);
+  for (const cara of ['e', 'o']) taller.lado(cara, 2.6, 1.9, () => taller.reloj(0, 9.2, 0.03, 1.5), 0, 0, z + 0.1);
   taller.lado('s', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 4.7, 3.3, '#cfc8b8'), 0, 0, z + 0.1);
   taller.lado('n', 2.6, 1.9, () => ponNervios(taller, 4, 2.4, 6, 2, '#cfc8b8'), 0, 0, z + 0.1);
   andenesDeLaTerminal(taller, { ancho, fondo, azul, fondoCuerpo, z });
@@ -7181,7 +7204,9 @@ TIPO.trans = (taller, lote) => {
     ancho,
     fondoCuerpo,
     () => {
-      taller.letras('PASAJES', -5.2, 3.62, 0.03, 0.42, azul);
+      // sobre la ventanilla: más arriba lo taparía el cartel de la plataforma 1
+      taller.caja('metal', -5.2, 2.42, 0.06, 2.6, 0.6, 0.06, { col: azul, piso: 1 });
+      taller.letras('PASAJES', -5.2, 2.5, 0.1, 0.42, '#eef0ea');
     },
     0,
     0,

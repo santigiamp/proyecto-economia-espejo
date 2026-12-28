@@ -107,8 +107,8 @@ export function bancoSur(taller, { ancho, fondo }, construye) {
   construye.azotea(taller, ancho, fondo, alto + 0.5, { p: 0.75, mat: 'liso', col: PIEDRA_CLARA, cop: PIEDRA_CLARA });
   relojDelFrente(taller, { fondo, alto });
   construye.equipo(taller, 1.8, alto + 0.55, -1.6, 1.5, 1, 1.1);
-  // el cajero sale más que la pilastra de la esquina, y la tapa abajo
-  ponCajeroYBolardos(taller, { ancho, fondo }, { x: -3.32, w: 0.6, sale: 0.36 }, BORDO);
+  // angosto, para entrar entre la pilastra de la esquina y la reja
+  ponCajeroYBolardos(taller, { ancho, fondo }, { x: -3.34, w: 0.42, sale: 0.3 }, BORDO);
 }
 function dentellonesDeLaCornisa(taller, ancho, fondo, alto) {
   if (!taller.d) return;
