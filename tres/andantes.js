@@ -2,12 +2,14 @@
 import * as T from 'three';
 import { METROS, acota } from './util.js';
 import { AGUA } from './suelo.js';
+import { ALTO_EN_LA_PUERTA, avanceHaciaLaPuerta, frentesDeComercios } from './frentes.js';
 
 const MEDIA_VUELTA = Math.PI,
   gira = (desde, hasta, parte) => {
     const giro = hasta - desde;
     return desde + Math.atan2(Math.sin(giro), Math.cos(giro)) * parte;
   };
+const ALTO_VEREDA = 0.14;
 let contadorFletes = 0;
 
 function mideCalzada(pueblo, calle) {
@@ -15,8 +17,8 @@ function mideCalzada(pueblo, calle) {
 }
 
 // a qué altura se pisa: plaza, calzada, vereda o tierra
-function alturaDelPiso(pueblo, x, y) {
-  if (x > pueblo.PZR[0] && x < pueblo.PZR[2] && y > pueblo.PZR[1] && y < pueblo.PZR[3]) return 0.14;
+function alturaDelPiso(pueblo, frentes, x, y) {
+  if (x > pueblo.PZR[0] && x < pueblo.PZR[2] && y > pueblo.PZR[1] && y < pueblo.PZR[3]) return ALTO_VEREDA;
   const red = pueblo.red(),
     calleX = red.XL.find(q => Math.abs(q - x) < 0.5),
     calleY = red.YL.find(q => Math.abs(q - y) < 0.5),
@@ -28,7 +30,9 @@ function alturaDelPiso(pueblo, x, y) {
     (calleY !== undefined && (enHorizontal || calleY === 9) && Math.abs(calleY - y) < mideCalzada(pueblo, calleY))
   )
     return 0.02;
-  return enVertical || enHorizontal || (enBorde < 0.5 && x > 24 && x < 20.8 + pueblo.QX) ? 0.14 : 0.03;
+  if (enVertical || enHorizontal || (enBorde < 0.5 && x > 24 && x < 20.8 + pueblo.QX)) return ALTO_VEREDA;
+  const avance = avanceHaciaLaPuerta(frentes, x, y);
+  return avance === null ? ALTO_EN_LA_PUERTA : ALTO_VEREDA + (ALTO_EN_LA_PUERTA - ALTO_VEREDA) * avance;
 }
 
 // rumbo y velocidad salen de lo que se movió de verdad; el giro va suave
@@ -109,7 +113,7 @@ function ponePersona(toma, andante, clave) {
     [x, y] = andante.pos,
     donde = andante.X === undefined ? mapa.m3(x, y) : [andante.X, 0, andante.Y],
     mov = !!andante.path && !andante.hold,
-    previo = sigueCaminando(toma.memoria, clave, donde[0], alturaDelPiso(pueblo, x, y), donde[2], toma.segundos),
+    previo = sigueCaminando(toma.memoria, clave, donde[0], alturaDelPiso(pueblo, toma.frentes, x, y), donde[2], toma.segundos),
     i = andante.id;
   const persona = {
     id: clave,
@@ -369,7 +373,8 @@ export async function andantes(ren, esc, puebloInicial, mapa) {
       toca = [];
       lugares = new Map();
       autos = new Map();
-      const toma = { pueblo, mapa, vista, memoria, aspectoDe, segundos, noche, dentro, toca, lugares, autos, personas: [], rodados: [] };
+      const frentes = frentesDeComercios(pueblo),
+        toma = { pueblo, mapa, vista, memoria, aspectoDe, segundos, noche, dentro, toca, lugares, autos, personas: [], rodados: [], frentes };
       juntaLoQueSeMueve(toma);
       faros = toma.rodados.filter(r => r.luces && r.tipo !== 'avion' && r.tipo !== 'barco').map(r => [r.x, r.z, r.rumbo]);
       dibujaLoQueSeMueve(gente, vehiculos, toma, cam);

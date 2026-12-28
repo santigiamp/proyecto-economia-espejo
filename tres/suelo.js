@@ -2,6 +2,8 @@
    Sale de los datos de `pueblo.js` (`Pueblo.datos3()`): si allá se mueve una calle, acá también. */
 import * as THREE from 'three';
 import { METROS, Malla, manchas, azar, acota, lin, lienzo, pideFoto, pideLamina, relieve, suave, textura } from './util.js';
+import { CAIDAS_DECLARA, caidasEnElSuelo, creaHojarasca, reparteHojarasca } from './hojarasca.js';
+import { ALTO_EN_LA_PUERTA, avanceHaciaLaPuerta, frentesDeComercios } from './frentes.js';
 
 export const AGUA = -1.15,
   FONDO = -3.2;
@@ -11,7 +13,7 @@ const LEJOS = [-64, -46, 172, 122]; // las quintas de alrededor
 
 const GRIS_VEREDA = lin('#d8d4ca'),
   GRIS_CORDON = lin('#b4aea1'),
-  GRIS_CUNETA = lin('#a5a39b'),
+  GRIS_CUNETA = lin('#8d8a82'),
   AMARILLO = lin('#e9d9a0'),
   BLANCO = lin('#ecebe4');
 const ALTO_VEREDA = 0.14,
@@ -20,7 +22,8 @@ const ALTO_VEREDA = 0.14,
 // en metros: ancho del cordón, radio de la esquina y ancho de la cuneta. Las medidas de cada calle salen de CORTE, en pueblo.js
 const ANCHO_CORDON = 0.16,
   RADIO_ESQUINA = 3,
-  ANCHO_CUNETA = 0.32;
+  ANCHO_CUNETA = 0.32,
+  LADO_CAZUELA = 0.9;
 const SENDERO = '#b39b78';
 const COLOR_DE_LOTE = [
   '#7d8f38',
@@ -548,15 +551,16 @@ function creaMaterialDelSuelo(obra) {
     moja: { value: 0 }
   };
   material.onBeforeCompile = programa => {
-    Object.assign(programa.uniforms, material.userData.u);
+    Object.assign(programa.uniforms, material.userData.u, obra.hojarasca.uniformes);
     programa.vertexShader =
       'attribute float aArena;varying float vA;varying vec2 vC;varying vec3 vW;\n' +
       programa.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=aArena;vC=uv;vW=position;');
     programa.fragmentShader =
       'uniform sampler2D tP,tT,tL,tC,tR;uniform float seco,vir;varying float vA;varying vec2 vC;varying vec3 vW;\n' +
-      programa.fragmentShader.replace('#include <map_fragment>', TERRENO_COLOR).replace('#include <normal_fragment_maps>', TERRENO_NORMAL);
+      CAIDAS_DECLARA +
+      programa.fragmentShader.replace('#include <map_fragment>', TERRENO_COLOR + caidasEnElSuelo('vW', 'dc')).replace('#include <normal_fragment_maps>', TERRENO_NORMAL);
   };
-  material.customProgramCacheKey = () => 'suelo6';
+  material.customProgramCacheKey = () => 'suelo7';
   obra.mat.suelo = material;
   return material;
 }
@@ -1146,6 +1150,43 @@ function ponCanteroDelMedio(obra, red) {
   }
 }
 
+// baja suave desde la vereda hasta el piso del comercio
+function ponVeredaHastaLaPuerta(obra, frente) {
+  const [oeste, norte, este, sur] = frente,
+    tramos = Math.max(1, Math.ceil((este - oeste) / 0.8)),
+    punto = (x, y) =>
+      puntoEnMetros(obra.datos, x, y, ALTO_VEREDA + (ALTO_EN_LA_PUERTA - ALTO_VEREDA) * avanceHaciaLaPuerta([frente], x, y)),
+    malla = pieza(obra, 'vereda');
+  for (let i = 0; i < tramos; i++) {
+    const desde = oeste + ((este - oeste) * i) / tramos,
+      hasta = i === tramos - 1 ? este : oeste + ((este - oeste) * (i + 1)) / tramos;
+    malla.cara(punto(desde, sur), punto(hasta, sur), punto(hasta, norte), punto(desde, norte), GRIS_VEREDA);
+  }
+  // los costados, para que no se vea el hueco de abajo
+  const bajo = (x, y) => puntoEnMetros(obra.datos, x, y, 0),
+    esquinas = [
+      [oeste, sur],
+      [este, sur],
+      [este, norte],
+      [oeste, norte]
+    ];
+  esquinas.forEach((esquina, i) => {
+    const otra = esquinas[(i + 1) % 4];
+    malla.cara(bajo(...esquina), bajo(...otra), punto(...otra), punto(...esquina), GRIS_VEREDA);
+  });
+}
+
+// el cuadrado de tierra al pie de un árbol de la vereda, con su borde de cemento
+function ponCazuela(obra, [x, y], red) {
+  const { datos } = obra,
+    enCalle = red.YL.some(calle => Math.abs(calle - y) < 0.5) || red.XL.some(calle => Math.abs(calle - x) < 0.5);
+  if (!enCalle) return;
+  const [metrosX, , metrosZ] = puntoEnMetros(datos, x, y),
+    tierra = lin('#7f7566');
+  pieza(obra, 'hormigon').caja(metrosX, ALTO_VEREDA - 0.02, metrosZ, LADO_CAZUELA + 0.16, 0.035, LADO_CAZUELA + 0.16, GRIS_CORDON);
+  pieza(obra, 'tierra').caja(metrosX, ALTO_VEREDA, metrosZ, LADO_CAZUELA, 0.022, LADO_CAZUELA, tierra);
+}
+
 // todas las calles abiertas, las del centro y las de las manzanas donde ya vive alguien: asfalto, veredas, cordón y cuneta,
 // esquinas, pintura y canteros. Se hacen de nuevo cuando se abre una
 function ponCalles(obra, red) {
@@ -1156,6 +1197,8 @@ function ponCalles(obra, red) {
   ponRuta(obra, red);
   ponEstacionamientos(obra);
   ponCanteroDelMedio(obra, red);
+  for (const frente of frentesDeComercios(obra.datos)) ponVeredaHastaLaPuerta(obra, frente);
+  for (const arbol of obra.datos.TREES) if (arbol[4]) ponCazuela(obra, arbol, red);
 }
 
 // ───── lo fijo ─────
@@ -1713,27 +1756,57 @@ function levantaLoFijo(obra, siempre, deLaPlaza, deArranque) {
 }
 
 // ───── materiales ─────
-// el uso: manchas grandes, parches más oscuros y partes más lisas, para que la calle no sea un gris parejo
-function desgasta(material, tex, manchas, parches, lisas) {
+// remiendos con su junta de alquitrán y grietas, solo cerca: de lejos no se distinguen. `vWp` es el lugar en metros
+const REMIENDOS_Y_GRIETAS = `
+if(pisoConDetalle>.5&&lejosDelOjo<60.){
+  float cerca=1.-smoothstep(25.,60.,lejosDelOjo);
+  vec2 cuadro=vWp.xz/vec2(13.,7.),numero=floor(cuadro),dentro=(fract(cuadro)-.5)*vec2(13.,7.);
+  float suerteDelCuadro=dadoDeCaidas(numero+3.);
+  if(suerteDelCuadro<.5){
+    vec2 medio=vec2(.7,.45)+vec2(2.2,.9)*vec2(dadoDeCaidas(numero+11.),dadoDeCaidas(numero+23.)),
+      falta=abs(dentro-(vec2(dadoDeCaidas(numero+31.),dadoDeCaidas(numero+41.))-.5)*vec2(5.,3.))-medio;
+    float borde=max(falta.x,falta.y)+(ge.g-.5)*.05;
+    diffuseColor.rgb*=mix(1.,mix(.72,1.12,step(.32,suerteDelCuadro)),(1.-smoothstep(0.,.02,borde))*cerca);
+    diffuseColor.rgb*=1.-.55*(1.-smoothstep(.02,.045,abs(borde)))*cerca;
+  }
+  vec2 enGrieta=vWp.xz*.021+.13;
+  float valor=texture2D(tR,enGrieta).r,alEste=texture2D(tR,enGrieta+vec2(.0042,0.)).r,alSur=texture2D(tR,enGrieta+vec2(0.,.0042)).r;
+  float quiebre=(texture2D(tR,vWp.xz*.23).g-.5)*.055+(texture2D(tR,vWp.zx*.9).g-.5)*.02; // sin esto la grieta es una curva prolija
+  float hastaLaGrieta=abs(valor+quiebre-.5)/max(length(vec2(alEste-valor,alSur-valor))/.2,.07);
+  float grieta=(1.-smoothstep(.004,.018,hastaLaGrieta))*smoothstep(.45,.6,ge.g);
+  diffuseColor.rgb*=1.-.5*grieta*cerca;
+}`;
+
+// el uso: manchas grandes, parches más oscuros y partes más lisas, para que la calle no sea un gris parejo.
+// `junta` dice cuánta hojarasca se acumula ahí, y `encima`, lo propio de cada superficie
+function desgasta(material, obra, { manchas, parches, lisas, junta = 1, encima = '' }) {
   material.onBeforeCompile = programa => {
-    programa.uniforms.tR = { value: tex.manchas };
+    Object.assign(programa.uniforms, { tR: { value: obra.tex.manchas }, pisoConDetalle: obra.pisoConDetalle }, obra.hojarasca.uniformes);
     programa.vertexShader =
       'varying vec3 vWp;\n' +
       programa.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;');
     programa.fragmentShader =
-      'uniform sampler2D tR;varying vec3 vWp;\n' +
+      'uniform sampler2D tR;uniform float pisoConDetalle;varying vec3 vWp;\n' +
+      CAIDAS_DECLARA +
       programa.fragmentShader
         .replace(
           '#include <map_fragment>',
-          `#include <map_fragment>\nvec2 gd=texture2D(tR,vWp.xz*.0093).rg,ge=texture2D(tR,vWp.zx*.041+.37).rg;float g1=gd.r*.6+ge.r*.4-.5,g2=smoothstep(.56,.80,ge.g*.6+gd.g*.4);diffuseColor.rgb*=1.+g1*${manchas.toFixed(2)};diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.78,.74),g2*${parches.toFixed(2)});`
+          `#include <map_fragment>
+vec2 gd=texture2D(tR,vWp.xz*.0093).rg,ge=texture2D(tR,vWp.zx*.041+.37).rg;
+float g1=gd.r*.6+ge.r*.4-.5,g2=smoothstep(.56,.80,ge.g*.6+gd.g*.4),lejosDelOjo=distance(vWp,cameraPosition);
+diffuseColor.rgb*=1.+g1*${manchas.toFixed(2)};
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.78,.74),g2*${parches.toFixed(2)});${encima}`
         )
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + caidasEnElSuelo('vWp', 'lejosDelOjo', junta))
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-g1*${lisas.toFixed(2)}+g2*.05,.45,1.);`
         );
   };
-  material.customProgramCacheKey = () => 'dg' + [manchas, parches, lisas];
+  material.customProgramCacheKey = () => 'dg' + [manchas, parches, lisas, junta, encima ? material.name || material.uuid : ''];
 }
+// la pintura saltada, por donde pasan las ruedas
+const PINTURA_SALTADA = 'diffuseColor.rgb*=mix(1.,.34,smoothstep(.50,.62,ge.g+(texture2D(tR,vWp.xz*.9).g-.5)*.5));';
 
 function creaMateriales(tex) {
   const std = (opciones = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, ...opciones }),
@@ -1748,6 +1821,7 @@ function creaMateriales(tex) {
     piedra: con(tex.hormigon, 2, { roughness: 0.8 }),
     pintura: std({ roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     cantero: std({ map: tex.cesped, roughness: 1, color: 0xc9bfa4 }),
+    tierra: std({ map: tex.tierra, roughness: 1 }),
     madera: std({ roughness: 0.75 }),
     fierro: std({ roughness: 0.5, metalness: 0.5 }),
     goma: std({ roughness: 0.95 }),
@@ -1888,8 +1962,9 @@ function mallasDeCalles(obra, bolsa) {
 
 function crece(obra) {
   const red = obra.datos.red(1);
-  if (red.k === obra.hay) return;
-  obra.hay = red.k;
+  const hay = red.k + '|' + frentesDeComercios(obra.datos).join(); // un comercio que abre en una manzana ya habitada también cambia la vereda
+  if (hay === obra.hay) return;
+  obra.hay = hay;
   if (obra.huellas) {
     obra.grupo.remove(obra.huellas);
     obra.huellas.traverse(o => o.geometry && o.geometry.dispose());
@@ -1924,23 +1999,32 @@ export function suelo(datos, tex) {
     poste: [],
     hay: null,
     huellas: null,
-    limpio: null
+    limpio: null,
+    hojarasca: creaHojarasca(),
+    pisoConDetalle: { value: 1 } // en la calidad más baja, el asfalto va sin remiendos ni grietas
   };
   const { grupo, mat, seto, poste } = obra;
   ponTerreno(obra);
   levantaLoFijo(obra, siempre, deLaPlaza, deArranque);
   Object.assign(mat, creaMateriales(tex));
-  desgasta(mat.asfalto, tex, 0.46, 0.55, 0.36);
-  desgasta(mat.vereda, tex, 0.26, 0.4, 0.18);
-  desgasta(mat.hormigon, tex, 0.24, 0.4, 0.18);
-  desgasta(mat.plataf, tex, 0.24, 0.35, 0.18);
+  desgasta(mat.asfalto, obra, { manchas: 0.6, parches: 0.55, lisas: 0.36, encima: REMIENDOS_Y_GRIETAS });
+  desgasta(mat.vereda, obra, { manchas: 0.5, parches: 0.75, lisas: 0.18 });
+  desgasta(mat.hormigon, obra, { manchas: 0.5, parches: 0.8, lisas: 0.18, junta: 1.6 });
+  desgasta(mat.plataf, obra, { manchas: 0.24, parches: 0.35, lisas: 0.18 });
+  desgasta(mat.tierra, obra, { manchas: 0.5, parches: 0.4, lisas: 0 });
+  desgasta(mat.cantero, obra, { manchas: 0.6, parches: 0.4, lisas: 0 });
+  desgasta(mat.pintura, obra, { manchas: 0.3, parches: 0.6, lisas: 0, junta: 0.8, encima: PINTURA_SALTADA });
   armaMallas(obra, siempre, '');
   armaMallas(obra, deLaPlaza, 'plaza');
   armaMallas(obra, deArranque, 'solo');
   const rio = ponRio(obra);
   return {
     vias: () => viasAbiertas(datos),
+    caeDeLosArboles: (arboles, mes) => reparteHojarasca(obra.hojarasca, arboles, mes),
     crece: () => crece(obra),
+    calidad: nivel => {
+      obra.pisoConDetalle.value = nivel > 0 ? 1 : 0;
+    },
     grupo,
     solo: soloArranque => muestraSoloArranque(obra, rio, soloArranque),
     mat,

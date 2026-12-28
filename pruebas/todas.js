@@ -27,6 +27,7 @@ const PRUEBAS = [
     ['ia-sin-pantalla.js', '7'],
     ['hecho.js', '7'],
     ['calles.js', '7'],
+    ['arbolado.js', '7'],
     ['adentro.js'],
     ['servidor.js'],
     ['situaciones.js', '7'],

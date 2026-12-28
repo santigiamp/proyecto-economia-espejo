@@ -1,6 +1,8 @@
 /* Economía Espejo en 3D · Lo que crece: árboles por especie y estación, cercos, pasto que acompaña a la cámara y cultivos. */
 import * as THREE from 'three';
 import { METROS, Malla, azar, acota, lin, lienzo, pideFoto, relieve, textura } from './util.js';
+import { frentesDeComercios } from './frentes.js';
+import { curvaDeRama, ponRama, ponTronco, rumboEntre } from './ramaje.js';
 
 const LADO_DE_PASTO = 64,
   MATAS = 46000,
@@ -12,7 +14,7 @@ const MASCARA_X = -410,
   MASCARA_FONDO = 420,
   MASCARA_PUNTOS = 4;
 const APAGA = {
-  '#8a6fc4': '#a08cc0',
+  '#8a6fc4': '#a48cdc',
   '#4f8f48': '#6d8a4a',
   '#e07aa6': '#d79ab0',
   '#5b9a45': '#718c48',
@@ -41,12 +43,12 @@ const ALTO = [1, 1.05, 1.05, 0.95, 0.4, 0.16, 0.22, 0.32, 0.45, 0.6, 0.75, 0.9],
   ];
 const FORMA = {
   // alto del tronco, alto total, radio de la copa, racimos, ancho de tarjeta, color de la corteza
-  fresno: [2.3, 7.4, 2.5, 9, 0.5, '#77685a'],
-  tipa: [2.9, 8.8, 4.3, 12, 0.56, '#5e4c3e'],
-  jacaranda: [2.6, 7.8, 3.5, 10, 0.48, '#6c5d50'],
-  lapacho: [2.4, 7.2, 2.7, 9, 0.5, '#71604f'],
-  pino: [1.1, 9.6, 1.9, 0, 0.5, '#604a38'],
-  sauce: [2.3, 7, 3.4, 0, 0.6, '#66594a'],
+  fresno: [2.3, 7.4, 2.5, 13, 0.46, '#c4b7a6'],
+  tipa: [2.9, 8.8, 4.3, 18, 0.5, '#a59380'],
+  jacaranda: [2.6, 7.8, 4.6, 26, 0.38, '#bba995'],
+  lapacho: [2.4, 7.2, 2.7, 13, 0.46, '#b9a792'],
+  pino: [1.1, 9.6, 1.9, 0, 0.5, '#a08672'],
+  sauce: [2.3, 7, 3.4, 0, 0.6, '#a79781'],
   palmera: [6.4, 8.5, 2.6, 0, 1, '#85776a']
 };
 const entre = (suerte, desde, hasta) => desde + (hasta - desde) * suerte.tira();
@@ -178,12 +180,13 @@ function texturaDeCorteza(suerte) {
   );
 }
 
-// La luz que atraviesa la hoja: algo siempre, más del lado de la sombra, y mucho más si se mira hacia el sol a través de la copa
+// La luz que atraviesa la hoja, amarilla si es verde y de su color si es una flor: algo siempre, más del lado de la sombra, y mucho más si se mira hacia el sol a través de la copa
 const LUZ_A_TRAVES_DE_LA_HOJA = `
 #if NUM_DIR_LIGHTS>0
 vec3 haciaElSol=directionalLights[0].direction;
 float aContraluz=pow(max(0.,dot(-normalize(vViewPosition),haciaElSol)),4.);
-vec3 atraviesa=vec3(1.1,1.15,.5)*(.35+max(0.,dot(-normal,haciaElSol)))+vec3(1.1,1.05,.95)*1.1*aContraluz;
+vec3 filtra=mix(vec3(1.),vec3(1.1,1.15,.5),smoothstep(0.,.06,diffuseColor.g-diffuseColor.b));
+vec3 atraviesa=filtra*(.35+max(0.,dot(-normal,haciaElSol)))+vec3(1.1,1.05,.95)*1.1*aContraluz;
 outgoingLight+=diffuseColor.rgb*.13*directionalLights[0].color*atraviesa;
 #endif`;
 
@@ -222,6 +225,36 @@ function creaFollaje(aire, textura, fuerza, opciones = {}) {
   return material;
 }
 
+// la foto de la corteza es pareja: acá se hunden las grietas, se separan las placas y aparecen el gris y el musgo del lado de la sombra
+function marcaLosSurcos(corteza) {
+  corteza.onBeforeCompile = programa => {
+    programa.vertexShader = programa.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTronco;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTronco=position;');
+    programa.fragmentShader = programa.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vTronco;
+float dadoDeCorteza(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float ruidoDeCorteza(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(dadoDeCorteza(i),dadoDeCorteza(i+vec2(1.,0.)),f.x),mix(dadoDeCorteza(i+vec2(0.,1.)),dadoDeCorteza(i+1.),f.x),f.y);}`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+#ifdef USE_MAP
+float brilloDeCorteza=dot(diffuseColor.rgb,vec3(.3,.6,.1)),
+  placas=ruidoDeCorteza(vMapUv*vec2(11.,2.2)),
+  musgo=smoothstep(.5,.8,ruidoDeCorteza(vTronco.xy*2.3+vTronco.z*1.7))*smoothstep(3.2,.4,vTronco.y);
+diffuseColor.rgb*=mix(.5,1.5,smoothstep(.1,.42,brilloDeCorteza))*mix(.72,1.2,placas);
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,1.02,.74),musgo*.7);
+#endif`
+      );
+  };
+  corteza.customProgramCacheKey = () => 'surcosDeCorteza';
+}
+
 function creaMaterialesDeHoja(suerte, aire) {
   const tHoja = texturaDeHojas(suerte, 512, 620, 8, 17, 0.62),
     tAguja = texturaDeHojas(suerte, 512, 520, 18, 40, 0.13);
@@ -237,9 +270,11 @@ function creaMaterialesDeHoja(suerte, aire) {
       palma: creaFollaje(aire, tPalma, '.05'),
       yuyo: null
     };
+  marcaLosSurcos(corteza);
   pideFoto('corteza', 1).then(
     foto => {
       Object.assign(corteza, foto);
+      corteza.normalScale.set(1.7, 1.7);
       corteza.needsUpdate = true;
     },
     error => console.warn('No llegó la corteza', error) // queda la dibujada
@@ -252,6 +287,7 @@ const hojaDeEspecie = (hojasDe, especie) =>
 
 // ───── un racimo de hojas: tarjetas que miran para todos lados, más oscuras adentro ─────
 function racimo(suerte, malla, centroRacimo, radioX, radioY, radioZ, cantidad, tamaño, centro) {
+  const claro = entre(suerte, 0.78, 1.24); // cada racimo tiene su tono: una copa pareja parece pintada
   for (let i = 0; i < cantidad; i++) {
     const y = 1 - (2 * (i + 0.5)) / cantidad,
       giro = i * 2.39996 + suerte.tira(),
@@ -272,7 +308,7 @@ function racimo(suerte, malla, centroRacimo, radioX, radioY, radioZ, cantidad, t
         .normalize(),
       medida = tamaño * entre(suerte, 0.75, 1.2),
       normal = nuevoVector(punto.x - centro[0], (punto.y - centro[1]) * 1.15 + radioY * 0.3, punto.z - centro[2]).normalize(),
-      sombra = acota(0.5 + (0.45 * (hondo - 0.42)) / 0.6 + 0.3 * (y * 0.5 + 0.5), 0.4, 1.2) * entre(suerte, 0.82, 1.14),
+      sombra = acota(0.5 + (0.45 * (hondo - 0.42)) / 0.6 + 0.3 * (y * 0.5 + 0.5), 0.4, 1.2) * entre(suerte, 0.82, 1.14) * claro,
       base = malla.p.length / 3;
     for (const [x, z] of [
       [-1, -1],
@@ -498,45 +534,102 @@ function armaSauce(arbol) {
   }
 }
 
-// los demás: tronco, raíces y ramas que terminan en un racimo
+// cómo es el tronco de cada una: radio al pie y arriba, cuántos surcos y raíces, y cuánto se inclina (en metros)
+const TRONCO = {
+  fresno: { radioPie: 0.23, radioCabeza: 0.17, surcos: 5, raices: 4, inclina: 0.16 },
+  tipa: { radioPie: 0.38, radioCabeza: 0.28, surcos: 6, raices: 5, inclina: 0.5 },
+  jacaranda: { radioPie: 0.27, radioCabeza: 0.2, surcos: 5, raices: 5, inclina: 0.42 },
+  lapacho: { radioPie: 0.24, radioCabeza: 0.18, surcos: 4, raices: 4, inclina: 0.2 }
+};
+const RAMAS_GRUESAS = 4,
+  SALTO_DE_SEMILLA = 62710561; // separa las semillas seguidas: sin esto los primeros números de cada racimo salen iguales
+
+// el tronco se inclina para un lado y vuelve: ninguno crece derecho
+function armaTronco(arbol, especie) {
+  const { suerte, altoTronco, color, tronco, cerca, medio } = arbol,
+    forma = TRONCO[especie],
+    haciaDonde = suerte.tira() * 6.283,
+    cuanto = forma.inclina * entre(suerte, 0.55, 1),
+    giro = suerte.tira() * 6.283,
+    cabeza = [Math.cos(haciaDonde) * cuanto, altoTronco, Math.sin(haciaDonde) * cuanto],
+    anillos = medio ? 7 : cerca ? 14 : 4,
+    puntos = [];
+  for (let i = 0; i <= anillos; i++) {
+    const parte = Math.pow(i / anillos, 1.35), // más anillos al pie, donde se abren las raíces
+      corrido = parte * parte * (3 - 2 * parte) - 0.16 * Math.sin(parte * 6.283);
+    puntos.push([cabeza[0] * corrido, -0.12 + (altoTronco + 0.12) * parte, cabeza[2] * corrido]);
+  }
+  const rumbo = rumboEntre(puntos[anillos - 1], puntos[anillos]);
+  puntos.push(cabeza.map((valor, eje) => valor + rumbo[eje] * forma.radioCabeza * 0.7));
+  ponTronco(tronco, puntos, { ...forma, giro, color, caras: medio ? 9 : cerca ? 12 : 5 });
+  return { cabeza, rumbo, radio: forma.radioCabeza };
+}
+
+// las ramas gruesas: nacen adentro del tronco, siguen su rumbo un trecho y recién ahí se abren
+function abreHorquetas(arbol, fuste) {
+  const { suerte, altoTronco, altoTotal, radioCopa, color, tronco, cerca, medio } = arbol,
+    { cabeza, rumbo, radio } = fuste,
+    horquetas = [];
+  for (let i = 0; i < RAMAS_GRUESAS; i++) {
+    const angulo = ((i + entre(suerte, -0.22, 0.22)) / RAMAS_GRUESAS) * 6.283,
+      lejos = radioCopa * entre(suerte, 0.3, 0.46),
+      altura = altoTronco + (altoTotal - altoTronco) * entre(suerte, 0.2, 0.36),
+      afuera = [Math.cos(angulo), 0, Math.sin(angulo)],
+      punto = [cabeza[0] + afuera[0] * lejos, altura, cabeza[2] + afuera[2] * lejos],
+      nace = cabeza.map((valor, eje) => valor - rumbo[eje] * radio * entre(suerte, 0.7, 2.2) + afuera[eje] * radio * 0.38),
+      sale = rumbo.map((valor, eje) => valor * 0.8 + afuera[eje] * 0.45),
+      puntos = curvaDeRama(nace, sale, punto, medio ? 4 : cerca ? 8 : 2);
+    ponRama(tronco, puntos, radio * 0.72, radio * 0.44, medio ? 6 : cerca ? 10 : 4, color);
+    horquetas.push({ punto, rumbo: rumboEntre(puntos[puntos.length - 2], punto), radio: radio * 0.44 });
+  }
+  return horquetas;
+}
+function masCercana(horquetas, punto) {
+  const lejos = ({ punto: otro }) => Math.hypot(otro[0] - punto[0], otro[2] - punto[2]);
+  return horquetas.reduce((mejor, otra) => (lejos(otra) < lejos(mejor) ? otra : mejor));
+}
+
+// de la horqueta a un racimo, con las ramitas que se ven entre las hojas
+function ponGajo(arbol, suerte, horqueta, punta, medida) {
+  const { color, tronco, cerca, medio } = arbol,
+    detallado = cerca && !medio,
+    puntos = curvaDeRama(horqueta.punto, horqueta.rumbo, punta, detallado ? 5 : cerca ? 3 : 1);
+  ponRama(tronco, puntos, horqueta.radio, 0.024, detallado ? 6 : cerca ? 4 : 3, color);
+  if (!detallado) return;
+  const rumbo = rumboEntre(puntos[puntos.length - 2], punta);
+  for (let i = 0; i < 2; i++) {
+    const angulo = suerte.tira() * 6.283,
+      largo = medida * entre(suerte, 0.6, 0.95),
+      final = [punta[0] + Math.cos(angulo) * largo, punta[1] + medida * entre(suerte, 0, 0.45), punta[2] + Math.sin(angulo) * largo];
+    ponRama(tronco, curvaDeRama(punta, rumbo, final, 2), 0.026, 0.008, 3, color);
+  }
+}
+
+// los demás: tronco, ramas gruesas y ramas finas que terminan en un racimo
 function armaFrondoso(arbol, especie) {
-  const { suerte, altoTronco, altoTotal, radioCopa, racimos, color, tronco, hojas, centroCopa, cerca, lado, densidad, tamaño } = arbol;
-  const cabeza = [entre(suerte, -0.25, 0.25), altoTronco, entre(suerte, -0.25, 0.25)];
-  rama(suerte, tronco, [0, -0.25, 0], cabeza, especie === 'tipa' ? 0.4 : 0.27, especie === 'tipa' ? 0.27 : 0.18, color, lado, 3, 0.05);
-  if (cerca)
-    for (let i = 0; i < 5; i++) {
-      const angulo = (i / 5) * 6.283 + suerte.tira();
-      tronco.tubo([0, 0.25, 0], [Math.cos(angulo) * 0.5, -0.15, Math.sin(angulo) * 0.5], 0.14, 0.05, 5, color, 0);
-    }
-  const plano = especie === 'tipa' ? 0.5 : especie === 'jacaranda' ? 0.62 : 0.95;
+  const { altoTronco, altoTotal, radioCopa, racimos, hojas, centroCopa, cerca, densidad, tamaño, semilla } = arbol;
+  const horquetas = abreHorquetas(arbol, armaTronco(arbol, especie)),
+    plano = especie === 'tipa' ? 0.5 : especie === 'jacaranda' ? 0.55 : 0.95,
+    achatado = especie === 'jacaranda' ? 0.56 : 0.72;
   for (let i = 0; i < racimos; i++) {
-    const angulo = i * 2.39996 + suerte.tira() * 0.5,
-      parte = Math.sqrt(i / racimos),
-      radio = radioCopa * 0.72 * parte,
+    // cada racimo tiene su propio dado: así cae en el mismo lugar en la versión de cerca y en la de lejos
+    const suerte = { tira: azar(1 + (((semilla * 101 + i) * SALTO_DE_SEMILLA) % 2147483646)) },
+      angulo = i * 2.39996 + suerte.tira() * 0.5,
+      parte = Math.sqrt((i + 0.35) / racimos),
+      radio = radioCopa * 0.78 * parte,
       altura = altoTronco + 1.1 + (altoTotal - altoTronco - 2.1) * (1 - parte * parte * plano) * entre(suerte, 0.72, 1),
-      medida = radioCopa * entre(suerte, 0.36, 0.5) * (1.12 - parte * 0.25),
-      punto = [Math.cos(angulo) * radio, altura, Math.sin(angulo) * radio];
-    if (cerca || i < 5)
-      rama(
-        suerte,
-        tronco,
-        cabeza,
-        [punto[0] * 0.9, punto[1] - 0.1, punto[2] * 0.9],
-        0.15,
-        0.035,
-        color,
-        cerca ? 5 : 3,
-        cerca ? 3 : 1,
-        0.14
-      );
+      medida = radioCopa * entre(suerte, 0.3, 0.44) * (1.12 - parte * 0.25),
+      punto = [Math.cos(angulo) * radio, altura, Math.sin(angulo) * radio],
+      punta = [punto[0] * 0.95, punto[1] - 0.05, punto[2] * 0.95];
+    if (cerca || i < 5) ponGajo(arbol, suerte, masCercana(horquetas, punto), punta, medida);
     racimo(
       suerte,
       hojas,
       punto,
       medida,
-      medida * 0.72,
+      medida * achatado,
       medida,
-      Math.round((especie === 'jacaranda' ? 46 : 54) * densidad),
+      Math.round((especie === 'jacaranda' ? 34 : 42) * densidad),
       tamaño * entre(suerte, 0.9, 1.1),
       centroCopa
     );
@@ -544,7 +637,8 @@ function armaFrondoso(arbol, especie) {
 }
 
 // una planta entera: [tronco, copa]
-function planta(suerte, especie, detalle) {
+function planta(semilla, especie, detalle) {
+  const suerte = { tira: azar(semilla) };
   const cerca = detalle > 0,
     medio = detalle === 1;
   const [altoTronco, altoTotal, radioCopa, racimos, anchoTarjeta, colorCorteza] = FORMA[especie],
@@ -556,6 +650,7 @@ function planta(suerte, especie, detalle) {
     densidad = medio ? 0.46 : cerca ? 1 : 0.17,
     tamaño = medio ? anchoTarjeta * 1.42 : cerca ? anchoTarjeta : anchoTarjeta * 2.05;
   const arbol = {
+    semilla,
     suerte,
     altoTronco,
     altoTotal,
@@ -601,13 +696,10 @@ function listaDeArboles(datos, terreno) {
 
 // las tres definiciones de una especie, todas sembradas con la misma semilla
 function creaDetalles(vivero, especie, variante, cuantos) {
-  const { suerte, hojasDe, corteza, grupo } = vivero;
+  const { hojasDe, corteza, grupo } = vivero;
   const semilla = especie.charCodeAt(1) * 7 + variante + 1;
   return [2, 1, 0]
-    .map(detalle => {
-      suerte.tira = azar(semilla);
-      return planta(suerte, especie, detalle);
-    })
+    .map(detalle => planta(semilla, especie, detalle))
     .map((partes, definicion) =>
       partes.map((geometria, i) => {
         const copias = new THREE.InstancedMesh(geometria, i ? hojaDeEspecie(hojasDe, especie) : corteza, cuantos);
@@ -865,6 +957,7 @@ function pintaVia(pincel, terreno, desdeX, desdeY, hastaX, hastaY) {
 function mascaraDeCaminos(pincel, datos, terreno) {
   pintaVia(pincel, terreno, datos.WEST + 52, 8.74, 110, 9.26);
   for (const via of terreno.vias()) pintaVia(pincel, terreno, ...via);
+  for (const [oeste, norte, este, sur] of frentesDeComercios(datos)) pintaVia(pincel, terreno, oeste, norte, este, sur);
   pintaFranja(pincel, terreno, [[36.2, datos.TIE], ...datos.SENDA.slice(0, 2), [23.4, 20.42]], 3.6);
   pintaFranja(
     pincel,
@@ -1159,9 +1252,8 @@ function siembraLotes(suerte, cultivo, datos, terreno, mes, sequia) {
 // un árbol suelto de cerca, con las hojas apagadas
 function creaArbolSuelto(vivero, especie) {
   const { suerte, hojasDe, corteza } = vivero;
-  suerte.tira = azar(especie.charCodeAt(1) * 7 + 1);
   const grupo = new THREE.Group();
-  planta(suerte, especie, 2).forEach((geometria, i) => {
+  planta(especie.charCodeAt(1) * 7 + 1, especie, 2).forEach((geometria, i) => {
     if (i) {
       const colores = geometria.attributes.color,
         apagado = lin('#4c6f48');
@@ -1214,7 +1306,10 @@ export function verde(datos, terreno) {
       estado.junto = null;
       for (const cerco of cercos) cerco.visible = !vacio;
     },
-    mascara: W => pintaMascara(mascara, datos, terreno, W, estado.solo),
+    mascara(W) {
+      pintaMascara(mascara, datos, terreno, W, estado.solo);
+      terreno.caeDeLosArboles(estado.solo ? lista.filter(arbol => !arbol.u) : lista, datos.month());
+    },
     campos,
     pasto: matas,
     cultivo: cultivo,

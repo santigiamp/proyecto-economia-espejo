@@ -1006,6 +1006,7 @@
     [31.75, 22.62],
     [35, 22.66]
   ];
+  const FAROLES_DE_CUADRA = [8, 11, 14, 20, 2, -1, -4]; // en qué x hay un farol a mitad de cuadra, en las calles de oeste a este
   TREES.forEach((arbol, i) => {
     if (!arbol[2]) arbol[2] = SPECIES[(i * 5 + 2) % 8] === 'sauce' ? 'fresno' : SPECIES[(i * 5 + 2) % 8];
   });
@@ -1030,7 +1031,7 @@
       [18.2, 3.6],
       [24.4, 9.6]
     ])
-      for (let i = 0; i <= largo; i += 1.8) TREES.push([x + i, 9, (i / 1.8) % 3 === 2 ? 'palmera' : 'jacaranda', 0.7]);
+      for (let i = 0; i <= largo; i += 1.8) TREES.push([x + i, 9, (i / 1.8) % 3 === 2 ? 'palmera' : 'jacaranda', 0.95]);
     {
       const [desdeX, desdeY, hastaX, hastaY] = PZR,
         centroX = (desdeX + hastaX) / 2,
@@ -1065,13 +1066,29 @@
         if (manzana.xe - manzana.xw > 2 * margen + 1 && estaLibre(x, y, 0.6) && !TREES.some(t => Math.hypot(t[0] - x, t[1] - y) < 0.9))
           TREES.push([x, y, ['fresno', 'tipa', 'lapacho', 'fresno', 'jacaranda'][i % 5], TAMAÑOS[(azar() * 4) | 0]]);
       } // y en el corazón de cada manzana, los árboles de los fondos
+    const EN_LA_VEREDA = 1; // el quinto dato de un árbol: lleva su cazuela de tierra
     const esPaso = (x, y) => Object.values(PLACES).some(b => b.acc.some(([p, q]) => Math.abs(p - x) < 0.4 && Math.abs(q - y) < 0.8));
     for (const y of CENTRO_EO)
       if (y !== 9)
         for (let x = -6.8; x < 22.4; x += 1.45)
           for (const corrido of [-1, 1].map(s => s * desde(y, corte(y).as + 0.55)))
             if (azar() < 0.38 && !CENTRO_NS.some(q => Math.abs(q - x) < 0.9) && !esPaso(x, y + corrido))
-              TREES.push([x, y + corrido, ['fresno', 'tipa', 'lapacho'][(azar() * 3) | 0], TAMAÑOS[(azar() * 2) | 0]]);
+              TREES.push([x, y + corrido, ['fresno', 'tipa', 'lapacho'][(azar() * 3) | 0], TAMAÑOS[(azar() * 2) | 0], EN_LA_VEREDA]);
+    // la avenida va arbolada pareja de los dos lados, sin tapar puertas, esquinas ni faroles
+    const hastaElArbol = desde(9, corte(9).as + 0.55),
+      hayOtroCerca = (x, y) => TREES.some(arbol => arbol[4] && Math.hypot(arbol[0] - x, arbol[1] - y) < 0.8), // en casillas: casi cinco metros
+      hayFarol = x => FAROLES_DE_CUADRA.some(farol => Math.abs(farol + 0.3 - x) < 0.45);
+    const CORRIDOS = [0, 0.4, -0.4], // si justo ahí hay una puerta o un farol, el árbol va un poco al costado
+      sePuedePlantar = (x, y) =>
+        !CENTRO_NS.some(q => Math.abs(q - x) < 1) && !esPaso(x, y) && !(y < 9 && hayFarol(x)) && !hayOtroCerca(x, y);
+    let deLaAvenida = 0;
+    for (let casilla = -6.8; casilla < 22.4; casilla += 1.3)
+      for (const y of [9 - hastaElArbol, 9 + hastaElArbol]) {
+        const corrido = CORRIDOS.find(alCostado => sePuedePlantar(casilla + alCostado, y));
+        if (corrido === undefined) continue;
+        TREES.push([casilla + corrido, y, deLaAvenida % 5 === 3 ? 'fresno' : 'jacaranda', TAMAÑOS[1 + (deLaAvenida % 3)], EN_LA_VEREDA]);
+        deLaAvenida++;
+      }
     for (const calle of CENTRO_NS)
       for (let y = -0.4; y < 21.5; y += 1.45)
         for (const corrido of [-1, 1].map(s => s * desde(calle, 5.95)))
@@ -1082,7 +1099,7 @@
             !(calle === 5 && y > 4.5 && y < 7.5) &&
             !esPaso(calle + corrido, y)
           )
-            TREES.push([calle + corrido, y, ['fresno', 'jacaranda', 'lapacho'][(azar() * 3) | 0], TAMAÑOS[(azar() * 2) | 0]]);
+            TREES.push([calle + corrido, y, ['fresno', 'jacaranda', 'lapacho'][(azar() * 3) | 0], TAMAÑOS[(azar() * 2) | 0], EN_LA_VEREDA]);
     for (let i = 0; i < 70; i++) {
       const x = -32 + azar() * 100,
         y = -22 + azar() * 44,
@@ -1201,7 +1218,7 @@
   for (const x of [6.6, 9.6, 12.4, 15.6, 18.8]) LAMPS.push([x + COUNTRY_X, CAL - desde(CAL, 5.3)]);
   for (let x = -6.8; x < 10; x += 3.1) LAMPS.push([x, orilla(x) - 1.3]);
   for (const x of CENTRO_NS) for (const y of CENTRO_EO) LAMPS.push([x + desde(x, 7.15), y + desde(y, corte(y).ac - 0.25)]);
-  for (const y of CENTRO_EO) for (const x of [8, 11, 14, 20, 2, -1, -4]) LAMPS.push([x + 0.3, y - desde(y, corte(y).as + 0.5)]);
+  for (const y of CENTRO_EO) for (const x of FAROLES_DE_CUADRA) LAMPS.push([x + 0.3, y - desde(y, corte(y).as + 0.5)]);
   for (const x of CENTRO_NS) for (const y of [1.5, 4, 6.5, 11.5, 16.5]) LAMPS.push([x + desde(x, corte(x).as + 0.5), y + 0.3]);
   for (const x of POSIBLES_NS)
     for (const y of POSIBLES_EO)

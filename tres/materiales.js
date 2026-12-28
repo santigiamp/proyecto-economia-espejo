@@ -330,7 +330,7 @@ const VIDRIERA_MIRADA = `
       vLuz=aLuz;vHoja=aHoja;vPos=uv;vec3 cM=vMundo-cameraPosition,tM=normalize(abs(vNMundo.y)>.95?vec3(1.,0.,0.):vec3(vNMundo.z,0.,-vNMundo.x)),bM=cross(vNMundo,tM);vMira=vec3(dot(cM,tM),dot(cM,bM),-dot(cM,vNMundo));`;
 const VIDRIERA_CUARTO = `uniform float uNoche,uTarde;varying float vLuz;varying vec4 vHoja;varying vec2 vPos;varying vec3 vMira;
       float hz(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      vec3 cosas(vec2 k,float s){float a=hz(floor(k)+s);return mix(vec3(.30+.5*a),vec3(.30+.5*hz(floor(k)+s+3.1),.28+.4*a,.24+.4*hz(floor(k)+s+7.7)),.45)*(.55+.45*step(fract(k.y),.55+.4*a));}
+      vec3 cosas(vec2 k,float s){float a=hz(floor(k)+s);return mix(vec3(.30+.5*a),vec3(.30+.5*hz(floor(k)+s+3.1),.28+.4*a,.24+.4*hz(floor(k)+s+7.7)),.3)*(.55+.45*step(fract(k.y),.55+.4*a));}
       vec3 cuarto(vec2 p,vec3 d,float tipo,float se,float W,float H,out float dist){
         bool casa=tipo<.5,local=!casa&&tipo<1.5;float lado=casa?1.+se:.35,A=casa?H+.45:H+.5,B=casa?-.95:-.25,F=casa?3.2+se*1.4:(local?5.:6.5);d.z=max(d.z,.02);
         float tx=(d.x>0.?W+lado-p.x:-lado-p.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=(d.y>0.?A-p.y:B-p.y)/(abs(d.y)<1e-4?1e-4:d.y),tz=F/d.z,t=min(tx,min(ty,tz));vec3 q=vec3(p,0.)+d*t,c;dist=q.z/F;
@@ -354,7 +354,7 @@ const VIDRIERA_PANO = `
       if(lejos>.5){float n=max(2.,floor(W/.95+.5)),c=abs(fract(vPos.x/W*n)-.5)*W/n;marco=max(step(min(min(vPos.x,W-vPos.x),min(vPos.y,H-vPos.y)),.07),step(.5*W/n-c,.035));}
       vec3 cCor=mix(vec3(.80,.77,.70),vec3(.66,.60,.52),fract(se*8.9))*(.62+.38*ples);dentro=mix(dentro*mix(1.,.30,dist),cCor*1.25,cort);
       float sucio=tipo>2.5&&cerrada<.5?.35:.03,tapado=max(opaco,marco);diffuseColor.rgb=mix(mix(mix(vec3(.004)+vec3(.30,.29,.25)*sucio,cCor*.42,cort),tapa,opaco),vec3(.74,.73,.69),marco);
-      vec3 calida=tipo>.5?vec3(1.,.90,.74):mix(vec3(1.,.66,.34),vec3(1.,.80,.56),fract(se*6.1)),brillo=dentro*((tipo>.5&&tipo<2.5?.40:.19)*(1.-uNoche)+calida*prende*(tipo>.5?.95:1.15))*(1.-tapado)*mix(1.,.55,sucio);`;
+      vec3 calida=tipo>.5?vec3(1.,.90,.74):mix(vec3(1.,.66,.34),vec3(1.,.80,.56),fract(se*6.1)),brillo=dentro*((tipo>.5&&tipo<2.5?.20:.19)*(1.-uNoche)+calida*prende*(tipo>.5?.95:1.15))*(1.-tapado)*mix(1.,.55,sucio);`;
 const vidriera = (material, comunes) => {
   material.onBeforeCompile = programa => {
     programa.uniforms.uNoche = comunes.uNoche;
