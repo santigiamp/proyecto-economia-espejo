@@ -2517,7 +2517,7 @@ const montana = (taller, nombreMat, x, z, radio, alto, col, gajos = 11) => {
     for (let i = 0; i <= gajos; i++) {
       const parte = j / A,
         angulo = (i / gajos) * 2 * PI,
-        radioAca = radio * (1 - parte * 0.96) * (1 + (rugosidad[i % gajos] - 1) * (1 - parte * 0.6)),
+        radioAca = radio * (1 - parte) * (1 + (rugosidad[i % gajos] - 1) * (1 - parte * 0.6)),
         altura = alto * (1 - (1 - parte) ** 1.25);
       taller.vert(
         bolsa,
