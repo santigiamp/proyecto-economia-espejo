@@ -86,7 +86,7 @@ Página estática, sin compilación. Three.js se baja de internet, y el servidor
 - Editar con reemplazos que comprueben que el texto aparece una sola vez.
 - **Antes de tocar algo, preguntarle al mapa del código:** `node pruebas/mapa.js nombre` dice dónde está y quién lo usa; con un número al final, hasta dónde llega el cambio; `.dato` dice quién lo lee y quién lo escribe; con un archivo, qué toma de otros y quién lo usa.
 - **Después de cada edición: `node pruebas/calidad.js`** (un segundo). Si falla, se arregla lo nuevo; no se sube la medida.
-- **Al terminar un cambio: `node pruebas/todas.js`** (unos quince minutos). Una conducta nueva suma su prueba en `pruebas/`, y si cambia una fórmula o un supuesto principal, se actualiza `docs/MOTOR.md`.
+- **Al terminar un cambio: `node pruebas/todas.js`** (entre quince minutos y media hora). Una conducta nueva suma su prueba en `pruebas/`, y si cambia una fórmula o un supuesto principal, se actualiza `docs/MOTOR.md`.
 - Un cambio del motor se mide con varias semillas y por lo menos un año, mirando `revisaLasCuentas`, reservas y precios.
 - Lo visual se mira en pantalla, de día y de noche, en computadora y celular.
 - En pruebas, no borrar los experimentos guardados del usuario.

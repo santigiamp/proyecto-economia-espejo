@@ -47,6 +47,16 @@ addEventListener('unhandledrejection', aviso => __mal.push(String(aviso.reason &
 function iaDeMentira(pedido) { return pedido.includes('<lugar>') ? JSON.parse(JSON.stringify(window.__lug || {})) : {}; }
 window.claude = { use: async clase => clase === 'sample' ? { json: async pedido => iaDeMentira(pedido) } : null };`;
 
+// Con el tiempo detenido el pueblo se dibuja pero no se mueve, y el azar es siempre el mismo: así dos corridas llegan casi iguales al mismo cuadro
+const TIEMPO_DETENIDO = `{
+  let azar;
+  window.azarDeCero = () => (azar = 7919); // al armar el pueblo se gastan números sin orden fijo: se vuelve a empezar antes de lo que se compara
+  azarDeCero();
+  Math.random = () => (azar = (azar * 16807) % 2147483647) / 2147483647;
+  const pideCuadro = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = dibuja => pideCuadro(() => dibuja(0));
+}`;
+
 const espera = milisegundos => new Promise(sigue => setTimeout(sigue, milisegundos));
 const dondeEstaChrome = () => process.env.CHROME || LUGARES_DE_CHROME.find(lugar => fs.existsSync(lugar));
 
@@ -118,8 +128,8 @@ function ordenesDelJuego(manda) {
   return { evalua, hasta, escribe, espera, mide, manda };
 }
 
-// bloquea: direcciones que no se dejan bajar, para probar qué pasa si faltan
-async function abreJuego(carpeta = RAIZ, { bloquea = [] } = {}) {
+// bloquea: direcciones que no se dejan bajar, para probar qué pasa si faltan; detenido: el tiempo del pueblo no avanza solo
+async function abreJuego(carpeta = RAIZ, { bloquea = [], detenido = false } = {}) {
   const programa = dondeEstaChrome();
   if (!programa) return null;
   const servidor = await sirveLaCarpeta(carpeta);
@@ -139,7 +149,9 @@ async function abreJuego(carpeta = RAIZ, { bloquea = [] } = {}) {
       await manda('Network.enable');
       await manda('Network.setBlockedURLs', { urls: bloquea });
     }
-    await manda('Page.addScriptToEvaluateOnNewDocument', { source: ANTES_DEL_JUEGO + ANTES_SIN_PLACA });
+    await manda('Page.addScriptToEvaluateOnNewDocument', {
+      source: ANTES_DEL_JUEGO + ANTES_SIN_PLACA + (detenido ? TIEMPO_DETENIDO : '')
+    });
     await manda('Page.navigate', { url: `http://127.0.0.1:${servidor.address().port}/` });
     if (!(await juego.hasta('!!(window.Pueblo && Pueblo.vista3)', 45))) throw new Error('el juego no abrió en 3D');
     await espera(1200);
