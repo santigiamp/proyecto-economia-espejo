@@ -61,7 +61,7 @@ const PRUEBAS = [
     ['faltanmas.js', '11'],
     ['faltanmas.js', '23']
   ],
-  SOLAS = [['capturas.js'], ['pantalla.js'], ['faltan.js', '--pantalla'], ['faltanmas.js', '--pantalla']],
+  SOLAS = [['capturas.js'], ['mallas.js'], ['pantalla.js'], ['faltan.js', '--pantalla'], ['faltanmas.js', '--pantalla']],
   uno = (argumentos, ops = []) =>
     new Promise(sigue => {
       const proceso = spawn(process.execPath, [...ops, ...argumentos], { cwd: RAIZ });

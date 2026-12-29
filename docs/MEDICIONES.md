@@ -131,7 +131,20 @@ Un pueblo de 1.000 ocupa unos 5 MB al guardarse. Cuánto consume la IA con esa g
 
 **La calle.** Cada persona y cada auto mira solo lo que tiene cerca, así que el costo crece con la gente que anda y no con el tamaño del pueblo. Con 1.000 personas, de 7 a 10 de la mañana (hasta 249 caminando a la vez), calcular la calle pasó de 12 a 6 milésimas de segundo por cuadro, y el pueblo se mueve exactamente igual que antes del cambio. Un día entero con 1.000 personas y la semilla 7: nadie se toca, ningún viaje se corta (`node pruebas/calles.js 7 1 1000`, unos cinco minutos). El pueblo de 157 pasa lo mismo con las semillas 3, 5, 7, 11 y 23.
 
-La prueba del día entero con 1.000 personas se repitió con el trazado de manzanas grandes y dio bien. Los tiempos de la tabla y los de la calle son anteriores a ese trazado y no se volvieron a medir.
+La prueba del día entero con 1.000 personas se repitió con el trazado de manzanas grandes y dio bien. Los tiempos de esa primera tabla y los de la calle son anteriores a ese trazado y a juntar las casas, y no se volvieron a medir.
+
+**Las casas, juntas.** Los edificios se armaban con unas 800 mallas chicas, contando las que quedan fuera de cámara, y ahora con una por material; la sombra sigue siendo un bulto por zona. En ocho fotos, de día y de noche y con 300 personas caminando, cambia a lo sumo el 0,015% de los puntos. Puede ser la gente, que no siempre queda idéntica de una corrida a otra; no se comprobó. Sin gente en la calle, con una versión anterior del medidor y otro ángulo de la esquina, las ocho dieron 0,000%. Con 1.000 personas, en una computadora común con placa integrada, 29 de diciembre de 2026, una corrida con las dos versiones por turnos (`node pruebas/medidor.js --contra`):
+
+| Vista | Pedidos de dibujo por cuadro | Milésimas por cuadro | Turnos en que tardó menos |
+|---|---|---|---|
+| Calle | 503 → 263 | 75 → 68 | 8 de 8 |
+| Esquina | 365 → 211 | 67 → 56 | 7 de 8 |
+| Barrio | 802 → 292 | 95 → 73 | 8 de 8 |
+| Desde arriba | 758 → 276 | 87 → 70 | 8 de 8 |
+
+Con la cámara subiendo de la calle a la vista de arriba y bajando, donde todas las casas cambian de detalle a la vez, el cuadro que más tardó dio 109 antes y 106 ahora (un solo recorrido por versión): no aparece un tirón nuevo. Con 400 personas y 48 noches con obras, el juego usó unos 20 MB más de memoria que antes (402 contra 383, una sola medición aparte del medidor).
+
+Los tiempos esperan a que la placa termine cada cuadro, así que dan más que jugando: valen para comparar, no para sacar los cuadros por segundo.
 
 ## La economía sola
 

@@ -1,8 +1,9 @@
-/* Economía Espejo en 3D · Pone cada edificio en su terreno. Junta por material todo lo de una misma zona, así se dibuja rápido, y rehace solo la zona que cambió. */
+/* Economía Espejo en 3D · Pone cada edificio en su terreno. Arma de una vez todo lo de una misma zona y rehace solo la que cambió; mallas-unidas.js junta las zonas en una malla por material. */
 import * as THREE from 'three';
 import { METROS, acota, lin, suave } from './util.js';
 import { materiales } from './materiales.js';
 import { edificio } from './edificios.js';
+import { mallasUnidas } from './mallas-unidas.js';
 
 const SIN_EDIFICIO = ['plaza', 'ext'],
   LADO_ZONA = 62;
@@ -131,34 +132,31 @@ function copiaAtributos(destino, atributos, trozo, ubicacion, desdePunto, punto)
   }
 }
 
-// todas las piezas de un material en una sola geometría
-function juntaGeometrias(lista, grupoZona, punto) {
-  let cuantosPuntos = 0,
+// todas las piezas de un material, en un solo trozo
+function juntaPiezas(lista, material, punto) {
+  let puntos = 0,
     cuantosIndices = 0;
-  const atributos = new Map();
-  for (const [trozo] of lista) {
-    cuantosPuntos += trozo.attributes.position.count;
-    cuantosIndices += trozo.index ? trozo.index.count : trozo.attributes.position.count;
-    for (const atributo in trozo.attributes) atributos.set(atributo, trozo.attributes[atributo].itemSize);
+  const pasos = {},
+    datos = {},
+    luces = []; // de qué edificio son las ventanas de cada tramo
+  for (const [pieza] of lista) {
+    puntos += pieza.attributes.position.count;
+    cuantosIndices += pieza.index ? pieza.index.count : pieza.attributes.position.count;
+    for (const atributo in pieza.attributes) pasos[atributo] = pieza.attributes[atributo].itemSize;
   }
-  const geometria = new THREE.BufferGeometry(),
-    B = {};
-  for (const [atributo, paso] of atributos) B[atributo] = new Float32Array(cuantosPuntos * paso).fill(atributo === 'color' ? 1 : 0);
-  const indices = new (cuantosPuntos > 65535 ? Uint32Array : Uint16Array)(cuantosIndices);
+  for (const atributo in pasos) datos[atributo] = new Float32Array(puntos * pasos[atributo]).fill(atributo === 'color' ? 1 : 0);
+  const indices = new Uint32Array(cuantosIndices);
   let desdePunto = 0,
     desdeIndice = 0;
-  for (const [trozo, ficha] of lista) {
-    const puntos = trozo.attributes.position.count;
-    copiaAtributos(B, atributos, trozo, ficha.M, desdePunto, punto);
-    if (atributos.has('aLuz')) grupoZona.userData.luz.push([ficha.id, geometria, desdePunto, puntos]);
-    if (trozo.index) for (let i = 0; i < trozo.index.count; i++) indices[desdeIndice++] = trozo.index.array[i] + desdePunto;
-    else for (let i = 0; i < puntos; i++) indices[desdeIndice++] = desdePunto + i;
-    desdePunto += puntos;
+  for (const [pieza, ficha] of lista) {
+    const suyos = pieza.attributes.position.count;
+    copiaAtributos(datos, Object.entries(pasos), pieza, ficha.M, desdePunto, punto);
+    if (pasos.aLuz) luces.push([ficha.id, desdePunto, suyos]);
+    if (pieza.index) for (let i = 0; i < pieza.index.count; i++) indices[desdeIndice++] = pieza.index.array[i] + desdePunto;
+    else for (let i = 0; i < suyos; i++) indices[desdeIndice++] = desdePunto + i;
+    desdePunto += suyos;
   }
-  for (const [atributo, paso] of atributos) geometria.setAttribute(atributo, new THREE.BufferAttribute(B[atributo], paso));
-  geometria.setIndex(new THREE.BufferAttribute(indices, 1));
-  if (B.aLuz) geometria.userData.aLuz = B.aLuz.slice();
-  return { geometria, posiciones: B.position, indices };
+  return { material, datos, pasos, indices, puntos, luces, aLuz: datos.aLuz && datos.aLuz.slice() };
 }
 
 // la sombra de toda la zona es un solo bulto, que no se ve
@@ -189,43 +187,44 @@ function bultoDeSombra(sombras, materialSombra) {
   return malla;
 }
 
-// todas las piezas de la zona, una malla por material
+// todo lo de la zona: un trozo por material y el bulto que da la sombra. Queda escondido hasta que se elige qué versión se ve
 function juntaZona(pueblo, zona, detalle) {
   const porMaterial = piezasPorMaterial(pueblo.fichas, zona, detalle);
-  const grupoZona = new THREE.Group(),
+  const trozos = [],
     sombras = [];
-  grupoZona.userData.luz = [];
   for (const [claveMaterial, lista] of porMaterial) {
     const material = typeof claveMaterial === 'string' ? pueblo.catalogo[claveMaterial] : claveMaterial;
     if (!material) {
       console.warn('sin material', claveMaterial);
       continue;
     }
-    const { geometria, posiciones, indices } = juntaGeometrias(lista, grupoZona, pueblo.punto);
-    const malla = new THREE.Mesh(geometria, material);
-    malla.receiveShadow = true;
-    grupoZona.add(malla);
-    if (!(material.transparent || material.alphaTest > 0 || material.userData.sinSombra)) sombras.push([posiciones, indices]);
-    else if (!material.userData.sinSombra && !material.transparent) malla.castShadow = true;
+    const trozo = juntaPiezas(lista, material, pueblo.punto);
+    trozos.push(trozo);
+    if (!(material.transparent || material.alphaTest > 0 || material.userData.sinSombra)) sombras.push([trozo.datos.position, trozo.indices]);
   }
-  if (sombras.length) grupoZona.add(bultoDeSombra(sombras, pueblo.materialSombra));
-  return grupoZona;
+  const sombra = sombras.length ? bultoDeSombra(sombras, pueblo.materialSombra) : null;
+  if (sombra) {
+    sombra.visible = false;
+    pueblo.grupo.add(sombra);
+  }
+  for (const trozo of trozos) pueblo.unidas.pone(trozo);
+  return { trozos, sombra };
 }
 
-function sacaZona(grupo, grupoZona) {
-  if (!grupoZona) return;
-  grupo.remove(grupoZona);
-  grupoZona.children.forEach(m => m.geometry.dispose());
+function sacaZona(pueblo, version) {
+  if (!version) return;
+  for (const trozo of version.trozos) pueblo.unidas.saca(trozo);
+  if (!version.sombra) return;
+  pueblo.grupo.remove(version.sombra);
+  version.sombra.geometry.dispose();
 }
 
-// prende o apaga las ventanas de un edificio (o de todos) en la malla de su zona
-function pintaLuces(prendidas, grupoZona, id) {
-  for (const [i, geometria, desde, cantidad] of grupoZona.userData.luz) {
-    if (id && i !== id) continue;
-    const atributo = geometria.attributes.aLuz;
-    for (let j = desde; j < desde + cantidad; j++) atributo.array[j] = prendidas[i] ? geometria.userData.aLuz[j] : 1;
-    atributo.needsUpdate = true;
-  }
+// prende o apaga las ventanas de un edificio
+function pintaLuces(pueblo, version, id) {
+  const { prendidas, unidas } = pueblo;
+  for (const trozo of version.trozos)
+    for (const [suyo, desde, cantidad] of trozo.luces)
+      if (suyo === id) unidas.repinta(trozo, 'aLuz', desde, cantidad, i => (prendidas[id] ? trozo.aLuz[i] : 1));
 }
 
 function mudaElLoteo(pueblo) {
@@ -256,27 +255,22 @@ function anotaCambios(pueblo, W) {
 
 // la primera vez se arman todas de una; después, de a una por cuadro
 function rehaceZonas(pueblo, sucias, primera) {
-  const { zonas, cola, grupo } = pueblo;
+  const { zonas, cola } = pueblo;
   for (const clave of sucias) {
     const zona = zonas.get(clave);
     if (primera) {
       zona.g.forEach((vieja, i) => {
-        sacaZona(grupo, vieja);
+        sacaZona(pueblo, vieja);
         zona.g[i] = juntaZona(pueblo, zona, i);
-        grupo.add(zona.g[i]);
-        zona.g[i].visible = false;
       });
     } else if (!cola.includes(clave)) cola.push(clave);
   }
   if (cola.length) {
     const zona = zonas.get(cola.shift());
     zona.g.forEach((vieja, i) => {
-      const nueva = juntaZona(pueblo, zona, i);
-      nueva.visible = vieja ? vieja.visible : false;
-      sacaZona(grupo, vieja);
-      zona.g[i] = nueva;
-      grupo.add(nueva);
-      for (const id of zona.ids) pintaLuces(pueblo.prendidas, nueva, id);
+      sacaZona(pueblo, vieja);
+      zona.g[i] = juntaZona(pueblo, zona, i);
+      for (const id of zona.ids) pintaLuces(pueblo, zona.g[i], id);
     });
   }
 }
@@ -287,7 +281,7 @@ function prendeVentanas(pueblo) {
     const prendida = !!datos.prende(id);
     if (prendida !== prendidas[id]) {
       prendidas[id] = prendida;
-      for (const grupoZona of zonas.get(fichas[id].k).g) pintaLuces(prendidas, grupoZona, id);
+      for (const version of zonas.get(fichas[id].k).g) pintaLuces(pueblo, version, id);
     }
   }
 }
@@ -304,16 +298,18 @@ function revisaPueblo(pueblo, W, datosNuevos, noche) {
 }
 
 // de cerca se ve cada zona con detalle; de lejos, la versión simple
-function muestraSegunDistancia(zonas, camara) {
+function muestraSegunDistancia({ zonas, unidas }, camara) {
   const radioDetalle = camara.position.y > 120 ? 0 : 135;
   for (const zona of zonas.values()) {
     const distancia = Math.hypot(zona.c[0] - camara.position.x, zona.c[1] - camara.position.z, camara.position.y * 0.8),
       cerca = distancia < radioDetalle ? 1 : 0;
-    if (zona.g[0]) {
-      zona.g[0].visible = !cerca;
-      zona.g[1].visible = !!cerca;
-    }
+    zona.g.forEach((version, i) => {
+      if (!version) return;
+      if (version.sombra) version.sombra.visible = i === cerca;
+      for (const trozo of version.trozos) unidas.muestra(trozo, i === cerca);
+    });
   }
+  unidas.asienta();
 }
 
 // a qué distancia la mirada entra en la caja del edificio, o null si pasa de largo
@@ -376,7 +372,7 @@ function ubicacionDe(pueblo, id) {
 
 // lo que mundo.js usa para dibujar y preguntar por los edificios
 function manejoDeCasas(pueblo) {
-  const { catalogo, fichas, zonas, grupo, cola, punto } = pueblo;
+  const { catalogo, fichas, grupo, cola, punto } = pueblo;
   return {
     mats: catalogo,
     E: fichas,
@@ -390,7 +386,7 @@ function manejoDeCasas(pueblo) {
       if (catalogo.noche) catalogo.noche(noche);
     },
     cuadro(segundos, camara, reloj) {
-      muestraSegunDistancia(zonas, camara);
+      muestraSegunDistancia(pueblo, camara);
       if (catalogo.cuadro) catalogo.cuadro(segundos, reloj);
     },
     choca([x, y, z]) {
@@ -427,6 +423,7 @@ export async function casas(renderizador, escena, datosIniciales, suelo) {
     catalogo,
     materialSombra,
     grupo,
+    unidas: mallasUnidas(grupo),
     zonas: new Map(),
     fichas: {},
     prendidas: {}, // qué edificios tienen las ventanas prendidas
